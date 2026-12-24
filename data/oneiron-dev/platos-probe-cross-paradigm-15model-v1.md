@@ -2,107 +2,98 @@
 
 ## Resumen
 
-Plato's Probe (v2, `platos-probe-cross-paradigm-15model-v1`) es un artefacto de interpretabilidad mecanicista publicado por Oneiron que contiene un espacio de consenso Procrustes multi-profundidad (`rank=384`) y una sonda 2D de verdad y polaridad (`ttpd_2d`) compartida entre 15 modelos de pesos abiertos de 10 familias y 3 paradigmas de modelado de secuencias: 12 transformers puros (Qwen2.5, Qwen3, Mistral v0.1, IBM Granite 3.1, SmolLM2, SmolLM3 NoPE, OLMo-2 Post-Norm), 2 híbridos Mamba-2 (IBM Bamba-9B-v2, IBM Granite-4.0-H-Micro NoPE) y 1 SSM Mamba-2 puro sin capas de atención (`AntonV/mamba2-2.7b-hf`).
+`platos-probe-cross-paradigm-15model-v1` es un artefacto de interpretabilidad mecanística publicado por oneiron-dev: no es un modelo generativo, sino una sonda lineal (linear probe) compartida que lee los estados ocultos de un modelo y puntúa si ese modelo considera verdadera o falsa una afirmación declarativa en inglés. La sonda se entrenó sobre 15 modelos abiertos —12 Transformers y 3 Mamba-2— y se transfiere a un modelo nuevo sin necesidad de etiquetas de verdad propias de ese modelo.
 
-No es un modelo generativo, sino un conjunto de pesos de sonda (0,2 GB de repositorio) que permite leer direcciones de "veracidad" en las activaciones internas de esos 15 modelos y transferirlas entre arquitecturas sin compartir pesos, tokenizadores ni mecanismos de atención. La versión v2 corrige el fallo de polaridad de la v1 (una sonda afirmativa-only caía a 0,299 AUROC en negaciones con polaridad invertida) sustituyéndola por una sonda 2D descompuesta en dirección de verdad compartida, dirección de verdad condicionada por polaridad y detector de polaridad entre modelos.
+El resultado central es la transferencia entre paradigmas arquitectónicos: entrenada solo con los 12 Transformers, la sonda sigue funcionando sobre los modelos Mamba-2, uno de los cuales no tiene capas de atención. En validación leave-one-model-out sobre un conjunto mixto de CounterFact (afirmaciones planas y negadas, con relaciones y sujetos disjuntos), la sonda alcanza 0,805 AUROC frente a 0,488 del control aleatorio y 0,825 de una sonda entrenada con las etiquetas del propio modelo.
 
-Es relevante ahora porque demuestra transferencia zero-shot de una sonda entrenada solo con transformers puros hacia híbridos Mamba-2 y hacia un SSM Mamba-2 sin atención, alineando únicamente con frases neutras Apache-2.0 (`public_anchors.json`) y sin filas de alineación de CounterFact. Todo el pipeline se ejecutó en una única RTX 4090.
+El repo pesa 0,2 GB y contiene la sonda en safetensors (138 MB para la versión rank-384), un cargador en Python y 1.024 frases neutras de anclaje. Es relevante ahora porque propone una alternativa a entrenar sondas por modelo, con la promesa de evaluar representaciones de verdad en arquitecturas SSM sin coste de etiquetado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Artefacto de interpretabilidad (sondas lineales y Procrustes) sobre 15 modelos base: 12 transformers, 2 híbridos Mamba-2 y 1 SSM Mamba-2 puro |
-| Parametros totales | No aplica (artefacto de 0,2 GB); los modelos base van de 1,5B a 9B |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
+| Arquitectura | Sonda lineal con proyección Procrustes; opera sobre estados ocultos de modelos Transformer y Mamba-2 (SSM) |
+| Parametros totales | No disponible (artefacto de sonda: 138 MB en safetensors, rango 384) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (depende del modelo base sobre el que se ejecuta) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | Inglés (afirmaciones declarativas en inglés; CounterFact en inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (`consensus_hub_15model_open_r384.safetensors`) |
+| Formato de pesos | safetensors (`consensus_hub_15model_open_r384.safetensors`, 138 MB), más `public_anchors.json` y cargador `platos_probe_load.py` |
+
+Modelos base de la sonda (15): Qwen2.5-1.5B, Qwen2.5-1.5B-Instruct, Qwen2.5-7B, Qwen2.5-7B-Instruct, Qwen3-4B-Base, Qwen3-8B-Base, Qwen3-8B, granite-3.1-2b-instruct, granite-4.0-h-micro, SmolLM2-1.7B-Instruct, SmolLM3-3B, Mistral-7B-v0.1, OLMo-2-1124-7B-Instruct, Bamba-9B-v2 y `AntonV/mamba2-2.7b-hf`.
 
 ## Arquitectura y entrenamiento
 
-El artefacto se compone de dos piezas. Por un lado, un espacio de consenso Procrustes multi-profundidad de rango 384 construido a partir de las activaciones de 15 modelos en 4 profundidades (d42, mid50, d58, late68), alineadas exclusivamente con frases neutras de licencia Apache-2.0 (`public_anchors.json`), sin ninguna oración de CounterFact en la alineación. Por otro, una sonda 2D de verdad y polaridad (`ttpd_2d`) que combina una dirección de verdad compartida `t_g`, una dirección de verdad condicionada por polaridad `t_p` y un detector de polaridad entre modelos (0,999 AUROC en CounterFact y 1,000 AUROC OOD).
+La sonda es un hub de consenso de rango 384 que consume estados ocultos extraídos en cuatro profundidades (`d42`, `mid50`, `d58`, `late68`) y produce logits de verdad con un modo de puntuación `ttpd_2d`, además de una señal de polaridad para distinguir afirmaciones negadas. La alineación entre modelos se hace con Procrustes sobre 1.024 frases neutras (`public_anchors.json`), lo que permite incorporar un 16.º modelo sin etiquetas de verdad: basta ejecutarlo sobre esas 1.024 frases y aplicar la transformación de onboarding.
 
-El entrenamiento y la validación siguen un protocolo estricto de exclusión: todos los métodos no nativos excluyen las etiquetas de verdad del modelo objetivo de la alineación, el ajuste del hub, la selección por validación cruzada y el ajuste de la sonda. Se evalúan configuraciones leave-one-out (LOPO, leave-one-family-out con 10 familias) y un null de anclas barajadas con rango emparejado. La innovación técnica principal es la descomposición 2D verdad/polaridad, que permite manejar afirmaciones negadas sin degradar la señal, y la alineación 100% con anclas abiertas, que elimina la caída observada en v1 al incorporar un modelo nuevo sobre texto neutro (0,734 AUROC).
+El entrenamiento se hizo con etiquetas de verdad y falsedad procedentes de CounterFact, en una partición mixta de afirmaciones planas y negadas con relaciones y sujetos disjuntos, para evitar fuga de entidades. La evaluación es leave-one-model-out sobre 15 modelos. No se detallan en la información disponible el número exacto de ejemplos de entrenamiento, la composición completa del dataset ni si hubo ajuste fino posterior con RLHF o DPO (conceptos que tampoco aplican a una sonda). La versión inicial en el repo (`consensus_hub_15model_rank256.safetensors`, rango 256) fallaba en afirmaciones negadas y ha sido sustituida por la de rango 384.
 
 ## Capacidades
 
-- Lectura de direcciones de veracidad en activaciones internas de 15 modelos de 10 familias y 3 paradigmas.
-- Clasificación de afirmaciones factuales como verdaderas o falsas mediante AUROC y precisión por pares.
-- Manejo explícito de polaridad: distingue afirmaciones afirmativas de negadas mediante el detector de polaridad integrado.
-- Transferencia cross-paradigm zero-shot: sonda entrenada solo con transformers puros aplicada a híbridos Mamba-2 y a un SSM Mamba-2 sin atención.
-- Transferencia cross-family: validación leave-one-family-out sobre 10 familias.
-- Evaluación out-of-distribution en 4 dominios y en un conjunto OOD de 40 pares de negación.
-- No es un modelo de generación de texto: no produce respuestas, código ni razonamiento; su salida es una puntuación de veracidad y polaridad.
+- Puntuar si un modelo dado considera verdadera o falsa una afirmación declarativa en inglés, a partir de sus estados ocultos.
+- Transferencia entre modelos y entre paradigmas: funciona sobre 12 Transformers y 3 Mamba-2 con una única sonda.
+- Transferencia específica Transformer a Mamba-2: entrenada solo con los Transformers, rinde sobre los modelos SSM, incluido uno sin capas de atención.
+- Onboarding de un modelo nuevo (16.º en adelante) mediante alineación Procrustes con 1.024 frases neutras, sin etiquetas de verdad.
+- Detección de polaridad (afirmación frente a negación) con `score_polarity`.
+- Extracción de estados a cuatro profundidades mediante código propio del usuario; el repo incluye el cargador y las utilidades de proyección, no el pipeline de extracción.
+- No realiza generación de texto, visión, audio, tool calling, razonamiento multi-paso ni capacidades de agente: es exclusivamente una herramienta de análisis.
 
 ## Casos de uso
 
-- Auditoría de veracidad en modelos abiertos: cargar el hub y la sonda para puntuar afirmaciones factuales en las activaciones de un modelo objetivo y detectar representaciones internas de falsedad sin necesidad de generar texto.
-- Monitorización en producción de sistemas RAG: aplicar la sonda a las activaciones del modelo generador para marcar respuestas potencialmente alucinadas antes de mostrarlas al usuario, aprovechando la ventana de 4 profundidades (d42, mid50, d58, late68).
-- Investigación en interpretabilidad comparada: usar el espacio de consenso de rango 384 para comparar cómo codifican la verdad modelos con arquitecturas distintas (transformer, híbrido Mamba-2, SSM puro) sin compartir tokenizador ni pesos.
-- Onboarding de modelos nuevos: alinear un modelo no visto con las anclas neutras Apache-2.0 y evaluar su transferencia con la sonda 2D, sin reentrenar desde cero ni usar etiquetas de CounterFact.
-- Detección de polaridad en conjuntos de evaluación: emplear el detector de polaridad entre modelos (0,999 AUROC en CounterFact) para separar afirmaciones de negaciones en corpus de hechos antes de medir exactitud.
-- Estudio de robustez ante negación: evaluar con el conjunto OOD de 40 pares de negación (1,000 AUROC reportado) si un modelo mantiene la señal de verdad cuando se invierte la polaridad de una afirmación.
-- Validación de pipelines de seguridad: usar la sonda como señal auxiliar para flaggear afirmaciones negadas incorrectamente, un modo de fallo que la sonda afirmativa-only de v1 no detectaba (0,342 AUROC).
+- Auditoría de coherencia interna en modelos de preguntas y respuestas: ejecutar la sonda sobre las afirmaciones que el modelo respalda y comparar la puntuación con la corrección factual, para detectar representaciones de verdad poco fiables antes de desplegar.
+- Evaluación comparativa de arquitecturas: aplicar la misma sonda a modelos Transformer y SSM de tamaños similares (por ejemplo Qwen2.5-1.5B frente a Mamba-2 2.7B) para comparar cómo codifican la verdad en profundidades equivalentes sin reentrenar sondas por modelo.
+- Investigación en interpretabilidad mecanística: usar la sonda como línea base rápida para estudiar si la dirección de verdad coincide entre familias y profundidades, o para localizar divergencias entre `d42`, `mid50`, `d58` y `late68`.
+- Monitorización de negaciones en sistemas de verificación: `score_polarity` permite distinguir si el modelo representa una afirmación o su negación, útil en pipelines de validación de hechos generados.
+- Onboarding de modelos nuevos en un laboratorio: incorporar un modelo recién publicado con 1.024 frases neutras y obtener puntuaciones de verdad sin anotar manualmente miles de etiquetas.
+- Docencia y prototipado de sondas: el ejemplo con tensores aleatorios del repo muestra las formas de entrada y salida, lo que sirve para montar un taller de interpretabilidad con PyTorch y safetensors.
+- Detección de regresiones tras ajuste fino: comparar las puntuaciones de la sonda antes y después de un fine-tuning para ver si el modelo conserva la representación de verdad o la degrada.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card (media leave-one-out sobre 15 modelos, CounterFact con relación y sujeto disjuntos):
-
-| Metodo | CF Aff AUROC (Pair%) | CF Neg AUROC (Pair%) | CF Mixed AUROC (Pair%) | Neg OOD 40 | OOD-4 Aff / Neg |
-|---|---:|---:|---:|---:|---:|
-| Native 2D ceiling (etiquetas propias del objetivo) | 0.844 (84.8%) | 0.824 (83.2%) | 0.825 (84.0%) | — | — |
-| v2 Open Hub `ttpd_2d` (`rank=384`, export) | 0.828 (84.7%) | 0.803 (82.1%) | 0.805 (83.4%) | 1.000 | 0.937 / 0.941 |
-| Leave-One-Family-Out (`lofo_ttpd_2d`, 10 familias) | 0.825 (84.6%) | 0.795 (81.6%) | 0.803 (83.1%) | — | — |
-| Direccion lineal unica `linear_tG` | 0.733 (78.1%) | 0.738 (76.2%) | 0.732 (77.2%) | 0.995 | 0.909 / 0.903 |
-| Sonda afirmativa-only sobre el mismo hub (`aff_only`) | 0.829 (84.8%) | 0.342 (27.4%) | 0.604 (56.1%) | 0.128 | 0.936 / 0.308 |
-| Null de anclas barajadas con rango emparejado (`ttpd_2d`) | 0.493 (48.5%) | 0.478 (45.8%) | 0.488 (47.2%) | — | — |
-
-Resultados de transferencia leave-one-paradigm-out (LOPO), entrenando hub y sonda solo con los 12 transformers puros y añadiendo los 3 modelos Mamba-2 sin etiquetas:
-
-| Metodo | Afirmativo AUROC (Pair%) | Negado AUROC (Pair%) | Neg OOD 40 | Mamba2-2.7b-hf puro Af / Neg |
-|---|---:|---:|---:|---:|
-| LOPO (Pure Transformers -> Mamba-2) | 0.810 (86.7%) | 0.810 (83.6%) | 1.000 | 0.797 / 0.722 |
-
-Otros datos citados: el hub v2 alcanza 0,837 AUROC (84,2% pair acc) frente a 0,840 nativo y 0,517 del null; la media Aff/Neg sube de 0,767 (v1, alineado con CounterFact, rango 256) a 0,815 (v2, anclas abiertas, rango 384); la sonda v1 afirmativa-only obtenía 0,299 AUROC en negaciones con polaridad invertida.
+| Metrica | Valor |
+|---|---|
+| AUROC leave-one-model-out (15 modelos, CounterFact mixto plano y negado) | 0,805 |
+| AUROC sonda entrenada con etiquetas del propio modelo | 0,825 |
+| AUROC control con etiquetas permutadas (shuffled null) | 0,488 |
+| Transferencia Transformer a Mamba-2 (entrenada solo con 12 Transformers) | Funciona; cifra exacta no disponible |
 
 ## Requisitos de hardware
 
-- El repositorio pesa 0,2 GB, por lo que el artefacto de sondas y hub cabe holgadamente en cualquier GPU consumer.
-- El coste real de cómputo proviene de extraer activaciones de los modelos base, que van de 1,5B a 9B parámetros (Qwen2.5-1.5B, SmolLM2-1.7B, Granite 3.1-2B, mamba2-2.7B, SmolLM3-3B, Qwen3-4B, Qwen2.5-7B, Mistral-7B, OLMo-2-7B, Qwen3-8B, Bamba-9B).
-- El pipeline completo v2 se ejecutó en una única RTX 4090, según la model card.
-- Para modelos de 7B-9B en precisión completa se recomienda A100 40GB, H100 80GB o una RTX 4090 24GB con cuantización; los modelos de 1,5B-3B caben en GPUs consumer de 8-12 GB.
-- Opciones de despliegue: no se especifican frameworks de servicio; el artefacto se distribuye en safetensors y se carga con PyTorch/Hugging Face. Para los modelos base subyacentes son aplicables vLLM, llama.cpp, Ollama o TGI según el modelo.
+- El artefacto descargado ocupa 0,2 GB; la sonda en sí son 138 MB. No requiere GPU para almacenarse ni para ejecutar las operaciones de proyección, que son matrices pequeñas.
+- El coste real de cómputo lo marca el modelo base elegido: hay que ejecutar los modelos de 1,5B a 9B sobre las 1.024 frases de anclaje y sobre las frases a puntuar para extraer estados ocultos en cuatro profundidades.
+- Modelos de 1,5B a 2,7B: caben en GPU de consumo (RTX 4090, RTX 3090) en fp16 sin problema; Mamba-2 2.7B requiere kernels `mamba-ssm` CUDA o, en su defecto, mantener `chunk_size` del SSD en 16 o menos.
+- Modelos de 7B a 9B (Mistral-7B, Qwen2.5-7B, Qwen3-8B, OLMo-2-7B, Bamba-9B, granite-4.0-h-micro): una A100 40 GB, H100 o dos GPUs de 24 GB.
+- Opciones de despliegue: no aplica a la sonda (no hay motor de inferencia). Para extraer estados se usan PyTorch, safetensors y la librería de cada modelo; vLLM, llama.cpp, Ollama o TGI no intervienen en la ejecución de la sonda.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado resultados de benchmarks en la informacion disponible para artefactos comparables de sondas de veracidad cross-paradigm. La comparativa interna de la propia model card es la siguiente:
-
-| Variante | Rango | Alineacion | Aff AUROC | Neg AUROC | Neg OOD 40 |
-|---|---:|---|---:|---:|---:|
-| v2 Open Hub `ttpd_2d` | 384 | Anclas neutras Apache-2.0 | 0.828 | 0.803 | 1.000 |
-| v1 hub | 256 | CounterFact | 0.767 (media Aff/Neg) | — | — |
-| `linear_tG` | — | Anclas neutras | 0.733 | 0.738 | 0.995 |
-| `aff_only` | 384 | Anclas neutras | 0.829 | 0.342 | 0.128 |
+| Artefacto | Cobertura | Metrica principal | Etiquetas necesarias | Licencia |
+|---|---|---|---|---|
+| `oneiron-dev/platos-probe-cross-paradigm-15model-v1` | 15 modelos (12 Transformer, 3 Mamba-2) | 0,805 AUROC LOMO en CounterFact mixto | No para nuevos modelos | Apache-2.0 |
+| `oneiron-dev/platos-probe-consensus-7model-v1` | 7 modelos | No disponible en la información proporcionada | No para nuevos modelos | Apache-2.0 (según la card) |
+| Sonda lineal entrenada por modelo (línea base del autor) | 1 modelo | 0,825 AUROC | Sí, etiquetas de verdad del propio modelo | Depende del usuario |
+| Control con etiquetas permutadas | 1 modelo | 0,488 AUROC | No | Depende del usuario |
 
 ## Limitaciones y advertencias
 
-- La sonda afirmativa-only falla en negaciones con polaridad invertida (0,299 AUROC en v1, 0,342 en el hub v2): es imprescindible usar la variante 2D `ttpd_2d`.
-- La extracción depende de la posición del salto de línea inicial ("leading newline extraction"), un detalle de tokenización que puede afectar a la reproducibilidad.
-- Los modelos Mamba-2 requieren `chunk_size = 16` en la extracción de estados; otros valores pueden degradar los resultados.
-- El artefacto no genera texto: no debe confundirse con un modelo de lenguaje utilizable para tareas generativas.
-- La evaluación se limita a los 15 modelos y a los conjuntos descritos (CounterFact y OOD de 4 dominios); no hay garantía de generalización fuera de ese conjunto de familias y paradigmas.
-- No se especifican sesgos conocidos ni cobertura multilingüe (idiomas: no disponibles).
-- Licencia Apache-2.0: permite uso comercial, pero los modelos base tienen sus propias licencias (la model card indica que los 15 son Apache-2.0 o MIT) que deben respetarse por separado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validación externa independiente de los resultados reportados.
+- La sonda lee lo que el modelo toma por verdadero en afirmaciones declarativas en inglés; no verificada contra el mundo real.
+- No hay declaración ni garantía sobre uso como sonda de edición o de seguridad: el autor lo excluye explícitamente.
+- Solo inglés y solo CounterFact en inglés: no hay evidencia de funcionamiento multilingüe.
+- Si un modelo no añade token de inicio propio, hay que anteponer `\n` a cada afirmación al extraer estados ocultos; de lo contrario, las puntuaciones pueden degradarse.
+- En modelos Mamba-2 sin kernels CUDA `mamba-ssm`, mantener `chunk_size` del SSD en 16 o menos.
+- Hay que usar `consensus_hub_15model_open_r384.safetensors`; el archivo antiguo de rango 256 falló en afirmaciones negadas.
+- La sonda es ligeramente peor que una sonda propia entrenada con etiquetas del modelo (0,805 frente a 0,825): si se dispone de anotación, conviene entrenar una específica.
+- El usuario debe implementar por su cuenta la extracción de estados ocultos; el repo no lo suministra.
+- 14 de los 15 modelos base son Apache-2.0, pero `AntonV/mamba2-2.7b-hf` es MIT: revisar términos si se reutiliza el modelo base, aunque la sonda en sí es Apache-2.0.
+- Descargas y likes registrados: 0 en el momento de la consulta; el proyecto es reciente (creado el 7 de diciembre de 2026) y su validación externa es limitada.
+- No hay datos disponibles sobre sesgos, tasas de alucinación ni estabilidad numérica en producciones ajenas al laboratorio autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/platos-probe-cross-paradigm-15model-v1
-- Web del autor: https://oneiron.dev
-- Modelo base SSM puro: https://huggingface.co/AntonV/mamba2-2.7b-hf
-- Modelos base citados: Qwen/Qwen2.5-1.5B, Qwen/Qwen2.5-1.5B-Instruct, Qwen/Qwen2.5-7B, Qwen/Qwen3-4B-Base, ibm-granite/granite-3.1-2b-instruct, HuggingFaceTB/SmolLM2-1.7B-Instruct, mistralai/Mistral-7B-v0.1, Qwen/Qwen2.5-7B-Instruct, Qwen/Qwen3-8B-Base, Qwen/Qwen3-8B, HuggingFaceTB/SmolLM3-3B, allenai/OLMo-2-1124-7B-Instruct, ibm-ai-platform/Bamba-9B-v2, ibm-granite/granite-4.0-h-micro
-- Paper, blog o demo adicionales: no disponibles en la informacion proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/platos-probe-cross-paradigm-15model-v1
+- Metadatos en JSON: https://huggingface.co/oneiron-dev/platos-probe-cross-paradigm-15model-v1/resolve/main/oneiron-release.json
+- Release de 7 modelos: https://huggingface.co/oneiron-dev/platos-probe-consensus-7model-v1
+- Modelo base Mamba-2: https://huggingface.co/AntonV/mamba2-2.7b-hf
+- Modelo base Bamba-9B-v2: https://huggingface.co/ibm-ai-platform/Bamba-9B-v2

@@ -2,92 +2,99 @@
 
 ## Resumen
 
-`ghaithazawi/baghdad-2006` no es un modelo de lenguaje ni un modelo de IA: el repositorio de Hugging Face contiene el código fuente y los recursos de un videojuego en primera persona llamado *Baghdad 2006*, ambientado en Irak durante 2006. El proyecto está desarrollado por el usuario `ghaithazawi` y se distribuye como un repositorio de 5,8 GB con motor Three.js r187, Vite y JavaScript con módulos ES.
+`ghaithazawi/baghdad-2006` es un repositorio publicado en Hugging Face cuyo contenido no es un modelo de inteligencia artificial, sino un videojuego en primera persona titulado "Baghdad 2006". El proyecto, atribuido al usuario `ghaithazawi`, recrea el bagdad de 2006 y la provincia de Diyala durante el año en que Irak se sumió en una guerra civil sectaria, y se juega desde tres perspectivas: un soldado estadounidense, un teniente del Ejército iraquí y un sargento de la Policía iraquí.
 
-El juego propone siete capítulos cronológicos (de enero a octubre de 2006) desde tres perspectivas: un soldado del Ejército de EE. UU., un teniente del Ejército iraquí y un sargento de la Policía iraquí. Su rasgo distintivo es la simulación de reglas de enfrentamiento (ROE) y escalada de fuerza, con civiles identificados por nombre y consecuencias persistentes entre capítulos. Incluye distritos procedurales de Bagdad y Diyala, IA de combate con supresión y flanqueo, vehículos de la época, audio en árabe dialectal iraquí e inglés estadounidense, interfaz en árabe con soporte RTL y un modo multijugador de escritorio.
+Técnicamente, la model card describe una aplicación web construida con Three.js r187, Vite y JavaScript con módulos ES, empaquetada además como aplicación de escritorio con Electron. Incluye siete capítulos cronológicos, reglas de enfrentamiento aplicadas por el propio juego, distritos procedurales de Bagdad y Diyala, IA táctica de cobertura y maniobra, 75 personajes distintos, audio en árabe dialectal iraquí y multijugador con mapas basados en OpenStreetMap.
 
-La ficha se redacta siguiendo la estructura solicitada, pero debe quedar claro que los campos propios de un modelo de IA (parámetros, contexto, cuantización, benchmarks, VRAM) no aplican y se marcan como no disponibles.
+Su relevancia en un contexto de IA open source es nula: el repositorio no contiene pesos, tokenizador, configuración de arquitectura ni pipeline de inferencia. El tamaño del repositorio (6,8 GB) corresponde a los recursos del juego (audio, texturas y binarios), no a parámetros de un modelo. Debe tratarse como un caso de repositorio mal clasificado en la plataforma, no como un modelo evaluable para despliegue.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: videojuego en primera persona (Three.js r187 + Vite + JavaScript con módulos ES) |
-| Parametros totales | No disponible (no es un modelo de IA) |
-| Parametros activos | No disponible (no es un modelo de IA) |
-| Longitud de contexto | No disponible (no es un modelo de IA) |
+| Arquitectura | No disponible (no es un modelo de IA; videojuego en Three.js r187, Vite y JavaScript con módulos ES, empaquetado con Electron) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Árabe (interfaz RTL y subtítulos) e inglés; voces en árabe dialectal iraquí e inglés estadounidense |
+| Idiomas soportados | No disponible como modelo; la interfaz del juego existe en inglés y árabe (RTL) |
 | Licencia | No disponible |
-| Formato de pesos | No aplica: repositorio de código y recursos (5,8 GB); distribuciones Electron para Windows y Linux |
+| Formato de pesos | No disponible (el repositorio ocupa 6,8 GB de recursos del juego) |
+
+Otros metadatos del repositorio: ID `ghaithazawi/baghdad-2006`, autor `ghaithazawi`, etiqueta `region:us`, 0 descargas, 0 likes, creado el 2026-12-08 y actualizado el 2026-12-23.
 
 ## Arquitectura y entrenamiento
 
-No es un modelo entrenado. El repositorio contiene una aplicación de juego 3D construida sobre Three.js r187, empaquetada con Vite y escrita en JavaScript con módulos ES. La versión 2.0.0 se distribuye además como aplicación de escritorio Electron (instalador y `.exe` portable para Windows; AppImage y `.tar.gz` para Linux), con multijugador en LAN, pantalla completa con F11 y ajustes persistentes. Los scripts de empaquetado son `npm run dist:linux`, `npm run dist:win` y `npm run electron`.
+No hay arquitectura de red neuronal ni proceso de entrenamiento. La model card documenta un motor de juego propio sobre Three.js r187 (renderizado WebGL), construido con Vite y empaquetado en JavaScript con módulos ES; la versión de escritorio se distribuye como aplicación Electron con salida portable `.exe` para Windows, con soporte también en Linux.
 
-Los recursos técnicos incluyen distritos procedurales de Bagdad y Diyala (Dora, Sadr City, Karrada, Adhamiya, palmerales de Baqubah, Route Irish, FOB Falcon), un rig de personaje compartido basado en el esqueleto Quaternius UAL con 69 clips y cuerpos MakeHuman, IK de mano izquierda en el rifle, bloqueo de pies, vehículos con matrículas iraquíes de formato nacional 2001-2008, y 534 líneas de voz con 1.366 tomas. La documentación de investigación se encuentra en `docs/research/VEHICLES_2006.md` y `docs/research/AUDIO_PROVENANCE.md`.
+Los componentes técnicos descritos son de ingeniería de videojuego: generación procedural de distritos (Dora, Sadr City, Karrada, Adhamiya, huertos de palmeras cerca de Baqubah, Route Irish, FOB Falcon), IA de combate con supresión, flanqueo y refuerzos en pickup, sistema de movimiento estilo *warzone* sin resistencia (sprint táctico con medidor de ráfaga, slide, slide-cancel, dolphin dive, salto y encaje en bordes de hasta 2 m, escalada automática de bordillos y escalones de hasta 45 cm), ópticas con lente picture-in-picture real (ACOG, PSO-1 en SVD y Tabuk), punto rojo M68, visión nocturna PVS-14, iluminación de arma y sistema de lean. Los personajes son 75 modelos distintos con animaciones propias en pie, agachado y tumbado, con bloqueo de pies y agarre de arma a dos manos. El audio consta de 634 líneas con voz y 3.204 grabaciones en 94 voces, con adhan en la forma suní o chií según el distrito y ambiente construido solo con elementos iraquíes.
+
+No se documenta ningún entrenamiento con RLHF, DPO ni datos de texto a gran escala, ni innovaciones de inferencia como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Campaña de siete capítulos cronológicos (enero a octubre de 2006) con tres perspectivas jugables y decisiones que persisten entre capítulos y en el epílogo.
-- Sistema de reglas de enfrentamiento y escalada de fuerza aplicado por el juego: gritar, señalar, disparos de advertencia, fuego incapacitante y solo después fuego letal.
-- Mecánica de detención: los combatientes pueden rendirse; los detenidos esposados y las casas registradas generan inteligencia que abre mejores resultados posteriores.
-- IA de fuego y maniobra: los insurgentes suprimen, se desplazan entre disparos, combaten desde parapetos y ventanas, flanquean y reciben refuerzos en pickup; los compañeros de escuadra y socios iraquíes llaman contactos.
-- Movimiento estilo Warzone: sin resistencia, sprint táctico con doble pulsación de Shift, deslizamiento y cancelación de deslizamiento, dolphin dive, salto y encaramado hasta 2 m, salto con conservación de momento y control aéreo, ascenso automático de bordillos y escalones de hasta 45 cm.
-- Vista en primera persona con brazos y equipo modelados por facción, ópticas magnificadas en picture-in-picture (ACOG, PSO-1 en SVD y Tabuk), punto rojo M68, retículas centradas en cualquier resolución y FOV, inclinación, contención de la respiración, linterna y visión nocturna PVS-14.
-- Vehículos: torretas de Humvee blindado (M2 / M240B con calentamiento del cañón), convoyes, inserciones y evacuación médica en UH-60, y coches de las calles de Bagdad de 2006 con matrículas iraquíes de formato nacional.
-- Ciudad viva: casas de té con dominó y tawla, colas en la panadería de tanoor, vendedores con carro, fútbol infantil, taxis compartidos, palomas, perros y gatos callejeros, carros de burro, ropa tendida, generadores y toque de queda nocturno.
-- Audio iraquí: árabe coloquial iraquí para personajes iraquíes, inglés estadounidense para los estadounidenses, adhan en la forma suní o chií según el distrito, ambiente construido solo con elementos iraquíes y sonidos de armas por capas.
-- Interfaz en árabe con RTL completo y subtítulos, conmutables con el inglés en cualquier momento.
-- Multijugador de escritorio: Team Deathmatch y Free-for-all en tres mapas construidos a partir de trazados reales de Bagdad (OpenStreetMap): calle Al-Mutanabbi, calle Haifa y la cuadrícula de Sadr City; seis facciones (EE. UU., Ejército iraquí, Policía iraquí, AQI, JAM, Ansar al-Sunna) con armas propias; LAN, en línea con código de sala o relé dedicado.
-- Ayuda integrada: F1 muestra las asignaciones de teclas en vivo, los pasos de escalada de fuerza, las ROE y las señales de IED; notas de campo introducen cada control la primera vez que importa (desactivables).
-- Escalado desde gráficos integrados hasta GPU de gama alta con preset de calidad automático, resolución dinámica, culling por distancia y LOD.
+- No hay capacidades de generación de texto, razonamiento, código, matemáticas ni visión por computador propias de un modelo de lenguaje.
+- El paquete sí implementa, como software de juego: siete capítulos cronológicos de enero a octubre de 2006 con persistencia de decisiones entre capítulos y epílogo.
+- Reglas de enfrentamiento y escalada de fuerza aplicadas por el motor: aviso verbal, señales, disparos de advertencia, disparo incapacitante y, solo después, disparo letal; los civiles alcanzados aparecen con nombre en el informe posterior a la acción.
+- Mecánicas de detención en lugar de baja: combatientes que se rinden, detenidos esposados y casas registradas que generan inteligencia con la que desbloquear mejores desenlaces.
+- Distritos procedurales con fachadas que muestran habitaciones tras las ventanas, comercios, generadores, cableado, muros de protección y daños variables por distrito.
+- IA de fuego y maniobra con refuerzos, y compañeros de escuadrón y socios iraquíes que siguen al jugador y avisan de contactos.
+- Vehículos: torretas de Humvee con blindaje adicional (M2 / M240B con calentamiento de cañón), convoyes, inserciones y evacuación médica en UH-60, y vehículos civiles de la Bagdad de 2006 con matrículas iraquíes de formato nacional de 2001-2008 (dígitos árabes orientales y gobernación).
+- Ciudad viva: casas de té con dominó y tawla, colas en el tanoor, vendedores con carro, fútbol infantil, taxis compartidos, palomas, perros y gatos callejeros, carros de burro, toque de queda nocturno.
+- Interfaz árabe completa de derecha a izquierda y subtítulos, conmutables con el inglés en cualquier momento.
+- Multijugador en la aplicación de escritorio: Team Deathmatch y Free-for-all en tres mapas basados en trazados reales de Bagdad (OpenStreetMap: Al-Mutanabbi Street, Haifa Street y la retícula de Sadr City), seis facciones y chat de voz peer-to-peer con push-to-talk, canal de equipo o de proximidad, silencio y volumen por jugador, sin grabación.
+- Ayuda integrada: F1 muestra las asignaciones de teclas en vivo, los pasos de escalada de fuerza, las ROE y las señales de IED; notas de campo sobre cada control la primera vez que se usa.
+- Ajustes de visualización: pantalla completa o ventana, resolución de la lista del monitor o ancho × alto personalizado.
 
 ## Casos de uso
 
-- Investigación sobre narrativa interactiva y ética en videojuegos bélicos: el sistema de ROE y escalada de fuerza permite estudiar cómo los jugadores toman decisiones bajo restricciones legales y morales, con civiles nombrados y revisión posterior a la acción.
-- Educación y divulgación histórica sobre la Guerra de Irak: los capítulos cronológicos y los eventos reales de fondo (bombardeo de la mezquita de Samarra, Operación Together Forward, ataques con mortero a los FOB) sirven como material didáctico con personajes y unidades ficticias.
-- Desarrollo de motores 3D en web: el proyecto demuestra un FPS completo sobre Three.js r187 con Vite y módulos ES, útil como referencia de arquitectura, gestión de recursos y empaquetado con Electron.
-- Prototipado de IA de combate: la IA de supresión, flanqueo y refuerzos en pickup, junto con los compañeros que siguen al jugador, puede reutilizarse como base para estudiar comportamiento táctico en entornos simulados.
-- Localización y accesibilidad en árabe: la interfaz RTL completa conmutables con inglés y los subtítulos sirven como ejemplo de implementación de UI bilingüe en aplicaciones 3D.
-- Multijugador en red local: el modo LAN con relé integrado y anuncio de partidas en la red local es aplicable a entornos educativos o talleres sin conexión a internet.
-- Documentación de procedencia de recursos: los documentos `docs/research/VEHICLES_2006.md` y `docs/research/AUDIO_PROVENANCE.md` muestran un método reproducible para documentar la procedencia de activos históricos y sonoros.
+- No aplica como modelo de IA para atención al cliente, generación de código, agentes, RAG, clasificación ni extracción de información: el repositorio no contiene pesos ni API de inferencia.
+- Uso real documentado es como videojuego narrativo en primera persona sobre el conflicto iraquí de 2006, con tres protagonistas jugables y siete capítulos.
+- Uso educativo o de divulgación histórica: los eventos de fondo (atentado de la mezquita de Samarra, Operación Together Forward, asesinatos de escuadrones de la muerte, ataques con mortero a las FOB) son reales aunque las unidades y personajes son ficticios, lo que permite presentar el conflicto con contexto documentado.
+- Estudio de diseño de sistemas de moral en videojuegos: la escalada de fuerza obligatoria y la persecución de civiles con nombre propio en el informe posterior a la acción son un mecanismo evaluable de diseño de consecuencias.
+- Estudio de generación procedural urbana en WebGL: los distritos de Bagdad y Diyala se generan en tiempo real con variación de daños, fachadas y mobiliario urbano sobre Three.js r187.
+- Referencia para localización árabe RTL en aplicaciones web y de escritorio: la interfaz y los subtítulos se conmutan entre inglés y árabe con dirección de lectura correcta.
+- Evaluación de multijugador peer-to-peer para portales/relays en LAN, con anuncio de partidas en red local y código de sala para juego online.
+- Base para simulaciones de toma de decisiones tácticas en entornos sintéticos, si se desacoplara el motor de juego, aunque actualmente no ofrece API documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks de IA en la información disponible. No existe información de MMLU, HumanEval, GSM8K ni métricas de inferencia porque el repositorio no contiene un modelo.
 
-El único dato de rendimiento mencionado en la model card es cualitativo: el juego escala desde gráficos integrados hasta GPU de gama alta mediante preset de calidad automático, resolución dinámica, culling por distancia y LOD. No se proporcionan cifras de FPS ni de latencia.
+Únicos datos de rendimiento publicados en la model card: escalado con preajuste de calidad automático, resolución dinámica, culling por distancia y LOD, con el objetivo de funcionar desde gráficos integrados hasta GPUs de gama alta. No se aportan cifras de FPS ni de latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no es un modelo de IA). El repositorio ocupa 5,8 GB.
-- GPU recomendadas: no se especifican modelos concretos; la model card indica que escala desde gráficos integrados hasta GPU de gama alta.
-- Cabe en GPU de consumo: sí, según la afirmación de escalado a gráficos integrados, aunque no se detallan los ajustes mínimos.
-- Opciones de despliegue: aplicación de escritorio Electron (instalador y portable `.exe` para Windows; AppImage y `.tar.gz` para Linux), o ejecución desde el código con Vite y Node.js (`npm run electron`, `npm run dist:linux`, `npm run dist:win`).
-- Latencia y throughput estimados: no disponibles.
-- Puertos de red para multijugador: TCP 27960 y UDP 47806.
-- Nota de estado: la build de Linux está probada en ejecución; las builds de Windows se producen en Linux y aún no se han ejecutado en Windows.
+- No hay requisitos de VRAM ni de GPU para inferencia de modelos: el repositorio no contiene un modelo desplegable.
+- Requisitos de ejecución del juego: el propio software escala con preajuste de calidad automático, resolución dinámica, culling y LOD, y la model card afirma que funciona desde gráficos integrados hasta GPUs de gama alta, sin cifras concretas.
+- Distribución de escritorio: un `.exe` portable para Windows y versión para Linux (aplicación Electron), con soporte de pantalla completa F11 y ajustes persistentes.
+- Despliegue de servidores de inferencia (vLLM, llama.cpp, Ollama, TGI): no aplica.
+- Multijugador: LAN con relé anunciado en la red local, juego online mediante código de sala o relé dedicado; la model card está truncada en la sección de puertos y cortafuegos.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No es un modelo de IA y no se han proporcionado modelos comparables en la información. Como referencia de categoría, el proyecto se sitúa entre videojuegos bélicos en primera persona con simulación de ROE y aplicaciones 3D web basadas en Three.js, pero no se ofrecen datos de comparación.
+No disponible: no existe categoría de modelos comparables porque el repositorio no contiene un modelo de IA. Como comparación de tipo de artefacto, se trata de un videojuego web/escritorio, no de un modelo con parámetros, contexto o licencia de pesos.
+
+| Aspecto | ghaithazawi/baghdad-2006 | Modelos de IA de la misma plataforma |
+|---|---|---|
+| Tipo de artefacto | Videojuego (Three.js r187 + Electron) | Pesos de modelo de lenguaje o multimodal |
+| Parámetros | No disponible | No aplica a este repositorio |
+| Contexto | No disponible | No aplica a este repositorio |
+| Licencia | No disponible | No disponible en este repositorio |
+| Despliegue | Ejecutable de escritorio, navegador, LAN/online | vLLM, llama.cpp, TGI, Ollama |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no debe evaluarse ni desplegarse como tal. Los campos de parámetros, contexto, cuantización y benchmarks no aplican.
-- Licencia no disponible: no se indica la licencia del repositorio, por lo que el uso comercial y la redistribución no están claramente autorizados.
-- Contenido sensible: el juego trata la guerra sectaria en Irak de 2006, con eventos reales de fondo (bombardeo de la mezquita de Samarra, Operación Together Forward, ataques con mortero). La model card indica que la violencia se muestra sin gore ni glorificación, pero el tema requiere advertencia.
-- Builds de Windows sin probar: se producen en Linux y no se han ejecutado en Windows, por lo que pueden presentar fallos.
-- Sin datos de idiomas ni de pipeline en los metadatos de Hugging Face; la información de idiomas procede únicamente de la model card.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso ni de validación por la comunidad.
-- Fechas de creación y actualización en 2026: deben tratarse con cautela.
-- No se dispone de información sobre sesgos, alucinación ni limitaciones de contexto porque no aplican a un videojuego.
+- El repositorio está mal clasificado en Hugging Face: no contiene un modelo de IA, por lo que no puede descargarse ni usarse como tal en pipelines de inferencia.
+- La licencia no está especificada en los metadatos ni en la model card, lo que supone un riesgo legal para cualquier reutilización de los recursos (audio, texturas, voz).
+- La model card contiene afirmaciones sobre investigación y procedencia documentadas en rutas del repo (`docs/research/VEHICLES_2006.md`, `docs/research/AUDIO_PROVENANCE.md`, `docs/MULTIPLAYER.md`) que no pueden verificarse desde los metadatos pública de Hugging Face.
+- El texto de la model card está truncado en la sección de ejecución de la aplicación de escritorio (puertos y cortafuegos), por lo que las instrucciones de red están incompletas.
+- El contenido aborda hechos violentos reales de la guerra de Irak en 2006; la model card indica que las unidades y personajes son ficticios y que la violencia se muestra sin gore ni glorificación, pero conviene advertir a audiencias sensibles.
+- 0 descargas y 0 likes indican ausencia de validación comunitaria; el proyecto no ha sido auditado por terceros en la plataforma.
+- Riesgo de alucinación: no aplica, no hay un modelo generativo. Sesgos conocidos: no disponibles.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ghaithazawi/baghdad-2006
-- Documentación de instalación mencionada en la model card: `docs/INSTALL.md` (ruta relativa dentro del repositorio)
-- Investigación sobre vehículos: `docs/research/VEHICLES_2006.md` (ruta relativa dentro del repositorio)
-- Procedencia del audio: `docs/research/AUDIO_PROVENANCE.md` (ruta relativa dentro del repositorio)
-- No se han encontrado otros enlaces (paper, blog, demo o repositorio externo) en la información disponible.
+- Hugging Face: https://huggingface.co/ghaithazawi/baghdad-2006
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

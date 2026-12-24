@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "finisher-editor/finisher-yamnet-onnx",
+  "slug": "finisher-editor-finisher-yamnet-onnx",
+  "author": "finisher-editor",
+  "url": "https://huggingface.co/finisher-editor/finisher-yamnet-onnx",
+  "created_at": "2026-12-24T15:16:15.000Z",
+  "updated_at": "2026-12-24T15:16:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "audio",
+    "audio-classification",
+    "finisher",
+    "base_model:litert-community/MediaPipe-AudioClassifier-YAMNet",
+    "base_model:quantized:litert-community/MediaPipe-AudioClassifier-YAMNet",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3830142,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "litert-community/MediaPipe-AudioClassifier-YAMNet",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Finishers - Calendrier des courses à pied : trails, semi ...",
+      "url": "https://www.finishers.com/",
+      "snippet": "La Gazette du Finisher Inconnus, athlètes ou célébrités, à deux pas de chez toi ou au bout du monde, découvre les petites et …Read more"
+    },
+    {
+      "title": "Tous les circuits | Finishers",
+      "url": "https://www.finishers.com/c",
+      "snippet": "Circuits, labels et series Tous les circuits"
+    },
+    {
+      "title": "FinisherPix | Start",
+      "url": "https://www.finisherpix.com/",
+      "snippet": "Get an exclusive Outside+ discount when you purchase any photo package Activity tracking and performance insights from …Read more"
+    },
+    {
+      "title": "THE FINISHER Boutique officielle by Koch Chemie",
+      "url": "https://www.thefinisher.com/fr/",
+      "snippet": "Notre shampoing est excellent. Et nos shampoings pour voiture The Finisher bénéficient du même savoir-faire et de la même qualité, …Read more"
+    },
+    {
+      "title": "finisher noun - Definition, pictures, pronunciation and usage notes ...",
+      "url": "https://www.oxfordlearnersdictionaries.com/definition/english/finisher",
+      "snippet": "Definition of finisher noun in Oxford Advanced Learner's Dictionary. Meaning, pronunciation, picture, example sentences, grammar, …Read more"
+    }
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "Zlovoblachko/even-asr-w2v-bert-2.0-evenki-v2-lr2e-5",
+  "slug": "zlovoblachko-even-asr-w2v-bert-2-0-evenki-v2-lr2e-5",
+  "author": "Zlovoblachko",
+  "url": "https://huggingface.co/Zlovoblachko/even-asr-w2v-bert-2.0-evenki-v2-lr2e-5",
+  "created_at": "2026-12-24T13:55:24.000Z",
+  "updated_at": "2026-12-24T13:55:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "eve"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "wav2vec2-bert",
+    "automatic-speech-recognition",
+    "even",
+    "evenki",
+    "ctc",
+    "eve",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 605715300,
+  "parameters_human": "605.7M",
+  "storage_bytes": 1211535016,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Liberty Fly — Compagnie aérienne virtuelle MSFS",
+      "url": "https://liberty-fly.fr/",
+      "snippet": "Apr 12, 2026 · Compagnie aérienne virtuelle gratuite pour MSFS 2024 : missions hélico HEMS, lutte incendie, bush, cargo et vols de …"
+    },
+    {
+      "title": "LIBERTY BUSSINES TRAVEL",
+      "url": "http://www.viajesliberty.es/",
+      "snippet": "AGENCIA DE VIAJES Ahorra en tu cambio de divisas con Ria ¿Vas a viajar al extranjero? Aquí te mostramos los cambios de …"
+    },
+    {
+      "title": "Liberty International Tourism Group: World's Leading DMC",
+      "url": "https://www.liberty-int.com/",
+      "snippet": "What makes Liberty the best DMC? I founded Liberty International Tourism Group in 1991 with a clear vision: to build the world's …"
+    },
+    {
+      "title": "Liberty Charters Home page",
+      "url": "https://libertycharters.com/",
+      "snippet": "Your Flight, Your Rules, Your Freedom 🛩 Welcome to Liberty Charters, where luxury, convenience and safety converge to redefine air …"
+    },
+    {
+      "title": "Lignes commerciales - Liberty Fly",
+      "url": "https://liberty-fly.fr/flights",
+      "snippet": "Découvrez les lignes commerciales opérées par Liberty Fly. Du régional au très long-courrier, réservez votre vol et gagnez des RP."
+    }
+  ]
+}

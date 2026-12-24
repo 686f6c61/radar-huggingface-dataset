@@ -5,7 +5,7 @@
   "author": "zenlm",
   "url": "https://huggingface.co/zenlm/zen7-coder-35b-a3b-loop-lora",
   "created_at": "2026-12-15T03:56:34.000Z",
-  "updated_at": "2026-12-18T07:13:25.000Z",
+  "updated_at": "2026-12-24T00:57:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

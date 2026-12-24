@@ -2,104 +2,101 @@
 
 ## Resumen
 
-`booru-consensus-bundles` es un repositorio de paquetes de calibración ("calibration bundles") para el motor de etiquetado de imágenes anime [`booru-consensus`](https://github.com/lepetitprince716-prog/booru-consensus), publicado por el usuario kefallrain en Hugging Face. No contiene pesos de red neuronal ni imágenes: cada bundle incluye parámetros de calibración por modelo, una red de consenso entre modelos (`CrossModelConsensusNet`) ya ajustada, perfiles de umbral de decisión y la ontología de Danbooru 2026, todo en formato compacto (30-36 MB por bundle).
+`booru-consensus-bundles` es un repositorio de datos de calibración del motor de etiquetado de imágenes anime `booru-consensus`, desarrollado por el usuario kefallrain. No contiene pesos de red neuronal propios: agrupa parámetros de calibración por modelo, pesos de fusión entre modelos (`CrossModelConsensusNet`), perfiles de umbral de decisión, parámetros de un `RatingStacker` bayesiano y un grafo de ontología Danbooru 2026. Resuelve el problema de combinar varios taggers públicos (WD14, PixAI, AnimeTimm, Haruka, Kagami y otros) en una única predicción multi-etiqueta coherente y calibrada.
 
-El problema que resuelve es la agregación y calibración de múltiples taggers ONNX de estilo Danbooru (como los de SmilingWolf o deepghs). Cada tagger individual produce logits con sesgos y errores propios; estos bundles aprenden a combinarlos mediante consenso bayesiano jerárquico, mejorando de forma notable el F1, el mAP y la calibración de probabilidades frente a usar un solo modelo.
+El repositorio se publica el 20 de diciembre de 2026 y su actualización más reciente es del 24 de diciembre de 2026. Su relevancia inmediata está en que ofrece una alternativa reproducible para reducir etiquetas contradictorias en pipelines de etiquetado de anime: frente a un 34,88 % de etiquetas contradictorias con el baseline WD14 SwinV2 v3, el bundle de 6 modelos baja al 4,68 % y sube el F1 de 0,6549 a 0,7424.
 
-Es relevante porque el etiquetado automático de ilustraciones anime es una tarea habitual en pipelines de entrenamiento de modelos generativos, búsqueda por etiquetas y moderación, y el enfoque de consenso multi-modelo con calibración publicada supera al baseline WD14 SwinV2 v3 en todas las métricas reportadas, manteniendo un coste de almacenamiento mínimo.
+Los bundles ocupan entre 30 y 36 MB cada uno y se distribuyen bajo licencia Apache 2.0, aunque los modelos ONNX upstream que requieren conservan sus licencias originales (Apache 2.0, GPL 3.0 y Meta DINOv3 License).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ensemble/calibración sobre taggers ONNX (SwinV2, EVA02, ViT-Large, ConvNeXt, CaFormer, CL, etc.); red de fusión `CrossModelConsensusNet` |
-| Parametros totales | no disponible (los pesos upstream no están en el repo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no aplicable (tarea de clasificación de imágenes) |
-| Tipos de cuantizacion | no disponible (los modelos upstream ofrecen variantes fp32/fp16/int8 según el tagger) |
-| Idiomas soportados | no disponible (vocabulario de etiquetas Danbooru en inglés) |
-| Licencia | Apache-2.0 (para los bundles; los modelos upstream tienen licencias propias: Apache-2.0, GPL-3.0 y Meta DINOv3 License) |
-| Formato de pesos | ONNX (modelos upstream), NPZ y JSON (parámetros de calibración, ontología y manifest) |
-
-Bundles disponibles:
-
-| Bundle | Modelos | Tamano | Vocabulario union | Uso recomendado |
-|---|---:|---:|---:|---|
-| `v2_balanced6` | 6 | 31 MB | 104.735 | Mejor equilibrio precisión/velocidad (por defecto) |
-| `v2_full13` | 13 | 36 MB | 114.447 | Máxima cobertura y recall en GPU |
-| `v2_fast4` | 4 | 30 MB | 101.725 | CPU o poca VRAM (sin backbone de 1008 px) |
-| `ontology/` | n/a | 4 MB | n/a | Ontología Danbooru 2026 y co-ocurrencias standalone |
+| Arquitectura | No es un modelo neuronal propio; conjunto de parámetros de calibración, red de fusión `CrossModelConsensusNet`, `RatingStacker` bayesiano y grafo de ontología para un ensemble de taggers ONNX |
+| Parametros totales | No disponible (no se publican pesos de red propios) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (modelo de visión; resolución de entrada determinada por cada backbone upstream, incluidos backbones de 1008 px) |
+| Tipos de cuantizacion | No disponible en el repositorio; depende de los ONNX upstream (algunos se ofrecen en fp32, fp16 e int8, como `Mexes/pixai-tagger-v1.0-onnx-fp32-fp16-int8`) |
+| Idiomas soportados | No disponible (etiquetas Danbooru en inglés) |
+| Licencia | Apache 2.0 para los datos del repositorio; los modelos upstream tienen licencias propias Apache 2.0, GPL 3.0 y Meta DINOv3 License |
+| Formato de pesos | Datos de calibración y `manifest.json` con SHA-256; grafo de ontología e implicaciones en NPZ (`ontology.npz`); requisito de modelos ONNX upstream externos |
 
 ## Arquitectura y entrenamiento
 
-Cada bundle es autocontenido y agrupa varios componentes: parámetros de calibración logit por modelo upstream, una red de consenso entre modelos (`CrossModelConsensusNet`) con pesos de fusión jerárquica ya ajustados, tres perfiles de umbral de decisión (`balanced_f1`, `high_precision_lora`, `high_recall_search`), parámetros bayesianos de observación parcial para el clasificador de rating (`RatingStacker`) y un grafo de implicaciones/exclusiones de la ontología Danbooru 2026 embebido en `ontology.npz`. La integridad se verifica al cargar mediante un manifest SHA-256 (`manifest.json`).
+El paquete no entrena un modelo nuevo, sino que calibra y fusiona taggers públicos de imágenes anime. Cada bundle contiene parámetros de calibración de logits por modelo, pesos de fusión jerárquica junto a la red `CrossModelConsensusNet`, tres perfiles de umbral de decisión (`balanced_f1`, `high_precision_lora`, `high_recall_search`), parámetros de un `RatingStacker` bayesiano para observaciones parciales, el grafo de implicación y exclusión de la ontología Danbooru 2026 en `ontology.npz` y un manifiesto SHA-256 verificado en la carga.
 
-Los bundles se ajustaron exclusivamente sobre ilustraciones anime SFW (categorías `general` y `sensitive`), aunque se conserva soporte de rating de 4 clases mediante backoff bayesiano condicional. La evaluación bloqueada se realizó sobre 3.225 imágenes SFW no vistas de 1.094 clústeres de artistas sin solapamiento con los datos de calibración. No se publican detalles sobre el número de imágenes de calibración ni el procedimiento de optimización exacto.
+La calibración se ajustó exclusivamente con ilustraciones anime SFW (categorías `general` y `sensitive`), manteniendo soporte de las cuatro clases de rating mediante backoff bayesiano condicional. Los bundles disponibles son `v2_balanced6` (6 modelos, 31 MB, recomendado por defecto), `v2_full13` (13 modelos, 36 MB, máxima cobertura y recall en GPU), `v2_fast4` (4 modelos, 30 MB, orientado a CPU o poca VRAM y sin backbones de 1008 px) y `ontology` (4 MB, grafo y NPZ de co-ocurrencia independientes). El bundle `v2_balanced6` incluye `wd14_swinv2_v3`, `pixai_v10_fp16`, `animetimm_eva02_large`, `haruka_tagger`, `dtq_l16` y `wd_eva02_2026_canary`; `v2_full13` añade `animetimm_caformer_b36`, `kagami_24k`, `wd14_eva02_large`, `wd14_vit_large_v3`, `wd14_convnext_v3`, `cl_tagger_1_02` y `pixai_v09`.
+
+La versión 0.3.0 de `booru-consensus` añade de forma opcional un modelo auxiliar de estilo artístico (`kaloscope3_v1_artist_web.onnx`, 169 MB, licencia Meta DINOv3), que devuelve el artista más parecido entre 44 129 candidatos, sus cinco vecinos más próximos y un embedding de 256 dimensiones.
 
 ## Capacidades
 
-- Etiquetado multi-etiqueta de ilustraciones anime con vocabulario Danbooru (más de 100.000 etiquetas por vocabulario unión).
-- Clasificación de rating en 4 clases con backoff bayesiano condicional, incluso entrenando solo con datos SFW.
-- Consenso entre hasta 13 taggers ONNX heterogéneos (SwinV2, EVA02, ViT-Large, ConvNeXt, CaFormer, CL tagger, taggers de PixAI, etc.).
-- Calibración de probabilidades: Brier y ECE muy reducidos frente al baseline, útil para umbrales de confianza en producción.
-- Tres perfiles de decisión seleccionables: `balanced_f1` (equilibrio), `high_precision_lora` (alta precisión, orientado a etiquetado de LoRA/datasets) y `high_recall_search` (alto recall, orientado a búsqueda).
-- Aplicación de la ontología Danbooru 2026 (implicaciones y exclusiones de etiquetas) para post-procesado coherente del conjunto de etiquetas.
-- Verificación de integridad de los bundles mediante manifest SHA-256.
+- Clasificación multi-etiqueta de imágenes anime mediante un ensemble de hasta 13 taggers ONNX públicos.
+- Calibración de logits por modelo y fusión jerárquica entre modelos con `CrossModelConsensusNet`.
+- Tres perfiles operativos de umbral: `balanced_f1`, `high_precision_lora` y `high_recall_search`.
+- Predicción de rating con cuatro clases soportadas mediante `RatingStacker` bayesiano de observaciones parciales.
+- Aplicación de implicaciones y exclusiones de la ontología Danbooru 2026 para reducir etiquetas contradictorias.
+- Verificación de integridad de los datos mediante manifiesto SHA-256 en la carga.
+- Ejecución en GPU o en CPU según el bundle elegido (`v2_fast4` está pensado para CPU o poca VRAM).
+- Identificación opcional de estilo artístico en la versión 0.3.0 con el modelo auxiliar externo: artista de coincidencia, cinco artistas vecinos y embedding de estilo de 256 dimensiones.
+- No ofrece generación de texto, razonamiento, código, matemáticas, tool calling, agentes ni entrada de audio.
 
 ## Casos de uso
 
-- Etiquetado masivo de datasets para entrenar LoRA: el perfil `high_precision_lora` alcanza un 80,37 % de precisión en el split de desarrollo, ideal para generar captions fiables de imágenes de entrenamiento con mínimo ruido.
-- Indexación y búsqueda por etiquetas en grandes colecciones de ilustraciones: el perfil `high_recall_search` maximiza el recall, y la ontología embebida evita etiquetas redundantes o contradictorias.
-- Moderación y filtrado SFW: el `RatingStacker` bayesiano clasifica el rating de la imagen y los bundles están calibrados solo con datos SFW, adecuados para pipelines que deben excluir contenido explícito.
-- Etiquetado en CPU o hardware modesto: el bundle `v2_fast4` (30 MB, sin backbone de 1008 px) permite ejecutar el sistema sin GPU dedicada.
-- Etiquetado de personajes: el Character F1 de 0,9592 (unión) del bundle `v2_balanced6` lo hace muy adecuado para organizar colecciones por personaje.
-- Detección de artistas o metadatos: la evaluación por clústeres de artistas sugiere utilidad para atribución aproximada y análisis de estilo por autor.
-- Enriquecimiento de metadatos en galerías o bots de Discord/booru locales, integrando el CLI `anime_tagger tag` en scripts existentes.
+- Etiquetado masivo de bases de datos de ilustraciones anime: usar `v2_balanced6` como configuración por defecto para procesar colecciones completas con un equilibrio razonable entre precisión y velocidad, evitando las etiquetas contradictorias que produce un tagger único.
+- Curación de datasets de entrenamiento para modelos de difusión: aplicar el perfil `high_precision_lora` para generar etiquetas limpias y precisas destinadas a LoRA o fine-tuning, donde los falsos positivos penalizan más que los falsos negativos.
+- Motores de búsqueda visual con foco en recall: emplear el perfil `high_recall_search` en sistemas de indexación y recuperación donde interesa no perder etiquetas relevantes aunque aumente el ruido.
+- Despliegue en entornos sin GPU: usar `v2_fast4`, formado por 4 modelos y sin backbones de 1008 px, para etiquetar en CPU o en GPUs con poca VRAM manteniendo un F1 de 0,6938 en un conjunto separado de 1 200 imágenes.
+- Filtrado y moderación de contenido basada en rating: aprovechar el `RatingStacker` bayesiano con las cuatro clases de rating para clasificar imágenes por nivel de contenido, aunque la calibración se haya ajustado solo con datos SFW.
+- Exploración y análisis de estilo artístico: con la versión 0.3.0 y el modelo auxiliar de estilo, comparar imágenes mediante embeddings de 256 dimensiones, localizar al artista más probable entre 44 129 candidatos y recuperar sus cinco vecinos más cercanos.
+- Normalización de taxonomías Danbooru en pipelines existentes: incorporar el bundle `ontology` (4 MB) de forma aislada para aplicar reglas de implicación y exclusión y NPZ de co-ocurrencia sin necesidad de ejecutar el ensemble completo.
 
 ## Benchmarks y rendimiento
 
-Evaluación bloqueada sobre 3.225 imágenes SFW no vistas de 1.094 clústeres de artistas (sin solapamiento con la calibración):
+Evaluación publicada sobre 3 225 imágenes SFW no vistas procedentes de 1 094 clústeres de artistas no vistos, sin solapamiento de artistas con los datos de calibración:
 
-| Bundle | Modelos | Union F1 | Core F1 (8.106) | Union mAP | Core mAP | Union Char F1 | Core Char F1 | Rating Macro F1 | Rating Brier ↓ | Rating ECE ↓ | SCR % ↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| WD14 SwinV2 v3 (baseline) | 1 | 0,6413 | 0,6549 | 0,3201 | 0,4588 | 0,5145 | 0,8767 | 0,8090 | 0,2632 | 0,0326 | 34,88 % |
-| `v2_balanced6` | 6 | 0,7365 | 0,7424 | 0,6929 | 0,6729 | 0,9592 | 0,9621 | 0,9344 | 0,0810 | 0,0060 | 4,68 % |
-| `v2_full13` | 13 | 0,7368 | 0,7431 | 0,6958 | 0,6816 | 0,9603 | 0,9635 | 0,9377 | 0,0815 | 0,0121 | 4,59 % |
+| Bundle | Modelos | Core F1 | Core Char F1 | Etiquetas contradictorias |
+|---|---:|---:|---:|---:|
+| WD14 SwinV2 v3 (baseline) | 1 | 0,6549 | 0,8767 | 34,88 % |
+| `v2_balanced6` | 6 | 0,7424 | 0,9621 | 4,68 % |
+| `v2_full13` | 13 | 0,7431 | 0,9635 | 4,59 % |
 
-Adicionalmente, en el split de desarrollo de 1.200 imágenes con artistas no vistos, `v2_fast4` alcanza 0,6938 de Union F1, 0,9398 de Character F1, 80,37 % de precisión bajo `high_precision_lora` y 7,92 % de SCR.
+El bundle `v2_fast4` obtiene 0,6938 de F1 en un conjunto separado de 1 200 imágenes. No se han publicado resultados adicionales de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio en sí ocupa solo 0,1 GB; cada bundle pesa 30-36 MB y la ontología 4 MB.
-- Los pesos upstream de los taggers ONNX deben descargarse y cachearse aparte desde Hugging Face; su VRAM depende del tagger concreto (no disponible en la ficha). Como referencia general, taggers tipo ViT-Large o EVA02-Large a 448 px suelen requerir del orden de unos pocos GB de VRAM, mientras que variantes fp16/int8 reducen el consumo.
-- El bundle `v2_fast4` está pensado para inferencia en CPU o GPUs de bajo consumo, al prescindir del backbone de 1008 px.
-- Los bundles `v2_full13` y, en menor medida, `v2_balanced6` se recomiendan para GPU, especialmente `v2_full13` para máxima cobertura.
-- Despliegue mediante la librería `booru-consensus` y su CLI (`python -m anime_tagger tag`); no se mencionan integraciones con vLLM, Ollama o TGI (no aplicables, al no ser un modelo de lenguaje).
-- Latencia y throughput exactos: no disponible.
+- El repositorio en sí ocupa 0,1 GB y los bundles individuales entre 30 y 36 MB; la VRAM real la determinan los modelos ONNX upstream que se cachean por separado.
+- `v2_fast4` está explícitamente orientado a ejecución en CPU o con poca VRAM y excluye backbones de 1008 px, lo que reduce el pico de memoria frente al resto.
+- `v2_full13` incluye 13 backbones ONNX, entre ellos modelos EVA02-Large y ConvNeXt, y está recomendado para GPU por su mayor cobertura y recall.
+- No se publican cifras concretas de VRAM, GPU recomendadas (A100, H100, RTX 4090 u otras), latencia ni throughput en la información disponible.
+- No se indican opciones de servidor de inferencia como vLLM, llama.cpp, Ollama o TGI; el despliegue documentado es mediante el paquete `booru-consensus` con el comando `python -m anime_tagger tag --bundle ...`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Modelos/tamano | Union F1 | Rating Macro F1 | Licencia |
-|---|---|---|---:|---:|---|
-| `booru-consensus-bundles` (`v2_balanced6`) | Ensemble calibrado de 6 taggers | 31 MB (bundles) + pesos upstream | 0,7365 | 0,9344 | Apache-2.0 (bundles) |
-| `booru-consensus-bundles` (`v2_full13`) | Ensemble calibrado de 13 taggers | 36 MB (bundles) + pesos upstream | 0,7368 | 0,9377 | Apache-2.0 (bundles) |
-| WD14 SwinV2 v3 (`SmilingWolf/wd-swinv2-tagger-v3`) | Tagger individual | 1 modelo ONNX | 0,6413 | 0,8090 | Apache-2.0 |
+| Modelo o bundle | Modelos en el ensemble | Tamaño publicado | Core F1 | Etiquetas contradictorias | Licencia | Disponibilidad |
+|---|---:|---:|---:|---:|---|---|
+| WD14 SwinV2 v3 (baseline) | 1 | No disponible | 0,6549 | 34,88 % | Apache 2.0 | Hugging Face (`SmilingWolf/wd-swinv2-tagger-v3`) |
+| `v2_balanced6` | 6 | 31 MB de datos de calibración | 0,7424 | 4,68 % | Apache 2.0 (datos); upstream mixta | Hugging Face (`kefallrain/booru-consensus-bundles`) |
+| `v2_full13` | 13 | 36 MB de datos de calibración | 0,7431 | 4,59 % | Apache 2.0 (datos); upstream mixta | Hugging Face (`kefallrain/booru-consensus-bundles`) |
+| `v2_fast4` | 4 | 30 MB de datos de calibración | 0,6938 (conjunto de 1 200 imágenes) | No disponible | Apache 2.0 (datos); upstream mixta | Hugging Face (`kefallrain/booru-consensus-bundles`) |
 
-El enfoque de consenso calibrado supera al tagger individual en todas las métricas reportadas (F1, mAP, Character F1, rating y calibración), a cambio de requerir ejecutar varios modelos upstream simultáneamente, lo que aumenta el coste computacional y la complejidad de despliegue.
+No se dispone de comparativas con otros ensembles de taggers en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los bundles están calibrados exclusivamente con imágenes SFW (`general` y `sensitive`); su rendimiento sobre contenido explícito no está garantizado, aunque se mantiene soporte de 4 clases de rating vía backoff bayesiano.
-- Para usar un bundle es obligatorio descargar los modelos upstream desde Hugging Face bajo sus licencias originales: dos de ellos son GPL-3.0 (`animetimm/caformer_b36.dbv4-full` y `animetimm/eva02_large_patch14_448.dbv4-full`) y otro usa la Meta DINOv3 License (`realphongha/danbooru-tag-query`). Si tu bundle los incluye, estas licencias pueden imponer restricciones adicionales al uso comercial o a la redistribución, pese a que los propios bundles son Apache-2.0.
-- El vocabulario de etiquetas es el de Danbooru 2026 (en inglés); no hay soporte de idiomas de usuario.
-- La evaluación se limita a imágenes SFW y a artistas sin solapamiento con la calibración; el rendimiento en dominios fuera de distribución (estilos muy novedosos, fotos reales, arte no anime) no está documentado.
-- Riesgo de falsas etiquetas en imágenes ambiguas o de baja calidad: los perfiles `high_precision_lora` mitigan esto a costa de recall, pero no lo eliminan.
-- La calibración reportada (ECE 0,0060-0,0121) corresponde al conjunto de evaluación bloqueado; la calibración real en producción puede degradarse con distribuciones distintas.
-- El repositorio es muy reciente (creado en diciembre de 2026) con 0 descargas y 0 likes registrados: no existe historial comunitario que valide los resultados publicados.
-- La integridad depende del manifest SHA-256; cualquier modificación manual de los bundles invalidará la carga.
+- No contiene pesos ONNX ni imágenes: ejecutar un bundle exige descargar y cachear los modelos upstream por separado desde Hugging Face y respetar sus licencias.
+- Parte de los modelos upstream son GPL 3.0 (`animetimm/caformer_b36.dbv4-full`, `animetimm/eva02_large_patch14_448.dbv4-full`), lo que puede afectar a la distribución de productos derivados; el modelo auxiliar de estilo usa la Meta DINOv3 License.
+- La calibración se ajustó solo con ilustraciones SFW (`general` y `sensitive`); el soporte de las cuatro clases de rating depende de un backoff bayesiano condicional y no de datos NSFW de entrenamiento.
+- El grafo de ontología corresponde a la versión Danbooru 2026 y puede quedar desactualizado frente a cambios futuros de la taxonomía.
+- Los benchmarks se limitan a imágenes SFW de anime y a dominios artísticos similares a los de calibración por artista, sin que se reporten métricas en dominios fuera de distribución.
+- El repositorio acaba de publicarse y registra 0 descargas y 0 me gusta, por lo que no hay evidencia de uso en producción ni de soporte comunitario.
+- El modelo auxiliar de estilo pertenece a otro autor y otro repositorio (`Mooshie/kaloscope-web`), con su propia licencia y sus propios límites de precisión.
+- No se documentan sesgos específicos ni tasas de alucinación para una tarea de clasificación multi-etiqueta de este tipo en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kefallrain/booru-consensus-bundles
-- Repositorio del motor booru-consensus: https://github.com/lepetitprince716-prog/booru-consensus
-- Modelos upstream citados (ejemplos): https://huggingface.co/SmilingWolf/wd-swinv2-tagger-v3, https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3, https://huggingface.co/SmilingWolf/wd-vit-large-tagger-v3, https://huggingface.co/SmilingWolf/wd-convnext-tagger-v3, https://huggingface.co/animetimm/caformer_b36.dbv4-full, https://huggingface.co/animetimm/eva02_large_patch14_448.dbv4-full, https://huggingface.co/deepghs/pixai-tagger-v0.9-onnx, https://huggingface.co/cella110n/cl_tagger, https://huggingface.co/realphongha/danbooru-tag-query
+- Hugging Face: https://huggingface.co/kefallrain/booru-consensus-bundles
+- Repositorio GitHub: https://github.com/lepetitprince716-prog/booru-consensus
+- Notas de la versión 0.3.0: https://github.com/lepetitprince716-prog/booru-consensus/releases/tag/v0.3.0
+- Modelo auxiliar de estilo: `Mooshie/kaloscope-web kaloscope3_v1_artist_web.onnx labels_v3.json LICENSE.md` en Hugging Face
+- Modelos upstream citados: `SmilingWolf/wd-swinv2-tagger-v3`, `SmilingWolf/wd-eva02-large-tagger-v3`, `SmilingWolf/wd-vit-large-tagger-v3`, `SmilingWolf/wd-convnext-tagger-v3`, `KaraKaraWitch/haruka-tagger`, `Mexes/pixai-tagger-v1.0-onnx-fp32-fp16-int8`, `deepghs/pixai-tagger-v0.9-onnx`, `Redstonexs/kagami-24k`, `cella110n/cl_tagger`, `ashen-sensored/wd-eva02-tagger-2026-canary`, `Misaka41Z/wd-eva02-tagger-2026-canary-onnx`, `animetimm/caformer_b36.dbv4-full`, `animetimm/eva02_large_patch14_448.dbv4-full`, `realphongha/danbooru-tag-query`

@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Este repositorio contiene una versión cuantizada de `ibm-granite/granite-vision-5.0-4b` (commit `3f336654`) preparada por Xylolabs para hardware Tenstorrent Tensix. No es un modelo nuevo: es una redistribución de pesos en formato block-floating-point (BFP) alineados bit a bit con las rejillas nativas `ttnn.bfloat4_b` y `ttnn.bfloat8_b`, de modo que puedan cargarse directamente en aceleradores Tenstorrent (Wormhole, Blackhole) sin recuantización en tiempo de ejecución.
+Granite-vision-5.0-4b-Tenstorrent-Tensix es una distribucion cuantizada del modelo multimodal ibm-granite/granite-vision-5.0-4b de IBM (revision `3f336654`), publicada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent de arquitectura Tensix. El problema que resuelve es llevar un modelo vision-lenguaje de 4.000 millones de parametros a matrices que encajan exactamente en la rejilla numerica de bloque flotante que consumen las unidades Tensix, de modo que la inferencia sobre silicio Tenstorrent (Blackhole) no requiera conversion en tiempo de carga ni perdida adicional de precision respecto a la representacion destino.
 
-Se ofrecen dos variantes: BFP4 (matrices MLP/expertos en `bfloat4_b`, atención en `bfloat8_b`, normas y embeddings en BF16) con 3,789 GB empaquetados, y BFP8 (capas lineales del decoder en `bfloat8_b`, resto en BF16) con 5,047 GB. La cuantización se realizó con OBS/GPTQ según el autor, y se reportan métricas de degradación frente al BF16 original: KL media de 0,054906 y Top-1 del 88,72 % para BFP4, y KL media de 0,002104 y Top-1 del 97,59 % para BFP8.
+El repositorio ofrece dos variantes: BFP4 (capas MLP y de expertos en `bfloat4_b`, atencion en `bfloat8_b`, normas y embeddings en `bf16`) con 3,789 GB empaquetados y BFP8 (capas lineales del decodificador en `bfloat8_b`, resto en `bf16`) con 5,047 GB. La variante BFP8 conserva un 97,59 % de Top-1 y una divergencia KL media de 0,002104 frente al BF16 de referencia; la BFP4 baja a 88,72 % de Top-1 y 0,054906 de KL media.
 
-Su relevancia es acotada pero práctica: permite ejecutar un modelo de visión-lenguaje de 4B parámetros sobre silicio Tenstorrent con herramientas de la comunidad (`tensix-bfp-gptq`, `tensix-runner`), algo que no cubren los formatos GGUF o AWQ estándar. El proyecto es independiente y no está afiliado ni patrocinado por Tenstorrent Inc.
+Es relevante ahora porque permite evaluar modelos de vision-lenguaje sobre hardware no NVIDIA con pesos listos para `ttnn`, y porque el repo es un proyecto comunitario independiente, no respaldado por Tenstorrent ni por IBM, con licencia Apache 2.0 heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la del modelo base `ibm-granite/granite-vision-5.0-4b`; no se detalla en la model card) |
-| Parametros totales | 4B (según el nombre del modelo base; no se desglosa en la card) |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP4 (`ttnn.bfloat4_b` en MLP/expertos, `bfloat8_b` en atención, BF16 en normas/embeddings) y BFP8 (`bfloat8_b` en capas lineales del decoder, BF16 en normas/embeddings); block-floating-point |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (BF16 en disco con matrices cuantizadas alineadas a la rejilla BFP de TT-NN) |
+| Arquitectura | Transformer multimodal (base: ibm-granite/granite-vision-5.0-4b); pesos cuantizados en formatos Tensix block-floating-point |
+| Parametros totales | 4.000 millones (heredados del modelo base) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | `bfloat4_b` y `bfloat8_b` (block-floating-point de Tensix) con `bf16` en normas y embeddings; variantes bfp4 y bfp8 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (BF16 con matrices lineales cuantizadas bit-exacto en la rejilla `ttnn.bfloat4_b` / `ttnn.bfloat8_b`) |
+| Tamano del repositorio | 16,0 GB en total; 3,789 GB (bfp4) y 5,047 GB (bfp8) en pesos empaquetados |
+| Pipeline declarado | text-generation |
+| Modelo base | ibm-granite/granite-vision-5.0-4b (relacion: quantized) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base; únicamente indica que se trata de una cuantización de `ibm-granite/granite-vision-5.0-4b` (commit `3f336654`) y que el pipeline declarado es `text-generation`, pese a que el nombre del modelo base sugiere capacidades de visión. No se aportan datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo es una cuantizacion post-entrenamiento, no un reentrenamiento: parte de los pesos de ibm-granite/granite-vision-5.0-4b y los transforma para que cada matriz lineal cuantizada caiga de forma exacta en la rejilla de bloque flotante de Tensix. La herramienta que realiza el empaquetado es `tensix-bfp-gptq`, que convierte las matrices en mosaicos `ttnn.bfloat4_b` y `ttnn.bfloat8_b`. El esquema de precision es mixto: en la variante BFP4 las capas MLP y de expertos usan 4 bits de bloque flotante y la atencion usa 8 bits; en BFP8 todas las capas lineales del decodificador usan 8 bits; en ambos casos las normas y los embeddings permanecen en `bf16`.
 
-La innovación técnica de este repositorio es el método de cuantización: pesos block-floating-point obtenidos con OBS/GPTQ de forma que las matrices lineales cuantizadas caen exactamente (bit-exact) sobre la rejilla de `ttnn.bfloat4_b` o `ttnn.bfloat8_b`. Esto evita conversiones en carga y permite usar las unidades de cómputo BFP nativas de los núcleos Tensix. La variante BFP4 aplica 4 bits a las matrices de mayor coste (MLP/expertos) y mantiene 8 bits en atención para preservar calidad; la variante BFP8 cuantiza todas las capas lineales del decoder a 8 bits. El autor reporta métricas de fidelidad frente al BF16: KL media 0,054906 y Top-1 88,72 % en BFP4; KL media 0,002104 y Top-1 97,59 % en BFP8.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base recibio RLHF o DPO. Los unicos datos cuantitativos de fidelidad publicados son la divergencia KL media frente al BF16 y la tasa de coincidencia Top-1: 0,002104 y 97,59 % para BFP8, y 0,054906 y 88,72 % para BFP4. La cuantizacion es estatica y determinista: no hay decodificacion especulativa ni atencion lineal documentadas en esta distribucion.
 
 ## Capacidades
 
-- Generación de texto en el pipeline declarado (`text-generation`).
-- Capacidades de visión heredadas del modelo base `granite-vision-5.0-4b`, aunque la model card de esta cuantización no las detalla ni documenta el preprocesador de imagen.
-- Ejecución nativa en hardware Tenstorrent Tensix mediante TT-NN (`ttnn.bfloat4_b` / `ttnn.bfloat8_b`).
-- Carga también con `transformers` según la card, además de las herramientas `tensix-bfp-gptq` y `tensix-runner`.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no declarados).
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto autorregresiva sobre la rejilla Tensix; el pipeline declarado es text-generation.
+- El modelo base es de tipo vision-lenguaje, pero la distribucion para Tenstorrent expone solo texto: `tensix-runner` no lee imagenes ni documentos con este modelo.
+- Carga directa con `transformers` desde cualquiera de las dos carpetas (`bfp4/` o `bfp8/`).
+- Ejecucion en un unico chip Blackhole mediante `tensix-runner` v0.2.1 o posterior.
+- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso.
+- No se documenta modo de pensamiento (etiquetas think), audio ni capacidades multilingues.
+- No se documentan capacidades de codigo o matematicas en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en aceleradores Tenstorrent: cargar directamente `bfp4/` o `bfp8/` en Wormhole o Blackhole con TT-NN para evitar recuantización en runtime y aprovechar las unidades BFP de los núcleos Tensix.
-- Evaluación de degradación por cuantización: usar las métricas KL y Top-1 reportadas (0,054906 / 88,72 % en BFP4; 0,002104 / 97,59 % en BFP8) para decidir qué variante desplegar según tolerancia a pérdida de calidad.
-- Despliegue con presupuesto de memoria reducido: la variante BFP4 ocupa 3,789 GB empaquetados frente a 5,047 GB de BFP8, adecuada para entornos donde la huella de pesos es el factor limitante.
-- Integración en pipelines de `transformers`: la card indica que las carpetas pueden cargarse con `transformers`, lo que permite prototipar en GPU/CPU antes de portar a Tenstorrent.
-- Base para experimentos de cuantización BFP: el repositorio sirve como referencia reproducible del flujo OBS/GPTQ hacia rejillas `bfloat4_b`/`bfloat8_b` mediante `tensix-bfp-gptq`.
-- Tareas de visión-lenguaje: al derivar de `granite-vision-5.0-4b`, puede emplearse en descripción de imágenes o VQA, siempre que se valide el pipeline de imagen, no documentado en esta card.
+- Clasificacion y puntuacion de texto en periferico: ejecutar un modelo de 4.000 millones de parametros en un Blackhole permite clasificar tickets, correos o resenas cerca del dato sin GPU NVIDIA; la variante BFP8 es la adecuada cuando se necesita mantener el 97,59 % de Top-1.
+- Prototipado de IA generativa sobre hardware Tenstorrent: usar `tensix-runner` v0.2.1 con `bfp8/` para validar pipelines de texto en un chip antes de comprometerse con una arquitectura de despliegue.
+- Comparacion de fidelidad de cuantizacion: servir la misma peticion con `bfp4/` y `bfp8/` y medir la degradacion real con la KL y el Top-1 publicados como referencia (0,054906 frente a 0,002104).
+- Generacion de texto en entornos con restriccion de memoria: la variante BFP4 ocupa 3,789 GB empaquetados frente a los 5,047 GB de BFP8, lo que reduce la huella cuando el margen de calidad admite un 88,72 % de Top-1.
+- Evaluacion de modelos Apache 2.0 en infraestructura propia: la licencia permite uso comercial y modificacion, de modo que el modelo puede integrarse en productos internos siempre que se cumplan las condiciones del modelo base.
+- Banco de pruebas para `tensix-bfp-gptq`: reproducir el empaquetado de matrices BF16 a mosaicos `bfloat4_b`/`bfloat8_b` tomando este repo como referencia de salida esperada.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica métricas de fidelidad de la cuantización frente al BF16 del modelo base, no benchmarks estándar (MMLU, HumanEval, GSM8K, etc.).
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento publicados son las metricas de fidelidad de cuantizacion frente al BF16 del modelo base:
 
-| Variante | Formatos | Tamano empaquetado (GB) | KL media vs BF16 | Top-1 |
+| Variante | Formatos | Tamano empaquetado (GB) | KL media a BF16 | Top-1 |
 |---|---|---:|---:|---:|
-| Xylolabs BFP4 (`bfp4/`) | MLP/expertos `bfloat4_b`, atención `bfloat8_b`, normas/embeddings `bf16` | 3,789 | 0,054906 | 88,72 % |
-| Xylolabs BFP8 (`bfp8/`) | Capas lineales del decoder `bfloat8_b`, normas/embeddings `bf16` | 5,047 | 0,002104 | 97,59 % |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+| Xylolabs BFP4 (`bfp4/`) | MLP/expertos `bfloat4_b`, atencion `bfloat8_b`, normas/embeddings `bf16` | 3,789 | 0,054906 | 88,72 % |
+| Xylolabs BFP8 (`bfp8/`) | Capas lineales del decodificador `bfloat8_b`, normas/embeddings `bf16` | 5,047 | 0,002104 | 97,59 % |
 
 ## Requisitos de hardware
 
-- VRAM/memoria: 3,789 GB de pesos empaquetados en BFP4 y 5,047 GB en BFP8; el repositorio completo ocupa 16,0 GB. La memoria efectiva de inferencia (KV cache, activaciones) no se detalla.
-- GPU recomendadas: no disponible; el destino principal es hardware Tenstorrent Tensix (Wormhole, Blackhole), no GPU convencional.
-- Cabe en consumer GPU: no hay datos específicos; por tamaño de pesos (≈3,8–5,0 GB) sería viable en GPUs de 8 GB o más si se carga con `transformers`, pero no está documentado ni validado por el autor.
-- Opciones de despliegue: TT-NN (`ttnn.bfloat4_b` / `ttnn.bfloat8_b`) con `tensix-bfp-gptq` y `tensix-runner`; también `transformers` según la card. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Acelerador objetivo: un chip Tenstorrent Blackhole por ejecucion con `tensix-runner` v0.2.1 o posterior; no se documenta ejecucion multi-chip.
+- Memoria de dispositivo necesaria: 3,789 GB de pesos empaquetados en la variante BFP4 y 5,047 GB en BFP8, mas el coste de activaciones y cache KV, que no se especifica.
+- El repositorio completo ocupa 16,0 GB, por lo que conviene descargar solo la carpeta deseada con `hf download --include "bfp8/*"`.
+- No se documenta compatibilidad con GPU consumer (RTX 4090, etc.), A100 ni H100; los pesos estan empaquetados en la rejilla `ttnn.bfloat4_b`/`ttnn.bfloat8_b`.
+- Opciones de despliegue documentadas: `tensix-runner` v0.2.1 o superior para inferencia en Blackhole y `transformers` para cargar las carpetas. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Incompatibilidad conocida: `tensix-runner` v0.2.0 no soporta este modelo.
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / destino | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Hardware objetivo | Licencia |
 |---|---|---|---|---|---|
-| Xylolabs granite-vision-5.0-4b BFP4/BFP8 (este) | 4B (base) | no disponible | safetensors BFP para Tenstorrent Tensix | apache-2.0 | Hugging Face (0 descargas, 1 like) |
-| ibm-granite/granite-vision-5.0-4b (base) | 4B | no disponible | safetensors BF16 | no disponible en esta ficha | Hugging Face |
-| Cuantizaciones GGUF/AWQ/GPTQ del mismo base | 4B | no disponible | GGUF, AWQ, GPTQ | según derivado | no disponible |
+| Xylolabs/granite-vision-5.0-4b-Tenstorrent-Tensix (bfp8) | 4.000 M | No disponible | `bfloat8_b` + `bf16` en normas/embeddings | Blackhole (Tensix) | Apache 2.0 |
+| Xylolabs/granite-vision-5.0-4b-Tenstorrent-Tensix (bfp4) | 4.000 M | No disponible | `bfloat4_b` + `bfloat8_b` + `bf16` | Blackhole (Tensix) | Apache 2.0 |
+| ibm-granite/granite-vision-5.0-4b | 4.000 M | No disponible en la informacion | BF16 de referencia | GPU y CPU | Apache 2.0 |
 
-No se dispone de datos de rendimiento de alternativas en la información proporcionada para una comparación cuantitativa.
+No se dispone de datos sobre modelos comparables de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante BFP4 pierde calidad de forma apreciable: Top-1 del 88,72 % y KL media 0,054906 frente al BF16; para tareas sensibles conviene BFP8 (Top-1 97,59 %, KL 0,002104).
-- Los pesos están alineados a rejillas BFP específicas de TT-NN; fuera de Tenstorrent o de `transformers` el soporte puede ser limitado y no está documentado.
-- La model card no documenta arquitectura, contexto, idiomas, ni el pipeline de visión, pese a derivar de un modelo `granite-vision`; el pipeline declarado es `text-generation`.
-- Riesgo de alucinación y sesgos: no evaluados en esta card; deben asumirse los del modelo base, no caracterizados aquí.
-- Licencia apache-2.0 en este repositorio; deben verificarse las condiciones del modelo base `ibm-granite/granite-vision-5.0-4b` para uso comercial.
-- Proyecto comunitario independiente: no afiliado, respaldado ni patrocinado por Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
-- Repositorio con 0 descargas y 1 like: madurez y soporte limitados; la release inicial es del 2026-12-03.
+- El modelo es una cuantizacion post-entrenamiento: la variante BFP4 pierde un 11,28 % de Top-1 frente a BF16 y eleva la KL media a 0,054906, aproximadamente 26 veces la de BFP8; usarla en produccion exige validacion propia.
+- La distribucion para Tensix solo procesa texto con `tensix-runner`: no lee imagenes ni documentos, pese a que el modelo base es vision-lenguaje. Cualquier caso de uso multimodal requiere la libreria `transformers` u otro runtime.
+- No se documentan idiomas soportados ni la ventana de contexto; no es posible planificar conversaciones largas ni despliegues multilingues solo con esta informacion.
+- No se documenta soporte de tool calling, agentes, modo de pensamiento (etiquetas think) ni benchmark alguno de calidad; el riesgo de alucinacion del modelo base no esta medido en esta distribucion.
+- La cuantizacion puede introducir sesgos o degradaciones no uniformes por idioma o tipo de contenido; no hay evaluacion publicada al respecto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia y condiciones del modelo base ibm-granite/granite-vision-5.0-4b antes de redistribuir.
+- `tensix-runner` v0.2.0 no es compatible; se requiere v0.2.1 o superior.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Tenstorrent Inc. ni por IBM. Tenstorrent, Tensix, Blackhole y Wormhole son marcas de Tenstorrent Inc.
+- El repositorio tiene 0 descargas y 1 like en el momento de la ficha, y el motor acaba de actualizarse (23 de diciembre de 2026): el ecosistema de ejecucion alrededor de estos pesos es muy reciente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-Tenstorrent-Tensix
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/granite-vision-5.0-4b-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/ibm-granite/granite-vision-5.0-4b
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Repositorio tensix-runner: https://github.com/XylolabsInc/tensix-runner
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/granite-vision-5.0-4b-tenstorrent-tensix/
+- Runner para Tensix: https://github.com/XylolabsInc/tensix-runner
+- Herramienta de empaquetado BFP-GPTQ: https://github.com/XylolabsInc/tensix-bfp-gptq

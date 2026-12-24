@@ -2,84 +2,109 @@
 
 ## Resumen
 
-FrameLLaMA-3.1-8B-Instruct-FN17-Multilingual es un modelo publicado en Hugging Face por el usuario sag-uniroma2, aparentemente vinculado a la Universidad de Roma Tor Vergata. El identificador sugiere un ajuste fino (fine-tuning) sobre una base de la familia LLaMA 3.1 de 8.000 millones de parametros en su variante Instruct, orientado a un caso de uso denominado "Frame" con un identificador "FN17" y con enfasis en capacidades multilingues.
+FrameLLaMA-3.1-8B-Instruct-FN17-Multilingual es un ajuste fino con LoRA (fusionado en los pesos base) de Llama-3.1-8B-Instruct, desarrollado por el grupo SAG de la Universidad de Roma Tor Vergata, especializado en semantica de marcos (frame semantics) y razonamiento semantico multilingue. Resuelve el problema de la transferencia cross-lingual de conocimiento FrameNet: el modelo aprende a responder preguntas sobre marcos, elementos de marco y unidades lexicas definidos en FrameNet 1.7 en ingles, italiano y urdu de forma conjunta.
 
-La model card publicada es practicamente vacia: solo declara la licencia Apache 2.0 y no incluye descripcion, datos de entrenamiento, arquitectura, idiomas soportados ni resultados de evaluacion. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no tiene pipeline declarado, lo que indica que es una publicacion reciente o de baja difusion.
+El modelo es el principal de la publicacion "Multilingual Frame-Semantic Adaptation for Cross-Lingual Semantic Reasoning" (Findings of EACL 2027). Se entrena sobre aproximadamente 828.000 instancias de instruccion (unos 276.000 por idioma), derivadas de 1.221 marcos de FrameNet y 40 familias de tareas. Su relevancia actual radica en que demuestra que el entrenamiento conjunto multilingue en datos derivados de FrameNet mejora la inferencia de lenguaje natural (NLI) y la respuesta a preguntas en idiomas con recursos limitados como el urdu, frente al modelo base.
 
-Por tanto, esta ficha se construye a partir de lo que puede inferirse del nombre del modelo y de la convencion de la familia LLaMA 3.1, marcando explicitamente como "no disponible" todo aquello que el autor no ha documentado. Es relevante advertir que, sin model card tecnica, cualquier uso en produccion requiere una evaluacion propia previa.
+La arquitectura es la de Llama-3.1-8B-Instruct (transformer decoder-only con 8.000 millones de parametros, ventana de contexto de 128.000 tokens en el modelo base), adaptada con LoRA de rango 8 sobre las proyecciones de auto-atencion. El checkpoint distribuido tiene los pesos LoRA fusionados en el modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere un transformer decoder-only derivado de LLaMA 3.1 8B Instruct; no confirmado por el autor) |
-| Parametros totales | No disponible (el nombre indica 8B; no confirmado por el autor) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (el nombre incluye "Multilingual"; lista concreta no publicada) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible |
+| Arquitectura | Transformer decoder-only (Llama 3.1), con adaptacion LoRA fusionada |
+| Parametros totales | Aproximadamente 8.000 millones (modelo base Llama-3.1-8B-Instruct) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128.000 tokens en el modelo base; el ejemplo de la model card usa max_model_len=4096 |
+| Tipos de cuantizacion | No disponible en la model card (la libreria transformers admite cuantizacion en carga) |
+| Idiomas soportados | Ingles (en), italiano (it), urdu (ur) |
+| Licencia | Llama 3.1 Community License |
+| Formato de pesos | safetensors (libreria transformers); tamano del repositorio 16,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del repositorio apunta a un fine-tuning sobre LLaMA 3.1 8B Instruct, lo que en la practica implicaria un transformer decoder-only con atencion por grupos (GQA) y RoPE, pero el autor no lo confirma ni detalla modificaciones.
+El modelo se construye sobre meta-llama/Llama-3.1-8B-Instruct, un transformer decoder-only denso con Grouped-Query Attention y RoPE. La adaptacion consiste en un LoRA de rango 8 con alpha 8 y dropout 0,1 aplicado unicamente a las proyecciones de auto-atencion, cuyos pesos se fusionan posteriormente en el modelo base para producir el checkpoint publicado. No se han publicado detalles sobre tecnicas adicionales como decodificacion especulativa o atencion lineal en la informacion disponible.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens utilizados, la composicion del dataset, ni sobre si se aplicaron tecnicas de alineacion como RLHF, DPO o SFT adicional. El sufijo "FN17" y el termino "Frame" no van acompanados de explicacion alguna, por lo que no es posible determinar a que se refieren (posiblemente un framework interno, un dataset o una iteracion de entrenamiento). No se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+El conjunto de entrenamiento, `train_multilingual.json` del dataset sag-uniroma2/FrameLLaMA-Multilingual-Instructions, contiene aproximadamente 828.000 instancias: unas 276.000 por cada idioma (ingles, italiano y urdu). Cada instancia tiene los campos Instruction, Question, Answer y Task Family, y cubre 1.221 marcos de FrameNet 1.7 y 40 familias de tareas (definiciones de marcos, elementos de marco, unidades lexicas, ejemplos anotados, relaciones entre marcos), con preguntas abiertas, de tipo si/no y de opcion multiple. Los textos en italiano y urdu son traducciones automaticas en las que los nombres de FrameNet (por ejemplo, `Killing`, `Victim`) se mantienen sin traducir. No se menciona en la informacion disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable por herencia de la base LLaMA 3.1 Instruct, no verificada por el autor.
-- Razonamiento y matematicas: no documentado.
-- Generacion de codigo: no documentado.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: el nombre del modelo incluye "Multilingual", pero no se especifica que idiomas ni con que nivel de calidad.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Razonamiento semantico con semantica de marcos (FrameNet 1.7): identificar marcos, elementos de marco, unidades lexicas y relaciones entre marcos.
+- Inferencia de lenguaje natural (NLI) multilingue en ingles, italiano y urdu, con recuperacion de etiquetas de entailment, contradiccion o neutralidad.
+- Respuesta a preguntas (question answering) sobre premisas textuales en los tres idiomas.
+- Generacion de texto instructivo en formato de preguntas y respuestas sobre contenido de FrameNet.
+- Capacidad multilingue limitada a los tres idiomas presentes en el entrenamiento: en, it y ur.
+- No se documenta soporte de tool calling, function calling ni capacidades de agente o multi-step reasoning en la informacion disponible.
+- No se documentan capacidades de vision, audio ni modo de razonamiento interno en la informacion disponible.
 
 ## Casos de uso
 
-- Evaluacion comparativa de fine-tunings academicos: util como punto de partida para reproducir o contrastar experimentos de ajuste fino sobre LLaMA 3.1 8B Instruct en entornos de investigacion.
-- Experimentacion multilingue en laboratorio: el nombre sugiere orientacion multilingue, por lo que puede emplearse en pruebas controladas de generacion en varios idiomas, verificando previamente la calidad real por idioma.
-- Prototipado interno de asistentes conversacionales: al derivar de una base Instruct, puede servir para validar flujos de chat en fases tempranas, siempre con evaluacion manual.
-- Base para nuevos fine-tunings: al estar bajo Apache 2.0, puede reutilizarse como punto de partida para ajustes adicionales en dominios especificos.
-- Investigacion sobre sesgos y alineacion: permite estudiar como un ajuste fino academico modifica el comportamiento de la base original en tareas controladas.
-- Docencia y formacion: adecuado para demostrar el ciclo completo de publicacion y evaluacion de un modelo en Hugging Face, dado su caracter abierto y su licencia permisiva.
+- Clasificacion de NLI multilingue en produccion: el modelo responde con una unica letra (E, C o N) a partir de un prompt fijo, lo que permite integraciones de bajo coste en pipelines de evaluacion de consistencia textual en ingles, italiano y urdu.
+- Anotacion asistida de roles semanticos con marcos de FrameNet: sirve para pre-anotar automaticamente marcos, elementos de marco y unidades lexicas sobre textos antes de una revision humana en corpus anotados con FrameNet.
+- Sistemas de busqueda y recuperacion con semantica de marcos: se puede usar para enriquecer indices con etiquetas de marco y relacionar consultas y documentos a nivel semantico, aprovechando los 1.221 marcos cubiertos.
+- Evaluacion comparativa de transferencia cross-lingual en investigacion: funciona como referencia para medir hasta que punto el conocimiento en ingles se transfiere a italiano y urdu tras un entrenamiento multilingue conjunto.
+- Respuesta a preguntas extractivas en contextos multilingues: con el ejemplo de la model card, se puede construir un componente QA que devuelva span o respuesta a partir de una premisa y una pregunta en los tres idiomas.
+- Educacion y soporte sobre ontologias linguisticas: permite construir un asistente que explique definiciones de marcos y relaciones entre marcos a estudiantes de linguistica computacional en los tres idiomas.
+- Filtrado de contenido y deteccion de inconsistencias: la salida controlada de tres etiquetas facilita la moderacion basada en NLI, por ejemplo para detectar si una afirmacion contradice una premisa de referencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados de exactitud en NLI (decodificacion greedy con vLLM), segun las tablas 2 y 5 del articulo:
+
+| Setting | Modelo | XNLI-EN | XNLI-UR | MT-MNLI-IT | MT-MNLI-UR | Avg. |
+|---|---|---:|---:|---:|---:|---:|
+| Zero-shot | Base Llama-3.1-8B-Instruct | 0,62 | 0,51 | 0,58 | 0,43 | 0,54 |
+| Zero-shot | Este modelo | 0,71 | 0,53 | 0,63 | 0,46 | 0,58 |
+| Three-shot | Base Llama-3.1-8B-Instruct | 0,69 | 0,58 | 0,65 | 0,48 | 0,60 |
+| Three-shot | Este modelo | 0,77 | 0,58 | 0,67 | 0,49 | 0,63 |
+
+Resultados de QA en SQuAD (Exact Match / F1):
+
+| Modelo | Ingles | Italiano | Urdu |
+|---|---|---|---|
+| Base | 0,27 / 0,42 | 0,22 / 0,39 | 0,16 / 0,42 |
+| Este modelo | 0,57 / 0,74 | 0,45 / 0,63 | 0,16 / 0,44 |
+
+Las evaluaciones se realizaron con decodificacion greedy mediante vLLM. No hay mas resultados de benchmarks en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 8B en FP16 se requieren aproximadamente 16 GB de VRAM; en cuantizacion de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB. Estas cifras son estimaciones genericas para la clase de tamano, no datos publicados por el autor.
-- GPU recomendadas: no disponible. Para un 8B en precision completa se suele emplear A100, H100, L40S o RTX 4090; para cuantizaciones bajas, RTX 3090, RTX 4080 o similares.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones de 4 y 8 bits, pero no confirmada por el autor.
-- Opciones de despliegue: no documentadas. Habitualmente vLLM, TGI, llama.cpp, Ollama u ONNX Runtime, pero no hay confirmacion de que los pesos esten en formatos compatibles.
-- Latencia y throughput estimados: no disponibles.
+- Por tamano (8.000 millones de parametros), la inferencia en precision completa (fp16/bf16) requiere aproximadamente 16 GB de VRAM solo para pesos, mas espacio para cache KV; cuantizado a 4 bits se situa alrededor de 5-6 GB de VRAM.
+- GPU recomendadas para fp16: A100 40GB/80GB, H100, L40S, A10G; en consumer, RTX 4090 (24 GB) y RTX 3090 (24 GB) son suficientes para fp16 con contexto moderado.
+- Si cabe en consumer GPU: si, en GPU de 24 GB en fp16 y en practicamente cualquier GPU de 8-12 GB con cuantizacion de 4 o 8 bits.
+- Opciones de despliegue: vLLM (usado en la model card con `max_model_len=4096`), transformers, y por compatibilidad con la arquitectura Llama 3.1 tambien llama.cpp, Ollama y TGI (estos ultimos no se documentan en la model card, pero el tag text-generation-inference esta presente).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento NLI (zero-shot, avg.) |
 |---|---|---|---|---|---|
-| FrameLLaMA-3.1-8B-Instruct-FN17-Multilingual | No disponible (nombre sugiere 8B) | No disponible | Apache 2.0 | Hugging Face, 0 descargas | Model card vacia, sin benchmarks |
-| Meta Llama 3.1 8B Instruct | 8B | 128K (segun documentacion oficial de Meta) | Llama 3.1 Community License | Amplia, muy documentado | Base probable del fine-tuning; benchmarks publicos |
-| Mistral 7B Instruct | 7B | 32K (segun documentacion oficial) | Apache 2.0 | Amplia | Alternativa abierta de tamano similar |
-| Qwen2.5 7B Instruct | 7B | 128K (segun documentacion oficial) | Apache 2.0 (variantes) | Amplia | Buen soporte multilingue documentado |
+| FrameLLaMA-3.1-8B-Instruct-FN17-Multilingual | 8B | 128K (base); 4K en el ejemplo | Llama 3.1 Community License | Hugging Face (repo 16,1 GB, 0 descargas) | 0,58 (XNLI-EN 0,71; XNLI-UR 0,53; MT-MNLI-IT 0,63; MT-MNLI-UR 0,46) |
+| Llama-3.1-8B-Instruct (base) | 8B | 128K | Llama 3.1 Community License | Hugging Face, ampliamente adoptado | 0,54 (XNLI-EN 0,62; XNLI-UR 0,51; MT-MNLI-IT 0,58; MT-MNLI-UR 0,43) |
+| FrameLLaMA (version solo inglesa, ACL 2026) | 8B | No disponible | Llama 3.1 Community License | GitHub https://github.com/crux82/FrameLLaMA | No disponible en la informacion proporcionada |
 
-La comparativa se limita a datos publicos de los modelos alternativos; para el modelo de esta ficha no hay informacion verificable que permita contrastar rendimiento.
+La comparativa se limita a los modelos mencionados en la informacion; no hay datos sobre otros modelos multilingues de tamano equivalente en la documentacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre datos de entrenamiento, evaluacion ni idiomas, lo que impide valorar su calidad de forma objetiva.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin evaluacion publicada no puede acotarse su magnitud.
-- Sesgos conocidos: no documentados; al derivar presumiblemente de LLaMA 3.1, podria heredar los sesgos de la base, pero no hay confirmacion.
-- Limitaciones de contexto e idioma: se desconoce la ventana de contexto efectiva y la cobertura real de idiomas pese al sufijo "Multilingual".
-- Licencia Apache 2.0: permisiva para uso comercial, pero el autor no aclara si los pesos derivan de una base con licencia distinta (LLaMA 3.1 usa la Llama Community License), lo que podria generar conflicto legal. Conviene verificar la procedencia antes de un uso comercial.
-- Cero descargas y cero likes: indica ausencia de validacion por parte de la comunidad; no hay evidencia de uso en produccion.
-- Sin pipeline declarado: puede afectar a la integracion automatica en herramientas que dependen de ese metadato.
+- Uso fuera de tarea: el modelo esta afinado especificamente para tareas derivadas de FrameNet y NLI/QA; su comportamiento como asistente generico no esta evaluado y puede degradarse.
+- Idiomas: solo se entrenaron ingles, italiano y urdu; el resto de idiomas de Llama 3.1 no se benefician del ajuste y no hay evaluacion de la degradacion en ellos.
+- Traducciones automaticas: los textos en italiano y urdu del dataset son traducciones automaticas con nombres de FrameNet sin traducir, lo que puede introducir ruido y errores de anotacion.
+- Formato de prompt: la model card indica usar el prompt plano sin plantilla de chat; usar la plantilla conversacional puede alterar el formato de salida (letras E/C/N) esperado por los pipelines de evaluacion.
+- Riesgo de alucinacion: el modelo puede generar etiquetas o respuestas incorrectas sobre marcos y relaciones; en tareas NLI la salida controlada de un caracter reduce el espacio de error, pero la accuracy dista de ser perfecta (por ejemplo, 0,53 en XNLI-UR zero-shot).
+- Licencia: derivado de Llama 3.1 y sujeto a la Llama 3.1 Community License; para uso comercial hay que cumplir sus condiciones (entre ellas la atribucion "Built with Llama" y restricciones especificas de la licencia).
+- Repositorio con 0 descargas y 0 likes: modelo reciente y de investigacion, sin validacion comunitaria; conviene revisar los resultados del articulo antes de usarlo en produccion.
+- No hay documentacion sobre cuantizacion oficial ni sobre latencia/throughput en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sag-uniroma2/FrameLLaMA-3.1-8B-Instruct-FN17-Multilingual
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion disponible.
+- Dataset de entrenamiento: https://huggingface.co/datasets/sag-uniroma2/FrameLLaMA-Multilingual-Instructions
+- Repositorio GitHub: https://github.com/crux82/FrameLLaMA-Multilingual
+- Configuracion de entrenamiento: https://github.com/crux82/FrameLLaMA-Multilingual/tree/main/configs/adaptation
+- Paper (Findings of EACL 2027): *Multilingual Frame-Semantic Adaptation for Cross-Lingual Semantic Reasoning*, Shahid Iqbal Rai, Roberto Basili, Danilo Croce
+- Trabajo previo solo en ingles (ACL 2026): https://aclanthology.org/2026.acl-short.55/
+- Codigo del trabajo previo: https://github.com/crux82/FrameLLaMA
+- Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
+- Licencia Llama 3.1: https://www.llama.com/llama3_1/license/
+- vLLM: https://github.com/vllm-project/vllm

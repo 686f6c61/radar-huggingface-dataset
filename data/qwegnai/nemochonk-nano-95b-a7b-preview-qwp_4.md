@@ -2,114 +2,114 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-QWP_4 es una cuantización selectiva del modelo multimodal `mistralai/NemoChonk-Nano-95B-A7B-Preview` (arquitectura `MistralLarge5ForConditionalGeneration`, tipo `mistral_large5`), publicada por el usuario `qwegnai` en formato propietario `QWP1` para el motor de inferencia Qwegn. Se trata de un modelo de mezcla de expertos (MoE) con 95B parámetros totales y 7B activos, orientado a Apple Silicon mediante Metal, con ventana de contexto nativa de 1.048.576 tokens y torre de visión Pixtral de 30 capas.
+NemoChonk-Nano-95B-A7B-Preview-QWP_4 es un empaquetado cuantizado en formato nativo QWP1 del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview (aproximadamente 95.12B de parámetros totales, con arquitectura MoE y 7B de parámetros activos según se deduce del sufijo A7B). Lo publica qwegnai para su motor de inferencia Qwegn, como alternativa cuantizada de interés para usuarios de Apple Silicon.
 
-El pack aplica una mezcla de precisión no uniforme: `MXFP4_G32` sin pérdida para los slabs de expertos enrutados (el 95,12% de los parámetros de texto, unos 99,25B), `HQ8_G32` para proyecciones sensibles (`mtp`, `smqa`, `routed_latent`, 88 tensores), `HQ4_G32` para el resto de lineales densas y `lm_head` (129 tensores), y `BF16`/`F32` para embeddings, torre de visión, routers, normas y parámetros de recurrencia delta. El resultado es un contenedor de 53,60 GiB (57.550.486.379 bytes, 1.263 tensores) que solo carga en Qwegn y no es compatible con safetensors, GGUF ni MLX.
+El pack reformula la cuantización anterior: mantiene los expertos enrutados (99,25B de parámetros) en MXFP4_G32 sin pérdida y traslada los 4,21B de parámetros no-expertos y la cabeza de salida a contenedores Tile16 INT8-NAX (HQ8A8_G64 para capas sensibles y HQ4A8_G64 para densos y lm_head), logrando 53,35 GiB en disco y reduciendo la KL media frente a BF16 en un 52,9% en comparación con el pack anterior.
 
-Su relevancia radica en que demuestra una estrategia de cuantización selectiva que mejora la aceptación de decodificación especulativa: fijar `HQ8_G32` en módulos críticos añade solo 203 MiB y eleva la aceptación en `4096_q4_d3` en +0,20 tok/rnd (75,35 frente a 69,79 tok/s, +8,0%) respecto al build uniforme `HQ4_G32`, manteniendo la ventaja de ancho de banda de `QWP_4` sobre `QWP-Mixed` (74,7–86,0 frente a 60,4–65,5 tok/s).
+Es relevante porque muestra el avance de las cuantizaciones específicas para accelerators Metal/NAX de Apple Silicon y porque multiplica por más de dos la fidelidad frente a BF16 respecto a la cuantización previa, aunque con la restricción de ser exclusivo del motor Qwegn v0.57.0 o superior y no un checkpoint safetensors, GGUF o MLX convencional.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `MistralLarge5ForConditionalGeneration` (`mistral_large5`) con `WideResidual` (3 flujos residuales, `max_forget=0.1`, `clamped_relu2` escala 16,0); 40 capas: 32 Gated DeltaProduct + 8 SparseMQA NoPE |
-| Parametros totales | 95B (aproximados; el pack cuantiza 99,25B de expertos MoE enrutados y 4,214B de lineales densas/cabeza) |
-| Parametros activos | 7B (A7B) |
-| Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantizacion | `MXFP4_G32` (`u8`), `HQ8_G32`, `HQ4_G32`, `BF16`, `F32` |
-| Idiomas soportados | no disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (categoría `other`) |
-| Formato de pesos | `QWP1` (contenedor propietario de Qwegn, `model.qwp`); no compatible con safetensors, GGUF ni MLX |
+| Arquitectura | Transformer MoE híbrido con wide-residual, atención DSA (indexada), MTP (multi-token prediction) y componentes multimodales (image-text-to-text) |
+| Parámetros totales | 95,12B según la model card (repo de 114,9 GB; pack cuantizado de 57.287.329.815 B ≈ 53,35 GiB) |
+| Parámetros activos | 7B (según sufijo A7B del nombre; no se detalla oficialmente en la model card) |
+| Longitud de contexto | No se indica máximo explícito; evaluado con NIAH a 17,3K tokens y KV cache q4 para 1M tokens (57,60 GiB) |
+| Tipos de cuantización | Tile16 HQ4A8_G64 (4,5 bpw, 129 tensores), Tile16 HQ8A8_G64 (88 tensores sensibles) y MXFP4_G32 (expertos enrutados, 95,12% lossless) |
+| Idiomas soportados | No disponibles |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como other) |
+| Formato de pesos | QWP1 nativo para motor Qwegn v0.57.0+ (no es safetensors, GGUF ni MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base combina 40 capas divididas en dos bloques: 32 capas Gated DeltaProduct (`H_hh=3`, 24Q/24V, `d_qk=128`, `d_v=64`, `conv_k=4`) y 8 capas SparseMQA NoPE (16Q/1KV, `head_dim=256`, indexador DSA Top-2048 con 4 cabezas). El feed-forward tiene 28 capas Latent MoE con 512 expertos, `top-10`, `latent=768`, `moe_inter=4096` y un experto compartido de 4096; se añaden 4 capas densas de 12.288 y 8 capas solo de atención. Incluye un drafter MTP nativo de 1 capa (SparseMQA + MoE, `depth=3`, norma `megatron`) y una torre de visión Pixtral ViT de 30 capas (2048 ocultos, imagen máxima 1540, `merge=2`). El tokenizador es Tekken v15 con vocabulario de 262.144.
+El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, que según los tags combina una arquitectura MoE con wide-residual, capas de atención DSA (Dual State Attention o similar, con indexer), MTP (multi-token prediction) para decodificación especulativa, expertos compartidos y densos, además de componentes multimodales de tipo image-text-to-text. Cuenta con 217 tensores no-expertos cuantizados que suman 4,211B de parámetros, repartidos entre `mtp` (77,1M), `smqa` (226,5M), `routed_latent` (132,1M), `gdp` (1.962,9M), `shared_expert` (704,6M), `dense_ffn` (302,0M) y `lm_head` (805,3M).
 
-En cuanto a entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable del pack es la cuantización selectiva por sensibilidad: los 116 slabs `MXFP4_G32` de expertos enrutados (99,25B) se mantienen sin pérdida, mientras que 88 tensores `HQ8_G32` cubren `mtp`, `smqa` (atención + indexador DSA) y `routed_latent`; los 129 tensores restantes usan `HQ4_G32`. La fidelidad medida frente a BF16 en los 4,214B de parámetros cuantizados no expertos da SQNR global ponderado de 23,23 dB (+2,69 dB sobre el build uniforme) y similitud coseno de 0,996415; por módulos, `mtp` alcanza 46,73 dB (0,999918) y `smqa_attn` 46,36 dB (0,999868).
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación principal del pack es la cuantización Tile16 INT8-NAX rotada: los tensores sensibles (`mtp`, `smqa`, `routed_latent`) se mantienen en HQ8A8_G64 con SQNR en torno a 45,6-45,8 dB y coseno 0,99999, mientras que los densos y la cabeza pasan a HQ4A8_G64 con SQNR ≈20,95-20,97 dB. Los expertos enrutados permanecen en MXFP4_G32 sin pérdida. El decodificador usa verificación W4A16_m2 y troceado de prefill adaptativo c8192 en memoria unificada; también incorpora decodificación especulativa vía MTP con profundidades d=0, d=1 y d=3.
 
 ## Capacidades
 
-- Generación de texto conversacional y multimodal (`image-text-to-text`): entrada de imagen y texto con salida de texto mediante la torre Pixtral ViT de 30 capas.
-- Razonamiento de contexto largo: ventana nativa de 1.048.576 tokens.
-- Decodificación especulativa nativa mediante MTP (`depth=3`), con aceptación medida de hasta 2,19 tok/rnd en `4096_f16_d3`.
-- Mezcla de expertos con enrutamiento Top-10 sobre 512 expertos y experto compartido, más indexador DSA Top-2048 para atención dispersa.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo de pensamiento (`thinking`), audio u otras capacidades especiales: no disponibles en la información proporcionada.
+- Generación de texto y diálogo conversacional multi-turno con streaming.
+- Razonamiento y modelos de lenguaje generales, con evaluaciones de capability al 97,3% en suite propia.
+- Generación de código: evaluada con 78/100 en Code-100 (44/50 HumanEval, 34/50 MBPP).
+- Razonamiento agéntico de múltiples pasos: 74/88 en bench agentic propio.
+- Soporte de tool calling y función calling, con API de compatibilidad OpenAI, Anthropic y Ollama (272/272 en suite de conformidad).
+- Multimodal image-text-to-text (pipeline declarado `image-text-to-text`).
+- Capacidad de contexto largo: PASS en NIAH a 17,3K tokens, con KV cache q4 dimensionable hasta 1M tokens.
+- Decodificación especulativa MTP (hasta 3 tokens de borrador).
+- Multi-proveedor de servidor HTTP (OpenAI/Anthropic/Ollama compatible) con cache de prefijo (aceleración 339,5×).
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el pack está optimizado para Metal y Apple Silicon (medido en Apple M5 Max con 128 GB de memoria unificada), lo que permite ejecutar un MoE de 95B/7B activos en un equipo de sobremesa con memoria unificada grande, sin GPU dedicada.
-- Procesamiento de documentos largos: con 1.048.576 tokens de contexto nativo, el modelo puede analizar libros completos, expedientes o repositorios de código en una sola pasada sin chunking agresivo.
-- Análisis de imágenes con texto asociado: la torre Pixtral ViT permite tareas de image-text-to-text como descripción de capturas, extracción de información de documentos escaneados o preguntas sobre figuras técnicas.
-- Decodificación especulativa de alto rendimiento: el drafter MTP de 1 capa con `depth=3` y `HQ8_G32` está pensado para maximizar la aceptación en Qwegn; en `4096_q4_d3` se miden 75,35 tok/s con 2,15 tok/rnd, útil en servicios de generación interactiva donde la latencia por token es crítica.
-- Evaluación de estrategias de cuantización: el pack sirve como referencia reproducible para estudiar el compromiso entre precisión selectiva (`HQ8` en módulos sensibles) y ancho de banda, con tablas de SQNR y similitud coseno por grupo de módulos.
-- Despliegue de MoE de gran tamaño con presupuesto de memoria ajustado: al mantener los expertos enrutados en `MXFP4_G32` sin pérdida y el resto en 4/8 bits, el contenedor ocupa 53,60 GiB, lo que permite cargar el modelo en máquinas con 64 GB o más de memoria unificada.
-- Investigación sobre arquitecturas híbridas de recurrencia y atención: las 32 capas Gated DeltaProduct más 8 SparseMQA NoPE y el `WideResidual` de 3 flujos ofrecen un caso de estudio para modelos híbridos SSM/atención con contexto de un millón de tokens.
+- Asistente conversacional local en Apple Silicon: el pack carga en Mac con memoria unificada grande (medido en M5 Max 128 GB) y sirve HTTP compatible OpenAI/Anthropic/Ollama con 113,3 tok/s en decode d=3 y 111,9 tok/s con 16,5K de contexto, lo que permite desplegar un asistente de uso personal sin salida a la nube.
+- Generación de código en pipelines de CI/CD o IDE: el modelo obtiene 44/50 en HumanEval y 34/50 en MBPP, y su soporte de tool calling permite integrarlo como asistente de revisión, completado o corrección de código en flujos automatizados.
+- Agentes autónomos multi-paso: con MTP-3 y suite agentic al 84,1%, es adecuado para agentes que iteran sobre herramientas, planifican y ejecutan acciones mediante function calling en entornos locales.
+- Análisis de documentos largos con imágenes: al ser multimodal y soportar contexto largo con KV cache q4 escalable, permite resumir informes extensos, extraer información de facturas o analizar capturas junto a texto en una sola pasada.
+- Atención al cliente con contexto largo: la ventana extensa y la cache de prefijo (339,5× de aceleración, 5,1 s a 15 ms) permiten mantener conversaciones multiturno con historial y base de conocimiento precalentadas.
+- Investigación sobre cuantización y eficiencia: el pack y sus métricas (KL frente a BF16, SQNR, fidelidad) sirven como referencia reproducible para estudiar cuantización de MoE en Apple Metal a 4,5 bpw sin pérdida en expertos.
+- Evaluación de motores de inferencia alternativos: al requerir Qwegn v0.57.0+, es un vehículo para benchmarkear Metal/NAX frente a MLX, llama.cpp o vLLM en SoC Apple.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento disponibles son mediciones de inferencia en Qwegn sobre Apple M5 Max (Mac17,6, CPU de 18 núcleos, GPU Apple10 NAX de 40 núcleos, 128 GB de memoria unificada, macOS 26.2+, greedy `T=0`, `--no-profile`, 0 asignaciones en estado estacionario, 128 tokens máximos):
+Métricas reportadas por el autor en Apple M5 Max (40-core Apple10 NAX GPU, 128 GB):
 
-| Benchmark (`prompt_kv_drafts`) | Selective `QWP_4` (este pack) | Uniform `QWP_4` | `QWP-Mixed` (`HQ8`) |
-|---|---|---|---|
-| `512_f16_d0` (serial) | 82,03 tok/s (1.419,5 pre, 12,0 ms, 51,46G) | 85,09 tok/s (51,30G) | 64,38 tok/s (53,22G) |
-| `512_f16_d1` (`MTP-1`) | 93,71 tok/s (1.389,1 pre, 1,63/rnd, 16,0 ms) | 102,41 tok/s (1,74/rnd) | 75,05 tok/s (1,65/rnd) |
-| `4096_f16_d1` (`MTP-1`) | 92,05 tok/s (2.536,2 pre, 1,69/rnd, 17,0 ms) | 92,44 tok/s (1,67/rnd) | 74,71 tok/s (1,69/rnd) |
-| `4096_q4_d3` (`q4` KV, `MTP-3`) | 75,35 tok/s (2,15/rnd, 2.531,2 pre, 24,0 ms) | 69,79 tok/s (1,95/rnd) | 65,09 tok/s (2,23/rnd) |
-| `4096_f16_d3` (`f16` KV, `MTP-3`) | 76,82 tok/s (2,19/rnd, 2.508,3 pre, 24,0 ms) | 76,47 tok/s (2,12/rnd) | 61,97 tok/s (2,12/rnd) |
+| Métrica | Valor |
+|---|---|
+| KL media frente a BF16 dense (24 prompts) | 0,0594 nats (mediana 0,0040, máx 0,5074) |
+| Top-1 / Top-5 agreement | 95,83% / 82,50% |
+| Fidelidad global | 93,9% (100% determinismo greedy, 31/31 logprob consistency) |
+| Code-100 | 78/100 (44/50 HumanEval, 34/50 MBPP) |
+| Capability suite | 97,3% |
+| Agentic | 74/88 (84,1%) |
+| Conformidad API | 272/272 (100%) |
+| NIAH | PASS a 17,3K tokens |
+| Prefill 4K q4 | 2.682,9 tok/s |
+| Prefill 16K q4 (auto-c8192) | 2.670,2 tok/s |
+| Decode d=0 (code) | 85,06 tok/s |
+| Decode d=1 (code) | 104,85 tok/s |
+| Decode d=3 (code) | 105,55 tok/s |
+| Decode d=3 (reason) | 87,62 tok/s |
+| HTTP 4,1K / 16,5K (d=3, q4 KV) | 113,3 / 111,9 tok/s |
+| Aceleración de cache de prefijo | 339,5× (5,1 s → 15 ms) |
 
-Fidelidad de pesos frente a BF16 (4,214B parámetros cuantizados no expertos):
-
-| Módulo | Params | Precisión | SQNR vs BF16 (dB) | Cosine Sim |
-|---|---|---|---|---|
-| `mtp` | 77,5M | `HQ8_G32` | 46,73 | 0,999918 |
-| `smqa_attn` | 217,1M | `HQ8_G32` | 46,36 | 0,999868 |
-| `smqa_indexer` | 12,6M | `HQ8_G32` | 46,36 | 0,999959 |
-| `routed_latent` | 132,1M | `HQ8_G32` | 46,36 | 0,999911 |
-| `gdp_linear` | 1.962,9M | `HQ4_G32` | 20,54 | 0,995470 |
-| `shared_expert` | 704,6M | `HQ4_G32` | 20,55 | 0,995381 |
-| `dense_ffn` | 302,0M | `HQ4_G32` | 20,56 | 0,995808 |
-| `lm_head` | 805,3M | `HQ4_G32` | 20,49 | 0,997954 |
-| Total ponderado | 4.214M | Selectivo `HQ8` + `HQ4` | 23,23 (+2,69 dB) | 0,996415 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Estos benchmarks son internos del motor Qwegn (suite propia, Code-100, capability, agentic) y no comparables con MMLU, GSM8K u otros estándar aquí porque no se han publicado en la model card.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el contenedor `model.qwp` ocupa 53,60 GiB (57.550.486.379 bytes); se necesita memoria suficiente para cargar el pack más el espacio de trabajo de activaciones y KV cache. La medición de referencia usa 51,46G en `512_f16_d0` y 53,22G en la configuración `QWP-Mixed`, lo que sugiere un pico de trabajo en torno a 51–54 GB.
-- GPU recomendadas: Apple Silicon con memoria unificada amplia; la medición oficial se realizó en Apple M5 Max (Mac17,6, GPU Apple10 NAX de 40 núcleos, 128 GB de memoria unificada, macOS 26.2+). No hay datos para A100, H100 ni RTX 4090 en la información proporcionada.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon con al menos 64 GB de memoria unificada (estimación basada en el tamaño del pack de 53,60 GiB); no hay datos de ejecución en RTX 4090 (24 GB) porque el pack excede esa capacidad.
-- Opciones de despliegue: exclusivamente el motor Qwegn (formato `QWP1`, `library_name: qwegn`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni MLX.
-- Latencia y throughput: en Apple M5 Max, 82,03 tok/s en serial `512_f16_d0` (12,0 ms), 93,71 tok/s en `512_f16_d1` con `MTP-1` (16,0 ms), 92,05 tok/s en `4096_f16_d1` (17,0 ms), 75,35 tok/s en `4096_q4_d3` con `MTP-3` (24,0 ms) y 76,82 tok/s en `4096_f16_d3` (24,0 ms).
+- Repo de 114,9 GB; el pack QWP1 ocupa 57.287.329.815 B (53,35 GiB) en disco.
+- Medido en Apple M5 Max (Mac17,6) con 128 GB de memoria unificada, GPU Apple10 NAX de 40 núcleos y macOS 26.2+.
+- KV cache q4 a 1M de contexto: 57,60 GiB adicionales de memoria.
+- No se proporcionan requisitos para GPUs NVIDIA o AMD; no hay estimación de VRAM en ese escenario.
+- No es compatible con safetensors, GGUF, MLX ni con vLLM, llama.cpp, Ollama o TGI; requiere Qwegn v0.57.0+ exclusivamente.
+- Despliegue mediante `qwg pull` y `qwg serve` (servidor compatible OpenAI/Anthropic/Ollama) con opciones `--context-tokens` y decodificación MTP (d=3).
+- Throughput típico: ~2.670 tok/s en prefill y ~85-113 tok/s en decode según profundidad MTP y transporte (CLI o HTTP).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Rendimiento |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-QWP_4 (este pack) | 95B totales / 7B activos (MoE) | 1.048.576 | `QWP1` (solo Qwegn) | `mistral-5-ecosystem-open-weight-license` | 75,35–93,71 tok/s en Apple M5 Max según configuración |
-| NemoChonk-Nano-95B-A7B-Preview (uniforme `QWP_4`) | 95B / 7B activos | 1.048.576 | `QWP1` | `mistral-5-ecosystem-open-weight-license` | 69,79–102,41 tok/s; SQNR global 20,54 dB |
-| NemoChonk-Nano-95B-A7B-Preview (`QWP-Mixed` `HQ8`) | 95B / 7B activos | 1.048.576 | `QWP1` | `mistral-5-ecosystem-open-weight-license` | 60,4–65,5 tok/s (hasta 75,05 tok/s en `512_f16_d1`) |
-| Modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B / 7B activos | 1.048.576 | safetensors (BF16, presumible) | `mistral-5-ecosystem-open-weight-license` | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato/disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview-QWP_4 (este) | ~95,12B totales (7B activos) | Largo (PASS NIAH 17,3K; KV hasta 1M) | mistral-5-ecosystem-open-weight-license | QWP1 exclusivo para Qwegn v0.57.0+ |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | ~95,12B totales (7B activos) | No detallado en la ficha | Mistral 5 ecosystem | Pesos originales del modelo base |
+| Pack anterior HQ4_G32 / HQ8_G32 (referido en la model card) | Misma base | Igual | Misma | Qwegn anterior; KL 0,1260 nats (2,12× peor que este pack) |
 
-Las alternativas comparadas son variantes del mismo modelo base; no se dispone de datos de modelos de otros autores en la información proporcionada.
+No se dispone en la información proporcionada de comparativas con modelos de terceros (por ejemplo, otros MoE abiertos multilingües o multimodales de rango 90-100B). Los únicos puntos de comparación son el modelo base sin cuantizar y la versión cuantizada anterior del propio autor.
 
 ## Limitaciones y advertencias
 
-- Restricción de formato: el pack usa el contenedor propietario `QWP1` y solo carga en el motor Qwegn; no es un checkpoint safetensors, GGUF ni MLX, lo que impide su uso en ecosistemas estándar (vLLM, llama.cpp, Ollama, TGI).
-- Restricción de hardware: las mediciones y la optimización están orientadas a Apple Silicon con Metal; no hay datos de rendimiento en GPUs NVIDIA o AMD.
-- Licencia: `mistral-5-ecosystem-open-weight-license` (categoría `other`), con posibles restricciones de uso comercial que deben revisarse en el archivo `LICENSE.md` del repositorio; no se detallan en la información disponible.
-- Idiomas soportados no disponibles: no se puede garantizar cobertura multilingüe sin verificar el modelo base.
-- Riesgo de alucinación: no hay evaluaciones de calidad publicadas (MMLU, HumanEval, GSM8K, etc.) en la información disponible; el rendimiento se mide solo en throughput y fidelidad de pesos.
-- Precisión reducida en módulos densos: `gdp_linear`, `shared_expert`, `dense_ffn` y `lm_head` usan `HQ4_G32` con SQNR de 20,49–20,56 dB y similitud coseno de 0,995–0,998, lo que puede introducir degradación acumulada en tareas sensibles a la precisión.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; el proyecto Qwegn es un motor propio del autor, con menor madurez y soporte que alternativas establecidas.
-- Dependencia de la versión del motor: el rendimiento depende de la versión de Qwegn y de las condiciones de medición (greedy `T=0`, `--no-profile`, 0 asignaciones en estado estacionario), por lo que los números no son directamente extrapolables a otros entornos.
+- Restricción de licencia: la licencia mistral-5-ecosystem-open-weight-license (etiquetada como other) no se detalla en la ficha; conviene revisar `LICENSE.md` antes de cualquier uso comercial.
+- Exclusividad de motor: el formato QWP1 solo se carga en Qwegn v0.57.0 o superior; no es portable a vLLM, llama.cpp, Ollama, MLX ni TGI.
+- Requisitos de memoria elevados: el pack en disco son 53,35 GiB y la KV cache q4 de 1M tokens añade 57,60 GiB; el entorno medido precisa 128 GB de memoria unificada.
+- Idiomas no declarados: no se publica la lista de idiomas soportados, por lo que no debe asumirse cobertura multilingüe.
+- Riesgo de alucinación: aunque la KL frente a BF16 es baja (0,0594 nats), la cuantización introduce SQNR en torno a 20,95 dB en densos y lm_head; los expertos enrutados son lossless, pero el desplazamiento residual frente a BF16 puede afectar tareas de precisión.
+- Evaluaciones internas: los benchmarks (Code-100, capability, agentic) son propios del autor y no publicaciones estándar como MMLU o GSM8K; no permiten comparación directa con otros modelos.
+- Sesgos conocidos: no se han publicado análisis de sesgo ni filtros de seguridad específicos en la model card.
+- Base en preview: el modelo base es una versión Preview; pueden cambiar la calidad y los resultados en versión estable.
+- Advertencia sobre la licencia y la relación con el modelo base: la license_name y el enlace a `LICENSE.md` proceden de la model card y el uso de la cuantización hereda los términos del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/qwegnai/NemoChonk-Nano-95B-A7B-Preview-QWP_4
+- Hugging Face: https://huggingface.co/qwegnai/NemoChonk-Nano-95B-A7B-Preview-QWP_4
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor de inferencia Qwegn: https://github.com/qwegnai/qwegn
-- Licencia (referenciada en la model card): `LICENSE.md` en el repositorio del modelo
-- Imagen de benchmarks citada en la model card: `media/nemochonk_nano_95b_qwp4_bench.png`
+- Motor Qwegn: https://github.com/qwegnai/qwegn
+- Imagen de benchmark (referida en la model card): `media/nemochonk_nano_95b_qwp4_bench.png` dentro del repo de Hugging Face
+- Licencia: `LICENSE.md` dentro del repo de Hugging Face

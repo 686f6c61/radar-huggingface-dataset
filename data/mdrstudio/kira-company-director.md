@@ -2,90 +2,90 @@
 
 ## Resumen
 
-KIRA Company Director es una aplicacion de escritorio para Windows, no un modelo de lenguaje en el sentido estricto del termino. El repositorio de Hugging Face, publicado por MDRstudio, actua como escaparate y punto de distribucion de un paquete de software propietario que integra un motor de reconocimiento de voz basado en Whisper, un sistema multiagente con 44 agentes autonomos y 9 avatares digitales, herramientas de emision RTMP multipantalla y una suite ofimatica completa. El peso del repositorio (2,7 GB) corresponde a los binarios y recursos de la aplicacion, no a pesos de un modelo neuronal entrenado por el autor.
+KIRA Company Director (v3.1.1) es una aplicación de escritorio para Windows 10 y Windows 11 (64 bits) desarrollada por MDRstudio, distribuida de forma gratuita a través de la Microsoft Store. No es un modelo de lenguaje en el sentido habitual: el repositorio de Hugging Face actúa como punto de distribución de un paquete de software de 2,7 GB que integra un estudio de emisión multiplataforma, una red de 44 agentes de IA, 9 avatares digitales, transcripción local con Whisper, una suite ofimática y utilidades de producción de vídeo basadas en FFmpeg.
 
-La propuesta del producto es ofrecer a creadores independientes y periodistas ciudadanos una estacion de trabajo de produccion audiovisual y emision que funcione de forma local y privada, sin suscripciones ni dependencias obligatorias de la nube. El componente de IA relevante es el motor Whisper que se ejecuta en CPU para transcripcion y generacion de subtitulos en formato SRT y VTT, junto con la capa de orquestacion multiagente que coordina tareas de automatizacion dentro de la aplicacion.
+El enfoque declarado por el autor es "local-first": la transcripción de voz, el procesamiento de documentos y el tratamiento de medios se ejecutan en el hardware del usuario sin dependencias obligatorias de la nube. La propuesta de valor es concentrar en un solo equipo la capacidad técnica de una pequeña productora: conmutación multicámara, emisión simultánea por RTMP a hasta cuatro plataformas, generación automática de subtítulos y automatización visual por nodos.
 
-Es importante subrayar que no se publican especificaciones de un modelo propio: no hay parametros, contexto, dataset de entrenamiento ni benchmarks en la informacion disponible. La ficha que sigue documenta lo que el autor declara en la model card y en los enlaces asociados, marcando explicitamente como "no disponible" todo aquello que no se puede verificar.
+Su relevancia actual radica en el segmento de creadores independientes y periodistas ciudadanos que necesitan flujos de producción y automatización sin suscripciones. La model card no aporta información sobre arquitectura de red neuronal, número de parámetros ni ventana de contexto, por lo que las especificaciones de modelo que siguen se limitan a lo publicado y se marcan como no disponibles los apartados no informados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Aplicacion de escritorio Windows (x64) con motor STT Whisper integrado y orquestacion multiagente; no se especifica arquitectura de modelo propio |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Ingles (en) y georgiano (ka) segun los metadatos; la interfaz y la documentacion estan en ingles |
-| Licencia | other (propietaria, gratuita para todos los usuarios segun la model card) |
-| Formato de pesos | no disponible (el repositorio contiene binarios de la aplicacion, 2,7 GB) |
+| Arquitectura | No disponible (la model card no describe arquitectura de red neuronal; el paquete es una aplicación de escritorio con componentes de IA: Whisper para STT y un sistema multiagente propietario) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) y georgiano (ka), segun los metadatos del repositorio |
+| Licencia | other (la model card la describe como "Proprietary | Free for All") |
+| Formato de pesos | No disponible (el repositorio es un paquete de aplicacion, no pesos en safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna de un modelo entrenado por MDRstudio. La model card describe un producto de software con varios modulos: un motor Whisper nativo que se ejecuta localmente en CPU para transcripcion y subtitulado, una red jerarquica de 44 agentes autonomos coordinados por un agente jefe, 9 avatares digitales para presentaciones en pantalla y un sistema de automatizacion visual basado en nodos. No se detalla que modelos subyacentes alimentan esos agentes, ni si se trata de modelos locales, remotos o una combinacion.
+La documentacion disponible no detalla la arquitectura de los componentes de IA. Los tags del repositorio y la model card indican un sistema **multi-agente jerarquico** con un "Chief Agent" que orquesta 44 agentes autonomas y 9 avatares digitales, ademas de un motor **Whisper** nativo que se ejecuta en CPU para transcripcion y generacion de subtitulos SRT y VTT. Tambien se mencionan modulos de sincronizacion labial neuronal ("Neural Lip-Sync") para presentadores virtuales.
 
-Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion como RLHF o DPO. Las unicas innovaciones tecnicas declaradas son de naturaleza de ingenieria de producto: transcripcion 100% offline en CPU, emision simultanea RTMP a hasta cuatro plataformas, conmutacion de video multicamara por hardware y utilidades de medios aceleradas por FFmpeg.
+No se publican datos sobre corpus de entrenamiento, numero de tokens, composicion del dataset, ni tecnicas de alineacion como RLHF o DPO. Tampoco se especifica si los agentes se apoyan en modelos locales, en modelos remotos o en una combinacion, ni la dimension de las redes implicadas.
 
 ## Capacidades
 
-- Transcripcion de voz a texto offline mediante Whisper en CPU, con generacion de subtitulos en SRT y VTT y transcripciones completas sin conexion.
-- Orquestacion de 44 agentes de IA autonomos en una red jerarquica dirigida por un agente jefe.
-- 9 avatares digitales para presentaciones en pantalla.
-- Narracion automatica de video (Vid-Auto), reemplazo facial por IA y doblaje multilingue de video.
-- Emision en directo simultanea por RTMP a hasta cuatro plataformas (YouTube, Twitch, Facebook y endpoints personalizados).
-- Conmutacion de video multicamara: webcams, tarjetas capturadoras, pantalla y ventanas.
-- Suite ofimatica integrada: procesador de textos, hoja de calculo, creador de presentaciones y visor y conversor PDF a PNG.
-- Utilidades de medios con FFmpeg: compresion de video acelerada por hardware, corte de video, extraccion de audio y quemado de subtitulos.
-- Automatizacion visual mediante lienzo de nodos, sin dependencia de Zapier o Make.
-- Herramientas de verificacion de hechos y mapas satelitales 3D interactivos con navegacion celeste.
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades multilingues del motor de IA: no disponible mas alla de los idiomas declarados en los metadatos (ingles y georgiano).
+- Estudio de emision multiplataforma con conmutacion de video entre camaras web, tarjetas de captura, pantalla y ventanas.
+- Emision simultanea por RTMP a hasta cuatro plataformas (YouTube, Twitch, Facebook y endpoints personalizados).
+- Red de 44 agentes de IA autonomas coordinadas por un agente jefe, mas 9 avatares digitales para presentacion en pantalla.
+- Generacion automatica de video narrativo (modulo "Vid-Auto"), sustitucion de rostros por IA y doblaje multilingue de video.
+- Transcripcion de voz a texto 100 % offline con Whisper nativo sobre CPU, con exportacion de subtitulos .SRT y .VTT.
+- Suite ofimatica integrada: procesador de texto (Docs), hoja de calculo (Sheets), presentaciones (Slides) y herramientas PDF con conversion de PDF a PNG.
+- Utilidades de produccion con FFmpeg: compresion acelerada por hardware, corte de video, extraccion de audio e incrustacion de subtitulos.
+- Automatizacion visual por nodos, sin necesidad de Zapier ni Make.
+- Herramientas de verificacion de hechos ("KIRA Fact-Check") y mapas satelitales 3D para narrativa documental.
+- Estudio digital con entorno de produccion virtual y sincronizacion labial neuronal.
 
 ## Casos de uso
 
-- Emision en directo multicanal para creadores independientes: la aplicacion permite conmutar entre varias camaras y fuentes de pantalla y emitir simultaneamente a cuatro plataformas RTMP, lo que sustituye a un conjunto de herramientas de emision de pago para un creador individual.
-- Subtitulado y transcripcion de entrevistas o ruedas de prensa: el motor Whisper local genera archivos SRT y VTT sin enviar el audio a servicios externos, lo que resulta adecuado para periodismo con material sensible o bajo restricciones de confidencialidad.
-- Produccion de documentales y reportajes: las herramientas de verificacion de hechos, los mapas satelitales 3D y la narracion automatica de video permiten montar piezas informativas con apoyo visual sin salir de la aplicacion.
-- Doblaje y localizacion de video: el doblador multilingue y el reemplazo facial por IA facilitan adaptar contenido grabado a otras lenguas o presentadores, util para medios que publican en varios idiomas.
-- Automatizacion de flujos de publicacion: el lienzo de nodos permite encadenar tareas locales (por ejemplo, transcribir, generar subtitulos, comprimir y publicar) sin contratar plataformas de automatizacion externas.
-- Edicion y empaquetado de medios para redes: el compresor acelerado por hardware, el cortador de video y el quemado de subtitulos cubren el flujo final de preparacion de clips para su distribucion.
-- Trabajo ofimatico integrado en la produccion: la suite de documentos, hojas de calculo y presentaciones permite redactar guiones, presupuestos o dosieres dentro del mismo entorno donde se produce el contenido audiovisual.
+- **Emision multicamara para creadores solitarios**: conmutar entre camaras web, captura de pantalla y tarjetas de captura, emitiendo a la vez a YouTube, Twitch y Facebook por RTMP sin servicios de pago intermedios.
+- **Subtitulado y transcripcion de entrevistas**: generar .SRT y .VTT en local con Whisper sobre CPU, util para periodistas que manejan material sensible y no quieren subirlo a la nube.
+- **Postproduccion rapida de clips**: comprimir con aceleracion por hardware, recortar, extraer audio e incrustar subtitulos para publicar cortos en redes sociales sin salir de la aplicacion.
+- **Doblaje y localizacion de video**: combinar el doblaje multilingue y la sincronizacion labial neuronal para adaptar piezas a otros idiomas, util en canales con audiencia internacional.
+- **Automatizacion de flujos internos**: construir con el lienzo visual de nodos los pipelines de publicacion y notificacion que normalmente requeririan planes de pago de Zapier o Make.
+- **Documentales y verificacion de informacion**: usar los mapas satelitales 3D y el espacio de investigacion Fact-Check para contrastar afirmaciones y producir piezas con contexto geografico.
+- **Prototipado de presentadores virtuales**: emplear los 9 avatares digitales y el estudio virtual para presentaciones corporativas o formatos informativos automatizados.
+- **Produccion de documentos y materiales**: redactar guiones en Docs, planificar calendarios en Sheets y montar presentaciones en Slides dentro del mismo entorno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de calidad, latencia ni evaluaciones de los componentes de IA.
 
 ## Requisitos de hardware
 
-- Sistema operativo: Windows 10 de 64 bits (version 19041 o superior) o Windows 11; arquitectura x64.
-- VRAM estimada para inferencia: no disponible; el motor Whisper declarado se ejecuta en CPU, por lo que no se especifica requisito de GPU para transcripcion.
-- GPU recomendadas: no disponible; la model card no detalla requisitos de GPU para la conmutacion de video, la compresion acelerada por hardware ni los agentes de IA.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: aplicacion de escritorio distribuida a traves de Microsoft Store; no se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no se publican pesos de modelo.
-- Latencia y throughput: no disponible.
+- **Sistema operativo**: Windows 10 (64 bits, version 19041 o superior) o Windows 11; arquitectura x64. No hay version para Linux ni macOS.
+- **VRAM estimada**: no disponible. La transcripcion con Whisper se ejecuta en CPU, por lo que no se especifican requisitos de GPU.
+- **GPU recomendadas**: no disponible; la model card no detalla aceleracion por GPU para los modulos de IA, aunque la compresion de video con FFmpeg puede aprovechar aceleracion por hardware.
+- **Compatibilidad con GPU de consumo**: no disponible de forma explicita.
+- **Opciones de despliegue**: aplicacion de escritorio nativa instalada desde la Microsoft Store; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: no disponible.
+- **Tamano del repositorio**: 2,7 GB.
 
 ## Comparativa con modelos similares
 
-No disponible. KIRA Company Director no es un modelo de lenguaje publicable en terminos de parametros, contexto o licencia de pesos, sino una aplicacion de escritorio propietaria; no se han identificado en la informacion proporcionada alternativas comparables de la misma categoria con datos verificables.
+No disponible. La ficha corresponde a un paquete de software de escritorio con multiples modulos y no a un modelo de lenguajes comparable con pesos publicados; la informacion proporcionada no incluye alternativas de la misma categoria con datos verificables de parametros, contexto o rendimiento.
 
 ## Limitaciones y advertencias
 
-- No se publican pesos de modelo ni especificaciones tecnicas de la IA subyacente; la evaluacion independiente del rendimiento del motor de agentes no es posible con la informacion disponible.
-- La licencia figura como "other" y la model card la describe como propietaria y gratuita para todos; conviene revisar los terminos exactos en la Microsoft Store antes de un uso comercial o de redistribucion.
-- El producto esta limitado a Windows 10 y 11 de 64 bits; no hay version para macOS, Linux ni ARM.
-- Los idiomas declarados en los metadatos son ingles y georgiano; el soporte real de otros idiomas en la interfaz, la transcripcion o los agentes no esta documentado.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion muy baja y poca validacion por parte de la comunidad.
-- Las afirmaciones de la model card (44 agentes, 9 avatares, verificacion de hechos) no van acompanadas de documentacion tecnica, demos reproducibles ni metricas; deben tratarse como declaraciones del autor.
-- Riesgo de alucinacion y sesgos: no evaluable sin acceso a los modelos subyacentes ni a datos de evaluacion.
-- Dependencia de componentes de terceros (Whisper, FFmpeg) cuyas versiones y condiciones de licencia no se detallan.
+- Los metadatos declaran dos idiomas (ingles y georgiano), pero la documentacion de los modulos (interfaz, tutoria y articulos) esta en ingles; no se detalla la cobertura real de idiomas de los agentes ni del doblaje.
+- La licencia figura como "other" en Hugging Face y como "Proprietary | Free for All" en la model card: es gratuito, pero el codigo no es abierto y no se permite la redistribucion ni la modificacion. Las condiciones exactas deben consultarse en la Microsoft Store antes de un uso comercial o de integracion en productos propios.
+- La application es exclusiva para Windows x64; no hay hoja de ruta publicada para Linux, macOS o ARM.
+- Los agentes dependen de componentes propietarios cuyo modelo subyacente no se divulga, lo que impide auditar la generacion de contenido y evaluar el riesgo de alucinacion.
+- Los modulos de sustitucion de rostros, avatares y sincronizacion labial plantean consideraciones de consentimiento, derechos de imagen y posibles usos de suplantacion; no se documentan controles ni salvaguardas.
+- El repositorio muestra 0 descargas y 1 like, con fecha de creacion en octubre de 2026 y actualizacion en diciembre de 2026: el proyecto es muy reciente y no existen evidencias publicas de uso en produccion a gran escala.
+- La emision por RTMP a YouTube, Twitch y Facebook requiere cuentas y claves propias del usuario; la ausencia de dependencias de nube no elimina las politicas de cada plataforma.
+- No se documentan requisitos minimos de RAM, CPU, disco ni GPU mas alla del sistema operativo y la arquitectura, lo que dificulta dimensionar equipos para los modulos de video y avatares.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/MDRstudio/kira-company-director
+- Repositorio de Hugging Face: https://huggingface.co/MDRstudio/kira-company-director
 - Listado en Microsoft Store: https://apps.microsoft.com/detail/9N2DR3G0JW0Z
-- Repositorio de escaparate en GitHub: https://github.com/mdrstudiogroup-ai/kira-company-director
-- Lista de reproduccion de la clase magistral en YouTube: https://youtube.com/playlist?list=PLMZoucptteXw
-- Articulo en DEV.to: https://dev.to/mdr_studio_4d9a19a78abe01/kira-masterclass-complete-11-part-video-guide-to-the-sovereign-ai-media-studio-p9l
-- Sitio web oficial: https://kiracompanydirector.netlify.app/
-- Pagina de apoyo al proyecto: https://kiracompanydirector.netlify.app/#support
+- Sitio web oficial: https://kiracompanydirector.vercel.app/
+- Documentacion: https://kiracompanydirector.vercel.app/#docs
+- Articulo de blog: https://kiracompanydirector.blogspot.com/2026/10/the-media-company-is-now-one-person-for.html
+- Lista de reproduccion de YouTube (masterclass en 11 partes): https://youtube.com/playlist?list=PLMZoucptteXw
+- Apoyo al proyecto: https://kiracompanydirector.vercel.app/#support

@@ -2,115 +2,115 @@
 
 ## Resumen
 
-RF-DETR Nano para RK3588 es un par de modelos de deteccion de objetos e segmentacion de instancias compilados especificamente para la NPU de los SoC Rockchip RK3588 y RK3588S. No se distribuyen como pesos en formato generico ni como ONNX, sino como ficheros `.rnpu` en fp16 generados por el compilador de NPU de RCDL, una biblioteca C++17/Python que controla directamente la NPU, la RGA y la VPU de estas placas como un pipeline de copia cero, sin pasar por librknnrt ni por rknn-toolkit2. El autor del empaquetado es ruisv, mientras que los modelos originales proceden de Roboflow (RF-DETR Nano y RF-DETR-Seg Nano), arquitecturas DETR con backbone DINOv2 entrenadas sobre COCO.
+RCDL RF-DETR es un paquete de modelos precompilados de deteccion de objetos e segmentacion de instancias derivados de RF-DETR Nano y RF-DETR-Seg Nano de Roboflow, empaquetados en formato `.rnpu` para la NPU del SoC Rockchip RK3588 y RK3588S. El autor es ruisv, que distribuye estos pesos a traves de la libreria RCDL, un framework C++17/Python que controla la NPU, la RGA y la VPU de estas placas como un pipeline de copia cero. A diferencia del flujo habitual, no requiere exportacion a ONNX ni conversion con rknn-toolkit2: los ficheros `.rnpu` los genera directamente el compilador de la NPU de RCDL y se ejecutan con su propio runtime, que habla con el driver `rknpu` del kernel.
 
-El interes practico esta en que elimina toda la cadena de exportacion y conversion que normalmente exige desplegar un detector en la NPU de un RK3588: los ficheros se cargan directamente y se ejecutan con el runtime propio de RCDL. Ademas, el modelo no usa NMS: cada par (query, clase) cuya sigmoida supera el umbral se emite como deteccion, lo que simplifica el postprocesado y hace el comportamiento determinista.
+El modelo resuelve la deteccion y segmentacion sobre hardware de borde de bajo consumo (placas con RK3588S o RK3588), con un backbone DINOv2 y arquitectura DETR, entrenado sobre COCO con 80 clases. Incluye dos variantes: un detector de 384x384 con 300 consultas y un segmentador de 312x312 con 100 consultas y mascaras de 78x78, ambos en fp16 y con normalizacion ImageNet integrada en el binario. La relevancia practica esta en que permite ejecutar RF-DETR sin NMS a ~130 ms por inferencia en un solo nucleo NPU, con F1 de 0,983 frente al modelo float ONNX en deteccion y 0,988 en segmentacion.
 
-Ambos builds son redistribuibles, incluido uso comercial, porque tanto el codigo como los pesos de RF-DETR Nano y su backbone DINOv2 son Apache-2.0. Las latencias medidas son de 131 ms (deteccion) y 211 ms (segmentacion) por inferencia en un solo nucleo NPU del RK3588S, con precision muy cercana a los modelos float originales (F1 de 0.983 y 0.988 frente a ONNX float).
+Todos los pesos tienen licencia Apache-2.0, incluido el backbone DINOv2, lo que permite redistribucion y uso comercial sin restricciones adicionales relevantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DETR con backbone DINOv2 (RF-DETR Nano y RF-DETR-Seg Nano de Roboflow); compilado a NPU Rockchip |
+| Arquitectura | DETR (RF-DETR Nano / RF-DETR-Seg Nano) con backbone DINOv2, sin NMS, con capa de atencion deformable |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision) |
-| Tipos de cuantizacion | fp16 (builds `.rnpu` compilados por el compilador de NPU de RCDL) |
-| Idiomas soportados | no aplica (vision; clases COCO en ingles) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no aplica; entrada de imagen fija de 384x384 (detector) y 312x312 (segmentador) |
+| Tipos de cuantizacion | fp16 (unico formato publicado, compilado a `.rnpu`) |
+| Idiomas soportados | no disponible (modelo de vision, no de texto) |
 | Licencia | Apache-2.0 (codigo y pesos, incluido el backbone DINOv2) |
-| Formato de pesos | `.rnpu` (formato propietario de RCDL para NPU Rockchip); no hay `.rknn` ni ONNX en el repo |
-| Entrada de deteccion | `rfdetr_nano_384_fp16.rnpu`: 384x384 RGB uint8, estirado (no letterbox), 80 clases COCO, 300 queries, 186.3 MB |
-| Entrada de segmentacion | `rfdetr_seg_nano_312_fp16.rnpu`: 312x312 RGB uint8, estirado, 80 clases COCO, 100 queries con mascara 78x78, 81.3 MB |
-| Normalizacion | media y desviacion tipica de ImageNet incluidas dentro del build |
-| Postprocesado | sin NMS; umbral `conf_thresh` (0.5 por defecto) por par (query, clase) |
-| Hardware objetivo | Rockchip RK3588 / RK3588S (NPU), Linux aarch64 |
-| Runtime | RCDL 0.3.1 o superior (runtime NPU propio, driver rknpu 0.9.8) |
-| Tamano del repo | 0.3 GB |
+| Formato de pesos | `.rnpu` (Npu compiler de RCDL; no se distribuye `.rknn`, ONNX ni safetensors) |
+
+Ficheros publicados:
+
+| Fichero | Tarea | Entrada | Consultas | Tamano |
+|---|---|---|---|---|
+| `rfdetr_nano_384_fp16.rnpu` | Deteccion, 80 clases COCO | 384x384 RGB, estirada | 300 | 186,3 MB |
+| `rfdetr_seg_nano_312_fp16.rnpu` | Segmentacion de instancias, 80 clases COCO | 312x312 RGB, estirada | 100 (mascara 78x78 por consulta) | 81,3 MB |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son RF-DETR Nano y RF-DETR-Seg Nano de Roboflow: detectores basados en la familia DETR con backbone DINOv2, entrenados sobre el conjunto COCO. El detector emite 300 queries, cada una con una caja (cx, cy, w, h en rango 0..1) y un logit por categoria COCO; la cabeza puntua los 91 slots de categoria de COCO, de los cuales 11 no se usan, y el runtime los remapea a los 80 indices contiguos habituales. El segmentador emite 100 queries, cada una con su caja y una mascara de 78x78 logits que se redimensiona bilinealmente a la imagen y se recorta a la caja de la query.
+La arquitectura subyacente es RF-DETR en su variante Nano: un modelo tipo DETR con backbone DINOv2, entrenado por Roboflow sobre COCO. El modelo produce por consulta una caja (cx, cy, w, h normalizados en 0..1) y un logit por categoria COCO; cada par (consulta, clase) cuya sigmoide supera el umbral se considera deteccion, sin supresion por NMS. La variante Seg Nano anade, para cada consulta, una mascara de 78x78 logits que se reescala bilinealmente a la imagen y se recorta a la caja asociada.
 
-El empaquetado para RK3588 lo realiza el compilador de NPU de RCDL a partir de los modelos exportados con el paquete `rfdetr` (`RFDETRNano().export(opset_version=17)` y `RFDETRSegNano()`), generando artefactos fp16 que el runtime ejecuta segmentando el grafo entre la NPU y operadores de CPU. La parte de CPU dentro de la ejecucion corresponde al muestreo de atencion deformable del decodificador (GridSample) y a los reshapes entre atencion ventaneada y global. No se documentan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO (no aplicables de forma habitual en deteccion).
+El entrenamiento del modelo original no se detalla en la model card, salvo que procede de los modelos upstream de Roboflow entrenados con el paquete `rfdetr` (exportados con `opset_version=17`). La compilacion a NPU la realiza el compilador de RCDL directamente a `.rnpu`, con normalizacion ImageNet mean/std embebida y entrada uint8 RGB. En la ejecucion, la atencion deformable del decodificador (GridSample) y los reshapes entre atencion por ventana y global se ejecutan en CPU, mientras que el resto del grafo corre en la NPU.
 
 ## Capacidades
 
-- Deteccion de objetos sobre 80 clases COCO con 300 queries y salida de cajas en pixeles de la imagen original.
-- Segmentacion de instancias sobre 80 clases COCO con 100 queries y mascara por instancia (78x78 logits recortados a la caja).
-- Sin NMS: cada par (query, clase) con sigmoida superior al umbral se emite como deteccion, lo que da un postprocesado simple y reproducible.
-- Entrada directa desde imagen numpy o desde frame de video decodificado por la VPU (`det.process_frame(frame)`), dentro del pipeline de copia cero de RCDL.
-- Ejecucion en uno o en los tres nucleos NPU del RK3588 (`rcdl.Engine(path, core=rcdl.NpuCore.ALL)`).
-- Mapeo automatico de los identificadores de categoria COCO a indices contiguos, con opcion de desactivarlo (`coco_category_ids=False`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues: es un modelo puramente visual.
+- Deteccion de objetos en 80 clases COCO sobre imagenes RGB.
+- Segmentacion de instancias con mascaras de 78x78 logits reescaladas a la imagen (variante Seg Nano).
+- Decodificacion sin NMS: cada par (consulta, clase) con sigmoide por encima de `conf_thresh` se emite como deteccion.
+- Salida en pixeles de la imagen fuente: cajas y mascaras devueltas por RCDL en coordenadas originales.
+- Integral con pipeline de video: `det.process_frame(frame)` acepta frames decodificados por la VPU.
+- Ejecucion en uno o en los tres nucleos NPU mediante `core=rcdl.NpuCore.ALL`.
+- Mapeo opcional de identidades de categoria COCO a indices contiguos (`coco_category_ids=False` desactiva el mapeo).
 
 ## Casos de uso
 
-- Videovigilancia en el borde: procesar el stream decodificado por la VPU con `process_frame` y detectar personas o vehiculos a ~131 ms por inferencia en un solo nucleo, sin enviar video a la nube.
-- Conteo y analitica de trafico en camaras IP: la deteccion de las clases COCO (coche, autobus, camion, persona) permite contar objetos por fotograma con latencia predecible en una placa de bajo consumo.
-- Segmentacion de instancias para inspeccion industrial: el build Seg Nano devuelve mascaras por instancia (IoU medio de 0.994 frente a float) utiles para medir areas o separar objetos solapados en cadenas de produccion.
-- Robotica y drones embebidos: al ejecutarse en la NPU del RK3588 junto con RGA y VPU en un pipeline de copia cero, encaja en sistemas con restricciones estrictas de energia y espacio.
-- Puertas de acceso y control de aforo: la deteccion de personas con umbral configurable y sin NMS simplifica la logica de decision en tiempo real sobre hardware de bajo coste.
-- Preprocesado en el borde para pipelines mayores: usar las detecciones como regiones de interes antes de un modelo mas pesado o de un clasificador posterior, reduciendo el ancho de banda necesario.
-- Prototipado rapido en placas RK3588: al no requerir exportacion ONNX ni conversion con rknn-toolkit2, permite validar un detector DETR en la NPU en minutos con `conda` y dos `curl`.
+- Vigilancia y conteo en tiempo real en placas RK3588S: el detector procesa 384x384 a ~132 ms por imagen en un nucleo NPU, lo suficiente para ~7 fps en un nucleo y tres veces mas con los tres nucleos habilitados.
+- Deteccion de personas y vehiculos en videos de trafico: `det.process_frame(frame)` consume frames ya decodificados por la VPU, lo que evita copias extra y permite integrar el detector en pipelines de analitica vial en borde.
+- Segmentacion de instancias para automatizacion industrial: el segmentador a 312x312 tarda ~214 ms por imagen y devuelve mascaras colocadas dentro de la caja, util para medir areas o contar unidades en linea de produccion.
+- Robots moviles y drones con RK3588: al ser un modelo apache-2.0 redistribuible, se puede embeber en firmwares comerciales sin restricciones de licencia, con latencia predecible y sin dependencia de rknn-toolkit2.
+- Sistemas de aforo y control de acceso: la combinacion de deteccion (1 autobus y 4 personas en `bus.jpg`) y segmentacion de personas permite contar transeuntes por instancia con mascaras precisas.
+- Prototipado rapido en borde: cargar directamente los `.rnpu` con `rcdl.Engine` evita el flujo ONNX + conversion, reduciendo el tiempo de despliegue a la instalacion del paquete conda y la descarga de los dos ficheros.
+- Analitica de imagen en kioscos y camaras IP: el modelo acepta imagenes RGB sin letterbox, por lo que se puede alimentar directamente con frames de camaras y devolver cajas en coordenadas fuente sin postprocesado adicional.
 
 ## Benchmarks y rendimiento
 
-Latencias medidas por el autor en RK3588S y RK3588 (un nucleo NPU, governor `performance`, proceso fijado a nucleos A76, mediana de nueve ejecuciones tras al menos un segundo de calentamiento):
+Latencia medida en RK3588S y RK3588 (un nucleo NPU, governor `performance`, proceso fijado a nucleos A76, mediana de 9 ejecuciones tras 1 segundo de warm-up):
 
-| Modelo | Inferencia RK3588S | Tarea completa RK3588S | Inferencia RK3588 | Tarea completa RK3588 | Resultado en `bus.jpg` |
+| Modelo | Infer RK3588S | Tarea completa RK3588S | Infer RK3588 | Tarea completa RK3588 | Resultado en `bus.jpg` |
 |---|---|---|---|---|---|
-| RF-DETR Nano | 131.41 ms | 132.7 ms | 130.35 ms | 131.6 ms | 1 autobus, 4 personas |
-| RF-DETR-Seg Nano | 211.42 ms | 214.4 ms | 210.16 ms | 213.0 ms | 5 instancias: 1 autobus, 4 personas |
+| RF-DETR Nano | 131,41 ms | 132,7 ms | 130,35 ms | 131,6 ms | 1 autobus, 4 personas |
+| RF-DETR-Seg Nano | 211,42 ms | 214,4 ms | 210,16 ms | 213,0 ms | 5 instancias: 1 autobus, 4 personas |
 
-Con los tres nucleos NPU y governors por defecto, un RK3588 tardo 101 ms (RF-DETR Nano) y 159 ms (RF-DETR-Seg Nano).
+Latencia en un RK3588 con los tres nucleos NPU y governors por defecto: 101 ms para RF-DETR Nano y 159 ms para RF-DETR-Seg Nano (frente a 130 y 209 ms en un solo nucleo).
 
-Precision frente a los modelos ONNX float sobre 20 imagenes COCO, con detecciones a score 0.5 emparejadas por clase e IoU 0.5:
+Fidelidad frente a los modelos float ONNX sobre 20 imagenes COCO (entrada estirada, detecciones a score 0,5, emparejamiento por clase e IoU 0,5, umbral de confianza 0,5):
 
 | Build | F1 frente a float | Diferencia mediana de score | Mascaras |
 |---|---|---|---|
-| RF-DETR Nano | 0.983 | 0.0014 | — |
-| RF-DETR-Seg Nano | 0.988 | — | IoU medio 0.994 frente a float |
+| RF-DETR Nano | 0,983 | 0,0014 | no aplica |
+| RF-DETR-Seg Nano | 0,988 | no disponible | IoU medio de 0,994 frente a float |
 
-Toda deteccion no emparejada queda a menos de 0.03 del umbral. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, etc.) porque no aplican a este tipo de modelo.
+No se han publicado resultados de benchmarks en la informacion disponible para tareas estandar (MMLU, HumanEval, GSM8K, etc.), dado que el modelo no es de lenguaje.
 
 ## Requisitos de hardware
 
-- SoC objetivo: Rockchip RK3588 o RK3588S con NPU (driver rknpu 0.9.8 en las pruebas), sistema Linux aarch64.
-- Memoria: el repositorio ocupa 0.3 GB; los ficheros individuales son de 186.3 MB (deteccion) y 81.3 MB (segmentacion).
-- GPU dedicada: no aplica; el modelo esta compilado para la NPU del RK3588 y no se ejecuta en A100, H100 ni RTX 4090 con este runtime.
-- Consumer GPU: no soportado en la informacion disponible.
-- Despliegue: RCDL 0.3.1 o superior (paquetes conda desde `mirrors.ruis.ai/conda`), runtime NPU propio de RCDL; no se usa vLLM, llama.cpp, Ollama ni TGI.
-- Latencia: 131 ms por inferencia de deteccion y 211 ms de segmentacion en un nucleo NPU del RK3588S; 101 ms y 159 ms respectivamente usando los tres nucleos en RK3588.
-- Nota de rendimiento: medir bajo el governor `performance`; con el `schedutil` por defecto la CPU baja de frecuencia mientras espera a la NPU y las filas que alternan NPU y CPU se ven penalizadas.
+- Plataforma obligatoria: Rockchip RK3588 o RK3588S. Los `.rnpu` no son portables a otras NPU ni a GPU.
+- VRAM/RAM: no disponible de forma explicita. Los ficheros ocupan 186,3 MB (detector) y 81,3 MB (segmentador) en disco, ambos en fp16.
+- GPU recomendadas: no aplica; el modelo no se ejecuta en GPU. Requiere NPU Rockchip del SoC.
+- Cabida en GPU de consumo: no aplica.
+- Opciones de despliegue: runtime de RCDL 0.3.1 o superior, instalable desde conda (`-c https://mirrors.ruis.ai/conda -c conda-forge rcdl`) en linux-aarch64. No es compatible con vLLM, llama.cpp, Ollama, TGI ni con rknn-toolkit2/librknnrt.
+- Latencia y throughput estimados: ~130 ms por imagen en un nucleo NPU para el detector, ~210 ms para el segmentador, ~101 y ~159 ms respectivamente usando los tres nucleos. El requisito de medir bajo governor `performance` es explicito, ya que `schedutil` degrada los resultados al reducir la frecuencia de CPU durante las esperas de NPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Entorno de ejecucion | Entrada | Latencia | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RF-DETR Nano (este empaquetado) | no disponible | 384x384, 80 clases COCO | 131 ms/inferencia en RK3588S (1 nucleo); F1 0.983 frente a float | Apache-2.0 | `.rnpu` en Hugging Face, runtime RCDL |
-| RF-DETR-Seg Nano (este empaquetado) | no disponible | 312x312, 80 clases COCO, mascaras 78x78 | 211 ms/inferencia en RK3588S (1 nucleo); IoU 0.994 frente a float | Apache-2.0 | `.rnpu` en Hugging Face, runtime RCDL |
-| RF-DETR Nano / Seg Nano originales (Roboflow) | no disponible | misma entrada, formato float | referencia float de la comparacion anterior | Apache-2.0 | GitHub de Roboflow y paquete `rfdetr` |
-| Detector COCO generico en `.rknn` (rknn-toolkit2) | no disponible | variable | no disponible | depende del modelo | ecosistema Rockchip estandar |
+| RCDL RF-DETR Nano (este) | NPU RK3588/3588S via RCDL | 384x384 (det), 312x312 (seg) | ~130 ms (1 nucleo), ~101 ms (3 nucleos) | Apache-2.0 | Hugging Face, descarga directa |
+| RF-DETR Nano (upstream Roboflow) | GPU / CPU generic (PyTorch, ONNX) | configurable | no disponible | Apache-2.0 | GitHub de Roboflow y Via rfdetr |
+| RF-DETR-Seg Nano (upstream Roboflow) | GPU / CPU generic (PyTorch, ONNX) | configurable | no disponible | Apache-2.0 | GitHub de Roboflow |
+
+La comparativa estricta con otros modelos de deteccion para NPU Rockchip (YOLO exportado a `.rknn`, por ejemplo) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo ejecuta en NPU Rockchip RK3588/RK3588S con el runtime de RCDL; no hay builds `.rknn` ni ONNX en el repositorio, asi que no es portable a otras plataformas sin recompilar.
-- El umbral `conf_thresh` es el unico filtro: al no haber NMS pueden aparecer detecciones duplicadas o solapadas que en otros detectores se suprimirian.
-- La imagen se estira al cuadrado de entrada (no letterbox); pasar frames con otra relacion de aspecto tal cual, sin preprocesar, o el modelo vera una geometria distinta a la de entrenamiento.
-- Las clases se devuelven como indices COCO contiguos tras remapear los 91 slots originales; si se desactiva el mapeo hay que gestionar los identificadores sin usar.
-- Las mascaras se almacenan solo dentro de la caja de cada query (`mask_x0`, `mask_y0`, `mask_w`, `mask_h`); no son mascaras de imagen completa.
-- El rendimiento depende del governor de CPU; medir con `schedutil` da cifras pesimistas y no representativas.
-- Modelo de vision sin capacidades de lenguaje: no hay soporte multilingue, tool calling ni razonamiento; los sesgos relevantes son los del dataset COCO (clases y distribucion de objetos limitadas a 80 categorias).
-- Riesgo de alucinacion en el sentido de detecciones falsas por encima del umbral; conviene calibrar `conf_thresh` por caso de uso.
-- Licencia Apache-2.0 en codigo y pesos (incluido DINOv2), lo que permite uso comercial y redistribucion; verificar aun asi las condiciones del runtime RCDL para despliegues en produccion.
+- Solo funciona en RK3588 y RK3588S con el runtime de RCDL; no hay versiones para GPU, CPU de escritorio ni otras NPU.
+- No hay NMS: el umbral `conf_thresh` es el unico filtro, y se aplica por par (consulta, clase), lo que puede producir detecciones redundantes si el umbral es bajo.
+- La imagen se estira a cuadrado (384x384 o 312x312), no se hace letterbox; imagenes muy alargadas sufren distorsion geometrica. Hay que pasar el frame tal cual para replicar el entrenamiento.
+- Las mascaras de Seg Nano se almacenan solo en la parte positiva dentro de la caja asociada (`mask_x0`, `mask_y0`, `mask_w`, `mask_h`), no como mascara de imagen completa.
+- Las clases se devuelven como indices COCO contiguos tras el mapeo de RCDL desde los 91 slots del head (11 sin uso). Desactivar `coco_category_ids` cambia el comportamiento.
+- La precision se degrada fuera del governor `performance`: con `schedutil` la CPU baja de frecuencia mientras espera la NPU y los benchmarks alternos NPU/CPU empeoran.
+- Al ser un modelo especifico para 80 clases COCO y sin datos de idiomas, no cubre dominios personalizados ni deteccion de categorias fuera del vocabulario COCO.
+- No se han publicado datos sobre sesgos, alucinaciones (no aplica al ser vision) ni evaluacion en datasets distintos de COCO.
+- Requiere RCDL 0.3.1 o posterior; no es compatible con rknn-toolkit2 ni con ficheros `.rknn`.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-rf-detr
-- Repositorio de RCDL: https://github.com/ruisv/rcdl
-- Documentacion del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Hugging Face: https://huggingface.co/ruisv/rcdl-rf-detr
+- Repositorio RCDL: https://github.com/ruisv/rcdl
+- Documentacion de la pila NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
 - Benchmarks de RCDL: https://github.com/ruisv/rcdl/blob/main/benchmarks/RESULTS.md
-- RF-DETR original (Roboflow): https://github.com/roboflow/rf-detr
-- Paquete `rfdetr` (exportacion): no disponible como enlace directo en la informacion proporcionada
-- Espejo conda de RCDL: https://mirrors.ruis.ai/conda
+- RF-DETR upstream (Roboflow): https://github.com/roboflow/rf-detr
+- Fichero de pesos detector: https://huggingface.co/ruisv/rcdl-rf-detr/resolve/main/rfdetr_nano_384_fp16.rnpu
+- Fichero de pesos segmentador: https://huggingface.co/ruisv/rcdl-rf-detr/resolve/main/rfdetr_seg_nano_312_fp16.rnpu

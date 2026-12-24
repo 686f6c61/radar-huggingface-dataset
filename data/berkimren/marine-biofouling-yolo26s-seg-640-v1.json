@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/marine-biofouling-yolo26s-seg-640-v1",
+  "slug": "berkimren-marine-biofouling-yolo26s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/marine-biofouling-yolo26s-seg-640-v1",
+  "created_at": "2026-12-24T12:51:22.000Z",
+  "updated_at": "2026-12-24T12:51:41.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "instance-segmentation",
+    "marine",
+    "underwater",
+    "biofouling",
+    "image-segmentation",
+    "dataset:berkimren/marine-biofouling-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20713243,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Marine biofouling segmentation: barnacles, mussels, jellyfish, starfish (4 classes)",
+      "metric": "box mAP@50",
+      "value": 0.86525
+    },
+    {
+      "task": null,
+      "dataset": "Marine biofouling segmentation: barnacles, mussels, jellyfish, starfish (4 classes)",
+      "metric": "box mAP@50-95",
+      "value": 0.65571
+    }
+  ],
+  "sources": []
+}

@@ -2,59 +2,48 @@
 
 ## Resumen
 
-`gector-bert-pl` es un modelo de corrección gramatical del polaco desarrollado por Proofbird, diseñado para ejecutarse en el dispositivo del usuario (on-device) mediante exportación a ONNX en fp32. Se basa en el encoder `dkleczek/bert-base-polish-cased-v1` (Polbert, Apache-2.0) y sigue la arquitectura GECToR, un enfoque de etiquetado de secuencias que predice ediciones locales token a token en lugar de reescribir el texto completo.
+`gector-bert-pl` es un etiquetador de secuencias de estilo GECToR para correccion gramatical del polaco, desarrollado por proofbird como motor gramatical on-device de su asistente de escritura Proofbird. Se construye sobre el encoder Polbert (`dkleczek/bert-base-polish-cased-v1`) y se distribuye exportado a ONNX en fp32 para ejecutarse en CPU sin GPU ni clave de API.
 
-El modelo resuelve errores gramaticales frecuentes en polaco: concordancia de número y género en verbos y adjetivos, omisión de diacríticos (ą, ę, ł, ó, ż, ś, ć, ń), confusiones entre ó/u, rz/ż y ch/h, errores ortográficos comunes y duplicación de palabras. Es relevante porque ofrece corrección gramatical de calidad en local, sin GPU ni conexión a la nube, integrable en asistentes de escritura y editores.
-
-La versión actual es la 1.0.1 (run `2026-12-11-1322`), con 2 643 208 frases de entrenamiento sintético y un tamaño de repositorio de 0,5 GB. El autor ha anunciado un reentrenamiento futuro para cubrir confusiones de palabras pequeñas (pronombres relativos, `dwa/dwie`, género en pasado, `to` frente a `ten/ta`) que la versión actual no detecta.
+En lugar de reescribir texto, el modelo predice una etiqueta de edicion por token (mantener, borrar, anadir coma, reemplazar palabra, cambiar mayusculas o desinencia, restaurar letras polacas, intercambiar o/u, rz/z y ch/h) y las ediciones se aplican y re-etiquetan hasta cinco iteraciones. Opuso sobre datos puramente sinteticos (2,64 millones de frases de Wikipedia en polaco, Europarl v10 y Tatoeba) con una cabeza de deteccion de errores adicional. Resulta relevante porque ofrece correccion gramatical polaca de calidad util en local, con anotaciones de posicion de caracter para subrayar sugerencias, y sin dependencia de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GECToR sobre encoder BERT (Polbert base) con cabeza de etiquetado de 1 352 etiquetas de edición y cabeza de detección de errores |
-| Parametros totales | no disponible (base BERT base, ~110 M estimado, no confirmado en la información) |
+| Arquitectura | Transformer encoder (bert-base-polish-cased-v1) con cabeza de etiquetado GECToR de 778 etiquetas de edicion y cabeza de deteccion de errores |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp32 (exportación ONNX); no se mencionan otras cuantizaciones |
-| Idiomas soportados | pl (polaco) |
-| Licencia | apache-2.0 |
-| Formato de pesos | ONNX (fp32) |
-| Pipeline | token-classification |
-| Libreria | onnx |
-| Modelo base | dkleczek/bert-base-polish-cased-v1 |
-| Tamano del repo | 0,5 GB |
-| Version | 1.0.1 (run 2026-12-11-1322, tag v1.0.1) |
+| Tipos de cuantizacion | ONNX fp32 (sin cuantizacion publicada) |
+| Idiomas soportados | polaco (pl) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (ejecutado con ONNX Runtime) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un etiquetador de secuencias estilo GECToR construido sobre el encoder Polbert (`dkleczek/bert-base-polish-cased-v1`). Sobre el encoder se sitúan dos cabezas: una de etiquetado con 1 352 etiquetas de edición (conservar, borrar, reemplazar por una palabra, cambiar mayúsculas, cambiar terminación, cambiar forma verbal, restaurar letras polacas, intercambiar ó/u, rz/ż o ch/h) y otra de detección de errores. GECToR no reescribe el texto: predice una etiqueta de edición por token, aplica las ediciones y vuelve a etiquetar la frase hasta cinco iteraciones. El modelo solo propone ediciones locales y nunca parafrasea.
+El modelo parte de Polbert (`dkleczek/bert-base-polish-cased-v1`, arquitectura tipo BERT base, licencia Apache-2.0) y le anade una cabeza de token classification con 778 etiquetas de edicion y una cabeza de deteccion de errores. El esquema GECToR funciona como un tagger iterativo: se predice una edicion por token, se aplica y se vuelve a etiquetar la frase hasta un maximo de cinco pasos, de modo que el modelo solo propone ediciones locales y no parafrasea.
 
-El entrenamiento es exclusivamente sintético, con 2 643 208 frases de tres fuentes: 2 000 000 de frases de Wikipedia en polaco (`wikimedia/wikipedia`, `20231101.pl`), 549 413 frases de los procedimientos del Parlamento Europeo (Europarl v10, sesiones hasta mayo de 2011) y 93 795 frases de Tatoeba. El texto se corrompió con reglas de error escritas a mano, en su mayoría un error por frase independientemente de su longitud, dejando aproximadamente un 10 % de frases limpias para que el modelo aprenda a no tocar texto correcto. Las reglas se validaron sobre texto real y se comprobó que los datos de entrenamiento no tuvieran contradicciones. No se menciona RLHF ni DPO.
+El entrenamiento se hiza exclusivamente con datos sinteticos procedentes de tres fuentes que suman 2.643.208 frases: 2.000.000 de frases de Wikipedia en polaco (`wikimedia/wikipedia`, volcado `20231101.pl`), 549.413 frases de actas del Parlamento Europeo (Europarl v10, sesiones hasta mayo de 2011) y 93.795 frases de Tatoeba. El texto se corrompio con reglas de error escritas a mano para el polaco, con aproximadamente un error por frase con independencia de su longitud y en torno a un 10% de frases mantenidas sin corrupcion para que el modelo aprenda a no sobrecorregir. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Corrección de concordancia de número y género en verbos en presente y pasado con sujeto visible (`Chłopcy gra` → `grają`, `Dziewczynka pracowały` → `pracowała`).
-- Corrección de género y número en el pasado (`Dziewczynka wybuchły płaczem` → `wybuchła`).
-- Corrección de persona verbal tras `ja`, `on`, `ona` (`Ja pisze` → `piszę`, `On kocham` → `kocha`).
-- Concordancia de adjetivos y demostrativos con el sustantivo (`Ta dom` → `Ten dom`, `ładny oczy` → `ładne`).
-- Restauración de letras polacas omitidas (`sie` → `się`, `Dziekuje` → `Dziękuję`, `zostal` → `został`).
-- Corrección de grafías ó/u, rz/ż y ch/h (`curka` → `córka`, `potżebuje` → `potrzebuje`, `Hleb` → `Chleb`).
-- Corrección de errores ortográficos comunes (`poszłem` → `poszedłem`, `wziąść` → `wziąć`, `włanczać` → `włączać`).
-- Eliminación de palabras duplicadas y mayúscula al inicio de frase.
-- Salida con sugerencias posicionales (posición de carácter, longitud, original y reemplazo) para subrayar y ofrecer la corrección.
-- Ejecución en CPU mediante ONNX Runtime, sin GPU ni clave de API.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento; es un corrector gramatical especializado.
+- Correccion de concordancias verbales: numero respecto al sujeto en presente, pasado y futuro (`Chłopcy gra` -> `grają`), genero en pasado (`Mama zrobił obiad` -> `zrobiła`) y persona tras `ja`, `ty`, `on`, `ona`, `my` (`Ja pisze` -> `piszę`).
+- Concordancias con el sustantivo: adjetivos antes del nombre y tras `jest` o `był`, demostrativos `ten`/`ta`/`to`, `który` segun el nombre anterior a la coma, `dwa`/`dwie`, `oba`/`obie` y caso del nombre tras preposicion (`do szkoła` -> `szkoły`).
+- Puntuacion: insercion de comas ante `że`, `który`, `ale`, `bo` y otros conectores, y eliminacion de la coma sobrante en `mimo, że`.
+- Ortografia: restauracion de letras diacriticas (`sie` -> `się`, `Dziekuje` -> `Dziękuję`), confusiones ó/u, rz/ż, ch/h (`Curka` -> `Córka`), faltas frecuentes (`Poszłem` -> `Poszedłem`), unir o separar palabras (`Na prawdę` -> `Naprawdę`, `nie dobry` -> `niedobry`) y `w`/`we`, `z`/`ze`.
+- Mayusculas y minusculas: meses, dias de la semana, idiomas y nacionalidades en minuscula, paises con mayuscula; duplicacion de palabras; mayuscula al inicio de frase.
+- Salida accionable: devuelve sugerencias con posicion y longitud de caracteres en el texto del usuario, el original y el reemplazo, listo para subrayar y ofrecer la correccion.
+- Funciona sobre texto sin punto final.
+- No soporta tool calling, agentes, vision ni audio: su tarea es local y acotada a la edicion gramatical.
 
 ## Casos de uso
 
-- Asistente de escritura en navegador: el modelo se ejecuta en ONNX Runtime sobre la CPU del usuario y devuelve sugerencias con posición de carácter, lo que permite subrayar errores y aplicar correcciones en un editor web sin enviar texto a la nube.
-- Corrección en aplicaciones de escritorio: al ser un único archivo ONNX de 0,5 GB y no requerir GPU, se integra en editores de texto, clientes de correo o procesadores de documentos para revisar textos en polaco en local.
-- Revisión de correos y mensajes: corrige concordancia verbal, diacríticos y errores ortográficos frecuentes en textos cotidianos, aprovechando el entrenamiento con frases de Tatoeba y Europarl para registros coloquiales y de discurso.
-- Procesamiento por lotes de textos en polaco: se puede ejecutar sobre corpus de Wikipedia o documentos para normalizar diacríticos y errores ortográficos antes de indexar o analizar.
-- Integración en pipelines de publicación editorial: como paso previo a la revisión humana, detecta errores locales de concordancia y ortografía en artículos y notas de prensa.
-- Herramienta de apoyo a la enseñanza del polaco: muestra qué palabra cambia y por qué (original y reemplazo), útil para estudiantes que necesitan ver la forma correcta junto a la incorrecta.
-- Filtrado de calidad de datos: al incluir una cabeza de detección de errores, puede señalar frases sospechosas en corpus antes de entrenar otros modelos.
+- Asistente de escritura en el navegador: Proofbird integra el modelo en su app para corregir ortografia y gramatica mientras el usuario escribe, reetiquetando hasta cinco veces para resolver errores encadenados sin servidor.
+- Revision de textos administrativos o academicos redactados por hablantes no nativos de polaco: la combinacion de correccion de concordancia y restauracion de diacriticos es especialmente util donde fallan los nativos (o/u, rz/z, personales verbales).
+- Extension de IDE o editor para comentarios y documentacion en polaco: el modelo se ejecuta en CPU y devuelve rangos de caracteres que el editor puede subrayar directamente.
+- Validacion automatica en formularios y CMS: admite sugerencias antes de publicar entradas, corrige comas y mayusculas de forma determinista sin depender de red.
+- Preprocesado de texto polaco para pipelines de NLP: la restauracion de diacriticos y uniones de palabras (`Na prawdę` -> `Naprawdę`) mejora la normalizacion antes de tareas como clasificacion o extraccion de entidades.
+- Correccion en sistemas de mensajes o chat de bajo coste: el modelo funciona sin API ni GPU, integrable en entornos de escritorio o dispositivos con CPU, manteniendo los datos en el dispositivo.
 
 ## Benchmarks y rendimiento
 
@@ -62,41 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 GB de VRAM; el modelo está exportado a ONNX en fp32 y se ejecuta en CPU. El repositorio ocupa 0,5 GB.
-- GPU recomendadas: no requiere GPU. Funciona en cualquier CPU con ONNX Runtime.
-- Cabe en consumer GPU: sí, aunque no es necesario; puede ejecutarse en CPU sin GPU dedicada.
-- Opciones de despliegue: ONNX Runtime (librería principal), con `quickstart.py` y `quickstart.ipynb` como ejemplos; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Inferencia en CPU con ONNX Runtime fp32; no se indica VRAM concreta. El repositorio ocupa 1,1 GB, lo que incluye pesos y ficheros auxiliares.
+- Diseñado para ejecucion on-device: no necesita GPU y esta pensado para CPU, por lo que cabe en portatiles y dispositivos de escritorio corrientes.
+- Opciones de despliegue: ONNX Runtime (via `quickstart.py` y `quickstart.ipynb` del repositorio) y el flujo de tokenizacion con la libreria `tokenizers`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| proofbird/gector-bert-pl | GECToR sobre BERT (ONNX, CPU) | no disponible (~110 M estimado) | no disponible | apache-2.0 | Hugging Face, ONNX |
-| dkleczek/bert-base-polish-cased-v1 | Encoder BERT base (Polbert) | no disponible | no disponible | apache-2.0 | Hugging Face |
-| Otros correctores GECToR para polaco | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion facilitada.
 
-El modelo base Polbert (`dkleczek/bert-base-polish-cased-v1`) es el encoder sobre el que se construye `gector-bert-pl`; no es un corrector gramatical por sí mismo, sino la representación lingüística que alimenta las cabezas de edición. No se dispone de información sobre otros modelos comparables de corrección gramatical del polaco en la documentación consultada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `proofbird/gector-bert-pl` | no disponible (base Polbert) | no disponible | no disponible | Apache-2.0 | ONNX en Hugging Face |
+| Alternativas de correccion gramatical polaca | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor advierte que la versión 1.0.1 falla en confusiones de palabras pequeñas que no vio en entrenamiento: género de pronombres relativos (`który / która / które`), `dwa / dwie`, género de verbos en pasado (`był / była`, `byli / były`) y `to` frente a `ten / ta`.
-- El entrenamiento es exclusivamente sintético con reglas escritas a mano; los errores que no cubren esas reglas no se corrigen.
-- GECToR solo propone ediciones locales y nunca parafrasea; no corrige problemas de estilo, coherencia global ni reescritura de frases.
-- El modelo está especializado únicamente en polaco (`pl`); no es multilingüe.
-- La longitud de contexto no está documentada en la información disponible, lo que dificulta planificar el procesamiento de textos largos.
-- Riesgo de alucinación: al ser un etiquetador de ediciones, el riesgo se limita a ediciones incorrectas sobre texto correcto; el entrenamiento incluye un ~10 % de frases limpias para mitigarlo, pero no hay métricas publicadas.
-- Licencia Apache-2.0: permite uso comercial con atribución y conservación del aviso de licencia; no se indican restricciones adicionales.
-- El modelo está pensado para ejecutarse en el dispositivo; no se documentan latencias ni throughput en producción.
-- La versión está etiquetada como `v1.0.1`; el autor recomienda fijar la revisión con `revision="v1.0.1"` para reproducibilidad.
+- Solo admite polaco; no hay soporte multilingue.
+- El modelo solo propone ediciones locales y no parafrasea ni reescribe oraciones completas, por lo que errores discursivos o de estructura quedan fuera.
+- Entrenamiento exclusivamente sintetico con reglas de corrupcion escritas a mano: los tipos de error no cubiertos por esas reglas pueden pasar sin corregir, y la distribucion de errores no refleja necesariamente el texto real.
+- Riesgo de falsos positivos en frases validas, mitigado parcialmente por el 10% de frases limpias del entrenamiento pero no eliminado; conviene presentar las sugerencias como propuestas y no aplicar cambios automaticamente.
+- La longitud maxima de contexto no esta documentada, lo que dificulta fijar limites de seguridad en produccion para parrafos largos.
+- Sin datos de evaluacion publicados: no se puede estimar precision, recall ni tasa de alucinacion con cifras.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar los derechos de los datos fuente (Wikipedia, Europarl, Tatoeba) al redistribuir derivados.
+- Version anotada como 1.1.0 con 55 descargas y 0 likes: proyecto joven, con cambios frecuentes; fijar `revision="v1.1.0"` para reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/proofbird/gector-bert-pl
-- Modelo base Polbert: https://huggingface.co/dkleczek/bert-base-polish-cased-v1
+- Modelo base: https://huggingface.co/dkleczek/bert-base-polish-cased-v1
 - Dataset Wikipedia en polaco: https://huggingface.co/datasets/wikimedia/wikipedia
 - Tatoeba: https://tatoeba.org
-- Aplicación Proofbird: https://proofbird.app
-- Quickstart en Colab: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-pl/blob/main/quickstart.ipynb
-- Archivo quickstart.py: https://huggingface.co/proofbird/gector-bert-pl/blob/main/quickstart.py
-- Tag v1.0.1: https://huggingface.co/proofbird/gector-bert-pl/tree/v1.0.1
+- Aplicacion Proofbird: https://proofbird.app
+- Quickstart: https://huggingface.co/proofbird/gector-bert-pl/blob/main/quickstart.py
+- Notebook de inicio rapido: https://colab.research.google.com/#fileId=https%3A//huggingface.co/proofbird/gector-bert-pl/blob/main/quickstart.ipynb
+- Tag de version: https://huggingface.co/proofbird/gector-bert-pl/tree/v1.1.0

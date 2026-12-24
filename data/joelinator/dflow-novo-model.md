@@ -1,98 +1,82 @@
 # joelinator/dflow-novo-model
 
 ## Resumen
+DFlowNovo es un modelo de secuenciación de novo de péptidos a partir de espectros de masas MS/MS, desarrollado por Joël Gédéon Asa (usuario `joelinator`). A diferencia de los enfoques autoregresivos habituales en la tarea, combina un backbone de flow matching discreto con procesos de Markov en tiempo continuo (CTMC) de 59,50 M de parámetros con un esquema de guiado por masa (`Flow-PMC`, 5 pasos de desenmascarado + `KnapsackDP` secuencial y un decodificador Top-4 Viterbi Knapsack en CUDA). El sistema completo suma 75,6 M de parámetros activos tras incorporar un verificador espectral simétrico forward–inverse (14,36 M) y un reranker contrastivo Set Transformer + GBDT (1,78 M).
 
-DFlowNovo es un modelo generativo no autorregresivo basado en *discrete flow matching* (CTMC) para secuenciación *de novo* de péptidos a partir de espectros de masas en tándem (MS/MS). Lo desarrolla Joël Gédéon Asa (African Institute for Mathematical Sciences, AIMS South Africa) y se publica bajo el identificador `joelinator/dflow-novo-model` en Hugging Face. El objetivo es inferir la secuencia de aminoácidos de un péptido directamente desde su espectro fragmentado, sin recurrir a una base de datos de referencia.
-
-La arquitectura combina un backbone generativo de 59,50 M de parámetros con un Set Transformer de 0,68 M y un reranker contrastivo híbrido de 1.220 árboles. El modelo se entrena con un ELBO de CTMC absorbente con Rao-Blackwellización Beta-Binomial y pérdidas de masa SUBS sobre 28,51 M de espectros HCD humanos de MassIVE-KB, sin exposición al conjunto de evaluación Nine-Species. Su relevancia actual radica en que ofrece precisión exacta de péptido del 66,30 % en *zero-shot* sobre Nine-Species (N = 111.029) con un rendimiento de hasta 1.844 espectros/s en modo greedy, lo que lo sitúa como una alternativa ligera y rápida frente a modelos autorregresivos más pesados.
+Lo relevante es la eficiencia en pocos pasos: con tan solo 5 pasos de flujo alcanza 68,08 % de precisión exacta de péptido (convención `I=L`) y 82,04 % de F1 bidireccional de aminoácidos sobre los 111 029 espectros de *S. cerevisiae* del benchmark de nueve especies, a 185,2 espectros/s sobre una H100. El modelo se entrenó desde cero con 28,5 M de espectros MS/MS humanos de MassIVE-KB sin exposición a las especies del benchmark, lo que refuerza su capacidad de generalización. La licencia MIT y los pesos públicos lo hacen directamente evaluable para despliegues en proteómica experimental.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Discrete flow matching (CTMC absorbente) no autorregresiva + Set Transformer + reranker de árboles potenciados |
-| Parametros totales | 59,50 M (backbone generativo) + 0,68 M (Set Transformer) + 1.220 árboles (reranker) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (secuencias de péptidos de longitud 1 a 50 residuos en entrenamiento) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (dominio de proteómica; etiqueta de idioma `en` en metadatos) |
+| Arquitectura | Flow matching discreto (CTMC) + guiado por masa (`Flow-PMC`) con `KnapsackDP` y Viterbi Top-4; verificador espectral forward–inverse y reranker Set Transformer + GBDT |
+| Parametros totales | 75,6 M activos en el sistema completo: 59,50 M backbone generativo + 14,36 M verificador espectral + 1,78 M reranker (1 220 árboles); variante ligera con reranker de 0,68 M |
+| Parametros activos | 75,6 M (no es MoE; suma de componentes) |
+| Longitud de contexto | Péptidos de longitud 1 ≤ L ≤ 50 aminoácidos; hasta 400 picos por espectro (`P <= 400`) |
+| Tipos de cuantizacion | No disponible (no se documentan formatos cuantizados) |
+| Idiomas soportados | No disponible (tarea multimodal científica sobre espectros; la model card declara `en` para documentación) |
 | Licencia | MIT |
-| Formato de pesos | `.ckpt` y `.pt` (primitivas Python y tensores PyTorch, compatibles con `torch.load(..., weights_only=True)`) |
+| Formato de pesos | PyTorch checkpoints `.ckpt` / `.pt` (cargados con `weights_only=True`) |
 
 ## Arquitectura y entrenamiento
+El backbone generativo es un flow matching discreto con procesos de Markov en tiempo continuo (CTMC), entrenado desde cero sobre 28,5 M de espectros MS/MS humanos de MassIVE-KB (MSV000081142). Sobre ese backbone se aplica `Flow-PMC`, un procedimiento de inferencia de 5 pasos que combina desenmascarado de flujo a través de una única trayectoria, programación dinámica tipo `KnapsackDP` secuencial dentro de cada paso y un decodificador Viterbi Top-4 implementado en CUDA para imponer restricciones de masa del precursor (`Knapsack Precursor Mass Control`). A ello se añade una actualización de Gibbs Leave-One-Out (`t → 1`) de un paso para resolver isómeros.
 
-El modelo emplea un esquema de *discrete flow matching* sobre cadenas de Markov en tiempo continuo (CTMC) con estado absorbente, lo que permite generar secuencias de péptidos en pocos pasos de integración en lugar de decodificar token a token. El backbone generativo (59,50 M de parámetros) se acompaña de un predictor de longitud (`len_pred`), un decodificador y un módulo de guiado por masa (`guidance`). El entrenamiento utiliza un ELBO de CTMC absorbente con Rao-Blackwellización Beta-Binomial y pérdidas de masa SUBS, junto con una programación de tasa de aprendizaje WSD con decaimiento coseno, 20,5 pasadas sobre el corpus y EMA de 0,9996.
-
-El checkpoint principal (`dfm_massive_kb_v3_final_ema.ckpt`, 238,1 MB) se entrenó desde cero sobre 28,51 M de espectros HCD humanos de MassIVE-KB (`MSV000081142`), con longitudes de péptido entre 1 y 50 residuos y `top_k_peaks = 400`, sin exposición al conjunto Nine-Species. El reranker (`listnet_reranker.pt`, 5,3 MB) es un modelo contrastivo híbrido agnóstico a la proteasa que combina un Set Transformer de 39 características con 4 semillas y un conjunto de 900 árboles potenciados puntuales más 320 árboles potenciados por pares antisimetrizados (`TensorTreeEnsemble`), ajustado estrictamente sobre particiones humanas retenidas de MassIVE-KB (`test_001..007`). Existe una variante opcional con prior tríptico (`listnet_reranker_with_trypsin.pt`).
+Sobre la salida del backbone se aplican dos módulos adicionales: un verificador espectral `SpectralPeptideVerifier` simétrico candidato–espectro (14,36 M de parámetros) con 5 escalares de calibración LOO Gibbs, y un reranker contrastivo de 49 características (1,78 M + 1 220 árboles GBDT) que combina un Set Transformer con un GBDT. Existe una variante ligera de 39 características (0,68 M, sin verificador) y una variante opcional con prior triptico. El entrenamiento no utilizó ninguno de los espectros del benchmark de nueve especies, lo que hace que los resultados de test representen generalización fuera de dominio hacia *S. cerevisiae*.
 
 ## Capacidades
-
-- Generación *de novo* de secuencias de péptidos a partir de espectros MS/MS, con longitudes de 1 a 50 residuos.
-- Guiado por masa (mass guidance) para conservar la masa precursora: 99,99 % de conservación dentro de 0,10 Da.
-- Decodificación en pocos pasos (few-step) mediante flow matching discreto, con modos de búsqueda configurables (`K`, `C`) que permiten intercambiar precisión por velocidad.
-- Reranking contrastivo de candidatos con un ensemble híbrido de Set Transformer y árboles potenciados.
-- Búsqueda exacta de alcanzabilidad mediante programación dinámica (`ExactReachabilityDP`, tolerancia 0,10 Da).
-- Capacidad multilingüe: no disponible (dominio especializado en proteómica).
-- Soporte de *tool calling* o agentes: no disponible.
+- Secuenciación de novo de péptidos a partir de espectros MS/MS, con control explícito de la masa del precursor (99,93 % de cumplimiento).
+- Decodificación en 5 pasos de flujo con guiado por masa, lo que reduce el coste frente a decodificadores autoregresivos profundos.
+- Verificación espectral forward–inverse candidato–espectro para filtrar y puntuar candidatos.
+- Reranker contrastivo sobre 49 (o 39) características que combina set transformer y GBDT.
+- Corrección de isómeros mediante actualización de Gibbs Leave-One-Out en un paso (`t → 1`).
+- Procesamiento por lotes con rendimiento de 185,2 espectros/s en H100 (variantes disponibles a 230,8 spec/s para el reranker ligero).
+- Tarea definida sobre proteómica y espectrometría de masas; no es un modelo de lenguaje general, no soporta generación de texto libre, tool calling ni razonamiento multi-turno.
 
 ## Casos de uso
-
-- Secuenciación *de novo* en proteómica de descubrimiento: el modelo infiere secuencias de péptidos directamente desde espectros MS/MS sin base de datos de referencia, lo que resulta adecuado para organismos no modelados o péptidos con modificaciones no anotadas.
-- Análisis de espectros HCD humanos a gran escala: con 211,4 espectros/s en configuración `K = 5, C = 16` y hasta 1.844 espectros/s en modo greedy, permite procesar conjuntos de cientos de miles de espectros en una sola GPU H100.
-- Integración en pipelines de proteómica cuantitativa: el guiado por masa con 99,99 % de conservación dentro de 0,10 Da reduce falsos positivos y facilita el emparejamiento con masas precursoras observadas.
-- Reranking de candidatos en flujos existentes: el reranker contrastivo (`listnet_reranker.pt`) puede aplicarse sobre candidatos generados por otros secuenciadores para mejorar la precisión exacta.
-- Reproducción de investigación y benchmarking: el repositorio incluye un cuaderno de Colab de reproducibilidad y el paquete `novoflow` en PyPI, lo que facilita validar resultados sobre Nine-Species.
-- Despliegue en entornos con recursos limitados: el backbone de 59,50 M de parámetros (238,1 MB en disco) cabe en GPU de consumo, lo que permite ejecutar inferencia local para experimentos de laboratorio.
-- Búsqueda con restricciones de masa: la programación dinámica `ExactReachabilityDP` permite imponer tolerancias de masa y filtrar candidatos en aplicaciones donde la masa precursora es una restricción dura.
+- Reanálisis de bases de datos de proteómica: aplicar DFlowNovo sobre conjuntos MS/MS almacenados (por ejemplo MassIVE-KB) para generar identificaciones sin necesidad de una librería espectral anotada, aprovechando los 5 pasos de flujo para escanear millones de espectros en horas.
+- Identificación de péptidos en organismos no modelo: dado que el modelo no fue entrenado con las especies del benchmark de nueve especies, puede usarse directamente para anotación de novo en proteomas poco estudiados donde faltan bases de datos de referencia.
+- Validación de candidatos en pipelines de descubrimiento de fármacos: el verificador espectral simétrico y el reranker permiten priorizar candidatos generados por el backbone antes de validación experimental por MS/MS.
+- Control de calidad en proteómica clínica: el 99,93 % de cumplimiento de masa del precursor y el 69,67 % de coincidencia a 0,1 Da permiten usar el modelo como filtro previo a la revisión manual de identificaciones.
+- Integración en pipelines de cómputo distribuido: la disponibilidad de variantes de reranker (49 y 39 características) permite ajustar el equilibrio entre precisión (68,08 %) y velocidad (hasta 230,8 spec/s) según el presupuesto de cómputo.
+- Investigación metodológica en flow matching discreto: los pesos `weights_only=True` y los scripts de construcción de modelos permiten reproducir y extender los experimentos sobre `KnapsackDP` y la actualización LOO Gibbs.
 
 ## Benchmarks y rendimiento
+La model card reporta resultados sobre los 111 029 espectros de *S. cerevisiae* del benchmark Nine-Species (InstaDeepAI/ms_ninespecies_benchmark), con una sola NVIDIA H100 80GB y sin exposición previa a las especies de test:
 
-Evaluación *zero-shot* sobre Nine-Species Yeast Test (N = 111.029, 1× H100):
-
-| Metrica | Resultado |
+| Metrica | DFlowNovo (5 pasos) |
 |---|---|
-| Exact Peptide Accuracy (I/L), K = 5, C = 16 | 66,30 % ± 0,14 % |
-| Exact Peptide Accuracy (I/L), K = 20, C = 16 | 66,88 % |
-| 0.1 Da Mass Match, K = 5 | 67,99 % |
-| 0.1 Da Mass Match, K = 20 | 68,56 % |
-| Bidirectional Residue F1 | 81,58 % ± 0,10 % |
-| Residue F1 frente a π-PrimeNovo PMC en espectros de fallo compartido | 52,71 % vs. 46,45 % |
-| Precursor Mass Conservation (≤ 0,10 Da) | 99,99 % |
-| Throughput, K = 5, C = 16 | 211,4 espectros/s |
-| Throughput, K = 5, C = 6 (fast beam) | 472,8 espectros/s |
-| Throughput, K = 5, C = 1 (greedy) | 1.844,0 espectros/s |
+| Precisión exacta de péptido (`I=L`) | 68,08 % |
+| Coincidencia de masa a 0,1 Da | 69,67 % |
+| F1 bidireccional de aminoácidos | 82,04 % (el más alto entre los modelos evaluados) |
+| Cumplimiento de masa del precursor | 99,93 % |
+| Rendimiento | 185,2 espectros/s |
+| Variante de reranker ligero (39 características, sin verificador) | 66,89 % a 230,8 spec/s |
+
+No se han publicado tablas comparativas detalladas con otros modelos de secuenciación de novo en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; el backbone ocupa 238,1 MB en disco y el reranker 5,3 MB, por lo que la huella en memoria es reducida.
-- GPU recomendadas: los benchmarks se ejecutaron en 1× H100; por el tamaño del modelo es probable que funcione en GPU de consumo, aunque no se proporcionan datos específicos.
-- Cabe en GPU de consumo: no disponible (no se especifican modelos concretos).
-- Opciones de despliegue: PyTorch nativo mediante `torch.load(..., weights_only=True)`; el paquete `novoflow` en PyPI y el repositorio de GitHub `joelinator/JoelResearch` proporcionan utilidades de carga e inferencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 211,4 espectros/s (K = 5, C = 16), 472,8 espectros/s (K = 5, C = 6) y 1.844,0 espectros/s (K = 5, C = 1) en 1× H100.
+- VRAM estimada para inferencia: el sistema completo (75,6 M de parámetros activos en precisión completa) ocupa aproximadamente 0,3 GB de pesos, más overhead de activaciones y de los 1 220 árboles GBDT; cabe holgadamente en cualquier GPU de consumo con ≥ 8 GB (por ejemplo RTX 3060, RTX 4090), y probablemente también en CPU aunque con latencia mayor.
+- GPU recomendadas: NVIDIA H100 80GB (la configuración usada por el autor para los benchmarks). Por tamaño, cualquier A100, L40S, RTX 4090 o superior es adecuada.
+- Cabe en consumer GPU: sí; por debajo de 1 GB de pesos en precisión completa, no se anticipan limitaciones de memoria en RTX 40-series ni en GPUs con ≥ 8 GB.
+- Opciones de despliegue: inferencia vía PyTorch (el autor proporciona scripts `train.factory`, `inference.reranker`), integración con `huggingface_hub`; no se documentan conversiones a GGUF, vLLM, TGI u Ollama.
+- Latencia y throughput estimados: 185,2 espectros/s en H100 con el sistema completo (5 pasos de flujo); 230,8 spec/s con la variante ligera de reranker.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DFlowNovo (este modelo) | 59,50 M + 0,68 M + reranker | No disponible (L ≤ 50 residuos) | Exact peptide 66,30 %; F1 81,58 % en Nine-Species | MIT | Hugging Face, GitHub, PyPI |
-| π-PrimeNovo PMC | No disponible | No disponible | F1 46,45 % en espectros de fallo compartido | No disponible | No disponible |
-| Otros secuenciadores *de novo* | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación numérica disponible en la información proporcionada es frente a π-PrimeNovo PMC en espectros de fallo compartido (52,71 % vs. 46,45 % de F1 de residuos). No se dispone de datos de parámetros, contexto ni licencia de los modelos comparados.
+No se han publicado comparativas cuantitativas con otros modelos de secuenciación de novo en la información disponible. El propio autor reporta que el F1 bidireccional de aminoácidos (82,04 %) es el más alto entre los modelos evaluados en el benchmark Nine-Species, aunque sin enumerar los modelos de referencia.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado explícitamente; el guiado por masa mitiga secuencias inconsistentes con la masa precursora, pero no se reportan tasas de error por tipo de espectro.
-- Limitaciones de contexto o idioma: el entrenamiento cubre péptidos de 1 a 50 residuos; no se especifica comportamiento fuera de ese rango. El dominio es exclusivamente proteómica; no hay capacidades multilingües ni de texto general.
-- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; no se indican restricciones adicionales.
-- Caveats para producción: el modelo se entrenó sin exposición a Nine-Species, por lo que la evaluación *zero-shot* es representativa de generalización, pero no se reportan resultados en otros dominios (otras especies, otras enzimas, otras modalidades de fragmentación). El checkpoint por defecto (`v0.4.0`) y el reranker deben cargarse conjuntamente para reproducir los números publicados. La etiqueta `text-generation` del pipeline en Hugging Face no refleja la tarea real (secuenciación de péptidos), lo que puede confundir a herramientas automatizadas.
+- No es un modelo de propósito general: no admite chat, razonamiento textual, ni generación de código. Su único dominio de uso es la espectrometría de masas y la secuenciación de péptidos.
+- Longitud máxima de péptido limitada a 50 aminoácidos y 400 picos por espectro; los péptidos más largos o espectros con más picos requieren recorte o procesamiento externo.
+- Los resultados reportados están sobre *S. cerevisiae* del Nine-Species benchmark; no se han publicado métricas en otros organismos, tejidos o condiciones experimentales de espectrometría.
+- Precisiones de ~68 % en identificación exacta implican un 32 % de péptidos no exactamente identificados; en producción conviene umbralizar y validar con puntuaciones del verificador y del reranker.
+- No se ha documentado comportamiento en espectros de baja calidad o de baja señal; el control por masa del precursor reduce falsos positivos, pero no elimina sustituciones de isómeros.
+- Licencia MIT: uso comercial, modificación y redistribución permitidos, siempre que se conserve el aviso de copyright y la atribución; no hay restricciones adicionales documentadas.
+- Modelo muy reciente (creado en septiembre de 2026) y con pocas descargas (0) y 2 likes en Hugging Face; el ecosistema de herramientas y la validación por terceros son escasos.
+- La model card no especifica idiomas en el sentido lingüístico; el campo `en` se refiere a la documentación. No se han identificado consideraciones de sesgo lingüístico aplicables.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/joelinator/dflow-novo-model
-- Repositorio GitHub: https://github.com/joelinator/JoelResearch
-- Cuaderno de reproducibilidad (Colab): https://colab.research.google.com/github/joelinator/JoelResearch/blob/main/notebooks/reproducibility.ipynb
-- Paquete PyPI `novoflow`: https://pypi.org/project/novoflow/
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/joelinator/dflow-novo
+- Repositorio GitHub: https://github.com/joelinator/JoelResearch
+- Preprint (PDF): https://huggingface.co/joelinator/dflow-novo-model/blob/main/paper.pdf
 - Dataset de evaluación: https://huggingface.co/datasets/InstaDeepAI/ms_ninespecies_benchmark
+- Espectros MS/MS de entrenamiento (MassIVE-KB): MSV000081142

@@ -2,133 +2,121 @@
 
 ## Resumen
 
-Swift 1.5 (Qwen3.8 Flash-Next, NVFP4 + FP8 PLE) es una receta de despliegue para vLLM publicada por Malte-Code, no un modelo con pesos propios. El repositorio documenta cómo servir el modelo `d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE` (a su vez derivado de `ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4` y del original `Qwen/Qwen3.8-Flash-Next`) sobre una única NVIDIA DGX Spark con GB10, 128 GB de memoria unificada LPDDR5x y arquitectura Blackwell (sm_121). Su valor esta en que recoge configuracion afinada, scripts de conversion y mediciones reales de 11 dias de uso continuo como backend de agentes de codigo.
+Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe es una receta de despliegue (no un modelo con pesos propios) publicada por Malte-Code para servir el modelo Swift 1.5 (derivado de Qwen3.8 Flash-Next) sobre vLLM en una DGX Spark con GB10. El repositorio contiene configuraciones (`recipe.toml`, `config.toml`, `manual-vllm-0.31/`) que fijan todos los flags del motor, los pesos exactos (NVFP4 con KV en FP8) y la imagen de contenedor, permitiendo reproducir el despliegue sin depender de la herramienta privada ai-stack.
 
-La propuesta tecnica combina cuantizacion NVFP4 para los pesos con FP8 para las capas PLE, decodificacion especulativa MTP con 3 tokens de borrador y un pool de KV cache en FP8 de 14,5 GiB que da cabida a 872.964 tokens. El contexto nativo es de 262.144 tokens sin YaRN. El rendimiento medido en uso real es de aproximadamente 43 tok/s en un solo stream y de hasta 86 tok/s agregados con 5 streams paralelos, con una tasa de acierto de prefix caching del 91 % sobre 2.000 millones de tokens de prompt.
+El modelo subyacente es un agente de programación con entrada de imagen y vídeo, 262.144 tokens de contexto y Multi-Token Prediction (MTP) como decodificación especulativa. La receta destaca por incluir mediciones reales de 11 días de uso con agentes de código y clientes RAG en una única GB10 de 128 GB, así como por optimizaciones concretas (prefix caching masivo, grafos CUDA completos, kernel Humming MoE) que hacen viable agentes locales con prompts de más de 100.000 tokens.
 
-Es relevante ahora porque demuestra que un modelo de clase Flash con contexto de 256k y cuantizacion de 4 bits puede sostener cargas de trabajo de agentes de codigo en hardware de sobremesa de gama alta (una sola DGX Spark), con latencias de primer token de 1,9 s de mediana y sin throttling termico en 249 horas de carga. El repositorio en si no contiene pesos y su licencia es Apache-2.0, mientras que los pesos subyacentes estan bajo Qwen Community License 1.0.
+La relevancia es práctica: documenta rendimiento sostenido, aceptación de MTP y comportamiento térmico/memoria en hardware de consumo profesional (GB10), con la tabla de n-gramas residente en NVMe en lugar de VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.8 Flash-Next), con decodificacion especulativa MTP; detalles de capas no disponibles |
+| Arquitectura | Transformer autoregresivo con MoE y Multi-Token Prediction (MTP) para decodificacion especulativa (detalles exactos de capas no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos (sin YaRN) |
-| Tipos de cuantizacion | NVFP4 (pesos) + FP8 (capas PLE y KV cache); otros formatos no disponibles |
+| Parametros activos | no disponible (arquitectura MoE confirmada por el uso de kernel Humming MoE y backend CUTLASS MoE, pero sin cifra publicada) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | NVFP4 en pesos, KV en FP8 (pesos base: NVFP4-FP8PLE) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 para los archivos de la receta; Qwen Community License 1.0 para los pesos |
-| Formato de pesos | Pesos en formato NVFP4/FP8 publicados en el repo base; la receta no incluye pesos |
+| Licencia | Apache-2.0 |
+| Formato de pesos | pesos en formato NVFP4 (los pesos no se alojan en este repositorio; se referencian desde `d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE`) |
 
 ## Arquitectura y entrenamiento
 
-La receta no describe el entrenamiento del modelo subyacente: no se indican numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Lo que si documenta es la pila de serving. Sobre vLLM 0.31.0 (imagen construida a partir de `blazux/qwen3.8-Flash-DGX` en el commit `7d0798e`), se aplica una superposicion de staging para las capas PLE, una conversion de capas laterales a FP8 mediante scripts propios, full CUDA graphs y el kernel Humming para MoE. La decodificacion especulativa emplea MTP con 3 tokens de borrador y un vocabulario de borrador de 65.536 tokens.
+No hay información sobre el entrenamiento del modelo base en la información disponible. La receta describe una arquitectura Qwen 3.8 Flash-Next con Mixture of Experts (se ejecuta con backend CUTLASS MoE y kernel Humming MoE) y Multi-Token Prediction con hasta 3 borradores, lo que permite decodificación especulativa verificada por el propio modelo. En la configuración medida con vLLM 0.31 se usan grafos CUDA completos (full CUDA graphs), un pool de KV de 12 GiB y 200k de contexto, mientras que la ficha del repositorio indica 262.144 tokens de contexto máximo y los grafos CUDA "piecewise" en configuraciones anteriores.
 
-Las innovaciones destacables son de inferencia, no de arquitectura del modelo: el pool de KV cache en FP8 fijado en 14,5 GiB (872.964 tokens, equivalentes a 3,33 peticiones de longitud completa), la combinacion de full CUDA graphs con el kernel Humming MoE (que aporta entre un 8 y un 10 % en benchmark controlado a 1 stream y un 18 % en uso real), y un esquema de prefix caching que alcanza el 91 % de acierto. La aceptacion de tokens especulativos es del 77,5 % en la primera posicion, 60,0 % en la segunda y 46,2 % en la tercera, con 2,84 tokens por ronda incluyendo el verificado, y apenas depende de la carga (0,59-0,63 agrupado de 1 a 6 streams).
+Las innovaciones destacables de la receta son de ingeniería de inferencia: prefix caching con hit rate del 91 % sobre 2.000 millones de tokens de prompt, MTP con 3 borradores (2,84 tokens aceptados por ronda en uso real, con 77,5 % de aceptación en la posición 1 y 46,2 % en la posición 3), y la decisión de mantener la tabla de n-gramas en disco NVMe en lugar de en memoria de GPU. No se documentan datos de entrenamiento, dataset ni etapas de RLHF/DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredados del modelo Qwen3.8 Flash-Next subyacente.
-- Generacion de codigo: la receta esta validada como backend diario de agentes de codigo durante 11 dias.
-- Contexto largo: 262.144 tokens nativos, con soporte practico de prompts de 104k tokens de mediana en uso real (p90 de 163k).
-- Prefix caching de alto rendimiento: 91 % de acierto sobre 2.000 millones de tokens de prompt, lo que reduce el tiempo hasta el primer token a 1,1 s cuando hay menos de 1k tokens nuevos.
-- Decodificacion especulativa MTP con 3 tokens de borrador y 2,84 tokens aceptados por ronda.
-- Serving multi-stream: hasta 5 peticiones concurrentes con saturacion agregada en torno a 85 tok/s.
-- Tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multimodales, de audio o modo thinking: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento de tipo agente, orientado a tareas de programación.
+- Entrada multimodal: imagen y vídeo (según la descripción del modelo: "coding agent with image and video input").
+- Razonamiento de varios pasos y uso de herramientas (los agentes de código envían tool calls; la receta incluye una tarea de agente con herramientas medida).
+- Modo de "thinking effort" configurable (el servidor expone un valor por defecto; los benchmarks usan el valor por defecto o no lo fijan).
+- Contexto extremadamente largo: 262.144 tokens, con prompts reales de p50 104k y p90 163k tokens en uso con agentes.
+- Decodificación especulativa MTP integrada en el motor (no requiere modelo borrador externo).
+- Prefix caching agresivo: en uso real, el 97 % de cada prompt ya estaba en caché.
+- No se documentan capacidades multilingües ni de audio en la información disponible.
 
 ## Casos de uso
 
-- Backend de agentes de codigo: el escenario validado por el autor. Los agentes envian prompts de 104k tokens de mediana (p90 163k), de los cuales el 97 % ya esta en la cache de prefijo; el modelo responde con 300 tokens de salida de mediana en 14 s de duracion de peticion. Es adecuado porque el prefix caching mantiene el TTFT en 1,9 s de mediana pese al tamano del prompt.
-- RAG sobre documentacion extensa: con 262.144 tokens de contexto nativo y un pool de KV cache de 872.964 tokens, se pueden mantener varias conversaciones con corpus largos simultaneamente sin recargar el contexto.
-- Asistencia de programacion en IDE o CLI: con 42,8 tok/s en un solo stream (33,6-48,0 en p25-p75) y 1,9 s de TTFT, la latencia es compatible con autocompletado y generacion de parches en flujo interactivo.
-- Procesamiento por lotes de revision de codigo: con 4 streams paralelos se alcanzan 83,4 tok/s agregados, adecuado para tareas de analisis estatico asistido o generacion de tests sobre repositorios.
-- Despliegue en hardware de sobremesa de gama alta: la receta esta dimensionada para una unica DGX Spark (GB10, 128 GB unificados) con 38,5 W de mediana bajo carga y sin throttling en 249 horas, lo que la hace viable en entornos de oficina o laboratorio sin sala de servidores.
-- Servicio interno multiinquilino ligero: con 3 streams concurrentes se obtienen 24,3 tok/s por stream y 72,8 tok/s totales, suficiente para un equipo pequeno de desarrolladores compartiendo un unico nodo.
-- Evaluacion y prototipado de modelos Qwen3.8 Flash-Next: la receta sirve como referencia reproducible para medir el impacto de NVFP4, FP8 PLE y MTP antes de invertir en infraestructura mayor.
+- Agentes de programación locales: con 262k de contexto y prefix caching del 91 %, el modelo puede mantener sesiones largas de agente sobre un repositorio completo; en uso real, las peticiones de agente tenían p50 104k tokens de prompt y p50 300 tokens de salida en 14 s. Adecuado porque el TTFT depende solo de la parte no cacheada (p50 1,1 s con menos de 1k tokens nuevos).
+- Asistente de revisión de código con imágenes: al aceptar imagen y vídeo, puede analizar capturas de errores, diagramas de arquitectura o grabaciones de reproducción de bugs junto con el código fuente.
+- RAG local con documentos largos: el hit rate de caché del 91 % sobre 2.000 millones de tokens de prompt reduce drásticamente el coste por consulta cuando los documentos base son estables; los clientes RAG forman parte del uso medido durante 11 días.
+- Servicio multiusuario pequeño (hasta 8 flujos): el throughput total con 8 peticiones paralelas es de 104 tok/s (config vLLM 0.33) y satura alrededor de 85 tok/s a partir de 4 flujos en la config vLLM 0.31, suficiente para un equipo de desarrollo de uno a cinco usuarios.
+- Automatización de tareas de agente con herramientas (CI/CD, refactorizaciones acotadas): la tarea de agente medida (pequeñas tareas de código con herramientas) se resolvió en 147 s con temperatura 1,0; el modelo es viable para tareas de pocos minutos que no requieren latencia interactiva estricta.
+- Prototipado y evaluación en hardware único (DGX Spark, GB10 de 128 GB): la receta documenta imagen, flags y pesos exactos, lo que permite reproducir resultados y comparar configuraciones (MTP 2 vs 3, grafos CUDA completos vs piecewise) sin infraestructura de clúster.
+- Despliegue sin ai-stack: la carpeta `manual-vllm-0.31/` incluye `BUILD.md` y `launch.sh` con el `docker run` completo para vLLM 0.31, pensado para equipos que quieran usar el modelo sin la herramienta privada del autor.
 
 ## Benchmarks y rendimiento
 
-Rendimiento en uso real (11 dias, monitorizacion de `/metrics` de vLLM cada 5 s, intervalos con numero de peticiones constante):
-
-| Streams paralelos | Por stream, mediana (p25-p75) | Total | Tiempo observado |
-|---:|---:|---:|---:|
-| 1 | 42,8 tok/s (33,6-48,0) | 42,8 tok/s | 47 h |
-| 2 | 30,3 tok/s (26,6-33,9) | 60,6 tok/s | 34 h |
-| 3 | 24,3 tok/s (20,9-26,7) | 72,8 tok/s | 19 h |
-| 4 | 20,9 tok/s (17,2-23,1) | 83,4 tok/s | 7 h |
-| 5 | 17,3 tok/s (12,6-19,1) | 86,4 tok/s | 2,6 h |
-
-Comparativa con configuraciones anteriores en la misma maquina:
-
-| Streams | Esta receta | Config D | Config A |
-|---:|---:|---:|---:|
-| 1 | 42,8 tok/s | 36,2 tok/s | 37,6 tok/s |
-| 2 | 30,3 tok/s | 28,4 tok/s | 27,4 tok/s |
-| 3 | 24,3 tok/s | 22,0 tok/s | no disponible |
-| 4 | 20,9 tok/s | 18,6 tok/s | no disponible |
-| 5 | 17,3 tok/s | 17,5 tok/s | no disponible |
-
-Metricas de serving adicionales:
+Mediciones publicadas en la model card (DGX Spark GB10, 128 GB, config vLLM 0.33, 2026-12-22):
 
 | Metrica | Valor |
 |---|---|
-| TTFT p50 / p90 | 1,9 s / 4,0 s |
-| TTFT con menos de 1k tokens nuevos | 1,1 s |
-| TTFT con 8-32k tokens nuevos | 6,3 s |
-| TTFT con mas de 32k tokens nuevos | 44 s |
-| Duracion de peticion p50 | 14 s |
-| Tokens de salida p50 | 300 |
-| Aceptacion MTP acumulada (posiciones 1/2/3) | 77,5 % / 60,0 % / 46,2 % |
-| Tokens por ronda MTP | 2,84 |
-| Acierto de prefix caching | 91 % |
-| GPU bajo carga (mediana / max) | 60 °C / 74 °C |
-| Reloj SM mediana | 2515 MHz |
-| Potencia mediana (p99) | 38,5 W (73 W) |
-| Memoria de sistema libre bajo carga (mediana / minimo) | 9,7 GiB / 6,9 GiB |
+| Tokens/s, 1 peticion | 35,9 |
+| Tokens/s, 8 peticiones (total) | 104 |
+| Time to first token, prompt en frio (8k tokens) | 2,87 s |
+| Tarea de agente, tiempo hasta la solucion | 147 s |
+| Fidelidad a los pesos | no medida |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Condiciones: prompt sintetico de 8192 tokens, hasta 400 tokens de respuesta, temperatura por defecto del servidor, thinking effort por defecto.
+
+Uso real de 11 días (vLLM 0.31, configuracion manual; no comparable directamente con la tabla anterior):
+
+| Flujos paralelos | Tokens/s por flujo, mediana (p25-p75) | Tokens/s totales | Tiempo observado |
+|---:|---:|---:|---:|
+| 1 | 42,8 (33,6-48,0) | 42,8 | 47 h |
+| 2 | 30,3 (26,6-33,9) | 60,6 | 34 h |
+| 3 | 24,3 (20,9-26,7) | 72,8 | 19 h |
+| 4 | 20,9 (17,2-23,1) | 83,4 | 7 h |
+| 5 | 17,3 (12,6-19,1) | 86,4 | 2,6 h |
+
+Otros datos de uso real (aproximadamente 17.500 peticiones de agente):
+- Prompt p50 104k tokens (p90 163k), con el 97 % ya en prefix cache; salida p50 300 tokens; TTFT p50 1,9 s (p90 4,0 s).
+- TTFT segun la parte no cacheada: menos de 1k tokens nuevos, p50 1,1 s; 8-32k nuevos, 6,3 s; mas de 32k nuevos, 44 s. Un prompt de 64k+ con >=98 % de aciertos de cache arranca en 1,5 s.
+- MTP (7,5 M rondas de borrador): aceptacion acumulada del 77,5 % (pos. 1), 60,0 % (pos. 2) y 46,2 % (pos. 3); 2,84 tokens por ronda. Aceptacion estable con carga (0,59-0,63 de 1 a 6 flujos).
+- Termica y memoria: GPU 60 °C mediana (max 74 °C), reloj SM 2515 MHz mediano, 38,5 W medianos (p99 73 W), sin throttling en 249 h; memoria libre bajo carga, mediana 9,7 GiB (minimo 6,9 GiB).
+
+Resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros): no se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- GPU: una NVIDIA DGX Spark con GB10 (sm_121, Blackwell) y 128 GB de memoria unificada LPDDR5x; la receta esta dimensionada especificamente para este hardware.
-- VRAM: no se indica un desglose de VRAM por componente; el pool de KV cache en FP8 se fija en 14,5 GiB y la memoria de sistema libre bajo carga tiene una mediana de 9,7 GiB (minimo 6,9 GiB).
-- Cabe en consumer GPU: no hay datos para GPUs de consumo como RTX 4090; la receta depende de sm_121 y de NVFP4, por lo que no es trasladable sin cambios a arquitecturas anteriores.
-- Motor de despliegue: vLLM 0.31.0 con imagen personalizada construida desde `blazux/qwen3.8-Flash-DGX` en el commit `7d0798e`; se requieren full CUDA graphs y el kernel Humming MoE.
-- Almacenamiento: NVMe en la maquina de referencia.
-- Throughput: 42,8 tok/s a 1 stream, saturacion en torno a 85 tok/s a partir de 4 streams.
-- Consumo: 38,5 W de mediana y 73 W en p99 bajo carga sostenida, sin throttling en 249 horas.
+- VRAM: el modelo se sirve en una DGX Spark con 128 GB de memoria unificada (GB10); la configuracion medida usa un pool de KV de 12 GiB. Memoria del sistema requerida: MemTotal de al menos 115 GiB.
+- GPU recomendadas: exclusivamente GB10 (DGX Spark, aarch64, un nodo). No hay datos de despliegue en A100, H100 ni otras GPU.
+- GPU de consumo: no cabe en una RTX 4090 ni similar; los pesos estan en NVFP4 y el requisito de memoria del sistema es de 115 GiB.
+- Disco: 230 GiB requeridos (incluye pesos e imagen de contenedor).
+- Despliegue: vLLM 0.33 via ai-stack 0.1.0 o superior, o vLLM 0.31 siguiendo `manual-vllm-0.31/` (`BUILD.md` y `launch.sh` con `docker run` completo). No se menciona soporte de llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 35,9 tok/s con 1 peticion y 104 tok/s totales con 8 peticiones (vLLM 0.33); TTFT en frio de 2,87 s con 8k tokens. En uso real con vLLM 0.31, 42,8 tok/s por flujo con 1 flujo y saturacion de alrededor de 85 tok/s desde 4 flujos.
+- Optimizaciones recomendadas por el autor: MTP 3 no aporto mejoras en un flujo frente a MTP 2 en uso diario; los grafos CUDA completos mas el kernel Humming MoE dieron +18 % a 1 flujo y +7-12 % a 2-4 flujos (comparacion indicativa, no A/B controlado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Esta receta (Swift 1.5 Qwen3.8 Flash-Next NVFP4+FP8 PLE) | no disponible | 262.144 | 42,8 tok/s a 1 stream; 86,4 tok/s a 5 streams | Apache-2.0 (receta) / Qwen Community License 1.0 (pesos) | Hugging Face, requiere build propio de imagen |
-| Config D (misma imagen, MTP 3, KV 12 GiB, CUTLASS MoE por defecto) | no disponible | no disponible | 36,2 tok/s a 1 stream; 18,6 tok/s a 4 streams | idem | no publicada |
-| Config A (vLLM 0.30, MTP 2, contexto 200k) | no disponible | 200.000 | 37,6 tok/s a 1 stream | idem | no publicada |
-| Qwen/Qwen3.8-Flash-Next (modelo original) | no disponible | no disponible | no disponible | Qwen Community License 1.0 | Hugging Face |
+No se dispone de datos comparativos publicados sobre modelos comparables dentro de la información proporcionada. Las únicas referencias en la model card son comparaciones internas entre configuraciones de la misma máquina (config vLLM 0.31 frente a configuraciones anteriores D y A: config D, misma imagen con MTP 3, KV pool de 12 GiB, piecewise CUDA graphs y backend CUTLASS MoE por defecto, con 36,2 tok/s por flujo a 1 flujo y 54 h observadas; config A, imagen vLLM 0.30, MTP 2, 200k de contexto, con 37,6 tok/s por flujo a 1 flujo y 19 h observadas).
 
-No se dispone de datos de benchmarks academicos ni de comparaciones con modelos de otros fabricantes en la informacion proporcionada.
+| Aspecto | No disponible |
+|---|---|
+| Modelos comparables |
+| Parametros y contexto de alternativas |
+| Licencias de alternativas |
+| Disponibilidad de alternativas |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos: es una receta de serving y un conjunto de mediciones. Cualquier uso requiere descargar los pesos desde `d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE` en el commit `1a3c606`.
-- La receta esta atada a hardware concreto: DGX Spark GB10 (sm_121), NVFP4 y vLLM 0.31.0 con una imagen construida a medida. No es portable a GPUs sin soporte NVFP4 ni a versiones anteriores de vLLM sin revalidacion.
-- Los pesos subyacentes estan bajo Qwen Community License 1.0, no Apache-2.0; la licencia Apache-2.0 solo cubre los archivos de la receta. Es necesario revisar los terminos de la licencia Qwen para uso comercial.
-- Las cifras de rendimiento provienen de monitorizacion de uso real, no de un A/B test controlado: el propio autor advierte que la comparacion con configuraciones anteriores es indicativa porque la mezcla de cargas vario entre periodos.
-- El benchmark controlado solo se describe parcialmente en la informacion disponible (temperatura 0 y 1, mediana de tok/s del stream medido); no se detallan los prompts ni la metodologia completa.
-- El rendimiento decae con la concurrencia: de 42,8 tok/s a 1 stream se baja a 17,3 tok/s por stream con 5 streams, con saturacion agregada en torno a 85 tok/s.
-- El TTFT depende del numero de tokens no cacheados, no de la longitud total del prompt: con mas de 32k tokens nuevos el TTFT sube a 44 s. Cargas con poca reutilizacion de prefijo experimentaran latencias mucho mayores.
-- No hay informacion sobre sesgos, riesgo de alucinacion, cobertura idiomatica ni capacidades multimodales del modelo subyacente.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, y fue creado y actualizado el mismo dia (2026-11-02); no hay validacion de la comunidad.
-- La fecha de creacion del repositorio es posterior a las mediciones citadas (2026-10-22 a 2026-11-02), lo que es coherente con una publicacion a posteriori, pero conviene verificar la reproducibilidad de los numeros en el propio hardware.
+- El repositorio no contiene pesos: solo receta, `config.toml` y la carpeta `manual-vllm-0.31/`. El modelo real se obtiene de `d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE`.
+- ai-stack es una herramienta privada no publicada; sin ella, la ejecución manual con vLLM 0.31 es la única ruta alternativa documentada.
+- Las cifras de la tabla principal (vLLM 0.33) y las de los 11 días de uso real (vLLM 0.31) no son comparables entre sí; la model card lo advierte explícitamente.
+- La "fidelidad a los pesos" no se ha medido: la cuantización NVFP4 con KV en FP8 puede degradar la calidad respecto a los pesos originales, sin datos que lo cuantifiquen.
+- Plataforma única: solo GB10 (DGX Spark, aarch64); el repositorio no documenta otras GPU ni arquitecturas x86.
+- Capacidades multilingües, sesgos y tasas de alucinación: no disponibles en la información proporcionada.
+- Riesgo de alucinación no medido; en tareas de agente con herramientas debe validarse la salida antes de aplicarla en producción.
+- El TTFT se degrada notablemente con prompts largos sin cache hit (44 s para más de 32k tokens nuevos), por lo que la experiencia depende de mantener el prefix cache.
+- El throughput total satura alrededor de 85 tok/s desde 4 flujos; una mayor concurrencia no aumenta la capacidad total.
+- Licencia Apache-2.0 tanto en la receta como en el modelo referenciado, sin restricciones comerciales documentadas adicionales.
 
 ## Enlaces
 
-- Repositorio de la receta: https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe
-- Pesos (modelo base de la receta): https://huggingface.co/d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE
-- Pesos intermedios: https://huggingface.co/ukisai/Swift-1.5-Qwen3.8-Flash-Next-NVFP4
-- Modelo original: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Imagen de serving: https://github.com/blazux/qwen3.8-Flash-DGX
-- Imagen base de vLLM: `vllm/vllm-openai:v0.31.0`
+- Hugging Face: https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe
+- Modelo base: https://huggingface.co/d0xin/Swift-1.5-Qwen3.8-Flash-Next-NVFP4-FP8PLE
+- Carpeta de despliegue manual (vLLM 0.31): https://huggingface.co/Malte-Code/Swift-1.5-Qwen3.8-Flash-Next-DGX-Spark-vLLM-recipe/tree/main/manual-vllm-0.31
+- Paper, blog o repositorio adicional: no disponible en la información proporcionada.

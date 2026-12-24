@@ -1,83 +1,94 @@
 # sl-hapy/Salist-Pocket-2B
 
 ## Resumen
-Salist-Pocket-2B es un modelo multimodal de tipo image-text-to-text desarrollado por Salist Labs (sl-hapy), orientado a ejecución en dispositivo (on-device) y dispositivos móviles. Su pipeline es image-text-to-text y está etiquetado como multimodal y de visión, con soporte declarado para tool calling, modo thinking (etiquetas think) y conversación. El modelo se distribuye en formato GGUF y con soporte declarado para LiteRT-LM, lo que lo orienta a despliegue local en móvil y entornos con recursos limitados.
 
-El modelo tiene 1.881.825.088 parámetros según los metadatos del Hub (aproximadamente 1,9B) y está especializado en persa (fa) e inglés (en). Su relevancia radica en cubrir el nicho de modelos pequeños, multimodales y con capacidad de razonamiento y uso de herramientas para persa, un idioma con escasa representación en modelos open source de este tamaño. El repositorio ocupa 27,7 GB, lo que sugiere la coexistencia de múltiples variantes o cuantizaciones en el mismo repo.
+Salist-Pocket-2B es un modelo multimodal de tipo imagen-texto-a-texto desarrollado por sl-hapy (Salist Labs), orientado a inferencia en dispositivo (on-device) y despliegue en moviles. Combina generacion de texto, comprension de imagenes, tool calling y modo de razonamiento con etiquetas think, con foco explicito en persian (fa) e ingles (en). Los pesos completos declarados en los metadatos del Hub suman 1.881.825.088 parametros, por lo que se comercializa como un modelo de clase 2B.
 
-La licencia es Polyform Strict 1.0.0, una licencia restrictiva que no equivale a una licencia open source permisiva y que condiciona el uso comercial. Los datos de arquitectura, entrenamiento y benchmarks publicados en la model card no están disponibles en la información proporcionada.
+El modelo se distribuye principalmente en formato GGUF y aparece etiquetado tambien para litert-lm, lo que indica intencion de ejecucion local en Android y arquitecturas moviles. Su relevancia actual radica en cubrir un nicho poco atendido: modelos pequenos, multimodales y con soporte nativo de persian, pensados para aplicaciones que no pueden depender de APIs en la nube. El repositorio ocupa 27,7 GB, lo que sugiere multiples cuantizaciones y artefactos auxiliares.
+
+La licencia Polyform Strict 1.0.0 es una restriccion importante: no es una licencia open source clasica y limita el uso comercial sin acuerdo adicional con el titular. El modelo acumula 5205 descargas y no registra likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline image-text-to-text; multimodal con visión) |
-| Parametros totales | 1.881.825.088 (aprox. 1,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (distribución en GGUF; variantes concretas no detalladas) |
-| Idiomas soportados | persa (fa), inglés (en) |
+| Arquitectura | No disponible (modelo multimodal imagen-texto-a-texto; detalles del backbone no publicados) |
+| Parametros totales | 1.881.825.088 |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (multiples variantes en el repo, 27,7 GB totales); no se detallan los niveles concretos |
+| Idiomas soportados | Persian (fa), ingles (en) |
 | Licencia | Polyform Strict 1.0.0 (license: other) |
-| Formato de pesos | GGUF (con soporte declarado para LiteRT-LM) |
+| Formato de pesos | GGUF; compatibilidad declarada con litert-lm |
 
 ## Arquitectura y entrenamiento
-No se ha publicado información detallada sobre la arquitectura interna en la model card disponible. Los metadatos indican un pipeline image-text-to-text con capacidades multimodales y de visión, además de soporte para tool calling y modo thinking (etiquetas think). El número de parámetros (1,88B) y la distribución en GGUF con soporte LiteRT-LM apuntan a un diseño optimizado para inferencia en dispositivo y móvil, pero no se especifica si se trata de un transformer denso, híbrido u otra variante.
 
-Tampoco hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. Se referencia el dataset sl-hapy/salist-persian-benchmarks, que parece orientado a evaluación en persa, pero no se detalla su contenido ni su uso en el entrenamiento. No se describen innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.) en la información proporcionada.
+La model card no publica la arquitectura interna del backbone (transformer denso, MoE o hibrido), ni el numero de capas, dimensiones o mecanismo de atencion. Lo que si se declara es que el modelo es multimodal con pipeline image-text-to-text, que soporta tool calling y que dispone de modo de razonamiento mediante etiquetas think. La libreria asociada en el Hub es gguf, y las etiquetas incluyen litert-lm, lo que apunta a una ruta de conversion especifica para ejecucion en dispositivo con el runtime LiteRT de Google.
+
+No se especifican datos de entrenamiento: ni numero de tokens, ni composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras alineaciones. El autor referencia el dataset sl-hapy/salist-persian-benchmarks, que parece orientado a evaluacion en persian mas que a describir el corpus de entrenamiento. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa, atencion lineal o cuantizacion entrenada.
 
 ## Capacidades
-- Generación de texto conversacional en persa e inglés.
-- Comprensión de imágenes y texto (pipeline image-text-to-text, capacidades de visión).
-- Soporte de tool calling / function calling, según las etiquetas del modelo.
-- Modo thinking con etiquetas think para razonamiento explícito.
-- Capacidades de agente y razonamiento multi-paso, declaradas mediante las etiquetas tool-calling y thinking.
-- Ejecución on-device y en móvil, con soporte declarado para LiteRT-LM y formato GGUF.
-- Capacidades multilingües limitadas a persa e inglés.
-- No se declaran capacidades de audio ni de generación de imagen.
+
+- Generacion de texto conversacional en persian e ingles.
+- Comprension de imagenes y respuesta a instrucciones que combinan imagen y texto (image-text-to-text).
+- Tool calling / function calling para integracion con herramientas externas.
+- Modo de razonamiento explicito mediante etiquetas think.
+- Soporte declarado de agentes y razonamiento multi-paso (etiqueta thinking).
+- Ejecucion on-device y en moviles, con artefactos compatibles con litert-lm y GGUF.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidades multilingues limitadas a los dos idiomas declarados: fa y en.
 
 ## Casos de uso
-- Asistente móvil offline en persa: el modelo puede ejecutarse en dispositivo vía LiteRT-LM o GGUF y atender consultas conversacionales sin conexión, aprovechando su tamaño de 1,9B para caber en memoria de un smartphone de gama media-alta.
-- Descripción y análisis de imágenes en local: al ser image-text-to-text, puede procesar capturas o fotos del usuario y generar descripciones o respuestas en persa, útil en apps de accesibilidad o soporte visual sin enviar datos a la nube.
-- Agente de automatización con tool calling: integrar el modelo en un asistente que invoque funciones (calendario, recordatorios, consultas locales) mediante function calling, con razonamiento multi-paso en modo thinking.
-- Atención al cliente en persa: desplegar un chatbot que gestione conversaciones multi-turno en persa para negocios locales, con la ventaja de ejecución local y bajo coste de infraestructura.
-- Traducción y asistencia bilingüe fa-en: usar el modelo para tareas de traducción, resumen o reescritura entre persa e inglés en entornos con requisitos de privacidad.
-- Prototipado de investigación en PLN persa: emplear el modelo como base para experimentos de evaluación con el dataset salist-persian-benchmarks y para comparar el rendimiento en persa de modelos pequeños multimodales.
-- Aplicaciones de visión asistida en campo: en escenarios sin conectividad (inspección, agricultura, educación), el modelo puede analizar imágenes y responder en persa en tiempo casi real en dispositivo.
+
+- Asistentes moviles offline en persian: el modelo puede ejecutarse en el propio dispositivo mediante GGUF o LiteRT, permitiendo conversaciones y consultas sin conexion para usuarios iranies, con soporte nativo del idioma en lugar de traduccion intermedia.
+- Atencion al cliente en persian con soporte de imagenes: una app de banca o comercio electronico puede recibir capturas de recibos o formularios, extraer la informacion relevante y responder en persian dentro de la misma conversacion.
+- Accesibilidad en Android: descripcion de imagenes y lectura de contenido visual para usuarios con discapacidad visual, aprovechando el soporte multimodal y la ejecucion local sin enviar imagenes a servidores externos.
+- Agentes de dispositivo con tool calling: integracion con funciones del telefono (calendario, contactos, ajustes) mediante function calling, con el modelo decidiendo que herramienta invocar a partir de una instruccion en persian.
+- Procesamiento de documentos escaneados en ingles y persian: digitalizacion de facturas o formularios combinando vision y generacion de texto estructurado, con el modo de razonamiento activado para tareas de extraccion compleja.
+- Prototipado rapido de aplicaciones multilingues: el Space asociado y las cuantizaciones GGUF permiten probar el modelo en portatiles antes de decidir un despliegue mayor, evaluando calidad en persian frente a modelos genericos.
+- Sistemas de moderacion o clasificacion de contenido visual en entornos con requisitos de privacidad: al ejecutarse localmente, evita el envio de imagenes de usuarios a terceros.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card referencia el dataset sl-hapy/salist-persian-benchmarks, pero no se incluyen métricas concretas (MMLU, HumanEval, GSM8K u otras) en los datos proporcionados.
+
+No se han publicado resultados de benchmarks en la informacion disponible. El autor enlaza un dataset de benchmarks en persian (sl-hapy/salist-persian-benchmarks), pero la model card no incluye cifras concretas de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales, por lo que no es posible comparar numericamente el rendimiento.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con 1,88B parámetros, una cuantización de 4 bits requeriría del orden de 1-1,5 GB de memoria, y en 8 bits del orden de 2 GB, aunque estos valores son estimaciones y no datos publicados.
-- GPU recomendadas: no disponible. Por su orientación on-device y formato GGUF/LiteRT-LM, el despliegue previsto es en CPU/GPU integrada de móviles y equipos de consumo, no en GPU de datacenter.
-- Cabe en GPU de consumo: previsiblemente sí en GPUs de consumo con 4-8 GB de VRAM, aunque no se confirma en la documentación.
-- Opciones de despliegue: GGUF (compatible con llama.cpp y derivados), LiteRT-LM para móvil; no se mencionan vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada: no disponible de forma oficial. Como referencia por tamano (1,88B parametros), las cuantizaciones GGUF de 4 bits rondarian los 1,1-1,3 GB, las de 8 bits unos 2 GB y los pesos en precision completa unos 3,8 GB; estas cifras son estimaciones genericas y no estan confirmadas por el autor.
+- GPU recomendadas: no disponible. Por tamano, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090, y para aceleradores de borde; no requiere A100 ni H100.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en cuantizacion 4 bits, y en moviles de gama media-alta mediante LiteRT.
+- Opciones de despliegue: llama.cpp y derivados compatibles con GGUF (Ollama, LM Studio), LiteRT-LM para Android, y servidores compatibles con endpoints. No se menciona soporte explicito de vLLM ni TGI.
+- Latencia y throughput: no disponibles. No se publican mediciones de tokens por segundo ni tiempos de primera token en ningun dispositivo.
 
 ## Comparativa con modelos similares
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparativa se limita a características declaradas.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| Salist-Pocket-2B | 1,88B | no disponible | fa, en | Polyform Strict 1.0.0 | GGUF, LiteRT-LM |
-| Alternativas de ~2B multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Modalidad | Idiomas | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Salist-Pocket-2B | 1,88B | No disponible | Texto + vision | fa, en | Polyform Strict 1.0.0 | Tool calling, modo think, on-device |
+| Gemma 3n (variantes pequenas) | No disponible en esta ficha | No disponible | Texto + vision | Multilingue | Licencia propia de Google | Referencia habitual para on-device multimodal |
+| Qwen2.5-VL 3B | No disponible en esta ficha | No disponible | Texto + vision | Multilingue | Licencia propia de Alibaba | Alternativa multimodal pequena |
+| Llama 3.2 1B/3B | No disponible en esta ficha | No disponible | Texto (vision en variantes mayores) | Multilingue | Licencia comunitaria de Meta | Base frecuente para ajustes en idiomas minoritarios |
 
-No se identifican en la información proporcionada modelos comparables concretos con los que contrastar parámetros, contexto, rendimiento y licencia.
+La comparativa cuantitativa no esta disponible porque la ficha carece de datos de contexto y benchmarks del modelo evaluado. La principal diferencia cualitativa de Salist-Pocket-2B es su foco explicito en persian y su orientacion a ejecucion movil, junto con una licencia mas restrictiva que las alternativas citadas.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponibles; no se documenta evaluación de sesgos.
-- Riesgo de alucinación: no cuantificado; como modelo de 1,9B, cabe esperar mayor propensión a errores factuales que modelos de mayor tamaño, aunque no hay datos publicados.
-- Limitaciones de contexto e idioma: solo se declaran persa e inglés; la longitud de contexto no está disponible, lo que impide evaluar su idoneidad para tareas de contexto largo.
-- Restricciones de licencia: Polyform Strict 1.0.0 es una licencia restrictiva; no es open source permisiva y el uso comercial está condicionado. Es imprescindible revisar el archivo LICENSE antes de cualquier despliegue en producción.
-- Caveats para producción: no hay benchmarks publicados, ni datos de arquitectura, ni de entrenamiento; el repositorio de 27,7 GB sugiere múltiples variantes cuya calidad individual no está documentada. La ausencia de métricas dificulta validar el modelo frente a alternativas.
-- Soporte de despliegue limitado a GGUF y LiteRT-LM según la documentación; no se declara soporte para servidores de inferencia de datacenter.
+
+- Licencia Polyform Strict 1.0.0: no es open source y restringe el uso comercial; cualquier despliegue en produccion con animo de lucro requiere revision legal y probablemente acuerdo con el titular.
+- Ausencia de documentacion tecnica: no se publican arquitectura, contexto maximo, datos de entrenamiento ni proceso de alineacion, lo que dificulta evaluar riesgos y reproducibilidad.
+- Riesgo de alucinacion: al no haber benchmarks ni evaluaciones de fidelidad publicadas, no hay evidencia de control de alucinaciones, especialmente en tareas de vision o extraccion de datos.
+- Cobertura limitada de idiomas: solo persian e ingles; el rendimiento en otros idiomas, incluido el castellano, es desconocido.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad; el corpus de entrenamiento es desconocido.
+- Contexto desconocido: no se puede planificar el uso en conversaciones largas o documentos extensos sin conocer la ventana real.
+- Repositorio de gran tamano (27,7 GB): la descarga completa puede ser costosa; conviene seleccionar una unica cuantizacion.
+- Sin likes ni validacion comunitaria: el modelo es reciente (creado el 13 de diciembre de 2026) y carece de senales de adopcion que respalden su calidad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/sl-hapy/Salist-Pocket-2B
-- README en inglés: https://huggingface.co/sl-hapy/Salist-Pocket-2B/blob/main/README_EN.md
+
+- Hugging Face: https://huggingface.co/sl-hapy/Salist-Pocket-2B
+- README en ingles: https://huggingface.co/sl-hapy/Salist-Pocket-2B/blob/main/README_EN.md
 - Dataset de benchmarks: https://huggingface.co/datasets/sl-hapy/salist-persian-benchmarks
-- Repositorio GitHub: https://github.com/sl-HapY/salist-pocket
-- Space de demostración: https://huggingface.co/spaces/sl-hapy/Salist-Pocket
-- Sitio web: https://salist.ir
+- Space de demostracion: https://huggingface.co/spaces/sl-hapy/Salist-Pocket
+- GitHub: https://github.com/sl-HapY/salist-pocket
+- Sitio del autor: https://salist.ir
 - Canal de Telegram: https://t.me/salistai
-- Página de apoyo financiero: https://daramet.com/salist
+- Pagina de donaciones: https://daramet.com/salist

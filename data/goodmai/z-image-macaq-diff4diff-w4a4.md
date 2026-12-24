@@ -2,93 +2,98 @@
 
 ## Resumen
 
-Z-Image-MACaQ-Diff4Diff-W4A4 es una versión cuantizada del modelo de generación de imágenes texto-a-imagen Z-Image (Tongyi-MAI), publicada originalmente por el equipo de Huawei CSL y replicada sin modificaciones por el usuario goodmai bajo el formato de espejo Basalt. El modelo aplica la técnica de cuantización MACaQ (arXiv:2611.10649) junto con la corrección de activaciones Diff4Diff (arXiv:2611.36272) para reducir el transformer de difusión a precisión W4A4 (pesos y activaciones de 4 bits), manteniendo una corrección SVD de rango 32 en BF16.
+Z-Image-MACaQ-Diff4Diff-W4A4 es un checkpoint cuantizado en W4A4 del modelo de generacion de imagenes Z-Image de Tongyi-MAI, distribuido por el usuario goodmai como espejo no modificado del repositorio original huawei-csl/Z-Image-MACaQ-Diff4Diff-W4A4. Aplica las tecnicas MACaQ y Diff4Diff, ambas desarrolladas por Huawei CSL, para reducir pesos y activaciones a 4 bits con correccion SVD de rango 32 en BF16 sobre el transformer del modelo. El resultado es un unico archivo de pesos de 3,64 GB que se carga con el runtime de diffusers de MACaQ.
 
-El resultado es un checkpoint de aproximadamente 3,64 GB de pesos del transformer (3.415.568.448 parámetros totales) que acelera la inferencia un 1,61× respecto al modelo BF16 original, con una pérdida de calidad mínima medida en PSNR (18,01 dB) y LPIPS (0,3832) frente a la referencia. Es relevante para desarrolladores que necesitan desplegar generación de imágenes de alta resolución en hardware con VRAM limitada sin renunciar a la fidelidad visual.
+El proposito del modelo es acelerar la inferencia text-to-image de Z-Image manteniendo la fidelidad visual respecto a la version BF16: segun el autor, la combinacion MACaQ + SVD + Diff4Diff alcanza un 1,61x de velocidad frente a BF16 con un PSNR de 18,01 dB y un LPIPS de 0,3832 medido sobre 200 imagenes emparejadas. Al bloquear activaciones en 4 bits, el cuello de botella de memoria deja de ser el ancho de banda de pesos y los kernels fusionados en Triton reducen el coste por paso de denoising.
 
-La arquitectura subyacente es la del transformer de difusión de Z-Image; el checkpoint solo contiene el transformer cuantizado, mientras que el codificador de texto, el tokenizador, el VAE y el scheduler se cargan automáticamente desde el modelo base original.
+Es relevante para desarrolladores que quieran desplegar generacion de imagenes difusion en GPUs consumer o en Apple Silicon con MLX/Basalt, ya que el checkpoint pesa apenas 3,6 GB frente a los ~13 GB del modelo base en BF16. El modelo soporta prompts positivos y negativos, resoluciones de 1024x1024 y control de pasos (28) y guidance (4) en el ejemplo oficial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (DiT) de Z-Image, cuantizado W4A4 |
-| Parametros totales | 3.415.568.448 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo texto-a-imagen, sin contexto de texto declarado) |
-| Tipos de cuantizacion | W4A4 (pesos y activaciones de 4 bits) con corrección SVD de rango 32 en BF16 |
+| Arquitectura | Transformer de difusion (DiT) text-to-image, base Tongyi-MAI/Z-Image, con cuantizacion W4A4 y correccion SVD de rango 32 en BF16 |
+| Parametros totales | 3.415.568.448 (metadatos del Hub); 3,64 GB de pesos del transformer |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; la resolucion de ejemplo es 1024x1024, pasos 28, guidance 4) |
+| Tipos de cuantizacion | W4A4 (pesos y activaciones int4/fp4 segun implementacion MACaQ) con correcciones SVD BF16 rango 32 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint MACaQ macaq-diffusers-v1) |
+| Formato de pesos | safetensors (repo de 3,6 GB, libreria basalt/macaq-diffusers-v1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Z-Image, un transformer de difusión para generación de imágenes. Sobre esa base se aplica MACaQ, un método de cuantización calibrada agnóstica al modelo que reduce pesos y activaciones a 4 bits (W4A4). Para compensar la pérdida de precisión se añade Diff4Diff, una técnica de cuantización diferencial de activaciones específica para transformers de difusión, junto con una corrección de descomposición en valores singulares (SVD) de rango 32 en BF16. La inferencia fusionada se ejecuta mediante kernels Triton, y Diff4Diff, la corrección SVD y la inferencia fusionada se activan automáticamente al cargar el checkpoint.
+Es un espejo no modificado del checkpoint original huawei-csl/Z-Image-MACaQ-Diff4Diff-W4A4, generado aplicando cuantizacion post-entrenamiento (PTQ) sobre Z-Image. La tecnica MACaQ se presenta en arXiv:2611.10649 como un metodo de calibracion agnostico al modelo para cuantizar pesos y activaciones a baja precision; Diff4Diff (arXiv:2611.36272) aplica cuantizacion diferencial de activaciones especifica para Diffusion Transformers, lo que reduce el error acumulado a lo largo de los pasos de denoising. El checkpoint conserva la estructura completa del transformer de difusion en precision baja y suma proyecciones SVD de rango 32 en BF16 que corrigen el residuo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO, ya que la model card no los detalla. La innovación técnica destacable es la combinación de cuantización W4A4 con corrección SVD de bajo rango y un runtime fusionado que logra aceleración real en hardware sin kernels nativos de 4 bits separados.
+No se ha realizado un reentrenamiento adicional: la cuantizacion sustituye los tensores originales. La carga del modelo delega el text encoder, tokenizer, VAE y scheduler al repositorio original Tongyi-MAI/Z-Image, por lo que es necesario disponer de esos artefactos para la generacion. La inferencia utiliza kernels fusionados en Triton (parte del runtime MACaQ) y, segun el autor, Diff4Diff, el SVD y la inferencia fusionada se activan automaticamente al cargar el checkpoint.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen a resolución configurable (ejemplo documentado: 1024×1024).
-- Control de pasos de muestreo (ejemplo: 28 pasos) y de escala de guidance (ejemplo: 4).
+- Generacion de imagenes text-to-image a partir de prompts en lenguaje natural.
 - Soporte de prompt negativo para describir contenido no deseado.
-- Reproducibilidad mediante semilla fija (`--seed`).
-- Inferencia acelerada mediante kernels Triton fusionados con Diff4Diff y corrección SVD automáticas.
-- Carga automática del codificador de texto, tokenizador, VAE y scheduler desde el modelo base Z-Image.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Control de resolucion (ejemplo oficial a 1024x1024), numero de pasos (28 en ejemplo) y guidance scale (4 en ejemplo).
+- Inferencia con cuantizacion W4A4 y correccion SVD automatica sobre el transformer.
+- Compatibilidad con el runtime diffusers de MACaQ (Triton) y con el ecosistema Basalt/MLX para Apple Silicon.
+- No dispone de capacidades de vision, audio, tool calling ni agentes: es un modelo puramente generativo de imagen.
+- No se documentan capacidades multilingues especificas; los prompts pueden escribirse en cualquier idioma que entienda el text encoder subyacente, pero no se ha validado.
 
 ## Casos de uso
 
-- Generación de ilustraciones y arte conceptual: el modelo produce imágenes de 1024×1024 a partir de prompts descriptivos, adecuado para prototipado rápido de conceptos visuales gracias a su bajo consumo de VRAM frente al BF16.
-- Despliegue en hardware con VRAM limitada: al reducir el transformer a W4A4 (3,64 GB de pesos), permite ejecutar generación de imágenes en GPUs de consumo que no podrían cargar el modelo BF16 completo.
-- Generación por lotes en pipelines de contenido: la aceleración de 1,61× frente a BF16 reduce el coste por imagen en flujos de producción que generan muchas imágenes con semilla y parámetros fijos.
-- Control fino de contenido mediante prompt negativo: útil en escenarios donde se necesita excluir elementos concretos (marcas de agua, estilos no deseados) de la salida.
-- Investigación en cuantización de modelos generativos: sirve como referencia reproducible para comparar MACaQ + Diff4Diff frente a SVDQuant u otros métodos de cuantización W4A4.
-- Integración en aplicaciones de diseño asistido: con parámetros de pasos y guidance ajustables, permite a herramientas de diseño generar variaciones controladas de una imagen base.
+- Generacion rapida de ilustraciones y mockups en prototipado web: el checkpoint de 3,6 GB permite iterar dentro de una GPU consumer o un Mac con Apple Silicon, generando imagenes 1024x1024 en 28 pasos.
+- Pipelines de marketing y newsletters: generacion automatizada de banners y fondos con control de contenido no deseado mediante prompt negativo, usando la inferencia W4A4 para reducir costes de produccion diaria.
+- Generacion de assets para videojuegos indie: creacion de conceptos de personaje, texturas y elementos de UI con un modelo de 3,4B parametros cuantizado que cabe en la VRAM de una RTX 4070.
+- Investigacion sobre cuantizacion de Diffusion Transformers: el modelo sirve como referencia reproducible para comparar MACaQ + Diff4Diff frente a SVDQuant con las metricas PSNR y LPIPS publicadas por el autor.
+- Inferencia local en Apple Silicon: el soporte nativo de Basalt (Swift 6.4 / MLX) permite servir el modelo con `basalt serve` en un Mac, util para artistas y estudios sin acceso a GPUs de datacenter.
+- Experimentacion docente: el tamano reducido y la licencia Apache 2.0 lo hacen apto para talleres de cuantizacion y despliegue en universidades, con una unica descarga de 3,6 GB.
 
 ## Benchmarks y rendimiento
 
-Datos de rendimiento publicados en la model card, medidos frente a BF16 (1×) sobre 200 imágenes emparejadas:
+| Metodo | Velocidad relativa a BF16 | PSNR (dB) | LPIPS |
+|---|---|---|---|
+| SVDQuant | 1,21x | 17,91 | 0,3945 |
+| MACaQ + SVD + Diff4Diff | 1,61x | 18,01 | 0,3832 |
 
-| Metodo | Aceleracion | PSNR (dB) | LPIPS |
-|---|---:|---:|---:|
-| SVDQuant | 1,21× | 17,91 | 0,3945 |
-| MACaQ + SVD + Diff4Diff | 1,61× | 18,01 | 0,3832 |
-
-La referencia SVDQuant usa kernels nativos W4A4 y proyecciones SVD BF16 separadas; MACaQ usa el runtime Triton fusionado. Ambos emplean SVD de rango 32.
+Ambas filas usan SVD de rango 32; SVDQuant recurre a kernels W4A4 nativos con proyecciones SVD BF16 separadas, mientras que MACaQ utiliza su runtime Triton fusionado. Las metricas PSNR y LPIPS se miden frente a BF16 sobre 200 imagenes emparejadas. No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el transformer cuantizado ocupa 3,64 GB de pesos; el total depende de los componentes adicionales (codificador de texto, VAE) cargados desde el modelo base, no cuantificados en este checkpoint.
-- GPU recomendadas: no especificadas en la model card; el uso de kernels Triton sugiere GPUs NVIDIA compatibles con Triton.
-- Compatibilidad con GPU de consumo: probable gracias al reducido tamaño de pesos del transformer, aunque no se confirma en la documentación.
-- Opciones de despliegue: runtime Diffusers de MACaQ (`diffusers/cli.py`), con descarga vía `hf download` o `basalt models pull`.
-- Latencia y throughput: aceleración de 1,61× respecto a BF16; no se publican valores absolutos de latencia ni de imágenes por segundo.
+- VRAM estimada para inferencia: el transformer cuantizado ocupa aproximadamente 3,6 GB en pesos; sumando el VAE, text encoder y activaciones en BF16, se requiere del orden de 8 a 12 GB en funcion de la resolucion (estimacion, no publicada por el autor).
+- GPUs recomendadas: NVIDIA con soporte Triton y kernels W4A4 (A100, H100) para servidores; RTX 4090 o RTX 4080 para uso en single-GPU con cuantizacion 4-bit.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 12 GB o mas de VRAM; en Apple Silicon a traves de Basalt/MLX.
+- Opciones de despliegue: diffusers CLI del repositorio MACaQ (`python diffusers/cli.py run`), servidor local Basalt (`basalt serve --model goodmai/Z-Image-MACaQ-Diff4Diff-W4A4 --rest`), y descarga con `hf download` o `basalt models pull`. No se documenta compatibilidad con vLLM, llama.cpp ni Ollama, que no aplican a modelos de difusion.
+- Latencia y throughput: el autor solo publica el factor 1,61x de aceleracion frente a BF16 en la configuracion de ejemplo; no se dan tiempos absolutos ni throughput en imagenes por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Aceleracion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto/resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-MACaQ-Diff4Diff-W4A4 | 3.415.568.448 | W4A4 + SVD r32 BF16 | 1,61× | Apache 2.0 | Hugging Face (espejo Basalt) |
-| Z-Image (BF16) | no disponible | BF16 | 1× (referencia) | Apache 2.0 | Hugging Face (Tongyi-MAI) |
-| SVDQuant (referencia W4A4) | no disponible | W4A4 + SVD r32 BF16 | 1,21× | no disponible | no disponible |
+| Z-Image (original) | ~3,4B | 1024x1024 en ejemplo | vector de referencia BF16 | Apache 2.0 | Tongyi-MAI/Z-Image |
+| Z-Image + SVDQuant | ~3,4B | 1024x1024 en ejemplo | 1,21x, PSNR 17,91, LPIPS 0,3945 | Apache 2.0 | no disponible en la busqueda |
+| Z-Image-MACaQ-Diff4Diff-W4A4 | 3,42B | 1024x1024 en ejemplo | 1,61x, PSNR 18,01, LPIPS 0,3832 | Apache 2.0 | Hugging Face (upstream y mirror) |
+
+No se dispone en la informacion proporcionada de comparativas con otros modelos text-to-image de la misma categoria (por ejemplo SDXL o Flux) cuantizados en W4A4.
 
 ## Limitaciones y advertencias
 
-- Al ser una cuantizacion W4A4, existe una perdida de fidelidad medible frente a BF16 (PSNR 18,01 dB, LPIPS 0,3832), que puede ser perceptible en detalles finos.
-- El checkpoint solo contiene el transformer cuantizado; requiere cargar el codificador de texto, tokenizador, VAE y scheduler desde el modelo base Z-Image, lo que anade dependencias y peso adicional no cuantizado.
-- No se documentan sesgos conocidos del modelo base ni del proceso de cuantizacion.
-- Riesgo de alucinacion visual inherente a los modelos de difusion: puede generar elementos no solicitados o interpretar erróneamente prompts ambiguos.
-- Idiomas soportados no declarados; el comportamiento multilingue del codificador de texto no se especifica en esta ficha.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones del modelo base Tongyi-MAI/Z-Image del que deriva.
-- El modelo es un espejo no modificado; la responsabilidad de mantenimiento y soporte recae en el repositorio original huawei-csl.
+- La cuantizacion W4A4 introduce perdida de fidelidad medida en 18,01 dB de PSNR y LPIPS 0,3832 frente a BF16; en produccion conviene evaluar la salida con el dataset de prompts propio.
+- Es un espejo no modificado del modelo huawei-csl/Z-Image-MACaQ-Diff4Diff-W4A4: las actualizaciones o correcciones dependen del repositorio upstream, no de goodmai.
+- Al ser un checkpoint parcial, requiere el text encoder, tokenizer, VAE y scheduler de Tongyi-MAI/Z-Image; no funciona de forma aislada sin descargar el modelo base.
+- No se documentan idiomas soportados ni evaluaciones multilingues; el comportamiento con prompts en castellano no esta validado.
+- Riesgo de sesgos heredados del modelo base; no se proporciona informacion sobre composicion del dataset de entrenamiento ni sobre mitigaciones.
+- Licencia Apache 2.0, por tanto uso comercial permitido; cada artefacto depende, no obstante, de los terminos del modelo base.
+- Depende de kernels Triton y del runtime diffusers de MACaQ; la portabilidad a otros frameworks (vLLM, ComfyUI estándar, etc.) no esta documentada.
+- El repo muestra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de robustez en produccion.
 
 ## Enlaces
 
-- Hugging Face (espejo): https://huggingface.co/goodmai/Z-Image-MACaQ-Diff4Diff-W4A4
-- Repositorio original: https://huggingface.co/huawei-csl/Z-Image-MACaQ-Diff4Diff-W4A4
+- Repositorio Hugging Face: https://huggingface.co/goodmai/Z-Image-MACaQ-Diff4Diff-W4A4
+- Repositorio upstream: https://huggingface.co/huawei-csl/Z-Image-MACaQ-Diff4Diff-W4A4
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image
-- Repositorio MACaQ: https://github.com/huawei-csl/MACaQ
+- Codigo MACaQ: https://github.com/huawei-csl/MACaQ
 - Guia Z-Image con Diff4Diff: https://github.com/huawei-csl/MACaQ/tree/main/diffusers#z-image-with-diff4diff
 - Paper MACaQ: https://arxiv.org/abs/2611.10649
 - Paper Diff4Diff: https://arxiv.org/abs/2611.36272
+- Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index de Basalt: https://bas-alt.vercel.app/llms.txt
+- ModelScope de Basalt: https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

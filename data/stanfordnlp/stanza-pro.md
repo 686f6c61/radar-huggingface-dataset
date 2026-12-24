@@ -2,58 +2,48 @@
 
 ## Resumen
 
-Stanza para occitano antiguo (código ISO `pro`) es un paquete de modelos de procesamiento del lenguaje natural publicado por el equipo Stanford NLP dentro del proyecto Stanza, una colección de herramientas de análisis lingüístico para más de 70 idiomas. El repositorio contiene los pesos correspondientes a la versión 1.16.0 del pipeline, orientados a tareas de etiquetado a nivel de token (tokenización, lematización, análisis morfosintáctico y reconocimiento de entidades) sobre textos en occitano antiguo.
+Stanza-pro es el paquete de modelos lingüísticos de Stanza para occitano antiguo (código de idioma ISO 639-3 `pro`), distribuido por el grupo Stanford NLP en Hugging Face. Stanza es una biblioteca de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados específicamente para el occitano antiguo en su versión 1.16.0.
 
-El modelo no es un LLM generativo ni un transformer de gran escala, sino un conjunto de modelos supervisados de tamaño reducido (el repositorio ocupa aproximadamente 0,2 GB) entrenados sobre corpus anotados de esta lengua histórica. Su relevancia radica en que cubre un idioma de bajos recursos y de interés filológico: permite procesar y anotar automáticamente corpus medievales occitanos, una tarea para la que apenas existen herramientas específicas.
+El modelo se publica principalmente como un pipeline de `token-classification` (etiquetado a nivel de token) dentro del ecosistema Stanza, e incluye las piezas necesarias para el procesamiento morfosintáctico del occitano antiguo. El repositorio ocupa aproximadamente 0,4 GB y está disponible bajo licencia Apache 2.0, lo que permite su uso comercial y su integración en proyectos de investigación y producción.
 
-La licencia Apache 2.0 facilita su integración en proyectos académicos y comerciales sin restricciones adicionales, y su empaquetado como repositorio de Hugging Face permite cargarlo directamente con la librería `stanza`.
+Su relevancia actual radica en que el occitano antiguo es una lengua histórica con recursos NLP escasos; disponer de un modelo Stanza entrenado y empaquetado de forma reproducible (generado automáticamente con `hugging_stanza.py`) facilita el análisis de corpus medievales a investigadores y desarrolladores sin necesidad de entrenar modelos propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza (redes neuronales recurrentes y clasificadores por tarea; no es un LLM generativo) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesamiento por frases/oraciones, no por ventana fija) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | occitano antiguo (`pro`) |
+| Arquitectura | No disponible (modelos de redes neuronales de Stanza para tokenizacion, POS, lematizacion, dependencias y NER; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Occitano antiguo (`pro`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (`.pt`), empaquetados en el repositorio de Hugging Face |
-| Version del modelo | 1.16.0 (etiqueta `v1.16.0`) |
-| Tamano del repositorio | 0,2 GB |
-| Libreria | `stanza` |
-| Pipeline declarado | `token-classification` |
-| Descargas | 25 |
-| Fecha de creacion | 2026-09-29 |
-| Ultima actualizacion | 2026-12-10 |
+| Formato de pesos | Pesos de Stanza empaquetados en el repositorio de Hugging Face (tamano del repo: 0,4 GB); el formato exacto de los ficheros no se detalla en la informacion disponible |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de anotación lingüística que encadena varios modelos neuronales especializados: tokenización, segmentación de oraciones, lematización, etiquetado POS (part-of-speech), análisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre treebanks y corpus anotados, y se ejecuta secuencialmente sobre el texto de entrada. No se trata, por tanto, de un transformer generativo con atención completa, sino de una arquitectura modular de tamaño contenido optimizada para precisión lingüística.
+La model card no proporciona detalles sobre la arquitectura interna ni sobre los datos de entrenamiento: no especifica si los modelos usan redes neuronales recurrentes, transformers o una combinacion, ni indica el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas como RLHF o DPO. Lo unico que se indica es que el repositorio se preparo automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, que empaqueta modelos de Stanza entrenados para el idioma `pro` en la version 1.16.0 (tag `v1.16.0`).
 
-La información disponible no detalla el número de tokens de entrenamiento, la composición exacta del corpus ni si se aplicaron técnicas de ajuste fino adicionales (RLHF/DPO) —lo habitual en este tipo de pipelines es el entrenamiento supervisado puro—. El modelo se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que es una exportación estandarizada de los pesos oficiales del proyecto Stanza.
+No hay innovaciones tecnicas destacables documentadas en la informacion disponible (no se mencionan decodificacion especulativa, atencion lineal ni tecnicas similares).
 
 ## Capacidades
 
-- Tokenización y segmentación de oraciones en occitano antiguo.
-- Lematización de formas medievales.
-- Etiquetado morfosintáctico (POS tagging).
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto histórico con ortografía no normalizada.
-- Integración programática mediante la librería `stanza` de Python.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento explícito (no es un modelo generativo).
+- Tokenizacion de texto en occitano antiguo como paso previo al analisis linguistico.
+- Etiquetado a nivel de token (pipeline `token-classification`), que en Stanza cubre tareas como POS tagging, lematizacion y reconocimiento de entidades nombradas, segun el pipeline configurado en el paquete.
+- Analisis sintactico de dependencias, segun las capacidades generales de Stanza descritas en la model card ("from raw text to syntactic analysis and entity recognition").
+- Procesamiento de texto de lenguas historicas; el idioma declarado es exclusivamente occitano antiguo.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- No se documenta soporte multilingue mas alla del occitano antiguo.
 
 ## Casos de uso
 
-- Anotación de corpus medievales: procesar textos occitanos de los siglos XII-XIII para obtener lemas, categorías gramaticales y dependencias sintácticas, facilitando estudios filológicos y lingüísticos a gran escala.
-- Creación de treebanks anotados: generar anotaciones automáticas que luego revisores humanos corrigen, acelerando la construcción de corpus dorados para investigación diacrónica.
-- Búsqueda y recuperación en archivos históricos: indexar documentos occitanos antiguos por lema y categoría gramatical para permitir consultas lingüísticamente informadas.
-- Análisis de variación ortográfica: comparar formas medievales con sus lemas normalizados para estudiar la evolución de la lengua.
-- Extracción de entidades en textos históricos: identificar nombres propios de personas, lugares y organizaciones en crónicas y documentos notariales.
-- Docencia e investigación universitaria: herramienta de apoyo en asignaturas de filología románica para analizar textos occitanos con anotación automática.
-- Preprocesamiento para pipelines de humanidades digitales: integrar la salida en sistemas de análisis estadístico o visualización de corpus.
+- Analisis de corpus medievales en occitano antiguo: aplicar el pipeline de Stanza para tokenizar y anotar morfosintacticamente textos historicos, facilitando la construccion de corpus anotados para investigacion filologica.
+- Investigacion en linguistica historica: usar las etiquetas POS y los lemas generados para estudiar la evolucion morfologica y sintactica del occitano antiguo con datos cuantitativos.
+- Extraccion de entidades nombradas en documentos historicos: identificar nombres de personas, lugares y organizaciones en textos medievales digitalizados para construir indices y bases de datos prosopograficas.
+- Integracion en pipelines de humanidades digitales: incorporar el modelo dentro de flujos de procesamiento de colecciones digitales (por ejemplo, transcripciones de manuscritos) mediante la libreria Stanza.
+- Enriquecimiento de archivos y bibliotecas digitales: anadir anotaciones linguisticas automatizadas a ediciones digitales de textos en occitano antiguo para mejorar la busqueda y la navegacion.
+- Baseline para modelos de lenguas historicas de bajos recursos: servir como referencia reproducible (version fija 1.16.0) en experimentos de NLP historico y para comparar con modelos propios en occitano antiguo.
 
 ## Benchmarks y rendimiento
 
@@ -61,37 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el repositorio completo ocupa 0,2 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer (incluso con 4 GB de VRAM).
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU para volúmenes moderados. Para procesamiento masivo, cualquier GPU moderna (RTX 3060 o superior) acelera notablemente la anotación.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 2-4 GB de VRAM.
-- Opciones de despliegue: librería `stanza` de Python (vía `stanza.Pipeline`), con soporte de ejecución en CPU o CUDA.
-- Latencia y throughput: no disponibles en la información proporcionada; en la práctica, el throughput depende del número de componentes activados y del hardware.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de 0,4 GB, lo que sugiere un consumo de memoria modesto, pero no se detallan requisitos oficiales.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU o GPU, pero la model card no especifica hardware recomendado.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por el tamano del paquete (0,4 GB) es plausible que quepa en GPUs de consumo modestas, pero no hay datos oficiales.
+- Opciones de despliegue: libreria Stanza (Python) y su integracion con los modelos de Hugging Face mediante el flujo de `hugging_stanza.py`. No se documentan otras opciones (vLLM, llama.cpp, Ollama, TGI).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-pro (este) | Occitano antiguo | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, librería `stanza` |
-| stanfordnlp/stanza-ca | Catalán | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, librería `stanza` |
-| stanfordnlp/stanza-fr | Francés | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, librería `stanza` |
-| spaCy (modelos `xx`) | Multilingüe | Tokenización, POS, dependencias parciales | MIT | pip, spaCy |
+| Modelo | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-pro | Occitano antiguo (`pro`) | No disponible | No disponible | Apache 2.0 | Hugging Face (143 descargas) |
+| Otros paquetes Stanza por idioma | Diversos | No disponible | No disponible | Apache 2.0 | Hugging Face y web de Stanza |
+| Modelos NLP para lenguas historicas | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparación con otros idiomas de Stanza es la más directa: comparten arquitectura, licencia y formato, y difieren únicamente en el corpus de entrenamiento y el rendimiento esperado (menor para lenguas históricas con menos datos anotados). Frente a spaCy, Stanza ofrece cobertura específica de occitano antiguo, que spaCy no incluye. No se dispone de datos cuantitativos de rendimiento para esta comparativa.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la informacion proporcionada para establecer una comparacion cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a occitano antiguo: no procesa occitano moderno ni otras lenguas con precisión esperada.
-- Corpus de entrenamiento presumiblemente reducido (lengua histórica de bajos recursos), lo que puede degradar la precisión en textos fuera del dominio anotado.
-- Riesgo de errores en formas ortográficas no vistas o muy irregulares, habituales en textos medievales.
-- No es un modelo generativo: no puede responder preguntas, resumir ni generar texto; solo anota.
-- Sin información publicada sobre sesgos específicos, pero al entrenarse sobre corpus históricos puede reflejar sesgos de las fuentes originales.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de incluir el aviso de licencia y la atribución correspondiente.
-- No se han publicado métricas de rendimiento en la información disponible, por lo que conviene validar la calidad en el corpus concreto antes de usarlo en producción.
-- Fecha de creación futura (2026-09-29) en los metadatos del repositorio; verificar la versión real antes de integrar.
+- Cobertura linguistica limitada: el modelo esta entrenado unicamente para occitano antiguo (`pro`); no debe esperarse buen rendimiento en occitano moderno ni en otras lenguas.
+- Ausencia de documentacion sobre el entrenamiento: no se detalla el corpus, el numero de tokens ni la metodologia, lo que dificulta evaluar posibles sesgos del modelo y su dominio de aplicacion.
+- Riesgo de alucinacion y errores de anotacion: no se han publicado metricas que permitan cuantificar el error en tareas de etiquetado; conviene validar las salidas en corpus especificos.
+- Sin datos de benchmarks: no existe evidencia publicada en la informacion disponible sobre el rendimiento en tareas concretas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones, siempre que se mantengan los avisos de licencia y atribucion correspondientes.
+- Caveat de produccion: el repositorio se genera automaticamente y tiene muy pocas descargas (143); conviene fijar la version (v1.16.0) en entornos de produccion para evitar cambios no controlados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-pro
-- Sitio oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-pro
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de exportación de modelos: https://github.com/stanfordnlp/huggingface-models

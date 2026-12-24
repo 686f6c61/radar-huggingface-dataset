@@ -5,7 +5,7 @@
   "author": "umzcio",
   "url": "https://huggingface.co/umzcio/NemoChonk-Flash-422B-EXL3-mix-2.97bpw",
   "created_at": "2026-12-23T05:44:46.000Z",
-  "updated_at": "2026-12-23T06:06:38.000Z",
+  "updated_at": "2026-12-24T04:46:09.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

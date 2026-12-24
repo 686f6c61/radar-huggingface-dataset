@@ -2,82 +2,86 @@
 
 ## Resumen
 
-DawaSaathi Reader 4B GGUF es la versión cuantizada en formato GGUF (Q4_K_M, 2,6 GB) del modelo `rajdeepsingh67/dawasaathi-reader-4b`, un fine-tuning de Qwen3.5-4B desarrollado por Rajdeep Singh Kushwaha. Su propósito es extraer información estructurada en JSON a partir de documentos sanitarios indios: facturas de farmacia, recibos, recetas médicas y notas de voz. El modelo está orientado a un caso de uso muy concreto (information extraction en el dominio de salud en India) y se distribuye bajo licencia Apache 2.0.
+DawaSaathi Reader 4B es un modelo de 4.205.751.296 parametros derivado de Qwen3.5-4B y ajustado mediante Adaption AutoScientist para extraer informacion estructurada en JSON a partir de facturas de farmacia, prescripciones, recibos y notas de voz del contexto sanitario indio. El desarrollo corresponde al usuario de Hugging Face rajdeepsingh67. Su proposito es convertir documentos sanitarios no estructurados en hechos verificables que despues procesa un motor de reglas y comprobaciones.
 
-El modelo base tiene 4.205.751.296 parámetros (aproximadamente 4,2B) y fue adaptado mediante Adaption AutoScientist sobre Qwen3.5-4B. La cuantización Q4_K_M reduce el peso a 2,6 GB y, según el autor, mantiene el mismo resultado que la versión bf16 en 118 de 120 mensajes de validación. El modelo está pensado para ejecutarse en CPU (unos 40 segundos por factura en un procesador de 4 núcleos con llama.cpp), lo que lo hace viable en entornos con recursos limitados.
+La version publicada es una cuantizacion GGUF Q4_K_M de unos 2,6 GB generada con llama.cpp a partir del modelo base rajdeepsingh67/dawasaathi-reader-4b (run 6). Se distribuye bajo licencia Apache 2.0, con etiquetas de salud, India y extraccion de informacion, y esta pensada para ejecutarse en CPU, con un tiempo indicado de unos 40 segundos por factura en un procesador de 4 nucleos.
 
-La relevancia de este modelo radica en su enfoque de "el modelo lee, el código decide": el autor recomienda explícitamente pasar la salida por un motor de reglas y comprobaciones en el repositorio de GitHub, en lugar de confiar ciegamente en la generación. Es un ejemplo de adaptación vertical de un LLM pequeño a una tarea de extracción de información en un dominio regulado.
+Su relevancia actual es de caracter practico: demuestra un flujo de cuantizacion reproducible (convert_hf_to_gguf.py y llama-quantize Q4_K_M) sobre un modelo especializado de 4B, manteniendo la misma salida que el modelo en bf16 en 118 de 120 mensajes de evaluacion reservados y resolviendo correctamente los 2 restantes en los que el modelo completo solicitaba aclaracion al usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-4B, fine-tuning con Adaption AutoScientist) |
-| Parametros totales | 4.205.751.296 (~4,2B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de lanzamiento usa `--ctx-size 4096` |
-| Tipos de cuantizacion | GGUF Q4_K_M (2,6 GB) |
-| Idiomas soportados | no disponibles (el caso de uso es India, pero no se listan idiomas) |
+| Arquitectura | no disponible (modelo base: Qwen3.5-4B) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens en el ejemplo de servidor llama-server; no se declara maximo oficial |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Idiomas soportados | no disponible en los metadatos (contexto de uso: India) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning de Qwen3.5-4B, una arquitectura transformer de aproximadamente 4,2B parámetros. El ajuste se realizó con Adaption AutoScientist, una herramienta de adaptación automatizada, sobre un conjunto de datos orientado a la lectura de documentos sanitarios indios (facturas de medicina, recibos, recetas y notas de voz) y su conversión a hechos en formato JSON.
+El modelo deriva de Qwen3.5-4B y ha sido ajustado con Adaption AutoScientist, una herramienta de adaptacion/entrenamiento asistida, sobre datos de mensajes sanitarios indios (facturas de medicamentos, prescripciones, recibos y notas de voz). La tarea de entrenamiento es la lectura de esos mensajes para devolver hechos en JSON. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset, ni el uso de RLHF o DPO.
 
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La cuantización se generó con `llama.cpp` (`convert_hf_to_gguf.py` seguido de `llama-quantize Q4_K_M`) en una GPU de Kaggle; el script está disponible en `kaggle/release/` del repositorio de GitHub. El autor indica que la versión Q4_K_M reproduce el comportamiento de la versión bf16 en 118 de 120 mensajes de validación, y en los 2 restantes la versión cuantizada respondió correctamente donde el modelo completo pidió aclaración al usuario.
+La innovacion destacable esta en el proceso de publicacion y despliegue: la cuantizacion Q4_K_M se genero con los scripts oficiales de llama.cpp ejecutados en una GPU de Kaggle, y la inferencia se realiza con el chat template de Qwen/estilo im_start/im_end, pasando primero la instruccion de entrenamiento y despues el mensaje, con razonamiento desactivado (etiquetas think vacias) y temperatura 0. La model card insiste en un principio de diseno concreto: el modelo lee y el codigo decide, de modo que la salida debe pasar siempre por el motor de comprobaciones y reglas de dawasaathi/pipeline.py.
 
 ## Capacidades
 
-- Extracción de información estructurada: convierte facturas de farmacia, recibos, recetas médicas y notas de voz en hechos JSON.
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Ejecución en CPU mediante llama.cpp, con un rendimiento aproximado de 40 segundos por factura en 4 núcleos.
-- Modo de razonamiento desactivado en el flujo recomendado: el prompt de ejemplo incluye etiquetas think vacías para forzar respuestas directas.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo explícito más allá del caso de uso indio.
+- Extraccion de informacion estructurada: conversion de facturas de farmacia, prescripciones, recibos y notas de voz a hechos JSON.
+- Documentos sanitarios del contexto indio, incluidas notas de voz transcritas o textos de mensajeria.
+- Generacion de texto conversacional segun la etiqueta conversational.
+- Inferencia con razonamiento desactivado mediante etiquetas think vacias, adecuada para salida determinista a temperatura 0.
+- Ejecucion en CPU mediante llama.cpp.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- No se documentan capacidades de vision, audio nativo, tool calling ni uso de agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalización de facturas de farmacia en India: el modelo lee el texto de la factura y devuelve un JSON con los hechos relevantes (importes, medicamentos, cantidades), lo que permite alimentar sistemas de contabilidad o reembolso sin transcripción manual.
-- Procesamiento de recetas médicas en puntos de atención rural: al ejecutarse en CPU con llama.cpp, puede desplegarse en equipos modestos de clínicas o farmacias donde no hay GPU disponible.
-- Extracción de datos de notas de voz transcritas: el modelo convierte el texto de una nota de voz en hechos estructurados, útil para registros clínicos o de dispensación.
-- Pipeline de validación con motor de reglas: el autor recomienda pasar la salida del modelo por `dawasaathi/pipeline.py` (comprobaciones y reglas) antes de aceptar los datos, lo que encaja en flujos de ingesta con verificación automática.
-- Prototipado de asistentes sanitarios en entornos con presupuesto reducido: el tamaño de 2,6 GB y la licencia Apache 2.0 permiten experimentar y desplegar sin costes de licencia.
-- Evaluación de extracción de información en dominios regulados: sirve como base para comparar enfoques de "modelo lee, código decide" frente a modelos más grandes en tareas de IE sanitaria.
+- Digitalizacion de facturas de farmacia: se envia el texto del recibo con la instruccion de entrenamiento y el modelo devuelve los campos relevantes en JSON, que despues valida el motor de reglas para evitar errores de importe o de identificadores.
+- Registro de prescripciones en un sistema clinico: la salida JSON permite poblar bases de datos de medicacion y dosis de forma semiautomatica, con revision humana posterior.
+- Procesamiento de notas de voz en consultas rurales: al trabajar sobre el texto transcrito, el modelo puede extraer sintomas, medicamentos y pautas en entornos con conectividad limitada.
+- Despliegue en equipos sin GPU: la cuantizacion Q4_K_M de 2,6 GB y los aproximadamente 40 segundos por factura en CPU de 4 nucleos lo hacen viable en puestos de trabajo modestos.
+- Extraccion por lotes en backend de bajo coste: con llama-server y contexto de 4096 tokens se puede atender un flujo secuencial de mensajes a temperatura 0 para obtener salidas repetibles.
+- Validacion cruzada frente al modelo en bf16: el alto acuerdo (118 de 120 mensajes) permite usar la version cuantizada como predeterminada y reservar el modelo completo para casos dudosos.
+- Aplicaciones sanitarias multilingues en India: aunque los idiomas no estan catalogados en los metadatos, el modelo esta orientado a mensajes de usuarios indios, lo que encaja en paneles de farmacias y aseguradoras.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada por el autor es la concordancia con la versión bf16: mismo resultado en 118 de 120 mensajes de validación, y respuesta correcta en los 2 restantes donde el modelo completo solicitó aclaración. También se indica un rendimiento de aproximadamente 40 segundos por factura en una CPU de 4 núcleos con llama.cpp.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica evaluacion descrita es interna: sobre 120 mensajes reservados, la cuantizacion Q4_K_M coincidio con el modelo en bf16 en 118 casos; en los 2 restantes, el modelo completo solicitaba informacion al usuario y la cuantizacion respondio correctamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para ejecución en CPU; en GPU, el archivo Q4_K_M de 2,6 GB requiere aproximadamente 3-4 GB de VRAM considerando el contexto de 4096 tokens.
-- GPU recomendadas: no se especifican; el autor demuestra ejecución en CPU (Kaggle CPU notebook). Cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, RTX 3050, RTX 4060) debería poder cargarlo.
-- Cabe en GPU consumer: sí, con la cuantización Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-server -m dawasaathi-reader-4b-Q4_K_M.gguf --ctx-size 4096`); compatible con endpoints del Hub (`endpoints_compatible`).
-- Latencia y throughput: aproximadamente 40 s por factura en CPU de 4 núcleos; no se reportan cifras en GPU.
+- VRAM estimada: la version Q4_K_M ocupa 2,6 GB en disco y puede ejecutarse integramente en CPU, por lo que no requiere VRAM dedicada.
+- GPU recomendadas: no se especifican; con una GPU consumer (por ejemplo, RTX 3060 o superiores de 8 GB) cabria la carga completa del archivo Q4_K_M, aunque no hay datos publicados de latencia en GPU.
+- Cabe en GPU consumer: si, la cuantizacion de 2,6 GB se ajusta a cualquier GPU con 4 GB o mas de memoria; el uso principal documentado es CPU.
+- Opciones de despliegue: llama.cpp mediante llama-server con --ctx-size 4096; otros runtimes compatibles con GGUF no se mencionan en la informacion disponible.
+- Latencia y throughput: aproximadamente 40 segundos por factura en una CPU de 4 nucleos (entorno de Kaggle CPU notebook); no se informan metricas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| DawaSaathi Reader 4B GGUF | ~4,2B | no disponible (ejemplo con 4096) | Apache 2.0 | Fine-tuning vertical para IE sanitaria en India; Q4_K_M de 2,6 GB |
-| Qwen3.5-4B (base) | ~4,2B | no disponible | según el modelo base | Modelo generalista del que deriva; no especializado en IE sanitaria |
-| Alternativas de IE sanitario de ~4B | no disponible | no disponible | no disponible | No se dispone de información sobre modelos comparables en la documentación proporcionada |
+No se han identificado en la informacion disponible modelos comparables de extraccion de informacion sanitaria en GGUF.
 
-No se dispone de datos de benchmarks ni de otros modelos directamente comparables en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| dawasaathi-reader-4b-GGUF (Q4_K_M) | 4.205.751.296 | 4096 en ejemplo de servidor | 118/120 de acuerdo con bf16 en evaluacion propia | Apache 2.0 | Hugging Face, GGUF |
+| dawasaathi-reader-4b (bf16) | 4.205.751.296 | no disponible | referencia de la evaluacion anterior | Apache 2.0 | Hugging Face |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- El autor recomienda explícitamente no confiar en la salida del modelo sin pasar por el motor de reglas y comprobaciones de `dawasaathi/pipeline.py`: "el modelo lee; el código decide".
-- Riesgo de alucinación en la extracción de campos JSON, especialmente en documentos con texto degradado o notas de voz transcritas.
-- La model card no documenta sesgos conocidos, idiomas soportados ni composición del dataset de entrenamiento.
-- No se especifica la longitud de contexto máxima del modelo; el ejemplo usa 4096 tokens.
-- El uso está orientado a documentos sanitarios indios; su comportamiento fuera de ese dominio no está validado.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen3.5-4B puede tener condiciones adicionales que conviene revisar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia externa de uso en producción.
+- La model card exige pasar la salida por el motor de comprobaciones y reglas de dawasaathi/pipeline.py; el modelo no debe usarse como unica fuente de verdad en datos clinicos o economicos.
+- Riesgo de alucinacion en campos no presentes en el documento de entrada; no se han publicado tasas de error detalladas.
+- No se documentan los idiomas soportados en los metadatos; el contexto de entrenamiento es India, por lo que el rendimiento fuera de ese dominio no esta verificado.
+- El contexto del ejemplo es de 4096 tokens; los documentos mas largos requieren troceado previo.
+- Requiere seguir el formato de prompt exacto (plantilla de chat, instruccion de entrenamiento, etiquetas think vacias y temperatura 0) para reproducir el comportamiento evaluado.
+- Licencia Apache 2.0: permite uso comercial y modificacion con atribucion; no se indican restricciones adicionales en la informacion disponible.
+- El autor tiene pocas descargas (332) y ningun "me gusta" en el momento de la consulta, lo que reduce el respaldo comunitario y la evidencia de uso en produccion.
+- Etiqueta "adaption"/"autoscientist": el entrenamiento asistido puede introducir sesgos heredados del modelo base Qwen3.5-4B, no evaluados en la informacion disponible.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b
-- Repositorio en GitHub: https://github.com/RajdeepKushwaha5/DawaSaathi
+- Modelo GGUF: https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b-GGUF
+- Modelo base: https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b
+- Carpeta de codigo del modelo base: https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b/tree/main/code

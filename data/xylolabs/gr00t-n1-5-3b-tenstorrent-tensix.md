@@ -1,108 +1,104 @@
 # Xylolabs/GR00T-N1.5-3B-Tenstorrent-Tensix
 
 ## Resumen
+GR00T-N1.5-3B-Tenstorrent-Tensix es una versión cuantizada del modelo de visión-lenguaje-acción (VLA) GR00T-N1.5-3B de NVIDIA, adaptada por Xylolabs para ejecutarse sobre aceleradores Tenstorrent Tensix (Blackhole). El modelo conserva los pesos del backbone VLM Eagle-2.5 y la cabeza de acción DiT de 16 capas del checkpoint original, pero recalibrados sobre las rejillas numéricas de bloque (block floating point) BFP8 y BFP4 nativas de TT-NN para permitir la inferencia directa en hardware Tenstorrent sin conversiones en tiempo de ejecución.
 
-GR00T-N1.5-3B-Tenstorrent-Tensix es una version cuantizada del modelo fundacional de robotica nvidia/GR00T-N1.5-3B, publicada por Xylolabs como proyecto comunitario independiente. Se trata de un modelo de vision-lenguaje-accion (VLA) de 3.000 millones de parametros que combina un backbone VLM Eagle-2.5 con una cabeza de accion DiT de 16 capas basada en flow matching, orientado a tareas de manipulacion robotica.
+La relevancia de esta ficha radica en que ofrece una alternativa abierta y verificada para desplegar robótica basada en modelos VLA sobre hardware alternativo a GPU NVIDIA, con métricas de fidelidad numérica frente a BF16 publicadas. El repositorio ocupa 10,9 GB e incluye dos carpetas de pesos (`bfp8/` y `bfp4/`), ambas calibradas con OBS/GPTQ sobre la rejilla de entrada/salida nativa de TT-NN, y ejecutables mediante el runner `XylolabsInc/tensix-runner` en combinación con una placa Blackhole p300c.
 
-La contribucion de esta variante no es el modelo en si, sino el formato de pesos: los tensores han sido pre-calibrados mediante OBS/GPTQ sobre las rejillas block-floating-point nativas de Tenstorrent (BFP8 y BFP4) y empaquetados para el stack TT-NN, de modo que puedan cargarse directamente en aceleradores Tensix sin conversion en tiempo de ejecucion. El repositorio ocupa 10,9 GB e incluye dos carpetas de pesos, `bfp8/` y `bfp4/`, de 5,45 GB cada una.
-
-Es relevante porque demuestra que la cuantizacion block-floating-point especifica de un acelerador puede preservar la fidelidad de las acciones del modelo (PCC de 0,9994 en BFP8 y 0,9955 en BFP4 frente a BF16) sin degradar la salida de control. Conviene senalar, no obstante, que el autor indica explicitamente que su runner todavia no ejecuta GR00T sobre silicio Blackhole.
+Este lanzamiento es útil para equipos que desarrollan control robótico de propósito general (manipulación, navegación guiada) y necesitan evaluar cuantización agresiva a 4 y 8 bits sin depender de kernels propietarios. Al tratarse de un modelo cuantizado derivado, cualquier uso está sujeto a la licencia NVIDIA del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLA: backbone VLM Eagle-2.5 + cabeza de accion DiT de 16 capas con flow matching |
-| Parametros totales | 3B (segun el nombre del modelo base) |
+| Arquitectura | VLA híbrido: backbone VLM Eagle-2.5 + flow-matching DiT de 16 capas para la cabeza de acción |
+| Parametros totales | ~3B (modelo base GR00T-N1.5-3B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BFP8 y BFP4 (block-floating-point de Tenstorrent), calibrados con OBS/GPTQ |
+| Tipos de cuantizacion | BFP8 (8-bit block floating point) y BFP4 (4-bit block floating point), calibrados con OBS/GPTQ sobre rejilla `[in, out]` de TT-NN |
 | Idiomas soportados | no disponible |
-| Licencia | nvidia-license (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors en BF16, pre-empaquetados sobre rejillas TT-NN `[in, out]` |
+| Licencia | NVIDIA License (license: other, license_name: nvidia-license) |
+| Formato de pesos | safetensors en BF16 con pesos pre-cuantizados a rejillas BFP8/BFP4 |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura VLA de GR00T-N1.5-3B: un backbone de visión-lenguaje Eagle-2.5 que procesa observaciones e instrucciones, y una cabeza de acción basada en un Difusor Transformer (DiT) de 16 capas con formulación de flow matching para generar comandos motores continuos. Esta combinación permite mapear entradas multimodales (imágenes, instrucciones textuales, estado del robot) a trayectorias de acción vectoriales.
 
-El modelo base es un VLA de NVIDIA: un backbone de vision-lenguaje Eagle-2.5 que procesa observaciones visuales e instrucciones en lenguaje natural, y una cabeza de accion DiT (Diffusion Transformer) de 16 capas entrenada con flow matching que genera las trayectorias de accion del robot. Esta variante no modifica la arquitectura, sino unicamente la representacion numerica de los pesos.
-
-El proceso de cuantizacion aplicado por Xylolabs es GPTQ con seleccion de columnas por OBS, calibrado sobre la rejilla nativa `[in, out]` de TT-NN. El resultado se almacena en safetensors con precision BF16, pero con los valores ya restringidos a los puntos representables de BFP8 y BFP4, de forma que el empaquetado en tiempo de carga (`packed on load`) sea directo. La evaluacion de fidelidad se realizo en NVIDIA H200 con PyTorch 2.9.0+cu128 y transformers 4.57.3 sobre 40 fotogramas de manipulacion LIBERO reservados para test.
+Xylolabs no ha reentrenado el modelo; únicamente ha cuantizado los pesos del checkpoint NVIDIA (`869830fc749c`) sobre las rejillas numéricas block floating point que utiliza TT-NN en Tensix. La calibración emplea OBS/GPTQ sobre el grid `[in, out]` nativo, lo que preserva el formato de tensores que esperan los kernels de Tenstorrent. Los pesos resultantes (`bfp8/` y `bfp4/`) se almacenan en safetensors en BF16, empaquetados al cargar. El repositorio se ejecuta sobre Blackhole con `ttnn 0.83.0` y `tensix-runner` (fuente del 2026-12-19).
 
 ## Capacidades
-
-- Generacion de acciones de robot a partir de observaciones visuales e instrucciones en lenguaje natural (politica VLA).
-- Comprension visual y de lenguaje mediante el backbone Eagle-2.5.
-- Control continuo de manipulacion mediante flow matching en la cabeza DiT.
-- Inferencia en precision reducida BFP8 y BFP4 con fidelidad de accion casi identica a BF16.
-- Carga directa de pesos pre-empaquetados sobre la rejilla TT-NN `[in, out]` sin conversion en runtime.
-- Soporte de tool calling, agentes multi-paso, modo thinking, audio u otras capacidades genericas de LLM: no disponible en la informacion proporcionada.
+- Generación de acciones motoras para robótica de manipulación (formulación flow-matching).
+- Comprensión multimodal visión-lenguaje mediante el backbone Eagle-2.5.
+- Ejecución de instrucciones de tarea expresadas en lenguaje natural.
+- Inferencia en hardware Tenstorrent Tensix (Blackhole p300c) en modos `eager`, con paquetes de pesos BFP8 y BFP4.
+- Cuantización de bloque compatible con TT-NN sin conversiones de rejilla en tiempo de ejecución.
+- Evaluación de fidelidad numérica frente al modelo BF16 original en tareas LIBERO (PCC, coseno, nRMSE, MSE).
+- no disponible: tool calling, function calling, agentes multi-paso y modo thinking explícito no están documentados en la información proporcionada.
 
 ## Casos de uso
-
-- Evaluacion de cuantizacion en robotica: usar el modelo como referencia para medir cuanto degrada BFP4 la politica de accion frente a BF16, con las metricas PCC, coseno y nRMSE ya publicadas sobre LIBERO.
-- Investigacion en aceleradores Tenstorrent: punto de partida para desarrolladores que quieran portar un VLA a silicio Tensix, ya que los pesos estan pre-empaquetados en el formato que espera TT-NN.
-- Benchmarking de pipelines de manipulacion: ejecutar el modelo en H200 o GPU equivalente para generar trayectorias de referencia antes de desplegar en hardware especializado.
-- Estudio de metodos de cuantizacion: comparar GPTQ/OBS sobre rejillas block-floating-point frente a RTN nativo, cuyo comparador esta incluido en la tabla de precision del repositorio.
-- Desarrollo de stacks de inferencia para robotica: integrar los pesos en un runner propio y validar la paridad numerica contra la variante BF16 del checkpoint original.
-- Formacion y prototipado: reproducir experimentos de LIBERO-Spatial y LIBERO-10 con un checkpoint de 3B que cabe en una sola GPU de gama alta en BF16 o en memoria reducida en BFP4.
-- Validacion de recetas de calibracion: emplear el `quant_report.json` y el `MANIFEST` como plantilla para calibrar otros modelos de la familia GR00T sobre las mismas rejillas.
+- Manipulación robótica en laboratorio con LIBERO: el modelo puede evaluarse con trayectorias cerradas sobre suites LIBERO-Spatial y LIBERO-10 (referencia: 98,0 % y 96,0 % en la variante N1.7-LIBERO). Es adecuado porque mantiene métricas de acción PCC > 0,995 en BFP4 frente a BF16.
+- Despliegue sobre hardware Tenstorrent Blackhole p300c: ejecutable en una sola placa con 36 W de consumo en modo eager (143–146 ms por paso, ~6,8–7,0 Hz). Ideal para cuadernos de robótica con restricciones energéticas o sin GPUs NVIDIA.
+- Investigación en cuantización agresiva: sirve como referencia reproducible para comparar BFP4 OBS/GPTQ frente a RTN nativo (`bfloat4_b`) y BFP8, con métricas publicadas por frame sobre LIBERO.
+- Benchmarking de fidelidad numérica: útil para validar pipelines de cuantización antes de reentrenar un modelo VLA propio, comparando PCC/coseno/nRMSE contra BF16 con 40 frames held-out.
+- Integración en pipelines de robótica con control cerrado: la formulación flow-matching y la cabeza DiT permiten generar trayectorias continuas a partir de observaciones e instrucciones, apropiado para tareas pick-and-place en entornos simulados MuJoCo.
+- Prototipado en entornos simulados (MuJoCo / LIBERO): el modelo se entrenó y evaluó en tareas de manipulación, por lo que es adecuado para validar recetas antes de migrar a robots reales.
+- Educación y demostraciones: permite explicar conceptos de VLA y cuantización BFP sobre hardware Tensix con un caso reproducible y métricas publicadas.
 
 ## Benchmarks y rendimiento
+Rendimiento en Blackhole p300c (1x p300c, 180 W, batch 1, modo `safe`, `eid=0`, `ttnn 0.83.0`):
 
-Resultados publicados por el autor sobre 40 fotogramas de manipulacion LIBERO reservados, medidos en NVIDIA H200 frente a la referencia BF16:
+| Carpeta | Modo | Latencia (ms) | Frecuencia (Hz) | Consumo (W) |
+|---|---|---:|---:|---:|
+| `bfp8/` | eager | 146,37 | 6,83 | 36,0 |
+| `bfp4/` | eager | 143,24 | 6,98 | 36,0 |
 
-| Variante | Carpeta / Bytes | Action PCC | Action Cosine | Action nRMSE (/std) | Action MSE | VLM Cosine | VLM Rel-L2 | TT-NN [in, out] Exact |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 referencia | - | 1,000000 | 1,000000 | 0,00000 | 0,000000 | 1,000000 | 0,00000 | - |
-| Xylolabs `bfp8/` (TT-NN packed) | `bfp8/` (5,45 GB) | 0,999409 | 0,999406 | 0,03448 | 0,000884 | 0,996040 | 0,08488 | packed on load |
-| Nativo `[in, out]` `bfloat4_b` RTN | comparador | 0,987001 | 0,987016 | 0,16113 | 0,019299 | 0,922409 | 0,39121 | 370/370 |
-| Xylolabs `bfp4/` (OBS/GPTQ) | `bfp4/` (5,45 GB) | 0,995541 | 0,995531 | 0,09460 | 0,006652 | 0,978021 | 0,20428 | 370/370 |
+Precisión sobre 40 frames held-out de LIBERO (evaluación en H200 con PyTorch 2.9.0+cu128 y transformers 4.57.3):
 
-Evaluacion en bucle cerrado del mismo recipe OBS/GPTQ sobre el checkpoint hermano nvidia/GR00T-N1.7-LIBERO, en MuJoCo:
+| Build | Carpeta | Pesos (GB) | Action PCC | Action Cosine | Action nRMSE (/std) | Action MSE | VLM Cosine | VLM Rel-L2 | TT-NN `[in, out]` Exact |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| BF16 reference | - | - | 1,000000 | 1,000000 | 0,00000 | 0,000000 | 1,000000 | 0,00000 | - |
+| Xylolabs 8-bit grid (TT-NN packed) | `bfp8/` | 5,45 | 0,999409 | 0,999406 | 0,03448 | 0,000884 | 0,996040 | 0,08488 | empaquetado al cargar |
+| Native `[in, out]` `bfloat4_b` RTN | comparator | - | 0,987001 | 0,987016 | 0,16113 | 0,019299 | 0,922409 | 0,39121 | 370/370 |
+| Xylolabs 4-bit grid (OBS/GPTQ) | `bfp4/` | 5,45 | 0,995541 | 0,995531 | 0,09460 | 0,006652 | 0,978021 | 0,20428 | 370/370 |
 
-| Tarea | Episodios por brazo | Resultado OBS/GPTQ | Referencia BF16 |
-|---|---:|---:|---:|
-| LIBERO-Spatial | 100 | 98,0 % | no disponible |
-| LIBERO-10 Long | 50 | 96,0 % | no disponible |
-| Combinado | 150 | 146/150 | 143/150 |
+Referencia de bucle cerrado (evaluación MuJoCo en el checkpoint hermano `nvidia/GR00T-N1.7-LIBERO`, 100 episodios/brazo en LIBERO-Spatial y 50 episodios/brazo en LIBERO-10): 98,0 % en LIBERO-Spatial y 96,0 % en LIBERO-10 (146/150 combinadas frente a 143/150 en BF16).
 
 ## Requisitos de hardware
-
-- VRAM estimada: el repositorio completo ocupa 10,9 GB; cada variante cuantizada (`bfp8/` o `bfp4/`) pesa 5,45 GB, por lo que la inferencia con una sola variante requiere del orden de 6-8 GB de memoria, mas el overhead de activaciones y del backbone VLM.
-- GPU recomendadas: la evaluacion oficial se realizo en NVIDIA H200; para el checkpoint BF16 de 3B se recomienda A100 40 GB, H100 o H200.
-- GPU de consumo: cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) usando las variantes cuantizadas; en BF16 el margen es mas ajustado.
-- Aceleradores objetivo: Tenstorrent Blackhole y Wormhole (rejillas Tensix BFP8/BFP4), aunque el autor advierte que su runner todavia no ejecuta GR00T sobre silicio Blackhole.
-- Opciones de despliegue: el stack de referencia es PyTorch con transformers 4.57.3; para Tenstorrent, TT-NN mediante XylolabsInc/tensix-runner. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Placa Tenstorrent Blackhole p300c (180 W): 36 W medidos en modo eager con batch 1.
+- VRAM: no disponible estimación independiente; el repo pesa 10,9 GB e incluye pesos `bfp8/` y `bfp4/` (~5,45 GB por carpeta).
+- Evaluación de precisión se realizó en NVIDIA H200 (PyTorch 2.9.0+cu128, transformers 4.57.3); no se documentan requisitos para GPU NVIDIA en producción.
+- No cabe en GPUs de consumo estándar según la información disponible (no se documenta despliegue en RTX, A100 ni H100 en producción).
+- Opciones de despliegue: `XylolabsInc/tensix-runner` sobre Blackhole, con `ttnn 0.83.0`. No se documentan soportes de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput medidos: 146,37 ms / 6,83 Hz (BFP8 eager) y 143,24 ms / 6,98 Hz (BFP4 eager), batch 1.
+- Requiere empaquetado de pesos al cargar en el caso de `bfp8/`; `bfp4/` mantiene la rejilla `[in, out]` exacta (370/370).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs/GR00T-N1.5-3B-Tenstorrent-Tensix | 3B | no disponible | safetensors, BFP8/BFP4 pre-empaquetado TT-NN | nvidia-license | Hugging Face, 0 descargas |
-| nvidia/GR00T-N1.5-3B | 3B | no disponible | BF16 original | nvidia-license | Hugging Face (modelo base) |
-| nvidia/GR00T-N1.7-LIBERO | no disponible | no disponible | BF16 | nvidia-license | Hugging Face (checkpoint hermano) |
-| Nativo `[in, out]` `bfloat4_b` RTN | 3B | no disponible | BFP4 RTN sin GPTQ | nvidia-license | comparador interno del repositorio |
+| Modelo | Parámetros | Contexto | Licencia | Hardware objetivo | Notas |
+|---|---:|---|---|---|---|
+| Xylolabs/GR00T-N1.5-3B-Tenstorrent-Tensix (BFP4) | ~3B | no disponible | NVIDIA License | Tenstorrent Blackhole p300c | 143,24 ms / 6,98 Hz, 36 W; Action PCC 0,995541 |
+| Xylolabs/GR00T-N1.5-3B-Tenstorrent-Tensix (BFP8) | ~3B | no disponible | NVIDIA License | Tenstorrent Blackhole p300c | 146,37 ms / 6,83 Hz, 36 W; Action PCC 0,999409 |
+| nvidia/GR00T-N1.5-3B (BF16 base) | ~3B | no disponible | NVIDIA License | GPU NVIDIA | Checkpoint de referencia; Action PCC 1,00 |
+| nvidia/GR00T-N1.7-LIBERO | no disponible | no disponible | no disponible | GPU NVIDIA | Rama posterior; 98,0 % LIBERO-Spatial y 96,0 % LIBERO-10 |
 
 ## Limitaciones y advertencias
-
-- El runner del autor (XylolabsInc/tensix-runner) no ejecuta GR00T sobre silicio Tenstorrent Blackhole todavia; los pesos estan preparados, pero el soporte end-to-end en hardware Tensix no esta completo.
-- Las metricas de fidelidad se midieron en GPU NVIDIA H200, no en hardware Tenstorrent, por lo que el rendimiento real en silicio Tensix no esta verificado.
-- La evaluacion en bucle cerrado (LIBERO-Spatial y LIBERO-10) se realizo sobre el checkpoint hermano GR00T-N1.7-LIBERO, no sobre GR00T-N1.5-3B; las metricas abiertas de la tabla corresponden a N1.5-3B.
-- La licencia es nvidia-license, no una licencia permisiva; es necesario revisar sus terminos antes de cualquier uso comercial o redistribucion.
-- El modelo es especifico de robotica y manipulacion; no es un LLM de proposito general y no se documentan capacidades de chat, codigo o matematicas.
-- No se dispone de informacion sobre idiomas soportados, longitud de contexto ni sesgos conocidos.
-- Proyecto comunitario independiente, no afiliado ni respaldado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a Tenstorrent Inc.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion externa de la comunidad.
+- Modelo derivado restringido por la licencia NVIDIA del checkpoint base; el uso comercial depende de los términos de esa licencia y no de la ficha de Xylolabs.
+- Proyecto comunitario independiente: no está afiliado, respaldado ni patrocinado por Tenstorrent Inc.; las marcas Tenstorrent, Tensix, Blackhole y Wormhole pertenecen a sus respectivos titulares.
+- Los benchmarks de bucle cerrado reportados (98,0 % / 96,0 %) corresponden al checkpoint hermano `nvidia/GR00T-N1.7-LIBERO`, no a `GR00T-N1.5-3B`; las métricas abiertas son las que evalúan directamente este último.
+- La cuantización BFP4 introduce degradación medible frente a BF16: VLM Rel-L2 de 0,20428 y Action nRMSE de 0,09460 en BFP4, frente a 0,08488 y 0,03448 en BFP8.
+- Solo se documenta ejecución en Blackhole p300c con `ttnn 0.83.0`; no hay soporte documentado para Wormhole, GPUs de consumo ni backends tipo vLLM/llama.cpp.
+- Latencia ~143–146 ms por paso (≈6,8–7,0 Hz) en batch 1; puede ser insuficiente para control de alta frecuencia sin optimizaciones adicionales.
+- Idiomas soportados no documentados; se desconoce cobertura multilingüe del backbone Eagle-2.5.
+- Contexto máximo no documentado; no se recomienda asumir ventanas largas.
+- Riesgo de alucinación: no disponible evaluación específica; el modelo es VLA y no un LLM conversacional orientado a texto.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Xylolabs/GR00T-N1.5-3B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/nvidia/GR00T-N1.5-3B
-- Revision upstream: https://huggingface.co/nvidia/GR00T-N1.5-3B/tree/869830fc749c
-- Checkpoint hermano: https://huggingface.co/nvidia/GR00T-N1.7-LIBERO
-- Runner del autor: https://github.com/XylolabsInc/tensix-runner
-- Repositorio de cuantizacion: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Detalles de benchmark: BENCHMARKS.md (en el repositorio de Hugging Face)
-- Informe de cuantizacion: quant_report.json (en el repositorio de Hugging Face)
-- Manifiesto: MANIFEST (en el repositorio de Hugging Face)
-- Licencia: LICENSE (en el repositorio de Hugging Face)
+- Revisión upstream: https://huggingface.co/nvidia/GR00T-N1.5-3B/tree/869830fc749c
+- Checkpoint hermano LIBERO: https://huggingface.co/nvidia/GR00T-N1.7-LIBERO
+- Runner: https://github.com/XylolabsInc/tensix-runner
+- Guía de ejecución Model Zoo: https://modelzoo.xylolabs.com/m/gr00t-n1.5-3b-tenstorrent-tensix/
+- Benchmark details: BENCHMARKS.md (en el repositorio)
+- Quantization report: quant_report.json (en el repositorio)
+- MANIFEST (en el repositorio)
+- Licencia: LICENSE (en el repositorio)

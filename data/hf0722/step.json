@@ -39,11 +39,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Bridge aggregation protocols - Crosschain Risk Framework",
-      "url": "https://crosschainriskframework.github.io/framework/20categories/20architecture/bridge-aggregation-protocols/",
-      "snippet": "Oct 13, 2023 · Considerations: Because aggregators enable multi-step or multi-hop bridging, there is an increased chance that a …"
-    }
-  ]
+  "sources": []
 }

@@ -2,108 +2,111 @@
 
 ## Resumen
 
-Dexterity es una cuantización de 3 bits de SteelmanLabs/Dexter-1-0.8B, un modelo de computer use y agentes GUI desarrollado originalmente por Steelman Labs y empaquetado por WaveCut para su extensión de Chrome homónima. El modelo resuelve el problema de controlar un navegador mediante acciones de ratón (mover, hacer clic, arrastrar) a partir de capturas de pantalla y una instrucción en lenguaje natural, actuando como un agente visual de tipo VLA (vision-language-action) que observa la pestaña activa y ejecuta gestos sobre ella.
+Dexterity es un paquete de dos modelos cuantizados que permite ejecutar agentes de navegador (computer use) de forma local sobre WebGPU. Lo publica WaveCut y contiene una cuantizacion a 3 bits de SteelmanLabs/Dexter-1-0.8B (modelo de computer-use con vision de Steelman Labs) y una cuantizacion a 4 bits de la parte de texto de t-tech/T-Decision-1-2B (modelo de decision de T-Tech), que actua como planificador.
 
-La relevancia de este repositorio radica en que consigue reducir el checkpoint original de 4,4 GB en float32 a un único fichero de 338 MB mediante cuantización trellis-coded (TCQ, esquema QTIP) a 3,05 bits por peso con corrección de error basada en Hessianas (LDLQ), manteniendo la fidelidad de las acciones del modelo original. El runtime decodifica el trellis en la GPU y reconstruye matrices en f16, por lo que el coste por paso de inferencia es equivalente al del modelo sin cuantizar (unos 1,43 GB de VRAM, o 3,1 GB en GPUs sin `shader-f16`), mientras que la descarga y el almacenamiento se reducen drásticamente. Esto permite ejecutar el modelo íntegramente en local sobre WebGPU dentro de una extensión de navegador, sin enviar frames ni pesos a ningún servidor.
+El objetivo es que la extension Dexterity para Chrome y Firefox pueda observar una pestana, mover el puntero del raton y convertir un objetivo en lenguaje natural en acciones concretas sin enviar frames ni pesos a ningun servidor. El modelo Dexter-1 es de tipo vision-language-action (VLA) orientado a GUI, con aproximadamente 0,8 mil millones de parametros, y el planificador aporta el razonamiento de alto nivel sobre objetivos.
+
+Su relevancia radica en el despliegue: los pesos se guardan en 3,05 bits por peso mediante trellis-coded quantization (esquema QTIP) con correccion de errores basada en Hessian (LDLQ), reduciendo el bundle de 338 MB frente a los 4,4 GB del checkpoint en float32, lo que hace viable la inferencia en GPU de consumo via WebGPU. Los datos de la model card no especifican la longitud de contexto ni las cifras de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo VLA (vision-language-action) con encoder de visión, merger y modelo de lenguaje; detalles internos de capas no disponibles |
-| Parametros totales | 0,8B (según el modelo base SteelmanLabs/Dexter-1-0.8B) |
-| Parametros activos | No es MoE; no aplica |
+| Arquitectura | No disponible en detalle; los ficheros describen capas lineales del modelo de lenguaje, un codificador de vision y un merger (VLA para GUI) |
+| Parametros totales | Aproximadamente 0,8B (Dexter-1, segun el nombre del checkpoint base); planificador: aproximadamente 2B (T-Decision-1-2B, parte de texto) |
+| Parametros activos | No es MoE (no disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | TCQ (trellis-coded quantization, esquema QTIP) a 3,05 bits por peso en capas lineales, encoder de visión y merger; tabla de embeddings a 3 bits por fila; normas, convoluciones y cabezas en f16/f32 |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | TCQ a 3,05 bits por peso (capas lineales de LM, vision y merger) con embeddings en 3 bits; planificador en 4 bits (TCQ4) |
+| Idiomas soportados | Ingles y ruso (segun la model card; la etiqueta de idioma de HF solo lista ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle propietario `dexter-tcq3.bin` para el runtime WebGPU de Dexterity; no es un checkpoint de `transformers` |
+| Formato de pesos | Bundles `.bin` propietarios para el runtime WebGPU de Dexterity (`dexter-tcq3-v2.bin`, `dexter-tcq3.bin`, `t-decision-1-2b-tcq4.bin`), no checkpoints de `transformers` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Dexter-1-0.8B es un modelo de computer use de 0,8B parámetros que combina un encoder de visión, un módulo merger y un modelo de lenguaje para producir acciones de ratón sobre interfaces gráficas. La cuantización de este repositorio no introduce ningún fine-tuning: solo modifica la precisión de los pesos. Cada capa lineal del modelo de lenguaje, del encoder de visión y del merger se codifica con TCQ a 3,05 bits por peso, con corrección de error LDLQ basada en Hessianas calculadas sobre escenas de calibración; la tabla de embeddings se codifica fila a fila a 3 bits. Normas, convoluciones y cabezas permanecen en f16 o f32.
+Dexter-1 es un modelo de computer-use con entrada visual (codificador de vision) y salida de acciones sobre la interfaz (VLA), mas un modulo merger que proyecta las caracteristicas visuales al espacio del modelo de lenguaje. No hay informacion disponible sobre autocodificacion, mecanismos de atencion concretos ni hiperparametros del training; la model card solo describe el proceso de cuantizacion posterior.
 
-En tiempo de carga, la GPU decodifica el trellis y escribe matrices en f16, de modo que el coste computacional por paso coincide con el de los pesos en f16. El fichero `dexter-tcq3.bin` (337.570.304 bytes) se genera con `tools/export_tcq.py` a partir del checkpoint original y se verifica por SHA-256 en la primera ejecución de la extensión. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
+La innovacion tecnica principal es la cuantizacion: cada capa lineal del LM, del encoder de vision y del merger se codifica con trellis-coded quantization (TCQ, esquema QTIP con implementacion propia) a 3,05 bits por peso, con correccion de error basada en Hessian (LDLQ). La tabla de embeddings se codifica fila a fila a 3 bits; las normas, convoluciones y cabezas permanecen en f16 o f32. No se hizo fine-tuning: solo cambia la precision. Con `dexter-tcq3-v2.bin` los kernels decodifican pesos durante la multiplicacion, de modo que las matrices nunca existen en f16; con `dexter-tcq3.bin` el GPU materializa matrices f16 al cargar. El planificador se cuantiza a 4 bits mediante TCQ4.
 
 ## Capacidades
 
-- Control de ratón sobre interfaces web: mover el puntero, hacer clic, arrastrar y seleccionar elementos a partir de capturas de pantalla y una instrucción en inglés.
-- Agentes GUI y browser use: el modelo observa una pestaña y decide la siguiente acción de ratón; la extensión complementa las acciones que el modelo no cubre (escribir texto, pulsar teclas, hacer scroll en la posición del puntero).
-- Razonamiento de un paso por instrucción: está optimizado para ejecutar una acción concreta por instrucción, nombrando el elemento visible y su ubicación.
-- Ejecución local en WebGPU: los frames y los pesos permanecen en la máquina del usuario, sin envío a servidores.
-- Capacidades multilingües: solo inglés.
-- No se documentan capacidades de generación de texto libre, código, matemáticas, tool calling genérico ni modo de razonamiento extendido.
+- Control de interfaz grafica: observa una pestana del navegador y mueve el puntero del raton (gestos de desplazamiento, clic) de forma local.
+- Uso de computador en navegador (computer use / browser use): ejecucion de tareas sobre paginas reales.
+- Planificacion de objetivos: en Chrome, el planificador convierte un objetivo en lenguaje natural en una secuencia de acciones.
+- Acciones de teclado gestionadas por la extension: escritura de texto (`Type "..."`), pulsaciones (`Press Enter`) y scroll (`Scroll down 5`), que el propio modelo no produce.
+- Agentes de multiples pasos: el ciclo cerrado integra observacion, accion y reevaluacion a traves de la extension.
+- Multilingue: soporta ingles y ruso (segun la model card).
+- Privacidad local: frames y pesos no salen de la maquina; inferencia en WebGPU con extensiones de Chrome y Firefox.
+- Cualquier capacidad de razonamiento textual o generacion general no esta documentada; el modelo esta especializado en acciones GUI.
 
 ## Casos de uso
 
-- Automatización de tareas repetitivas en el navegador: el modelo puede ejecutar secuencias de clics sobre páginas conocidas (formularios, paneles de administración) siguiendo instrucciones concretas en inglés, con la ventaja de que todo el procesamiento ocurre en local dentro de la extensión.
-- Asistentes de accesibilidad para navegación web: un usuario con dificultades motoras puede dictar instrucciones como "click the Help menu" y el modelo mueve el puntero y hace clic, mientras la extensión gestiona la escritura y el scroll.
-- Pruebas de interfaz asistidas por agente: en tareas de ComponentBench v2, el modelo ejecuta acciones de ratón sobre páginas en vivo; con prompts al estilo del planner del release original alcanzó 4 de 5 demos, lo que lo hace útil como componente de pruebas exploratorias de UI.
-- Investigación en agentes VLA de bajo coste: al ocupar 338 MB y ejecutarse en WebGPU, sirve como banco de pruebas para estudiar cuantización extrema (3 bits) en modelos de acción sin necesidad de GPUs dedicadas.
-- Demostraciones educativas de computer use en el navegador: el modelo permite mostrar en una charla o tutorial cómo un agente visual decide acciones de ratón sobre una página, con latencia de paso de unos 505 ms en un Apple M2 Max.
-- Prototipado de extensiones de automatización personal: desarrolladores que quieran integrar un agente de ratón en su propio producto pueden reutilizar el bundle y el runtime de Dexterity como punto de partida, verificando la integridad del fichero por SHA-256.
+- Automatizacion de tareas repetitivas en paginas web: rellenar formularios, seleccionar opciones y pulsar botones en un flujo de trabajo interno, ejecutando el modelo localmente sobre WebGPU sin enviar datos de la pestana a ningun servidor.
+- Pruebas de aceptacion de paginas web: usar ComponentBench v2 o paginas de prueba propias para comprobar de forma automatica que los componentes interactivos responden a clics y scroll; la model card muestra cuatro tareas de ComponentBench v2 ejecutandose en paginas reales con `dexter-tcq3.bin`.
+- Asistencia para personas con movilidad reducida: traducir un objetivo escrito en lenguaje natural a gestos de raton en el navegador, donde el planificador de 4 bits gestiona la planificacion y Dexter-1 ejecuta la accion.
+- Investigacion en agentes GUI: como banco de pruebas reproducible al ejecutarse con runtime abierto y pesos con SHA-256 verificable, con informes de mediciones publicados en el repositorio.
+- Prototipado de agentes de escritorio en navegador: integrar el bundle en una extension corporativa para ofrecer automatizacion local sin servidores de inferencia ni GPU dedicada en la nube.
+- Monitorizacion interactiva de paneles web: el agente navega, desplaza y pulsa en un panel interno (por ejemplo, un panel de administracion) para extraer estados o disparar acciones de mantenimiento que normalmente requeririan scripting especifico, aprovechando el bajo coste de memoria del modelo cuantizado.
+- Extensiones de productividad con objetivo en lenguaje natural: en Chrome, el usuario escribe un objetivo y la extension lo descompone en acciones de raton, teclado y scroll sobre la pestana activa.
 
 ## Benchmarks y rendimiento
 
-Calidad frente al modelo float32, medido en MLX sobre 27 entradas retenidas (8 escenas sintéticas × 3 posiciones de puntero y 3 frames de paridad del repositorio Dexter), con el puntero medido en un frame de 1280×800:
+La model card no publica MMLU, HumanEval ni GSM8K; el autor informa de una evaluacion de fidelidad frente al modelo en float32, en MLX, sobre 27 entradas retenidas (8 tareas de prueba x 3 posiciones de puntero y 3 frames de paridad del repositorio Dexter), con puntero medido en un frame de 1280x800.
 
-| Metrica | Capas lineales a 3 bits | Tabla de embeddings a 3 bits |
+| Metrica | `dexter-tcq3-v2.bin` | `dexter-tcq3.bin` (capas lineales) |
 |---|---|---|
-| Distancia del puntero al float32, mediana | 2,24 px | 0,17 px |
-| Distancia del puntero, p90 | 8,4 px | 0,81 px |
+| Distancia del puntero respecto a float32, mediana | 1,64 px | 2,24 px |
+| Distancia del puntero, p90 | 10,0 px | 8,4 px |
+| Distancia del puntero, maxima | 17,4 px | 256 px |
 | Mismo gesto | 27 de 27 | 27 de 27 |
-| Episodios en bucle cerrado con resultado distinto al float32 | 0 de 32 | 0 de 32 |
+| Episodios en lazo cerrado con resultado distinto a float32 | 4 de 32 | 0 de 32 |
+| Lazo cerrado: exito / clic / pasos (float32: 0,75 / 0,844 / 4,62) | 0,719 / 0,875 / 4,12 | 0,75 / 0,844 / 4,62 |
 
-En bucle cerrado (32 episodios: 16 tareas × 2 puntos de inicio, sobre captura estática hasta el primer clic, según el protocolo de `StepPlayer`), tanto float32 como esta variante alcanzan éxito 0,75, clic 0,844 y 4,62 pasos. La mayor distancia de puntero observada, 256 px, corresponde a una entrada en la que el modelo elige entre dos elementos.
-
-En la extensión, sobre un Apple M2 Max (Chrome for Testing 151, vídeo de pestaña):
-
-| Prueba | Resultado |
-|---|---|
-| 16 tareas de una sola acción en páginas sintéticas | 15 aciertos en todas las ejecuciones; el fallo es un clic 2 px por debajo del elemento "Help"; mediana de paso ~505 ms |
-| ComponentBench v2, 5 demos de componentes en páginas en vivo | 1 de 5 con los prompts del release literales; 4 de 5 con líneas al estilo del planner del release |
-| Menú contextual | No superado: el modelo se detiene en la esquina del menú y no hace scroll |
-
-El informe del proyecto compara esta variante con RTN, HQQ, GPTQ (con y sin rotación), OrbitQuant y TCQ a 2 y 4 bits. TCQ a 4 bits se acerca más al float32 en píxeles (mediana 0,68 px) pero cambia 2 de los 32 episodios y ocuparía unos 410 MB. Con el modelo de lenguaje a 2 bits, el éxito en bucle cerrado cae a 0,63–0,72.
+Nota: la primera columna incluye la tabla de embeddings a 3 bits; en la segunda la tabla esta en f16 (por si sola anade una mediana de 0,17 px). El lazo cerrado comprende 32 episodios, segun la informacion disponible (el texto de la model card se corta en ese punto).
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 1,43 GB de memoria GPU en carga con `shader-f16`; unos 3,1 GB en GPUs sin `shader-f16`.
-- GPU recomendadas: el modelo está pensado para WebGPU en navegador; se ha probado en Apple M2 Max con Chrome for Testing 151. No se han publicado pruebas en A100, H100 ni RTX 4090.
-- GPU de consumo: por su huella de 1,43 GB, cabe en cualquier GPU de consumo con soporte WebGPU y `shader-f16`; no hay lista oficial de GPUs verificadas más allá del M2 Max.
-- Opciones de despliegue: runtime WebGPU propio de Dexterity (extensión de Chrome y runtime en `github.com/iamwavecut/Dexterity`); no es compatible con vLLM, llama.cpp, Ollama ni TGI, ya que el formato `dexter-tcq3.bin` no es un checkpoint estándar.
-- Latencia y throughput: mediana de paso de aproximadamente 505 ms en Apple M2 Max; no se han publicado cifras de throughput para otras plataformas.
-- Plataformas: probado solo en macOS arm64; el resto de plataformas no está documentado.
+- VRAM/GPU memory: con `dexter-tcq3-v2.bin` los pesos ocupan 248 MB de memoria de GPU en la extension, frente a 1203 MB con pesos f16. Con `dexter-tcq3.bin` son aproximadamente 1,43 GB (o 3,1 GB sin `shader-f16`).
+- GPU del fabricante: la validacion se hizo en un Apple M2 Max; no hay datos de otras GPU.
+- GPU de consumo: no se documentan modelos concretos compatibles; el requisito funcional es soporte de WebGPU y `shader-f16` para el mejor rendimiento.
+- Opciones de despliegue: extension de Chrome y Firefox con runtime WebGPU de Dexterity; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (los ficheros no son checkpoints de `transformers`).
+- Latencia y throughput: en Apple M2 Max con `shader-f16`, un paso tarda entre un 18 y un 27 % mas que con pesos f16; sin `shader-f16` tarda lo mismo. No hay cifras de latencia absoluta ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| WaveCut/Dexterity (este) | 0,8B (3,05 bits TCQ) | No disponible | Bundle WebGPU, 338 MB | Apache 2.0 | Cuantización de Dexter-1; ejecución local en Chrome |
-| SteelmanLabs/Dexter-1-0.8B | 0,8B | No disponible | Checkpoint original (4,4 GB float32; 1,71 GB f16 con embeddings) | No disponible | Modelo base sin cuantizar |
-| Otros modelos de computer use / GUI agents | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
+| Dexterity (Dexter-1 TCQ 3 bits + T-Decision TCQ 4 bits) | ~0,8B + ~2B | No disponible | Fidelidad frente a float32: mediana 1,64 px, exito 0,719 en lazo cerrado (32 episodios) | Apache 2.0 | Extension Chrome/Firefox con WebGPU |
+| SteelmanLabs/Dexter-1-0.8B (original) | ~0,8B | No disponible | Referencia float32 del anterior (exito 0,75; clic 0,844; 4,62 pasos) | No disponible en esta informacion | Checkpoint estandar; runtime no detallado |
+| t-tech/T-Decision-1-2B (original) | ~2B | No disponible | No disponible | No disponible en esta informacion | No disponible |
+
+No hay datos sufientes para comparar capacidades generales con otros agentes GUI; la unica comparacion cuantitativa procede de la propia model card frente a su modelo base.
 
 ## Limitaciones y advertencias
 
-- El modelo rinde mejor con una acción de ratón concreta por instrucción; hay que nombrar el elemento visible y su ubicación.
-- No tiene capacidad de teclado: la extensión gestiona la escritura, las teclas y el scroll en la posición del puntero.
-- Probado solo en macOS arm64; el resto de plataformas no está verificado.
-- El formato de pesos es específico del runtime de Dexterity; no se puede cargar directamente en `transformers`, vLLM ni llama.cpp.
-- En ComponentBench v2 solo supera 1 de 5 demos con los prompts originales y 4 de 5 con prompts al estilo del planner; el menú contextual falla porque el modelo no hace scroll dentro del menú.
-- La cuantización a 2 bits degrada el éxito en bucle cerrado a 0,63–0,72, por lo que 3 bits es el mínimo práctico documentado.
-- Riesgo de alucinación y sesgos: no se han publicado análisis específicos; al ser un modelo de acción sobre píxeles, los errores se manifiestan como clics desplazados (hasta 256 px en una entrada ambigua) o gestos incorrectos.
-- Solo soporta inglés.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base SteelmanLabs/Dexter-1-0.8B, cuya licencia no se detalla en la información disponible.
-- El repositorio tiene 0 descargas y 3 likes en el momento de la consulta; es un proyecto reciente y poco validado por la comunidad.
+- Sesgos conocidos: no hay informacion en la model card.
+- Alucinacion: no hay medicion de alucinacion; el riesgo principal es el error de accion (clic o gesto incorrecto). En lazo cerrado, 4 de 32 episodios con `dexter-tcq3-v2.bin` terminan con resultado distinto al de float32.
+- Limitacion de acciones: el modelo no tiene teclado; la extension debe emitir `Type`, `Press Enter` y `Scroll` por su cuenta, por lo que la cobertura depende del software cliente.
+- Idioma: la model card declara ingles y ruso; la etiqueta de HF solo incluye ingles.
+- Contexto: la longitud de contexto no esta publicada, lo que impide proyectar tareas muy largas.
+- Licencia: Apache 2.0 permite uso comercial; verificar, no obstante, las condiciones del modelo base SteelmanLabs/Dexter-1-0.8B y de T-Decision-1-2B, no incluidas en esta ficha.
+- Formato propietario: los `.bin` no se cargan con `transformers`; el uso exige el runtime de Dexterity (`runtime/src/bundle.js`) y la extension correspondiente. Hay que elegir el bundle segun la version: hasta 0.2.1 usa `dexter-tcq3.bin`; desde 0.3.0, `dexter-tcq3-v2.bin` y el planificador `t-decision-1-2b-tcq4.bin`.
+- Dependencia de capacidades WebGPU: sin `shader-f16` el consumo de memoria sube (3,1 GB con `dexter-tcq3.bin`) y el rendimiento puede degradarse.
+- Puntero: la maxima desviacion de 17,4 px (v2) o 256 px (`dexter-tcq3.bin`) puede ser critica en elementos pequenos de la interfaz.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/WaveCut/Dexterity
-- Modelo base: https://huggingface.co/SteelmanLabs/Dexter-1-0.8B
-- Página del proyecto: https://iamwavecut.github.io/Dexterity/
+- Modelo en Hugging Face: https://huggingface.co/WaveCut/Dexterity
+- Pagina del proyecto: https://iamwavecut.github.io/Dexterity/
 - Repositorio GitHub: https://github.com/iamwavecut/Dexterity
-- Instrucciones de instalación: https://github.com/iamwavecut/Dexterity#install
 - Informe con todas las mediciones: https://github.com/iamwavecut/Dexterity/blob/main/research/README.md
 - Chrome Web Store: https://chromewebstore.google.com/detail/ckcmmndmadbpgfglmnccdbdlhabndoml
-- ZIP de la extensión: https://iamwavecut.github.io/Dexterity/download/dexterity-0.1.0.zip
-- Créditos multimedia: https://github.com/iamwavecut/Dexterity/blob/main/release/media/CREDITS.md
+- Firefox Add-ons: https://addons.mozilla.org/firefox/addon/dexterity-local-browser-agent/
+- ZIP de la ultima version: https://iamwavecut.github.io/Dexterity/#zip
+- Modelo base Dexter-1: https://huggingface.co/SteelmanLabs/Dexter-1-0.8B
+- Modelo base T-Decision: https://huggingface.co/t-tech/T-Decision-1-2B
+- Runtime de bundles: https://github.com/iamwavecut/Dexterity/blob/main/runtime/src/bundle.js
+- Herramienta de exportacion Dexter-1: https://github.com/iamwavecut/Dexterity/blob/main/tools/export_tcq.py
+- Herramienta de exportacion del planificador: https://github.com/iamwavecut/Dexterity/blob/main/tools/export_planner.py
+- Creditos audiovisuales: https://github.com/iamwavecut/Dexterity/blob/main/release/media/CREDITS.md
+- Video de demostracion: https://huggingface.co/WaveCut/Dexterity/resolve/main/media/promo.mp4
+- Video de tareas de benchmark: https://huggingface.co/WaveCut/Dexterity/resolve/main/media/bench-tasks.webm

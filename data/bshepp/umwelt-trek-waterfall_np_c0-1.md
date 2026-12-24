@@ -2,94 +2,114 @@
 
 ## Resumen
 
-`bshepp/umwelt-trek-waterfall_np_C0.1` es una "linea de escena" del proyecto de investigacion umwelt-trek, desarrollado por Silicon Dreaming. No es un modelo de lenguaje: es un clasificador binario por minuto construido como una regresion logistica con balanceo de clases sobre los sensores de un portatil (microfonos convertidos en espectros, recuentos de dispositivos Bluetooth y WiFi, barridos de radio, calidad de GPS, una caja IMU y una placa de luz). El objetivo concreto es detectar los minutos en los que el portatil atraviesa una cascada, etiquetados manualmente por el autor.
+`umwelt-trek-waterfall_np_C0.1` es una linea de modelo escena reproducida por un minuto del proyecto de investigacion **Silicon Dreaming**, publicada por el autor `bshepp`. Se trata de una regresion logistica con clases balanceadas sobre 444 columnas estandarizadas derivadas de los sensores de un portatil (espectros de microfono, recuentos y conjuntos con hash de Bluetooth y WiFi, barridos de radio, calidad de GPS, caja IMU y placa de luz). El modelo se plantea como una "linea de escena" dentro del zoo de modelos del proyecto *#umwelt-trek*: dado un minuto de lectura de sensores, asigna una probabilidad calibrada de que en ese minuto haya ocurrido un "paso de cascada" (waterfall pass), etiquetado manualmente por el autor.
 
-El modelo se evalua con validacion leave-one-local-day-out sobre 1.870 minutos y 18 dias reservados, y publica sus puntuaciones honestas: AUC 0,831, log-loss 0,179 antes de calibracion y 0,113 tras aplicar escalado de Platt. El propio autor advierte de que el calibrador no supera al predictor constante, por lo que la salida debe interpretarse como ranking y no como probabilidad calibrada.
+El objetivo practico es infundir una senal de contexto ambiental en un sistema personal (lo que el autor llama *scene model*): no un detector generico, sino una manera de ensenar a un portatil a reconocer patrones sensoriales de sus propios trayectos. La relevancia tecnica esta en la metodologia y en la honestidad de la evaluacion (validacion leave-one-local-day-out sobre 18 dias de 36, cobertura explicita, calibracion post-hoc con *platt scaling*), no en el rendimiento bruto: el propio autor advierte que el modelo es un ranker, no un predictor de probabilidades mejor que una constante.
 
-Lo relevante aqui no es el rendimiento, sino la metodologia: fusion de sensores de bajo coste, tratamiento cuidadoso de la privacidad (solo recuentos, hashes con sal y resumenes de color, nunca audio ni coordenadas) y una publicacion explicita de cobertura y limitaciones. El paquete es un "seed packet" del zoo del proyecto y solo es utilizable junto con el extractor de caracteristicas del repositorio, que no se distribuye con el modelo.
+La arquitectura es un clasificador lineal `sklearn` (no una red neuronal ni un transformer), con 444 caracteristicas estandarizadas y muy pocos parametros (444 coeficientes mas un intercepto). Los datos de entrenamiento son privados y no se publican; la *model card* aclara que el paquete solo es utilizable con el extractor de caracteristicas del proyecto, incluido en el repositorio `umwelt-trek`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Regresion logistica con balanceo de clases (scikit-learn) |
-| Parametros totales | 444 coeficientes mas intercept y dos parametros de calibracion |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular por minuto) |
-| Tipos de cuantizacion | no disponible (pesos en JSON de precision completa) |
-| Idiomas soportados | no disponible (no procesa texto) |
+| Arquitectura | Regresion logistica (scikit-learn) sobre 444 columnas estandarizadas |
+| Parametros totales | 444 coeficientes + 1 intercepto (no MoE) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo por minuto, no de contexto) |
+| Tipos de cuantizacion | no disponible (pesos del modelo en JSON) |
+| Idiomas soportados | no disponibles (no aplica: modelo sensorial numerico) |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | `model.json` y `calib.json` (no safetensors ni GGUF) |
+| Formato de pesos | `model.json` + `calib.json`; vector `coef` y parametros `mu`, `sd`, `intercept` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una regresion logistica lineal sobre 444 columnas estandarizadas. La inferencia se define explicitamente en la model card como `p = sigmoid(((x - mu) / sd) @ coef.T + intercept)` seguida de un mapa de calibracion. Las entradas son caracteristicas derivadas de sensores: espectros de microfono, recuentos y conjuntos con hash de dispositivos Bluetooth y WiFi, barridos de radio, indicadores de calidad de GPS, una caja IMU y una placa de luz. Se excluyeron los prefijos `sys_` y `usb_`, se descartaron los indicadores de presencia y se aplico un dropout de presencia de 0,5 con regularizacion C = 0,1.
+La linea es una regresion logistica con `C=0.1` y **presence dropout 0.5** entrenada con clases balanceadas sobre 444 caracteristicas estandarizadas. Los prefijos `sys_` y `usb_` fueron excluidos y no se descarto ningun grupo de caracteristicas; las *presence flags* se eliminaron del vector de entrada. El numero de minutos etiquetados es 1.870 (de 45.770 posibles) distribuidos en 18 dias locales, correspondientes al periodo 2026-09-24 a 2026-11-05. La evaluacion es leave-one-local-day-out: se entrena dejando fuera un dia completo y se evalua sobre ese dia, con un total de 18 dias *held-out*.
 
-El entrenamiento se realizo sobre datos privados no publicados de un unico portatil, un unico conjunto de sensores y los dias de una sola persona. La evaluacion es leave-one-local-day-out sobre 18 dias reservados y 1.870 minutos, con 31 positivos repartidos en 8 episodios. La calibracion post-hoc es escalado de Platt con parametros `a = 0,3909933723518483` y `b = -1,8998307032615567`, ajustado tambien leave-one-day-out. Quince entradas nunca variaron durante el entrenamiento y tienen `sd` cero en `model.json`; el cargador las trata como `sd = 1` para que no aporten peso.
+El sesgo de clase es extremo: solo hay 31 minutos positivos y 8 episodios etiquetados manualmente como "waterfall pass". El pipeline incluye una calibracion post-hoc mediante *platt scaling* con parametros `a = 0.3909933723518483` y `b = -1.8998307032615567`, ajustados tambien en leave-one-day-out sobre las creencias del conjunto *held-out*. El autor indica explicitamente que, tras la calibracion, la log-loss pasa de 0,178 a 0,113 pero que **no supera al predictor constante (0,084)**: el modelo debe usarse como ranker, no como estimador bien calibrado de probabilidades. El codigo de entrenamiento, extraccion y prediccion esta en el repositorio `umwelt-trek` bajo Apache-2.0.
 
 ## Capacidades
 
-- Clasificacion binaria por minuto de escenas de un portatil en movimiento, con salida de probabilidad transformada por el calibrador.
-- Fusion de sensores heterogeneos: audio espectral, radio (Bluetooth y WiFi), GPS, IMU y luz.
-- Manejo de entradas ausentes: un valor faltante cuenta como 0 tras el escalado.
-- Funciona como ranker: ordena minutos por verosimilitud de corresponder a una cascada.
-- No genera texto, no razona, no ejecuta codigo, no procesa vision ni audio de forma generativa.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- Capacidades multilingues: no aplica.
-- Capacidad especial: ninguna mas alla de la clasificacion tabular; no hay modo de pensamiento ni modalidades adicionales.
+- Prediccion por minuto de la probabilidad de ocurrencia de un evento "paso de cascada" a partir de 444 caracteristicas sensoriales.
+- Extraccion de caracteristicas sensoriales: espectros de microfono (sin audio almacenado), recuentos y estadisticas de senal de Bluetooth y WiFi (con hashes salados, sin identificadores), barridos de radio, calidad de GPS, caja IMU y placa de luz.
+- Inferencia directa con Python (`model.json` + `calib.json`), sin dependencias de GPU ni de frameworks de deep learning.
+- Tratamiento de entradas faltantes: se rellenan con 0 tras el escalado; si `sd` es 0 (15 entradas nunca variaron en entrenamiento), se sustituye por 1.
+- Clasificacion binaria con salida calibrada opcional (`p = sigmoid(((x - mu) / sd) @ coef.T + intercept)`, seguida del mapa de calibracion).
+- No soporta generacion de texto, codigo, tool calling, agentes, vision ni capacidades multilingues: es un modelo numerico de fusion de sensores.
 
 ## Casos de uso
 
-- Investigacion en sensing pasivo: sirve como referencia reproducible para comparar tecnicas de fusion de sensores de bajo coste en un portatil, ya que el codigo de extraccion, entrenamiento y calibracion esta publicado.
-- Deteccion de contexto acustico en movilidad: el modelo identifica minutos de trayecto con presencia de cascada a partir de espectros de microfono, util para estudios de paisaje sonoro urbano.
-- Prototipado de asistentes sensibles al contexto: un sistema podria usar el ranking de minutos para activar o desactivar funciones cuando el usuario camina cerca de un entorno con agua en movimiento.
-- Auditoria de privacidad en pipelines de sensores: el proyecto demuestra como agregar Bluetooth y WiFi como recuentos y hashes con sal sin almacenar identificadores, lo que sirve de plantilla para disenos que cumplan con minimizacion de datos.
-- Evaluacion metodologica: el modelo documenta cobertura (18 de 36 dias, 1.870 de 45.770 minutos) y calibracion por bins, lo que lo convierte en un ejemplo didactico de reporte honesto de resultados en ML aplicado.
-- Base para transferencia a nuevo hardware: el autor plantea puntuar la linea congelada en dias nuevos por separado de cualquier reentrenamiento, lo que permite estudiar degradacion por dominio en sensores.
+- Deteccion personal de eventos sonoros o ambientales en un portatil: dado un minuto de lectura de microfono (espectros) y del entorno radio, la linea asigna una probabilidad de "waterfall pass" que puede usarse como ranker para priorizar la escucha humana o el archivado de clips en un sistema personal de recuerdo.
+- Investigacion en *sensor fusion* de bajo coste: el modelo sirve como linea base reproducible para comparar un clasificador lineal con dropout de presencia frente a alternativas mas complejas (MLP, gradient boosting) sobre el mismo extractor de caracteristicas.
+- Deteccion de contexto de trayecto (caminar o desplazarse): el autor restringe los negativos a minutos en los que el portatil era transportado, por lo que la linea es un buen ejemplo de diseno de casos negativos para senales de movilidad.
+- Prototipado de "scene models" personales: usar `model.json` y `calib.json` en un script local para obtener una probabilidad calibrada por minuto y umbralizarla segun el coste de falsos positivos.
+- Auditoria de privacidad en sensado: el proyecto demuestra un flujo en el que no se almacenan audio ni imagenes, solo espectros y resumenes de color, y en el que Bluetooth/WiFi entran como recuentos y hashes; util como plantilla para disenos de sensado respetuosos con la privacidad.
+- Ensenanza de evaluacion honesta en ML aplicado: la *model card* documenta cobertura (1.870/45.770 minutos), dias evaluados (18/36) y la brecha entre log-loss del modelo y del predictor constante, un material didactico excelente para discutir metricas y validacion temporal.
+- Integracion en un pipeline de investigacion sobre hardware autonomo: el repositorio `umwelt-trek` incluye el formato de registro y un conjunto de datos inventado para ejecutar el flujo completo con `python -m umwelt_trek.predict --table out/scene_minutes.csv --model model.json --calib calib.json --out p.csv`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Predictor constante |
-|---|---|---|
-| AUC | 0,831 | no disponible |
-| Log-loss (pre-calibracion) | 0,179 | 0,084 |
-| Log-loss (post-calibracion) | 0,113 | 0,084 |
-| Brier | 0,0417 | 0,0163 |
-| Positivos | 31 | no disponible |
-| Episodios | 8 | no disponible |
-| Minutos evaluados | 1.870 | no disponible |
-| Dias reservados | 18 | no disponible |
+Los unicos resultados publicados son los de la propia *model card*, evaluados en leave-one-local-day-out (18 dias *held-out*, 1.870 minutos, 31 positivos, 8 episodios):
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; no aplican a este tipo de modelo.
+| Metrica | Valor | Predictor constante | Observaciones |
+|---|---|---|---|
+| AUC | 0,831 | no disponible | Buen ranking sobre datos del propio autor |
+| Log-loss (sin calibrar) | 0,179 | 0,084 | Peor que la constante |
+| Log-loss (con *platt scaling*) | 0,113 | 0,084 | Mejora, sigue por detras de la constante |
+| Brier | 0,0417 | 0,0163 | Peor que la constante |
+
+Tabla de calibracion (fraccion de positivos por bin de probabilidad):
+
+| Bin p | n | Fraccion positiva |
+|---|---|---|
+| 0,0-0,1 | 1733 | 0,01 |
+| 0,1-0,2 | 54 | 0,02 |
+| 0,2-0,3 | 22 | 0,04 |
+| 0,3-0,4 | 12 | 0,00 |
+| 0,4-0,5 | 13 | 0,15 |
+| 0,5-0,6 | 4 | 0,75 |
+| 0,6-0,7 | 5 | 0,40 |
+| 0,7-0,8 | 6 | 0,17 |
+| 0,8-0,9 | 11 | 0,64 |
+| 0,9-1,0 | 10 | 0,20 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) porque no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: practicamente nula; el modelo son unos pocos KB en JSON y se ejecuta en CPU.
-- GPU recomendadas: no se necesita GPU; cualquier CPU sirve.
-- Cabe en cualquier GPU consumer y en cualquier portatil, incluidos sistemas embebidos.
-- Opciones de despliegue: el repositorio `umwelt-trek` (MIT) con `python -m umwelt_trek.predict --table out/scene_minutes.csv --model model.json --calib calib.json --out p.csv`; tambien es trivial reimplementarlo con scikit-learn o NumPy.
-- Latencia y throughput: no disponibles de forma explicita; al ser una multiplicacion matriz-vector de 444 dimensiones, la inferencia es del orden de microsegundos por minuto en CPU.
+- VRAM estimada para inferencia: 0 bytes en GPU; el modelo pesa del orden de 444 coeficientes en JSON y se ejecuta en CPU.
+- GPU recomendadas: ninguna; CPU de portatil es suficiente.
+- Cabe en cualquier *consumer device*, incluido Raspberry Pi o portatil sin GPU.
+- Opciones de despliegue: script Python con `scikit-learn`/NumPy desde el repositorio `umwelt-trek`; no hay *safetensors*, GGUF, vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
+- Latencia y throughput: no disponibles formalmente; para 444 operaciones por minuto, el cuello de botella sera la extraccion de caracteristicas sensoriales, no la inferencia.
+- Requiere el extractor de caracteristicas del proyecto y el formato de tabla `scene_minutes.csv` descrito en `CODE.md`; sin el extractor, el paquete no es utilizable.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (clasificadores tabulares de escena sobre sensores de portatil con licencia abierta y evaluacion leave-one-day-out publicada).
+| Modelo | Tipo | Entradas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `bshepp/umwelt-trek-waterfall_np_C0.1` | Regresion logistica sklearn | 444 columnas sensoriales | CC BY 4.0 | Publico en HF, datos privados |
+| Otras lineas del zoo `umwelt-trek` (no disponibles) | Regresion logistica sklearn | Prefijos excluidos variables | CC BY 4.0 | Publico en HF |
+| Clasificadores clasicos sobre features de audio (p. ej., YAMNet + cabeza lineal) | Red preentrenada + clasificador | Embeddings de audio | Apache-2.0 / CC | Publico |
+| Modelos de actividad humana (HAR) con IMU (p. ej., DeepConvLSTM) | Red convolucional/recurrente | Series temporales IMU | Apache-2.0 | Codigo publico, pesos variables |
+
+La comparativa carece de modelos directamente equivalentes: no hay modelos publicos de la misma categoria con los mismos 444 inputs, la misma etiqueta de "waterfall pass" ni el mismo extractor. Los datos de comparacion numerica no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenado con un unico portatil, un unico conjunto de sensores y los dias de una sola persona; no es un detector generalizable a otro hardware.
-- El calibrador no supera al predictor constante en log-loss; el autor recomienda usar el ranking y no el valor de probabilidad.
-- Los datos de entrenamiento, la tabla por minuto y las creencias del modelo son privados y no se publican.
-- El paquete solo es usable con el extractor de caracteristicas del proyecto, que aun no se ha publicado ("follows when it is scrubbed").
-- Quince entradas tienen `sd` cero en `model.json`; el cargador las corrige a 1, pero una implementacion propia debe replicar ese comportamiento para obtener resultados equivalentes.
-- La cobertura es parcial: 18 de 36 dias y 1.870 de 45.770 minutos; los negativos solo incluyen minutos en los que el portatil se llevaba encima, de modo que el modelo no se ha evaluado en reposo.
-- Riesgo de sesgo por la composicion del dataset (una persona, un entorno geografico y temporal acotado).
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero la ausencia de datos y de extractor limita su aplicacion practica fuera del proyecto.
-- No debe presentarse como detector de cascadas listo para produccion.
+- **Uso previsto**: el autor lo declara explicitamente como una linea de *ranker* (ordenacion) y no como un detector de probabilidades fiables; la log-loss y el Brier con calibracion siguen siendo peores que el predictor constante.
+- **Datos privados**: el modelo se entreno sobre datos de una sola persona, un solo portatil y un solo conjunto de sensores; no es transferible a otro hardware ni a otras personas. El propio autor lo publica "para mostrar un metodo y sus puntuaciones honestas", no como detector reusable.
+- **Desbalance extremo**: solo 31 positivos y 8 episodios en 18 dias, lo que produce intervalos de confianza muy anchos y calibracion inestable en bins de p alto (por ejemplo, bin 0,7-0,8 con fraccion positiva 0,17 frente a bin 0,8-0,9 con 0,64).
+- **Cobertura limitada**: 18 de 36 dias locales y 1.870 de 45.770 minutos; los negativos solo incluyen minutos en que el portatil era transportado, lo que sesga el dominio de aplicacion a trayectos y desplazamientos.
+- **Entradas faltantes**: 15 entradas tienen `sd = 0` en `model.json` y se tratan como 1; si se carga sin aplicar ese tratamiento, el resultado es incorrecto. Este defecto esta documentado y se corregira en la siguiente publicacion.
+- **Dependencia del extractor**: sin el script de extraccion del repositorio `umwelt-trek`, el modelo no se puede ejecutar; no hay *pipeline* estandar de Hugging Face ni *inference widget*.
+- **Licencia**: CC BY 4.0 permite uso comercial con atribucion, pero la ausencia de datos de entrenamiento impide reproducir o auditar el entrenamiento completo.
+- **Sesgos**: al ser un modelo personal, hereda los sesgos del entorno, rutas y patrones sensoriales del autor; la etiqueta "waterfall pass" es una anotacion manual subjetiva.
+- **Riesgo de alucinacion**: no aplica en el sentido de generacion de texto; el riesgo equivalente es una probabilidad calibrada engañosa cuando el modelo opera fuera de su dominio de entrenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/bshepp/umwelt-trek-waterfall_np_C0.1
-- Repositorio del proyecto: https://github.com/bshepp/umwelt-trek
-- Documentacion del codigo: https://github.com/bshepp/umwelt-trek/blob/main/CODE.md
-- Articulo y discusion del proyecto: https://huggingface.co/blog/bshepp/umwelt-trek-models
-- Perfil del revisor citado: https://huggingface.co/Twu31
+- [Hugging Face: bshepp/umwelt-trek-waterfall_np_C0.1](https://huggingface.co/bshepp/umwelt-trek-waterfall_np_C0.1)
+- [Repositorio umwelt-trek (Apache-2.0)](https://github.com/bshepp/umwelt-trek)
+- [CODE.md: descripcion del pipeline y formato de datos](https://github.com/bshepp/umwelt-trek/blob/main/CODE.md)
+- [Articulo del autor: umwelt-trek models (blog de Hugging Face)](https://huggingface.co/blog/bshepp/umwelt-trek-models)
+- [Perfil de @Twu31 en Hugging Face (feedback sobre cobertura y evaluacion)](https://huggingface.co/Twu31)

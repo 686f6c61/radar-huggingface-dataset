@@ -1,91 +1,79 @@
 # cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k
 
 ## Resumen
+`cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k` es un checkpoint publicado por el usuario `cyttic` en Hugging Face. El identificador del repositorio apunta a un modelo de reconocimiento optico de caracteres (OCR, por las siglas CTC y la referencia a fuentes web), con unos 87,3 millones de parametros en pesos completos segun los metadatos del Hub y un tamano de repositorio de aproximadamente 0,3 GB.
 
-El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k` es un checkpoint publicado en Hugging Face por el usuario cyttic, con 87.279.756 parámetros totales según los metadatos de safetensors y un tamano de repositorio de aproximadamente 0,3 GB. Por la nomenclatura del identificador (CTC, webfonts, geom, 25k), todo apunta a un modelo de reconocimiento optico de caracteres (OCR) o de reconocimiento de escritura/texto en imagenes, probablemente entrenado con un objetivo CTC (Connectionist Temporal Classification) sobre un conjunto de datos de fuentes web. No obstante, esta interpretacion es inferida del nombre y no esta confirmada en la model card.
+El problema que resuelve, por la denominacion del propio modelo, seria la transcripcion de texto en imagenes generadas con tipografias web (`webfonts10mix`), lo que resulta relevante para pipelines de digitalizacion de documentos, analisis de capturas o conjuntos de datos renderizados con fuentes variadas. La licencia CC BY-NC-SA 4.0 restringe su uso a fines no comerciales y obliga a compartir bajo la misma licencia las adaptaciones.
 
-La model card publicada es la plantilla por defecto de Hugging Face sin rellenar: todos los campos de descripcion, arquitectura, datos de entrenamiento, evaluacion y uso previsto aparecen como `[More Information Needed]`. No hay informacion sobre el pipeline, los idiomas soportados ni los resultados de benchmarks. El unico dato tecnico verificable ademas del recuento de parametros es la licencia MIT y la referencia generica al paper de Lacoste et al. (2019) sobre emisiones de carbono (arXiv:1910.09700), que aparece como cita de la plantilla y no como paper del modelo.
-
-Por tanto, esta ficha documenta lo que se puede verificar objetivamente y marca de forma explicita como "no disponible" todo aquello que el autor no ha publicado. Es relevante precisamente como ejemplo de checkpoint de investigacion sin documentacion, algo frecuente en repositorios experimentales.
+La model card publicada es la plantilla por defecto sin rellenar: no documenta arquitectura, datos de entrenamiento, criterios de evaluacion ni hiperparametros. Toda precision sobre el diseno interno deberia contrastarse directamente con el archivo de pesos y con el autor del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura sugiere un modelo con cabeza CTC, sin confirmar) |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no hay indicios de que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se publican variantes GGUF/ONNX) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Arquitectura | No disponible (la referencia a CTC y al prefijo `exp` sugiere una red neuronal recurrente o hibrida con perdida Connectionist Temporal Classification, pero no esta documentada) |
+| Parametros totales | 87.279.756 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible (los modelos CTC no operan con ventana de contexto de lenguaje) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en precisión original; no hay variantes GGUF, AWQ ni GPTQ) |
+| Idiomas soportados | No disponible (por el nombre del experimento, probablemente alfabeto latino, aunque no se especifica) |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
-| Tamano del repositorio | ~0,3 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creacion | 2026-10-26 |
-| Ultima actualizacion | 2026-10-30 |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no documenta la arquitectura. El identificador contiene los tokens `ctc` y `exp39`, lo que es coherente con un modelo de reconocimiento de texto entrenado con perdida CTC, un objetivo tipico para tareas de transcripcion secuencia-a-secuencia sin alineacion explicita. Los 87,3 millones de parametros encajan con backbones tipo CRNN (convolucion + capas recurrentes) o con un transformer pequeno especializado en vision.
 
-No se ha publicado informacion sobre la arquitectura en la model card. El identificador del modelo incluye el token "ctc", lo que sugiere el uso de una funcion de perdida Connectionist Temporal Classification, habitual en tareas de reconocimiento de secuencias (reconocimiento de voz, OCR, reconocimiento de escritura a mano) donde la alineacion entre entrada y salida es desconocida. El fragmento "webfonts10mix" apunta a un dataset compuesto por una mezcla de diez familias o conjuntos de fuentes web, y "25k" podria indicar un tamano de vocabulario, numero de pasos de entrenamiento o de muestras, sin que sea posible confirmarlo.
-
-No hay datos sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, el uso de tecnicas de RLHF/DPO (poco probables en un modelo de este tamano y naturaleza) ni innovaciones tecnicas destacables. Tampoco se documentan hiperparametros, precision de entrenamiento ni infraestructura de computo.
+Tampoco se documentan los datos de entrenamiento. El token `webfonts10mix` sugiere el uso de un conjunto sintetico de imagenes de texto renderizadas con una mezcla de diez fuentes web, y `hhdgeom` podria referirse a geometrias o transformaciones sinteticas aplicadas durante la generacion de muestras, aunque ninguna de estas inferencias esta confirmada por la model card. No se indica uso de RLHF, DPO ni otra etapa de alineacion, lo que es coherente con un modelo discriminativo de OCR.
 
 ## Capacidades
-
-- No se documentan capacidades en la model card.
-- Por el nombre del checkpoint, es plausible que realice reconocimiento de texto en imagenes (OCR) con decodificacion CTC, pero no hay confirmacion del autor.
-- No hay evidencia de soporte de tool calling, function calling ni comportamiento agentico.
-- No hay informacion sobre capacidades multilingues.
-- No hay informacion sobre modos especiales (thinking, vision, audio) mas alla de la posible entrada visual inferida del nombre.
-- No se han publicado ejemplos de uso ni demos.
+- Reconocimiento de texto en imagenes (OCR) sin segmentacion previa de caracteres, si la perdida CTC se confirma.
+- Transcripcion de lineas o regiones de texto con tipografias sinteticas y web, segun el nombre del experimento.
+- No hay evidencia de soporte multilingue, de generacion de texto libre, de razonamiento ni de matematicas.
+- No hay informacion sobre tool calling ni function calling.
+- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
+- No hay informacion sobre capacidades multimodales adicionales (audio, video, segmentation).
+- No hay informacion sobre modo de pensamiento ni decodificacion especulativa.
 
 ## Casos de uso
-
-Dado que no hay documentacion oficial, los siguientes casos son hipotesis razonables derivadas del nombre del checkpoint y deben validarse empiricamente antes de cualquier uso en produccion:
-
-- Digitalizacion de documentos escaneados: si el modelo implementa OCR con CTC, podria transcribir texto impreso en imagenes a secuencia de caracteres, util para pipelines de archivo documental.
-- Extraccion de texto de capturas de pantalla o interfaces web: el sufijo "webfonts" sugiere entrenamiento con tipografias web, lo que lo haria adecuado para leer texto renderizado en navegadores.
-- Preprocesado en pipelines de RAG sobre PDFs: convertir paginas escaneadas a texto antes de indexarlas en un sistema de recuperacion.
-- Analisis de formularios y facturas: reconocimiento de campos de texto en documentos estructurados, siempre que se valide la precision sobre el dominio concreto.
-- Investigacion en reconocimiento de secuencias: servir como checkpoint de partida para experimentos academicos con perdida CTC y comparar con otros modelos del mismo autor.
-- Prototipado rapido en local: con 87 millones de parametros y 0,3 GB de pesos, cabe en cualquier GPU consumer e incluso en CPU para pruebas de concepto.
+- Digitalizacion de capturas y documentos renderizados con tipografias web: el modelo esta orientado a OCR sobre fuentes de ese tipo, por lo que puede alimentar un pipeline que acepte imagenes de lineas de texto y devuelva cadenas transcritas.
+- Generacion de datasets etiquetados a partir de corpora sinteticos: su tamano compacto (87,3 M de parametros) permite ejecutar transcripciones masivas en un equipo modesto para validar o anotar textos renderizados.
+- Preprocesado para buscadores de contenido visual: extraer el texto de imagenes de una biblioteca documental para indexarlo en un motor de busqueda.
+- Control de calidad en pipelines de renderizado de tipografias: comparar el texto transcrito con el texto de origen para detectar errores de render, kernings rotos o glifos ausentes.
+- Analisis de interfaces en masa: procesar capturas de pantalla de aplicaciones o paginas para extraer etiquetas de botones, titulos de menu o tablas de estado.
+- Prototipado de investigacion en reconocimiento de texto: como modelo pequeno entrenado con datos sinteticos, sirve de linea base para comparar arquitecturas o preprocesados en un entorno academico.
+- Extraccion de texto impreso en formularios y documentos escaneados: si la generalizacion del modelo a imagenes reales se confirma, podria integrarse en pipelines de captura documental, siempre con revisión humana.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye CER, WER, F1 ni ninguna otra metrica sobre conjuntos de evaluacion como IIIT5K, SVT, CUTE80 o ICDAR.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia en fp32: aproximadamente 350 MB solo para pesos (87,3 M de parametros x 4 bytes), mas activaciones y memoria del framework.
-- VRAM estimada en fp16/bf16: aproximadamente 175 MB para pesos.
-- Cabe holgadamente en cualquier GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequenos.
-- Opciones de despliegue: al publicarse solo en safetensors, requiere cargar con PyTorch o Transformers (si el autor define configuracion compatible); no hay conversion oficial a GGUF, ONNX ni integracion en Ollama o llama.cpp. Para vLLM o TGI no hay soporte documentado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: con 87,3 millones de parametros en fp32, los pesos ocupan aproximadamente 0,35 GB; en fp16, unos 0,17 GB. La memoria total en inferencia depende del tamano del lote y de la resolucion de las imagenes, pero cabe comodamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente; funcionaria tambien en CPU (prefiera un procesador moderno con vectorizacion AVX2/AVX-512) para procesar documentos de forma serializada.
+- Cabe en consumer GPU: si, desde GTX 1650, RTX 3050 o integradas recientes (con paciencia).
+- Opciones de despliegue: no se proporciona script de inferencia en la model card; los pesos en safetensors requieren reimplementar el codigo con PyTorch (o una libreria compatible) a partir de la arquitectura real. Para pipelines de produccion, cabria exportar a ONNX Runtime o TorchScript una vez confirmada la arquitectura.
+- Latencia y throughput: no disponibles; con 87 M de parametros y modelos tipo CRNN suele alcanzarse el procesamiento en tiempo real de decenas de imagenes por segundo en una GPU moderna, pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
+No hay informacion suficiente para comparar este checkpoint con alternativas publicas. Se indica "no disponible" en todos los campos de la comparativa salvo el tamano, que se deduce de los metadatos.
 
-No es posible establecer una comparativa fiable porque no se conoce la tarea exacta ni el rendimiento del modelo. A modo de referencia de categoria (modelos pequenos de reconocimiento de texto en imagenes), podrian considerarse alternativas como TrOCR (Microsoft, ~334 M de parametros en su variante base), PaddleOCR (modelos ligeros de deteccion y reconocimiento) o Donut (Naver, ~200 M), pero la comparacion carece de base sin benchmarks del modelo evaluado.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / ventana | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k | 87,3 M | no disponible | MIT | Hugging Face (solo safetensors) |
-| TrOCR (referencia) | ~334 M (base) | no aplica | MIT | Hugging Face, Transformers |
-| PaddleOCR (referencia) | variable, decenas de M | no aplica | Apache 2.0 | PaddlePaddle, ONNX |
-| Donut (referencia) | ~200 M | no aplica | MIT | Hugging Face, Transformers |
+| `cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k` | 87,3 M | No aplica (modelo tipo OCR) | CC BY-NC-SA 4.0 | Repositorio Hugging Face de tamano 0,3 GB |
+| Alternativas tipo CRNN/PARSeq/TroCR | No consultado | No consulta | Variable | No consultado |
 
 ## Limitaciones y advertencias
-
-- La model card esta completamente sin rellenar: no hay informacion sobre sesgos, datos de entrenamiento ni evaluacion.
-- Riesgo alto de alucinacion o de salidas incorrectas en dominios no cubiertos por el dataset de entrenamiento, imposible de evaluar sin benchmarks.
-- Se desconoce el vocabulario de salida y el juego de caracteres soportado, lo que limita el uso multilingue.
-- No hay garantia de que el checkpoint sea cargable con Transformers sin una configuracion adecuada; el autor no publica instrucciones.
-- Aunque la licencia es MIT y permite uso comercial, la ausencia de documentacion sobre procedencia de datos impide evaluar riesgos legales o de sesgo.
-- No apto para produccion sin una validacion exhaustiva previa sobre el dominio objetivo.
-- Cero descargas y cero likes en el momento de la consulta: no hay comunidad ni soporte.
+- La model card es la plantilla por defecto sin completar: no hay documentacion de uso, arquitectura, datos ni evaluacion.
+- Sin una descripcion de la perdida ni del vocabulario de salida, no es posible garantizar el comportamiento del checkpoint en produccion.
+- No se garantiza el rendimiento en imagenes de texto reales fuera del dominio sintetico de entrenamiento (si la hipotesis de `webfonts10mix` se confirma, podria degradarse notablemente en fotos de documentos).
+- No hay informacion sobre sesgos: en OCR con datos sinteticos son tipicos los sesgos por tipografia, idioma, orientacion y calidad de la imagen.
+- Riesgo de alucinacion de texto: en modelos CTC no existe generacion libre, pero si errores de sustitucion o borrado en regiones sin texto, por lo que conviene validar con umbrales de confianza.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir bajo la misma licencia las obras derivadas, con atribucion.
+- El repositorio no publica demos, scripts de inferencia ni ejemplos de uso, lo que incrementa el coste de integracion.
+- El numero de descargas y "likes" es cero en el momento de la consulta, de modo que el modelo no ha sido validado de forma comunitaria.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k
-- Paper citado en la plantilla (emisiones de carbono, no del modelo): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto ML mencionada en la plantilla: https://mlco2.github.io/impact
+- Repositorio Hugging Face: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-byp-25k
+- Paper referenciado en los tags (`arxiv:1910.09700`, sobre medicion del impacto de CO2 en aprendizaje automatico): https://arxiv.org/abs/1910.09700
+- Licencia Creative Commons BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Calculadora de impacto de Lacoste et al. (2019) mencionada en la model card: https://mlco2.github.io/impact
+- Otros enlaces relevantes (paper, blog, demo, repositorio de codigo): no disponibles en la informacion proporcionada.

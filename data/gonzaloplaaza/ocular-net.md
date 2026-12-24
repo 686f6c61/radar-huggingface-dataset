@@ -2,87 +2,94 @@
 
 ## Resumen
 
-OCULAR-Net es un modelo de segmentación semántica de imágenes de fondo de ojo en color (retinografía) desarrollado por GonzaloPlaaza dentro del proyecto OCULAR (*Open-source Collection of Unified Large-scale Artery-vein Retinae*). Su tarea es segmentar de forma simultánea arterias retinianas, venas y cruces arteriovenosos, produciendo una salida de cuatro clases (fondo, arteria, vena, cruce). Se trata del modelo de referencia de una colección armonizada de conjuntos de datos públicos de arterias y venas retinianas.
+OCULAR-Net es un modelo de segmentación de imágenes médicas desarrollado por Gonzalo Plaza y colaboradores (con la participación de Óscar Cámara y Adrian Galdrán, entre otros) para la segmentación semántica de arterias, venas y cruces arteriovenosos en fotografías de fondo de ojo en color. Es el modelo de referencia del proyecto OCULAR (Open-source Collection of Unified Large-scale Artery-vein Retinae), una colección armonizada de conjuntos de datos públicos de retina.
 
-El modelo emplea una arquitectura U-Net con codificador RepVGG-B3, cuenta con 104,9 millones de parámetros y trabaja sobre imágenes RGB recortadas al campo de visión retiniano y redimensionadas a 1024×1024 píxeles. Su relevancia radica en que está entrenado para preservar estructuras vasculares críticas donde se calculan biomarcadores clínicos (bifurcaciones, cruces y arcadas vasculares principales), yendo más allá de las métricas basadas únicamente en solapamiento o en línea central.
+El modelo resuelve un problema clínico concreto: preservar las estructuras vasculares críticas donde se calculan biomarcadores (bifurcaciones, cruces y arcadas vasculares principales), yendo más allá de métricas basadas únicamente en solapamiento o en la línea central. Emplea una arquitectura U-Net con encoder RepVGG-B3 y 104,9 millones de parámetros, con entrada de 1024×1024 píxeles RGB y salida de 4 clases (fondo, arteria, vena y cruce).
 
-La ficha se basa exclusivamente en la model card y los metadatos publicados en Hugging Face. No hay información sobre resultados de benchmarks, idiomas ni paper publicado en el momento de redactar esta ficha.
+Su relevancia actual radica en que es una alternativa open source (licencia MIT) para análisis vascular retiniano, entrenada de forma unificada sobre 14 conjuntos de datos públicos (1.097 imágenes) y evaluada tanto en distribución como fuera de distribución. Se publica junto a un artículo en los talleres de MICCAI 2026 (OMIA) y a una variante ligera, OCULAR-Net-nano, de 7,3 millones de parámetros por modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | U-Net con decodificador y codificador RepVGG-B3 (`base_unet_repvgg_b3`) |
-| Parametros totales | 104,9 M |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada 1024×1024 px) |
-| Tipos de cuantizacion | no disponible (pesos en fp32; el entrenamiento usó fp16) |
-| Idiomas soportados | no aplica (modelo de imagen, sin capacidades linguisticas) |
+| Arquitectura | U-Net con decoder y encoder RepVGG-B3 (`base_unet_repvgg_b3`) |
+| Parametros totales | 104,9 millones |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo de visión; entrada de imagen de 1024×1024) |
+| Tipos de cuantizacion | No disponible (pesos en precisión completa, `state_dict` de PyTorch de 420 MB; el entrenamiento usó fp16) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch `state_dict` plano (`OCULAR-Net.pth`, 420 MB) |
+| Formato de pesos | PyTorch `state_dict` (`OCULAR-Net.pth`, 420 MB) |
+| Entrada | Imagen RGB de fondo de ojo recortada al campo de visión, redimensionada a 1024×1024, escalada a [0,1] y normalizada con media/desviación estándar de ImageNet |
+| Salida | 4 clases de logits: fondo, arteria, vena y cruce |
+| Libreria | PyTorch |
+| Tamano del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-OCULAR-Net es una red convolucional de segmentación con estructura U-Net y codificador RepVGG-B3. La entrada es una imagen RGB de fondo de ojo recortada al campo de visión, redimensionada a 1024×1024, escalada a [0, 1] y normalizada con media y desviación típica de ImageNet. La salida son logits de cuatro clases: fondo, arteria, vena y cruce.
+OCULAR-Net es una red de segmentación semántica tipo U-Net cuyo encoder es una RepVGG-B3. La imagen de entrada es una fotografía de fondo de ojo en color, recortada al campo de visión de la retina, redimensionada a 1024×1024 píxeles y normalizada con la media y desviación estándar de ImageNet. La salida son logits de 4 clases: fondo, arteria, vena y cruce arteriovenoso.
 
-El entrenamiento utilizó los 14 conjuntos de datos en distribución de OCULAR, con un total de 1.097 imágenes: AVRDB, DRIVE, ENRICH, FIVES-AV, Fundus-AVSeg, GAVE, GRAPE, HRF, INSPIRE, LES-AV, Leuven-Haifa, MAGREBHIA, MESSIDOR-AV y PAPILA. Se trata de un único modelo entrenado sobre todos ellos; los conjuntos de test en distribución (DualModal, UNAF) y fuera de distribución (AV-WIDE, IOSTAR-AV, MBRSET, RAVIR, TREND-AV) no se usaron en entrenamiento. La función de pérdida combina entropía cruzada y Dice, más una pérdida de conectividad (CF) y pérdidas auxiliares sobre regiones de unión (bifurcaciones y cruces, peso 1,0) y sobre las arcadas vasculares principales (peso 1,25). La optimización usó NAdam con tasa de aprendizaje 1e-4, reinicios cosenos cada 5 épocas, tamaño de lote 4, 30 épocas y precisión mixta fp16.
+El entrenamiento se realizó sobre los 14 conjuntos de datos in-distribution de OCULAR, con un total de 1.097 imágenes: AVRDB, DRIVE, ENRICH, FIVES-AV, Fundus-AVSeg, GAVE, GRAPE, HRF, INSPIRE, LES-AV, Leuven-Haifa, MAGREBHIA, MESSIDOR-AV y PAPILA. El modelo es uno solo, entrenado sobre todos ellos de forma unificada. No se usaron durante el entrenamiento los conjuntos de test in-distribution (DualModal, UNAF) ni los de test fuera de distribución (AV-WIDE, IOSTAR-AV, MBRSET, RAVIR, TREND-AV).
+
+La función de pérdida combina entropía cruzada + Dice, más una pérdida CF consciente de la conectividad y pérdidas auxiliares sobre regiones de unión (bifurcaciones y cruces, con peso 1,0) y sobre las arcadas vasculares principales (peso 1,25). La optimización usó NAdam con tasa de aprendizaje inicial de 1e-4, reinicios cosenos cada 5 épocas, tamaño de lote de 4, 30 épocas y precisión mixta (fp16).
 
 ## Capacidades
 
-- Segmentación semántica de cuatro clases en retinografía en color: fondo, arteria, vena y cruce arteriovenoso.
-- Diferenciación explícita entre arterias y venas, no solo segmentación binaria de vasos.
-- Detección de cruces arteriovenosos como clase propia, con pérdidas auxiliares dedicadas a uniones y arcadas vasculares.
-- Aumento de test (test-time augmentation) mediante promedio sobre 4 copias volteadas de cada imagen en el script de inferencia.
-- Salida de probabilidades por clase en formato `.npy` mediante la opción `--save_probs`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de visión.
+- Segmentación semántica de vasos retinianos en 4 clases: fondo, arteria, vena y cruce arteriovenoso.
+- Segmentación de arterias y venas por separado, no solo de la máscara vascular binaria.
+- Segmentación explícita de cruces arteriovenosos como clase propia, diseñada para preservar estructuras críticas donde se calculan biomarcadores.
+- Preservación de la geometría vascular en bifurcaciones, cruces y arcadas vasculares principales.
+- Generación de mapas de probabilidad por clase (opcional con `--save_probs` en el script de inferencia).
+- Inferencia con test-time augmentation (promedio sobre 4 copias volcadas de la imagen).
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades multi-modales de texto o audio: es un modelo puramente de visión por computador.
 
 ## Casos de uso
 
-- Cálculo de biomarcadores de calibre vascular: el modelo permite medir el grosor de arterias y venas por separado, base para índices como el cociente arteriovenoso (AVR) empleado en investigación cardiovascular y de retinopatía.
-- Análisis de tortuosidad vascular: la separación arterial y venosa permite calcular métricas de tortuosidad por tipo de vaso, útiles en estudios de retinopatía diabética e hipertensiva.
-- Geometría de bifurcaciones y cruces: la clase de cruce y las pérdidas auxiliares sobre uniones facilitan el análisis de cruces arteriovenosos, estructuras asociadas a signos clínicos como el signo de cruce.
-- Investigación en arcadas vasculares: el modelo preserva las arcadas principales, lo que permite estudios de la arquitectura vascular macular y periférica.
-- Construcción de pipelines de investigación reproducibles: al ser un `state_dict` estándar de PyTorch con licencia MIT, se integra en flujos de experimentación con normalización ImageNet y entrada 1024×1024.
-- Comparación entre conjuntos de datos: al ser el modelo de referencia de OCULAR, sirve para evaluar la transferibilidad entre dominios (en distribución frente a fuera de distribución) en estudios de segmentación retiniana.
-- Docencia y prototipado: la variante OCULAR-Net-nano (7,3 M de parámetros, ensemble de 5 pliegues) permite experimentar con menos recursos.
+- Análisis de biomarcadores vasculares: calcular calibre, tortuosidad y geometría de bifurcaciones a partir de las máscaras de arterias y venas segmentadas. El modelo es adecuado porque segmenta arterias y venas por separado y preserva las arcadas y bifurcaciones donde se miden estos parámetros.
+- Investigación retiniana a gran escala: procesar lotes de fotografías de fondo de ojo de 30–50° para estudios poblacionales. El modelo fue entrenado sobre 14 conjuntos públicos armonizados, lo que reduce la variabilidad entre cámaras y protocolos.
+- Estudio de cruces arteriovenosos: cuantificar cruces como marcador de patología vascular. El modelo dispone de una clase específica de cruce, aunque con métricas notablemente inferiores a las de arterias y venas.
+- Evaluación comparativa de modelos: usar OCULAR-Net como referencia (baseline) frente a nuevas propuestas de segmentación AV, dado que procede de una colección armonizada y tiene artículo asociado.
+- Detección de anomalías vasculares asistida en investigación: generar segmentaciones que sirvan de entrada a sistemas de cribado de retinopatía. Adecuado como componente previo, no como dispositivo médico.
+- Integración en pipelines de código abierto: al ser PyTorch con licencia MIT, permite integrarse en scripts de análisis propios mediante `get_model` y `hf_hub_download`.
+- Generación de conjuntos de datos etiquetados: usar las salidas del modelo para preanotar imágenes y acelerar la revisión manual en nuevos conjuntos de retina.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona resultados fuera de distribución en el paper, pero el paper aún no está enlazado (marcado como TODO) y no se incluyen cifras de Dice, sensibilidad ni especificidad para arterias, venas o cruces.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 420 MB en fp32; con activaciones para entrada 1024×1024 y lotes pequeños, se estima un uso de varios GB, aunque no se dispone de cifra oficial.
-- GPU recomendadas: no disponible de forma oficial; por el tamaño (104,9 M de parámetros) y la resolución de entrada, una GPU con al menos 8-12 GB de VRAM es un punto de partida razonable para inferencia en lote pequeño.
-- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas de gama media-alta (RTX 3060 12 GB, RTX 4070, RTX 4090), aunque no hay confirmación del autor.
-- Opciones de despliegue: el repositorio OCULAR proporciona `inference.py` con soporte para `--device cuda`; también es posible cargar el modelo desde Python con `get_model` del repositorio y `hf_hub_download`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo de visión de este tipo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no se proporciona una cifra concreta. Con el modelo en fp32, los parámetros equivalen a unos 420 MB de pesos; a 1024×1024 con lote pequeño, las activaciones del decoder U-Net con encoder RepVGG-B3 añaden demanda de memoria adicional adicional, sin cifra publicada.
+- GPU recomendadas: no disponible. El script de inferencia admite `--device cuda`, por lo que se espera uso en GPU.
+- Compatibilidad con GPU de consumo: no disponible como cifra explícita. El tamaño de la entrada (1024×1024) y los 104,9M parámetros no descartan GPU de gama alta de consumo, pero no hay mediciones publicadas.
+- Opciones de despliegue: el flujo documentado es PyTorch con `inference.py` del repositorio OCULAR, con test-time augmentation sobre 4 copias volcadas. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a este tipo de modelo).
+- Latencia y throughput: no disponible.
+- Dispositivo: el código de ejemplo carga en CPU con `map_location="cpu"` y recomienda CUDA para la inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Tarea | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| OCULAR-Net | 104,9 M | Segmentación arteria/vena/cruce en fondo de ojo | 1024×1024 px | MIT | Hugging Face + GitHub |
-| OCULAR-Net-nano | 7,3 M por modelo (ensemble de 5 pliegues) | Igual que OCULAR-Net | 1024×1024 px (presumible) | MIT (presumible) | Hugging Face |
-| Otros modelos de segmentación vascular retiniana | no disponible | Segmentación de vasos (a menudo binaria) | no disponible | no disponible | no disponible |
+| OCULAR-Net | 104,9M | Imagen 1024×1024, 4 clases | MIT | Hugging Face + GitHub | Modelo de referencia del proyecto OCULAR |
+| OCULAR-Net-nano | 7,3M por modelo (ensemble de 5 folds) | No disponible | No disponible en la informacion | Hugging Face | Alternativa mas ligera citada por el autor |
+| Otros modelos de segmentacion AV | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos |
 
-No se dispone de datos comparativos de rendimiento (Dice, etc.) entre OCULAR-Net y alternativas, por lo que la comparativa se limita a parámetros, licencia y disponibilidad.
+La única comparación directa disponible en la información proporcionada es con OCULAR-Net-nano, una alternativa más pequeña del mismo autor. No se dispone de resultados numéricos de comparación con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente de investigación: no es un dispositivo médico y no ha sido validado para diagnóstico clínico.
-- Las imágenes deben recortarse al campo de visión retiniano antes de la inferencia; el modelo se desarrolló con retinografías en color de 30-50°.
-- El rendimiento cae en imágenes distintas a las de entrenamiento, como retinografías de campo ultra-amplio u otras cámaras (resultados fuera de distribución en el paper, aún no enlazado).
-- Los cruces son una clase pequeña y difícil; su Dice es notablemente inferior al de arterias y venas.
-- No se documentan sesgos demográficos ni de otro tipo, pero al entrenarse con 1.097 imágenes de 14 conjuntos públicos, la representatividad poblacional es limitada.
-- Riesgo de alucinación no aplica en el sentido lingüístico, pero sí existe riesgo de falsos positivos o negativos en la segmentación vascular, especialmente en cruces y vasos finos.
-- Licencia MIT: permite uso comercial, pero la advertencia de "no dispositivo médico" debe respetarse en cualquier despliegue clínico.
-- El paper y la cita BibTeX están pendientes de publicación (marcados como TODO en la model card).
+- Uso previsto para investigación en análisis vascular retiniano. No es un dispositivo médico ni está validado para diagnóstico clínico.
+- Las imágenes deben recortarse al campo de visión de la retina antes de la inferencia; el modelo se desarrolló con fotografías de fondo de ojo en color de 30–50°.
+- El rendimiento cae en imágenes distintas a las de entrenamiento, como imágenes de campo ultraamplio u otros tipos de cámara (resultados fuera de distribución en el artículo).
+- Los cruces son una clase pequeña y difícil, y su Dice es notablemente inferior al de arterias y venas.
+- Riesgo de alucinación o segmentaciones incorrectas: no se documenta una evaluación de sesgos, pero como todo modelo de segmentación puede producir máscaras erróneas en imágenes de baja calidad o fuera de dominio.
+- Licencia MIT: permite uso comercial con atribución, pero la advertencia de "no dispositivo médico" prevalece en aplicaciones clínicas.
+- Entrada fija a 1024×1024 con normalización ImageNet; cualquier redimensionado o preprocesado distinto debe respetarse para no degradar el rendimiento.
+- No se dispone de información sobre cuantización, lo que limita el despliegue en entornos con poca memoria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/GonzaloPlaaza/OCULAR-Net
-- Variante nano: https://huggingface.co/GonzaloPlaaza/OCULAR-Net-nano
-- Código: https://github.com/GonzaloPlaaza/OCULAR
-- Paper: no disponible (TODO en la model card)
-- Demo: no disponible
+- Repositorio de codigo OCULAR: https://github.com/GonzaloPlaaza/OCULAR
+- Articulo (MICCAI 2026 Workshops, OMIA): https://papers.miccai.org/miccai-2026-sat/paper/OMIA_030.pdf
+- Variante ligera OCULAR-Net-nano: https://huggingface.co/GonzaloPlaaza/OCULAR-Net-nano

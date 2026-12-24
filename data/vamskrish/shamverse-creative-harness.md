@@ -2,119 +2,99 @@
 
 ## Resumen
 
-`vamskrish/shamverse-creative-harness` no es un modelo de lenguajes ni un checkpoint de pesos: es un paquete de investigacion complementario de la suite creativa ShamVerse, publicado por Vamshi Krishna Adam (investigador independiente). Su objetivo es medir si un harness local mantiene separadas las fases de planificacion, previsualizacion y revision humana cuando se opera con un proveedor mock de confianza. El repositorio incluye un preprint tecnico, un notebook reproducible para Colab/Jupyter, scripts de benchmark y el codigo fuente desempaquetado del runner y de las interfaces de orquestacion.
+`vamskrish/shamverse-creative-harness` no es un modelo de lenguaje ni un checkpoint de pesos: es una publicacion de investigacion complementaria a la suite creativa ShamVerse, firmada por Vamshi Krishna Adam como investigador independiente. Su proposito es medir si un harness local mantiene separadas las fases de planificacion, previsualizacion y revision humana cuando se utiliza un proveedor simulado de confianza (mock provider).
 
-El experimento registra 127 combinaciones de caracteristicas, todas ellas con disposicion de solo revision, 496 peticiones al proveedor mock y 127 reproducciones de previsualizacion duplicadas suprimidas sin emitir una nueva peticion; ademas, retiene la verificacion en diez casos negativos. Un piloto separado con FFmpeg sobre tres videos de dominio publico de USGS evalua ShamCut y ShamClips: 6/6 renders validos llegan a revision, 0/6 renders deliberadamente defectuosos se detectan y 6/6 reenvios corregidos por el operador llegan a revision.
+El repositorio incluye un preprint tecnico, figuras de contratos de runtime y almacenamiento, un notebook reproducible para Colab/Jupyter, registros de benchmark en JSON y el codigo fuente desempaquetado del runner y de los perfiles de orquestacion creativa. El tamano del repositorio es de 0,0 GB, coherente con la ausencia de pesos, audio, video de entrenamiento o claves de proveedor.
 
-Es relevante ahora porque propone un metodo reproducible para auditar contratos de harness en flujos agenticos creativos antes de conectar proveedores reales, con enfasis en trazabilidad (recibos en SQLite) y en la separacion entre aprobacion y publicacion. El autor advierte explicitamente de que los resultados no son mediciones de calidad de medios, ni una certificacion de seguridad en produccion, ni evidencia de publicacion en vivo.
+Es relevante para desarrolladores de agentes porque plantea un protocolo de evaluacion de flujos con aprobacion humana y evidencia verificable (recibos SQLite, analisis de duplicados, casos negativos), aunque sus propios autores advierten explicitamente de que los resultados no constituyen una certificacion de seguridad de produccion ni mediciones de calidad de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; harness de orquestacion agentica con runner y recibos SQLite |
-| Parametros totales | No disponible (no aplica: sin pesos de inferencia) |
-| Parametros activos | No disponible (no aplica) |
+| Arquitectura | No disponible (no es un modelo; es un harness de orquestacion de agentes con perfiles de verificacion y worker FFmpeg) |
+| Parametros totales | No disponible (no aplica: no hay pesos) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (no aplica) |
-| Idiomas soportados | No disponible |
+| Idiomas soportados | No disponible (la documentacion esta en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | No disponible; el repo contiene codigo Python, notebooks, PDF, JSON, MP4 y LaTeX (tamano del repo: 0.0 GB) |
-| Pipeline | No disponible |
-| Descargas / likes | 0 / 0 |
-| Fecha de creacion | 2026-12-19 |
-| Ultima actualizacion | 2026-12-19 |
+| Formato de pesos | No disponible (no hay checkpoint; el repo contiene LaTeX, PDF, notebooks, JSON, Python y MP4 de ejemplo) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un harness de orquestacion, no una red neuronal. Segun la model card, el runner compartido emite recibos en SQLite y se apoya en un perfil de previsualizacion y revision creativa (`creative.py`), ademas de un puente de solo lectura con compuerta de aprobacion (`harness.py`) para el modulo de streaming audiovisual. El diseno separa explicitamente plan, preview y revision humana, y suprime reproducciones de preview duplicadas sin volver a invocar al proveedor.
+El artefacto es un conjunto de piezas de ingenieria alrededor de un flujo agente: un runner compartido con recibos SQLite, un perfil de previsualizacion y revision creativa, y un puente de solo lectura condicionado por aprobacion. El experimento principal ejecuta 127 combinaciones de caracteristicas registradas contra 496 peticiones a un proveedor simulado, suprime 127 reproducciones duplicadas de previsualizacion sin emitir una nueva peticion y retiene la verificacion en diez casos negativos.
 
-No hay datos de entrenamiento, tokens procesados, dataset ni etapas de RLHF o DPO, porque no existe un modelo entrenado. La innovacion tecnica del paquete es metodologica: un benchmark reproducible (`benchmark_creative.py`) con pruebas unitarias (`test_creative_profile.py`), un mapa de fuente con script de restauracion (`restore_source.py`) y un registro exacto de resultados (`benchmarks.json`). El piloto de medios usa FFmpeg local sobre tres videos de dominio publico de USGS para ejercitar ShamCut y ShamClips, con un baseline sintetico adicional.
+Se documentan ademas dos experimentos separados. Uno con FFmpeg local sobre tres videos de dominio publico de USGS (ShamCut y ShamClips): 6/6 renders validos llegaron a revision, 0/6 renders deliberadamente defectuosos se expusieron y 6/6 reenvios corregidos por operador llegaron a revision. El otro es un benchmark de fallos de runtime hibrido con 22 casos autorizados: 7 borradores limpios alcanzaron revision, ningun artefacto defectuoso se expuso en la frontera de revision/recuperacion de primera etapa en 15 casos de fallo y recuperacion, y 3 reparaciones de codigo pasaron pruebas locales reales al segundo intento. No hay entrenamiento ni RLHF/DPO: no existe modelo que entrenar.
 
 ## Capacidades
 
-- Evaluacion de contratos de harness: verifica que plan, preview y revision humana permanecen separados con un proveedor mock.
-- Supresion de reproducciones duplicadas de preview: 127 reproducciones suprimidas sin emitir nueva peticion sobre 496 peticiones totales.
-- Retencion de verificacion en casos negativos: 10 casos negativos con verificacion retenida.
-- Recibos persistentes en SQLite para trazabilidad de cada solicitud y disposicion.
-- Cobertura de caracteristicas: mapa de familias de caracteristicas documentadas frente a evidencia disponible (`FEATURE-COVERAGE.md`).
-- Ejercicio de render de video local con FFmpeg: ShamCut (MP4 horizontal) y ShamClips (MP4 vertical con subtitulos seleccionables).
-- Reproducibilidad: notebook de Colab/Jupyter sin suscripcion ni GPU, y driver de reproduccion del piloto de medios.
-- No incluye: generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes multi-paso, capacidades multilingues ni modo thinking.
+- Orquestacion de flujos agente con separacion estricta entre plan, preview y revision humana.
+- Registro de recibos en SQLite y comprobacion de duplicados de previsualizacion.
+- Perfiles de verificacion para codigo y para contenido creativo.
+- Integracion con un worker FFmpeg privado para renderizado de video y clips.
+- Puente de solo lectura condicionado por aprobacion (approval-gated).
+- Comprobaciones de aislamiento de propietario y de reinicio del estado.
+- Ejecucion de pruebas Git y locales reales en CPU para reparaciones de codigo.
+- No incluye generacion de texto, vision, audio, tool calling de modelos ni capacidades linguisticas: no es un modelo.
 
 ## Casos de uso
 
-- Auditoria de contratos de aprobacion en flujos agenticos: el harness permite comprobar, con un proveedor mock, que ninguna accion pasa a publicacion sin revision humana, gracias a la compuerta de aprobacion de solo lectura y a los recibos en SQLite.
-- Integracion continua de harnesses creativos: el benchmark (`benchmark_creative.py`) y las pruebas unitarias se pueden ejecutar en un pipeline para detectar regresiones en la separacion plan/preview/revision antes de conectar proveedores reales.
-- Investigacion reproducible en agentes creativos: el preprint, el notebook de Colab/Jupyter y el mapa de fuente con script de restauracion permiten replicar el experimento sin GPU ni claves de proveedor.
-- Validacion de supresion de duplicados: util para disenar sistemas que eviten reenvios costosos de preview, dado que el experimento mide 127 reproducciones suprimidas sobre 496 peticiones.
-- Pruebas de deteccion de fallos en render de video: el piloto con FFmpeg sobre videos de USGS sirve como base para evaluar si un pipeline detecta renders defectuosos (en este caso, 0/6 detectados, lo que documenta una limitacion del enfoque).
-- Formacion y revision de codigo de orquestacion: el codigo fuente desempaquetado (`orchestration/__init__.py`, `creative.py`, `harness.py`) sirve como referencia para implementar perfiles de revision con compuerta de aprobacion.
-- Diseno de esquemas de estado y conectores: los esquemas `harness-contracts.pdf` y `harness-state.pdf` documentan interfaces de runtime y almacenamiento para equipos que construyen harnesses propios.
+- Evaluacion de protocolos de aprobacion humana en pipelines de agentes: sirve para verificar que ningun artefacto defectuoso llega a publicacion antes de la revision, replicando los 15 casos de fallo y recuperacion documentados.
+- Diseno de capas de previsualizacion con deduplicacion: el mecanismo que suprime 127 reproducciones duplicadas sin nuevas peticiones es aplicable a sistemas de generacion de medios bajo demanda.
+- Integracion de verificadores de codigo en flujos de agente: los 3 casos de reparacion que pasan pruebas locales al segundo intento ejemplifican un patron de reintento acotado con evidencia de test.
+- Auditoria reproducible de harnesses: el notebook de Colab/Jupyter y los JSON de resultados permiten reconstruir el experimento sin GPU ni suscripcion.
+- Formacion interna sobre ingenieria de harness: el preprint, las figuras de contratos de runtime y el mapa de fuente sirven como material de estudio para equipos que construyen suites creativas con agentes.
+- Referencia para diseno de recibos y estado persistente: el uso de SQLite con comprobaciones de reinicio y de aislamiento por propietario es trasladable a sistemas con aprobaciones largas.
+- Documentacion de limitaciones conocidas: el caso de estado de aprobacion obsoleto (tras manipulacion posterior a la verificacion) es util como ejemplo de por que la aprobacion no equivale a integridad actual.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
+| Experimento | Resultado documentado |
 |---|---|
-| Combinaciones de caracteristicas registradas | 127 |
-| Disposicion de las 127 combinaciones | Solo revision (review-only) |
-| Peticiones al proveedor mock | 496 |
-| Reproducciones de preview duplicadas suprimidas | 127 (sin nueva peticion) |
-| Casos negativos con verificacion retenida | 10 |
-| Renders validos que llegan a revision (piloto FFmpeg, USGS) | 6/6 |
-| Renders deliberadamente defectuosos detectados | 0/6 |
-| Reenvios corregidos por el operador que llegan a revision | 6/6 |
+| Combinaciones de caracteristicas | 127/127 con disposicion solo de revision |
+| Peticiones al proveedor simulado | 496 comprobadas |
+| Reproducciones de previsualizacion suprimidas | 127 sin nueva peticion |
+| Casos negativos | 10 con verificacion retenida |
+| Piloto FFmpeg USGS (ShamCut/ShamClips) | 6/6 renders validos a revision; 0/6 defectuosos expuestos; 6/6 reenvios corregidos a revision |
+| Benchmark de fallos de runtime hibrido | 22/22 resultados esperados; 7 borradores limpios; 15 casos de fallo/recuperacion; 3 reparaciones de codigo aprobadas al segundo intento |
 
-No se han publicado resultados de benchmarks de modelos en la informacion disponible, porque el artefacto no es un modelo. El autor indica que estas cifras no son mediciones de calidad de medios, ni certificacion de seguridad en produccion, ni evidencia de publicacion en vivo.
+El autor indica explicitamente que estos datos no son mediciones de calidad de medios, ni certificacion de seguridad en produccion, ni evidencia de publicacion en vivo, ni benchmarks de modelos en GPU.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: no aplica; el repositorio no contiene pesos de inferencia.
-- GPU recomendadas: ninguna; la model card indica que el notebook local no requiere GPU ni suscripcion.
-- GPU consumer: no aplica.
-- Opciones de despliegue: ejecucion local en Colab o Jupyter mediante `run-harness.ipynb`; reproduccion del piloto de medios con `run-media-pilot.py` y FFmpeg; restauracion del paquete con `restore_source.py` a partir de `source-map.json`.
-- Latencia y throughput: no disponibles.
-- Almacenamiento: el repo ocupa 0.0 GB segun Hugging Face; el estado del runner se persiste en SQLite.
+- No requiere GPU: los experimentos se ejecutan en CPU local; el notebook esta pensado para Colab/Jupyter sin suscripcion ni GPU.
+- VRAM estimada: no aplica (no hay pesos ni inferencia de red neuronal).
+- GPU recomendadas: no disponible.
+- Cabe en GPU de consumo: no aplica.
+- Opciones de despliegue: ejecucion local del notebook, FFmpeg local y el runner de Python; no es desplegable como modelo.
+- Latencia y throughput: no disponibles; no se publican tiempos de ejecucion.
+- El benchmark de runtime hibrido requiere el codigo fuente exacto y autorizado de la aplicacion, no incluido en el repositorio.
 
 ## Comparativa con modelos similares
 
-No disponible. El artefacto no es un modelo de lenguajes ni un checkpoint, por lo que no existe una categoria de modelos comparables en parametros, contexto o rendimiento. Como referencia de categoria, se situa junto a otros paquetes de investigacion que publican harnesses, notebooks y benchmarks reproducibles en lugar de pesos.
+No disponible. El repositorio no es un modelo y no se identifican en la informacion proporcionada alternativas comparables de harnesses o benchmarks de agentes con resultados publicados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo ni un checkpoint desplegable: no contiene pesos de inferencia, claves de proveedor, audio o video de entrenamiento, publicaciones ni escrituras de planificador.
-- Los resultados provienen de un proveedor mock de confianza; no validan comportamiento con proveedores reales.
-- El piloto de medios no detecto ninguno de los 6 renders deliberadamente defectuosos (0/6), lo que evidencia una limitacion del enfoque de verificacion actual.
-- Las 6/6 correcciones que llegan a revision fueron reenvios manuales del operador; el autor aclara que no constituye correccion autonoma.
-- Los resultados no son mediciones de calidad de medios, ni certificacion de seguridad en produccion, ni evidencia de publicacion en vivo.
-- Licencia no disponible: no se puede confirmar el uso comercial del codigo ni de los materiales del repositorio.
-- Idiomas no disponibles en metadatos; el material esta redactado en ingles.
-- Repositorio sin descargas ni likes (0/0) y creado el 2026-12-19, sin historial de mantenimiento publicado.
-- El codigo fuente se distribuye desempaquetado y requiere ejecutar `restore_source.py` con todas las entradas de `source-map.json` para reconstruir las rutas del paquete.
+- No es un modelo: no contiene pesos, claves de proveedor, audio ni video de entrenamiento, ni datos de usuario.
+- Los resultados provienen de un proveedor simulado; no acreditan comportamiento con un proveedor real ni calidad de contenido generado.
+- No constituyen certificacion de seguridad en produccion ni evidencia de publicacion real.
+- Limitacion observada en el benchmark hibrido: tras manipulacion posterior a la verificacion, el registro acepto el identificador de artefacto previo coincidente, aunque el lector ligado a digest siguio denegando los bytes mutados; el estado de aprobacion no demuestra integridad actual ni permiso de liberacion.
+- Las reparaciones de codigo probadas (3/22 casos) no equivalen a calidad autonoma de agente.
+- Corregir manualmente los renders defectuosos fue una accion del operador, no una correccion autonoma del sistema.
+- No se especifica licencia, por lo que el uso comercial debe tratarse como no aclarado hasta consultar al autor.
+- La documentacion y los artefactos estan en ingles; no se declaran idiomas soportados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vamskrish/shamverse-creative-harness
-- Preprint tecnico: MANUSCRIPT.pdf (en el repositorio)
-- Importacion en Overleaf: OVERLEAF.zip (en el repositorio)
-- Fuente LaTeX: main.tex (en el repositorio)
-- Bibliografia: references.bib (en el repositorio)
-- Esquema de interfaces de runtime: harness-contracts.pdf (en el repositorio)
-- Esquema de almacenamiento y conectores: harness-state.pdf (en el repositorio)
-- Figura de resultados experimentales: harness-evaluation.pdf (en el repositorio)
-- Notebook de experimento local: run-harness.ipynb (en el repositorio)
-- Registro exacto de benchmark: benchmarks.json (en el repositorio)
-- Mapa de modalidades y nueve repositorios de modelos: modalities.json (en el repositorio)
-- Suplemento de cobertura de caracteristicas: FEATURE-COVERAGE.md (en el repositorio)
-- Observaciones detalladas del piloto: media-pilot-results.json (en el repositorio)
-- Baseline sintetico: synthetic-media-pilot-results.json (en el repositorio)
-- Driver de reproduccion del piloto: run-media-pilot.py (en el repositorio)
-- Muestra ShamCut (MP4 horizontal): ShamVerse-video_edit-sample.mp4 (en el repositorio)
-- Muestra ShamClips (MP4 vertical con subtitulos): ShamVerse-short_clips-sample.mp4 (en el repositorio)
-- Runner compartido y recibos SQLite: source__shamverse_llm__proprietary__orchestration____init__.py (en el repositorio)
-- Perfil de preview y revision creativa: source__shamverse_llm__proprietary__orchestration__creative.py (en el repositorio)
-- Puente de solo lectura con compuerta de aprobacion: source__shamverse_llm__proprietary__streaming_av__harness.py (en el repositorio)
-- Script de benchmark: source__benchmark_creative.py (en el repositorio)
-- Pruebas unitarias: source__test_creative_profile.py (en el repositorio)
-- Mapa de fuente: source-map.json (en el repositorio)
-- Script de restauracion de rutas: restore_source.py (en el repositorio)
+- Repositorio en Hugging Face: https://huggingface.co/vamskrish/shamverse-creative-harness
+- Preprint tecnico (MANUSCRIPT.pdf) y fuentes LaTeX (main.tex, references.bib, OVERLEAF.zip) en el repositorio
+- Figuras: harness-contracts.pdf, harness-state.pdf, harness-evaluation.pdf
+- Notebook reproducible: run-harness.ipynb
+- Registros: benchmarks.json, modalities.json, source-map.json
+- Cobertura de caracteristicas: FEATURE-COVERAGE.md
+- Piloto de medios: media-pilot-results.json, synthetic-media-pilot-results.json, run-media-pilot.py
+- Muestras: ShamVerse-video_edit-sample.mp4, ShamVerse-short_clips-sample.mp4
+- Codigo: source__shamverse_llm__proprietary__orchestration____init__.py, source__shamverse_llm__proprietary__orchestration__creative.py, source__shamverse_llm__proprietary__streaming_av__harness.py, source__benchmark_creative.py, source__test_creative_profile.py, restore_source.py
+- Benchmark de fallos hibrido: HARNESS-HYBRID-RUNTIME-FAULT-BENCH.md, hybrid-experiment-results.json, run_hybrid_experiment.py

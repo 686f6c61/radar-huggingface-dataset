@@ -28,12 +28,12 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4869,
+  "downloads_30d": 5025,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",
-  "storage_bytes": 155050452896,
-  "storage_human": "155.1 GB",
+  "storage_bytes": 113117435712,
+  "storage_human": "113.1 GB",
   "context_length": 262144,
   "base_model": "InternScience/Sage-A1.5-27B",
   "formats": [

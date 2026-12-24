@@ -1,124 +1,106 @@
 # beatapi/Seedance-2.6-API
 
 ## Resumen
+Seedance 2.6 y Seedance 2.6 Flash son dos modelos de generación de vídeo de ByteDance, ambos de pesos cerrados, que se distribuyen y consumen exclusivamente mediante la API de vídeo de BeatAPI. El modelo admite generación de vídeo a partir de texto, imagen y vídeo, con resolución nativa de 4K y duraciones de 4 a 30 segundos. La variante Flash ofrece una opción más rápida para casos de uso con menor exigencia de calidad. 
 
-Seedance 2.6 y Seedance 2.6 Flash son modelos de generación de vídeo de ByteDance (texto a vídeo, imagen a vídeo y vídeo a vídeo) accesibles únicamente a través de API REST gestionada por BeatAPI. Este repositorio de Hugging Face **no contiene pesos**: es un paquete de documentación de integración que incluye guías de la API REST, un subconjunto de OpenAPI 3.1 (`openapi_seedance_2_6.json`) y configuraciones de cliente MCP remoto (`mcp_config.json`).
+La integración práctica se realiza a través de un endpoint REST (`POST /v1/videos/tasks`) o de un servidor Remote MCP alojado en `https://beatapi.io/mcp`, pensado para frameworks de agentes y herramientas de desarrollo. La API acepta hasta 50 referencias multimodales, con soporte para `task_type: "edit"` y `"extend"`, validación previa a facturación y reembolso automático en tareas fallidas. El repositorio de Hugging Face no contiene pesos del modelo. 
 
-La propuesta técnica destaca por salida nativa en 4K (solo en `seedance-2.6`), duraciones de 4 a 30 segundos, hasta 50 referencias multimodales (30 imágenes, 10 vídeos y 10 clips de audio), tipos de tarea `edit` y `extend` para modificar o prolongar vídeos existentes, generación de audio integrada y validación previa a la facturación con HTTP 400 (coste 0 en peticiones inválidas).
+La relevancia de esta ficha radica en que documenta un servicio comercial de pago por uso, con licencia MIT para las guías de integración y los archivos de configuración, no un checkpoint abierto para inferencia local. Cualquier evaluación debe centrarse en la API, la integración con agentes y las restricciones de acceso a un modelo propietario.
 
-Es relevante para equipos que necesitan generación de vídeo de alta resolución en producción sin desplegar infraestructura GPU propia, y para flujos de agentes de IA mediante MCP remoto alojado.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+## Especificaciones tecnicas
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo cerrado; no se publica arquitectura) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No disponible |
+| Arquitectura | No disponible (modelo de generación de vídeo de pesos cerrados) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (solo si es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (no se distribuyen pesos) |
-| Idiomas soportados | en, zh, ja, ko |
-| Licencia | MIT (repositorio de documentación; los modelos son de pesos cerrados) |
-| Formato de pesos | No disponible (no hay checkpoints `.safetensors`; solo JSON OpenAPI y configuración MCP) |
-| Resolución de salida | Hasta 4K en `seedance-2.6` (1080p en los ejemplos de la API) |
-| Duración | 4 a 30 segundos |
-| Referencias multimodales | Hasta 50 (30 imágenes + 10 vídeos + 10 audio) |
-| Entrada/salida de audio | `generate_audio: true` (audio nativo) |
-| Endpoint | `POST https://api.beatapi.io/v1/videos/tasks` |
-| MCP remoto | `https://beatapi.io/mcp` |
-| Inferencia local | No (`inference: false`) |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | Inglés, chino, japonés y coreano (`en`, `zh`, `ja`, `ko`) |
+| Licencia | MIT para la documentación, configuración y guías del repositorio; el modelo subyacente es de pesos cerrados y sujeto a los términos comerciales de ByteDance y BeatAPI |
+| Formato de pesos | No se distribuyen pesos (`safetensors`, GGUF, etc. no disponibles) |
 
 ## Arquitectura y entrenamiento
+No se ha publicado información sobre la arquitectura interna, el número de parámetros, los datos de entrenamiento ni las técnicas de optimización de Seedance 2.6. El modelo es de pesos cerrados y el repositorio de Hugging Face no contiene artefactos de entrenamiento. 
 
-No se han publicado detalles de arquitectura, tamaño de parámetros, número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) en la información disponible. El repositorio describe únicamente la capa de servicio: API REST unificada con soporte de `Idempotency-Key`, validación de payload con HTTP 400 antes de facturar, reembolsos automáticos en tareas fallidas y un servidor MCP remoto para integración con agentes de programación.
-
-Los elementos técnicos documentados se refieren al plano de servicio y no al modelo: tipo de tarea `edit`/`extend`, referencias multimodales múltiples (imágenes, vídeos y audio), salida 4K y generación de audio sincronizado. Las comparativas publicadas en el blog del proveedor (Seedance 2.6 frente a 2.5, HappyWan y Muse Video 2) y el radar Elo de seis ejes procedente de la keynote FORCE de Volcengine (16 de diciembre de 2026) son material de marketing del integrador, no resultados verificables de entrenamiento.
+La documentación disponible describe exclusivamente la interfaz de acceso al modelo: un endpoint REST para la creación de tareas de vídeo, el soporte de espacios de referencia multimodales con hasta 30 imágenes, 10 vídeos y 10 clips de audio, y operaciones de edición y extensión sobre vídeos existentes. La validación de cargas útiles devuelve HTTP 400 antes de facturar y las tareas fallidas cuentan con reembolso automático. No se documentan técnicas concretas de atención, difusión o bucle de entrenamiento.
 
 ## Capacidades
-
-- Texto a vídeo, imagen a vídeo y vídeo a vídeo mediante una única API REST.
-- Salida nativa en 4K en `seedance-2.6`; `seedance-2.6-flash` como variante de menor coste/latencia (tarifas no detalladas).
-- Duraciones configurables de 4 a 30 segundos y relación de aspecto configurable (`aspect_ratio`).
-- Generación de audio integrada (`generate_audio`) con sincronización con el vídeo.
-- Multi-referencia: hasta 30 imágenes, 10 vídeos y 10 clips de audio en una misma petición.
-- Edición y extensión de vídeo existente mediante `task_type: "edit"` y `task_type: "extend"`.
-- Integración con agentes mediante MCP remoto alojado y un `SKILL.md` para agentes de programación.
-- Soporte de idempotencia en la creación de tareas.
-- Idiomas de prompt documentados: inglés, chino, japonés y coreano.
-- No se documenta soporte de tool calling genérico ni modo de razonamiento (etiquetas think).
+- Generación de vídeo a partir de texto (`text-to-video`) con duraciones de 4 a 30 segundos.
+- Generación de vídeo a partir de imagen (`image-to-video`).
+- Generación de vídeo a partir de vídeo (`video-to-video`), con referencias multimodales.
+- Resolución nativa de 4K para Seedance 2.6.
+- Edición de vídeo existente mediante `task_type: "edit"`.
+- Extensión de vídeo existente mediante `task_type: "extend"`.
+- Uso de hasta 50 referencias multimodales: 30 imágenes, 10 vídeos y 10 clips de audio.
+- Generación de audio sincronizado opcional con `generate_audio`.
+- Control de relación de aspecto (`aspect_ratio`) y de resolución.
+- Integración mediante REST con verificación de idempotencia por `Idempotency-Key`.
+- Integración con agentes de programación mediante Remote MCP alojado.
+- Validación previa a facturación que devuelve HTTP 400 sin coste.
+- Reembolso automático del 100 % en tareas fallidas.
 
 ## Casos de uso
-
-- Publicidad y contenido de marca: generación de clips de 4 a 30 segundos en 4K a partir de un prompt y referencias de producto (imágenes de packaging), útil para variantes creativas rápidas sin equipo de rodaje.
-- Edición de vídeo existente en postproducción: `task_type: "edit"` permite modificar tomas ya grabadas (cambio de entorno, estilo o elementos) manteniendo coherencia de referencia.
-- Extensión de planos: `task_type: "extend"` prolonga un clip corto hasta 30 segundos, adecuado para trailers, intros o transiciones que requieren continuidad de escena.
-- Vídeo musical y doblaje con audio nativo: `generate_audio: true` con referencias de audio permite sincronizar voz o ambiente con la imagen en una sola petición.
-- Prototipado de previsualizaciones en pipelines de cine o videojuegos: generación de animáticas multirreferencia (hasta 50 referencias) para validar guion antes de producción.
-- Automatización dentro de agentes de IA: el endpoint MCP remoto (`https://beatapi.io/mcp`) permite que un agente de programación solicite clips de vídeo como parte de un flujo multi-paso (por ejemplo, generar assets para una landing o un vídeo explicativo).
-- Localización multilingüe de creatividades: prompts en en, zh, ja y ko para generar variantes regionales de un mismo anuncio.
-- Validación de costes en CI: la validación HTTP 400 previa a la facturación permite comprobar payloads en pipelines sin incurrir en gasto.
+- Generación automática de anuncios de producto a partir de una descripción textual: el modelo produce clips de 4 a 30 segundos en 16:9 u otras relaciones de aspecto, con resolución 4K en Seedance 2.6, lo que permite insertar el material en flujos de preproducción publicitaria sin rodaje.
+- Vídeo de producto a partir de una imagen de catálogo: la modalidad image-to-video convierte una fotografía fija en un plano animado para fichas de comercio electrónico, con la opción de añadir audio ambiental mediante `generate_audio`.
+- Extensión de material de archivo: usando `task_type: "extend"` sobre un vídeo de referencia se alargan planos o se continúan secuencias existentes, lo que resulta adecuado para reutilizar material grabado y reducir nuevas grabaciones.
+- Edición de tomas existentes: `task_type: "edit"` permite modificar planos ya generados o grabados, útil en postproducción para corregir continuidad o introducir variantes sin regenerar desde cero.
+- Vídeos multirreferencia con coherencia de personaje o escenario: con hasta 30 imágenes, 10 vídeos y 10 clips de audio como referencias, el modelo permite mantener consistencia entre planos de una misma pieza, algo necesario en anuncios y cortometrajes con varios personajes.
+- Promoción de contenidos para redes sociales en varios idiomas: la API acepta indicaciones en inglés, chino, japonés y coreano, de forma que un mismo equipo puede generar versiones localizadas sin cadenas de traducción adicionales.
+- Integración en herramientas de agentes: a través del Remote MCP alojado y de la skill de agente (`SKILL.md`), un agente de programación puede invocar la creación de tareas de vídeo desde un flujo de trabajo multi-paso, por ejemplo tras aprobar un guion o un conjunto de referencias.
+- Prototipado rápido con la variante Flash: Seedance 2.6 Flash se ofrece como opción de menor coste y menor latencia para iterar indicaciones antes de lanzar una versión final con Seedance 2.6 en 4K.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks verificables en la información disponible. El repositorio enlaza un radar Elo de seis ejes atribuido a la keynote FORCE de Volcengine (16 de diciembre de 2026) y comparativas en blog (Seedance 2.6 frente a 2.5, HappyWan y Muse Video 2), pero son material del integrador sin metodología pública detallada.
-
-| Benchmark | Seedance 2.6 | Seedance 2.6 Flash | Notas |
-|---|---|---|---|
-| Elo interno (6 ejes) | No disponible (solo gráfico enlazado) | No disponible | Fuente: keynote Volcengine, no verificable |
-| Comparativas de blog | Enlazadas | No disponible | Sin cifras en la información proporcionada |
+No se han publicado resultados de benchmarks cuantitativos independientes en la información proporcionada. La documentación del repositorio menciona una radar chart de Elo ciego interno de seis ejes y comparativas de los modelos Seedance 2.6 frente a Seedance 2.5, HappyWan y Muse Video 2, pero no incluye tablas numéricas verificables en la información disponible. El conjunto de datos `beatapi/seedance-2-6-api-benchmarks` se anuncia como fuente de las reglas de validación y de los precios, no de resultados de calidad del modelo.
 
 ## Requisitos de hardware
-
-- No aplica inferencia local: el modelo es de pesos cerrados y se consume como servicio gestionado (`inference: false`).
-- No se requiere VRAM ni GPU en el cliente; el cómputo se ejecuta en la infraestructura de BeatAPI.
-- Cliente mínimo: cualquier entorno con acceso HTTPS y capacidad de enviar JSON (cURL, Python, Node, etc.).
-- Opciones de despliegue: llamada directa al endpoint REST (`POST https://api.beatapi.io/v1/videos/tasks`) o integración mediante MCP remoto (`https://beatapi.io/mcp`).
-- Latencia y throughput: no disponibles. La API usa un patrón de creación de tarea asíncrona, por lo que la latencia depende de la duración solicitada y la resolución (no se publican cifras).
-- No es posible ejecutar el modelo con vLLM, llama.cpp, Ollama ni TGI, al no existir pesos.
+- No aplica inferencia local: el modelo es de pesos cerrados y no se publican checkpoints, por lo que no existe requisito de VRAM para ejecutarlo.
+- La inferencia se realiza en los servidores de BeatAPI; el cliente solo necesita conectividad HTTPS para llamar a `https://api.beatapi.io/v1/videos/tasks`.
+- Opciones de despliegue: cliente REST con cURL, SDK o cualquier lenguaje; integración con agentes mediante Remote MCP en `https://beatapi.io/mcp`; configuración de cliente en `mcp_config.json`; subconjunto OpenAPI 3.1 en `openapi_seedance_2_6.json`.
+- No se proporcionan estimaciones de latencia ni de rendimiento (fotogramas por segundo o tareas por minuto) en la información disponible.
+- La duración de cada tarea se configura entre 4 y 30 segundos y la resolución se elige por petición, lo que determina el consumo y el coste, aunque no se detallan en los datos disponibles.
 
 ## Comparativa con modelos similares
+| Modelo | Acceso | Pesos | Resolución | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Seedance 2.6 (ByteDance vía BeatAPI) | API REST y Remote MCP | Cerrados | Hasta 4K nativo | `en`, `zh`, `ja`, `ko` | MIT para documentación; modelo comercial | Pago por uso, 20 % de descuento de lanzamiento según la documentación |
+| Seedance 2.5 | API de vídeo | Cerrados | No disponible en la información | No disponible | Comercial | Referido en la página comparativa de BeatAPI |
+| HappyWan | No disponible en la información | No disponible | No disponible | No disponible | No disponible | Comparativa publicada en el blog de BeatAPI |
+| Muse Video 2 | No disponible en la información | No disponible | No disponible | No disponible | No disponible | Comparativa publicada en el blog de BeatAPI |
 
-| Modelo | Tipo de acceso | Resolución | Duración | Referencias multimodales | Audio nativo | Licencia de pesos | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| Seedance 2.6 (ByteDance / BeatAPI) | API REST + MCP | Hasta 4K | 4–30 s | Hasta 50 (30 img + 10 vídeo + 10 audio) | Sí | Cerrada (repo MIT solo para docs) | API gestionada |
-| Seedance 2.6 Flash | API REST | No disponible | No disponible | No disponible | No disponible | Cerrada | API gestionada |
-| Seedance 2.5 | API REST | No disponible | No disponible | No disponible | No disponible | Cerrada | API gestionada (comparativa enlazada) |
-| HappyWan | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | Comparativa enlazada en blog |
-| Muse Video 2 | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | Comparativa enlazada en blog |
-
-Los datos de los modelos comparados no están en la información proporcionada; las comparativas enlazadas son artículos del proveedor y no se han podido verificar cifras.
+Los tres modelos alternativos se mencionan en el material del autor, pero la información proporcionada no incluye tablas de especificaciones ni resultados de calidad que permitan una comparación cuantitativa. No se dispone de datos sobre la modalidad image-to-video ni video-to-video de los modelos alternativos.
 
 ## Limitaciones y advertencias
-
-- Este repositorio no contiene pesos ni artefactos de entrenamiento: no permite ejecución local ni auditoría del modelo.
-- Los modelos son de pesos cerrados y comerciales; la licencia MIT del repositorio cubre únicamente la documentación y los ficheros de integración, no el uso del modelo.
-- Dependencia total del proveedor: latencia, disponibilidad, precios y política de reembolsos los fija BeatAPI (se anuncia un 20 % de descuento de lanzamiento, sin tarifas detalladas en la información disponible).
-- Riesgo de alucinación visual y de incoherencia entre planos en secuencias largas (hasta 30 s) no cuantificado; no hay métricas públicas de consistencia temporal.
-- Los prompts solo están documentados en en, zh, ja y ko; el comportamiento en otros idiomas no está garantizado.
-- Las referencias multimodales tienen límites fijos (30 imágenes, 10 vídeos, 10 audio) que pueden resultar insuficientes en proyectos con muchos assets.
-- La generación de audio puede introducir artefactos o desincronización; no se documentan controles finos de edición de audio.
-- Las cifras de benchmarks y comparativas proceden de material de marketing del integrador; deben validarse con pruebas propias antes de decisiones de producción.
-- El contenido generado puede estar sujeto a restricciones de derechos de imagen y a las políticas de uso del proveedor, no detalladas aquí.
-- No se documenta un SLA, límites de tasa ni política de retención de datos en la información disponible.
+- Modelo de pesos cerrados: no es posible descargar pesos, ejecutar inferencia local, auditar el entrenamiento ni hacer fine-tuning con los artefactos del repositorio.
+- El repositorio de Hugging Face solo contiene guías de integración, un subconjunto OpenAPI 3.1 y configuraciones de cliente MCP; no contiene checkpoints ni material de entrenamiento.
+- Dependencia de un proveedor único: el uso está atado a la disponibilidad, los límites y los precios de BeatAPI y de la API de ByteDance. No se ofrecen garantías de nivel de servicio en la información disponible.
+- La licencia MIT declarada cubre la documentación y los archivos de configuración del repositorio, no el modelo. El uso comercial del modelo subyacente está sujeto a los términos de ByteDance y de BeatAPI.
+- Sesgos: no se documenta información sobre sesgos demográficos, culturales o de representación en el material disponible.
+- Riesgo de alucinación visual y de incoherencias entre planos: aunque el modelo admite hasta 50 referencias, no se publican métricas de consistencia temporal ni de fidelidad a la indicación.
+- Cobertura lingüística limitada a inglés, chino, japonés y coreano en las indicaciones; no se declara soporte para castellano ni para otras lenguas.
+- No se documentan las modalidades de audio más allá de la generación opcional de audio sincronizado; no se especifica si el audio se genera de forma conjunta o mediante un módulo separado.
+- La información sobre precios, descuentos y reembolsos procede del autor del repositorio y puede variar sin aviso.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/beatapi/Seedance-2.6-API
-- Página del producto (inglés): https://beatapi.io/seedance-2.6-api
-- Página del producto (chino): https://beatapi.io/zh/seedance-2.6-api
-- Página del producto (japonés): https://beatapi.io/ja/seedance-2.6-api
-- Página del producto (coreano): https://beatapi.io/ko/seedance-2.6-api
-- Space interactivo (constructor de payloads, validador HTTP 400 y calculadora de costes): https://huggingface.co/spaces/beatapi/Seedance-2.6-API-Studio
-- Dataset de contratos de ingeniería, reglas de validación y benchmarks de precios: https://huggingface.co/datasets/beatapi/seedance-2-6-api-benchmarks
-- Dataset de prompts: https://huggingface.co/datasets/karmen-beatapi/seedance-2-6-prompts
-- Space MCP en vivo: https://huggingface.co/spaces/karmen-beatapi/seedance-2-6-mcp
-- Documentación API REST Seedance 2.6: https://docs.beatapi.io/api-reference/video-api/seedance-2-6
-- Documentación API REST Seedance 2.6 Flash: https://docs.beatapi.io/api-reference/video-api/seedance-2-6-flash
-- Guía de integración MCP: https://docs.beatapi.io/integrations/mcp
-- Agent Skill: https://beatapi.io/SKILL.md
-- Blog: qué es Seedance 2.6: https://beatapi.io/blog/what-is-seedance-2-6
-- Blog: precios de la API (comparativa de 5 plataformas): https://beatapi.io/blog/seedance-2-6-api-pricing
-- Blog: Seedance 2.6 frente a 2.5: https://beatapi.io/blog/seedance-2-6-vs-seedance-2-5
-- Blog: Seedance 2.6 frente a HappyWan: https://beatapi.io/blog/seedance-2-6-vs-happywan
-- Blog: Muse Video 2 frente a Seedance 2.6: https://beatapi.io/blog/muse-video-2-vs-seedance-2-6
-- Panel de claves API: https://beatapi.io/dashboard/apikeys
+- [Hugging Face: beatapi/Seedance-2.6-API](https://huggingface.co/beatapi/Seedance-2.6-API)
+- [Landing y playground de Seedance 2.6 (EN)](https://beatapi.io/seedance-2.6-api)
+- [Landing en chino](https://beatapi.io/zh/seedance-2.6-api)
+- [Landing en japonés](https://beatapi.io/ja/seedance-2.6-api)
+- [Landing en coreano](https://beatapi.io/ko/seedance-2.6-api)
+- [Interactive Developer Studio Space](https://huggingface.co/spaces/beatapi/Seedance-2.6-API-Studio)
+- [Dataset de contratos de ingeniería, validación y precios](https://huggingface.co/datasets/beatapi/seedance-2-6-api-benchmarks)
+- [Dataset de prompts de Seedance 2.6](https://huggingface.co/datasets/karmen-beatapi/seedance-2-6-prompts)
+- [Space MCP en vivo de Seedance 2.6](https://huggingface.co/spaces/karmen-beatapi/seedance-2-6-mcp)
+- [Referencia REST de Seedance 2.6](https://beatapi.io/docs/api-reference/video-api/seedance-2-6)
+- [Referencia REST de Seedance 2.6 Flash](https://beatapi.io/docs/api-reference/video-api/seedance-2-6-flash)
+- [Guía de integración MCP](https://beatapi.io/docs/integrations/mcp)
+- [Skill de agente (`SKILL.md`)](https://beatapi.io/SKILL.md)
+- [Artículo: qué es Seedance 2.6](https://beatapi.io/blog/what-is-seedance-2-6)
+- [Artículo: precios de la API de Seedance 2.6](https://beatapi.io/blog/seedance-2-6-api-pricing)
+- [Artículo: Seedance 2.6 frente a 2.5](https://beatapi.io/blog/seedance-2-6-vs-seedance-2-5)
+- [Artículo: Seedance 2.6 frente a HappyWan](https://beatapi.io/blog/seedance-2-6-vs-happywan)
+- [Artículo: Muse Video 2 frente a Seedance 2.6](https://beatapi.io/blog/muse-video-2-vs-seedance-2-6)
+- [Panel de claves de API](https://beatapi.io/dashboard/apikeys)
+- [Endpoint de creación de tareas](https://api.beatapi.io/v1/videos/tasks)
+- [Servidor Remote MCP](https://beatapi.io/mcp)
+- [Vídeo de ejemplo: coreografía de acción multirreferencia (WebM)](https://cdn.beatapi.io/blog/what-is-seedance-2-6/searching-for-jet-li.webm)
+- [Vídeo de ejemplo: convoy en el desierto (WebM)](https://cdn.beatapi.io/blog/what-is-seedance-2-6/cike-now.webm)

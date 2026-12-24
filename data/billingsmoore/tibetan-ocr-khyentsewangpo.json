@@ -55,6 +55,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "CER",
+      "value": 0.0018
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "SER",
+      "value": 0.0041
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "CER",
+      "value": 0.0048
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "SER",
+      "value": 0.0066
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "CER",
+      "value": 0.2002
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "SER",
+      "value": 0.4398
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "CER",
+      "value": 0.0066
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "SER",
+      "value": 0.0169
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "CER",
+      "value": 0.0172
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "KhyentseWangpo (modern typeset)",
+      "metric": "SER",
+      "value": 0.026
+    }
+  ],
   "sources": []
 }

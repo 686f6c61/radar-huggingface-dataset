@@ -51,26 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Flash Loan Arbitrage 2026: How It Works | EarnifyHub",
-      "url": "https://earnifyhub.com/blog/flash-loan-arbitrage-how-it-works-platforms-diy-feasibility",
-      "snippet": "Complete 2026 guide to flash loan arbitrage: learn how atomic transactions work, compare top DeFi platforms (Aave, dYdX, …Read more"
-    },
-    {
-      "title": "Flash Loan Arbitrage Bot Development: DeFi Technical Guide",
-      "url": "https://www.nadcab.com/blog/flash-loan-with-arbitrage-bots",
-      "snippet": "Jun 3, 2025 · Build flash loan arbitrage bot for DeFi. Technical guide: smart contract architecture, MEV protection, gas optimization & …Read more"
-    },
-    {
-      "title": "Flash Arbitrage in DEX: Strategies for Profit in 2026",
-      "url": "https://www.nadcab.com/blog/flash-arbitrage-in-dex",
-      "snippet": "Jun 3, 2025 · Understanding Flash Arbitrage on DEX Platforms The world of decentralized finance has transformed how traders …Read more"
-    },
-    {
-      "title": "What are Flash Loans: Collateral swaps, DeFi lending - Phemex",
-      "url": "https://phemex.com/academy/what-are-flash-loans",
-      "snippet": "Oct 27, 2020 · Flash loans are a new kind of lending offered by DeFi, including Aave and dYdX. DeFi traders use flash loans for …Read more"
-    }
-  ]
+  "sources": []
 }

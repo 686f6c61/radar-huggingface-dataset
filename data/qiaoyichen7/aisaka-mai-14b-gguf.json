@@ -5,7 +5,7 @@
   "author": "qiaoyichen7",
   "url": "https://huggingface.co/qiaoyichen7/aisaka-mai-14b-gguf",
   "created_at": "2026-12-24T03:29:31.000Z",
-  "updated_at": "2026-12-24T03:35:29.000Z",
+  "updated_at": "2026-12-24T07:49:51.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -26,16 +26,17 @@
     "base_model:Qwen/Qwen3-14B",
     "base_model:adapter:Qwen/Qwen3-14B",
     "license:other",
+    "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
   "downloads_30d": 0,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 256977064,
-  "storage_human": "257 MB",
-  "context_length": null,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 15955519496,
+  "storage_human": "16.0 GB",
+  "context_length": 40960,
   "base_model": "Qwen/Qwen3-14B",
   "formats": [
     "gguf"
@@ -46,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "qiaoyichen7/aisaka-mai-14b-qwen3-14b",
+  "renamed_at": "2026-12-24T13:01:23.260Z",
   "benchmarks": [],
   "sources": []
 }

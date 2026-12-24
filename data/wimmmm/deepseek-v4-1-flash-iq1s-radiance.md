@@ -2,106 +2,103 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017 en contenedor Radiance es una distribución cuantizada del checkpoint oficial `deepseek-ai/DeepSeek-V4.1-Flash-1017`, empaquetada por el usuario wimmmm en formato `.rad` (RAD2) para su despliegue sobre GPUs AMD con arquitectura RDNA4 (gfx1201). El objetivo del autor es ofrecer una versión "vanilla", es decir, byte-fiel al comportamiento del modelo oficial, sin el paso de abliteration que sí aplica la receta hermana `bakon3/DeepSeek-V4.1-Flash-1017-uncensored-rad`. Se trata, por tanto, de una conversión de pesos orientada a inferencia en hardware AMD más que de un modelo nuevo entrenado desde cero.
+DeepSeek-V4.1-Flash-1017 en cuantizacion UD-IQ1_S para el runtime Radiance es una conversion de solo texto del checkpoint oficial de mezcla de expertos de DeepSeek, orientada a GPUs AMD RDNA4 (gfx1201). El trabajo lo publica el usuario wimmmm y no aplica abliteration ni otras modificaciones de comportamiento: se limita a recomprimir el tronco FP8 y los expertos MXFP4 originales con una matriz de importancia especifica de la version. El resultado es un unico archivo `deepseek41-vanilla-baked.rad` de 243,21 GiB con 1.048.576 tokens de contexto configurados.
 
-El modelo subyacente es un transformer de tipo Mixture-of-Experts (MoE) con identificador de arquitectura `deepseek41` en el runtime Radiance. El contenedor ocupa 243 GiB y sirve 393.216 tokens de contexto (frente a los 1.048.576 nativos del checkpoint original), con plantilla de chat embebida y sin necesidad de ficheros jinja externos. La cuantización sigue la receta UD-IQ1_S de Unsloth: expertos enrutados en iq1_s/iq2_xxs, atención y capas compartidas en q6_K–q8_0, tabla Engram en iq4_nl y drafter DSpark omitido.
+La relevancia practica del artefacto es que permite ejecutar un modelo MoE de clase frontier en hardware de consumo profesional AMD mediante un runtime distinto de llama.cpp (Radiance), con reparto de expertos por niveles entre VRAM, memoria del host y disco. La cuantizacion afecta solo a los expertos enrutados; atencion, expertos compartidos, embeddings y cabeza de salida se mantienen en precisiones mixtas mas altas (Q6_K, Q5_K, Q8_0), lo que reduce el dano tipico de las cuantizaciones agresivas a 1 bit.
 
-Su relevancia es doble. Por un lado, demuestra la viabilidad de ejecutar un MoE de gran tamaño en cuatro AMD Radeon AI PRO R9700 con decodificación de 71,5 tok/s en un solo stream y 172,7 tok/s agregados en cuatro. Por otro, ejemplifica el ecosistema emergente de runtimes alternativos (Radiance) y formatos de contenedor (`.rad`) que compiten con GGUF/llama.cpp en el terreno de la inferencia de modelos masivos sobre hardware no NVIDIA.
+Es un artefacto muy especializado y experimental: el propio autor documenta pruebas de humo irregulares a 1M de contexto y una prueba de aguja de 100k tokens superada, pero no establece recuperacion fiable a 1M. Se ha medido en 4 x Radeon AI PRO R9700 de 32 GiB con 251 GiB de RAM y 96 nucleos de CPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), arch `deepseek41` en runtime Radiance |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | 393.216 tokens servidos (nativo 1.048.576) |
-| Tipos de cuantizacion | UD-IQ1_S: expertos enrutados iq1_s/iq2_xxs, atención/shared q6_K–q8_0, tabla Engram iq4_nl |
-| Idiomas soportados | no disponible |
+| Arquitectura | Mixture-of-experts (MoE) derivada de DeepSeek-V4.1-Flash-1017; decodificacion especulativa deshabilitada en esta conversion |
+| Parametros totales | No disponible en la informacion proporcionada |
+| Parametros activos | No disponible en la informacion proporcionada |
+| Longitud de contexto | 1.048.576 tokens (configurados) |
+| Tipos de cuantizacion | Expertos enrutados IQ1_S (34 capas gate/up y 20 down) e IQ2_XXS (6 gate/up y 20 down); atencion y expertos compartidos en Q6_K, Q5_K y Q8_0; embeddings y cabeza Q6_K; Engram IQ4_NL |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | `.rad` (contenedor RAD2), 243 GiB |
-| Pipeline | image-text-to-text |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1017 |
-| Herramienta de conversion | `rad-convert` en `stilldeadcode/radiance:2.4.1` |
-| Repo total | 261,1 GB |
+| Formato de pesos | `.rad` (runtime Radiance 2.4.1, archivo `deepseek41-vanilla-baked.rad`, 243,21 GiB; repo de 261,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con capas de mezcla de expertos (MoE), identificado en el runtime como `deepseek41`. La receta de cuantización distingue entre expertos enrutados (iq1_s/iq2_xxs), capas de atención y compartidas (q6_K–q8_0) y una "tabla Engram" en iq4_nl, lo que sugiere un componente de memoria o tabla de embeddings con tratamiento diferenciado. El drafter DSpark, presumiblemente un módulo de decodificación especulativa, se omite en este contenedor, y la configuración de servicio fija `num-speculative-tokens: 0` y `spec-ngram: 0`.
+El modelo base es un transformer de mezcla de expertos de DeepSeek publicado como `deepseek-ai/DeepSeek-V4.1-Flash-1017`, con tronco en FP8 y expertos enrutados en MXFP4. Esta ficha corresponde a una cuantizacion, no a un entrenamiento nuevo: `rad-convert` (Radiance 2.4.1) convierte esos pesos usando la matriz de importancia del release de Unsloth para DeepSeek-V4.1-Flash-1017-GGUF, fusionando estadisticas de gate y up y difundiendo las entradas de capa a nombres por experto. El nombre IQ1_S describe solo los expertos enrutados, no el archivo completo.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el checkpoint original, ya que la model card del autor se limita a documentar el proceso de conversión y empaquetado. La conversión se realizó con `rad-convert` en la imagen `stilldeadcode/radiance:2.4.1` y la plantilla se rehorneó con la rama `deepseek41-wip` del proyecto `bakon/radiance` (commit `b8542e34455d`, rama `ds41-novl`). El resultado es un contenedor byte-fiel al modelo oficial, sin abliteration.
+La asignacion de precisiones es mixta por diseno: los expertos enrutados se degradan a IQ1_S o IQ2_XXS, mientras que atencion y expertos compartidos retienen Q6_K, Q5_K y Q8_0, con algunos tensores pequenos en punto flotante. El modulo Engram se cuantiza a IQ4_NL con tablas hash derivadas del tokenizador y la configuracion correspondientes. Se omiten las componentes de vision y DSpark, y la decodificacion especulativa queda desactivada. La plantilla de chat minima se ha recocinado dentro del propio archivo, sin Jinja externa; esa plantilla no implementa conmutador de modo de razonamiento ni llamadas a herramientas, y el ejemplo delega el razonamiento en la plantilla y el runtime. No se dispone de datos de tokens de entrenamiento, composicion del dataset ni fases de RLHF o DPO de la model card proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno, con plantilla de chat embebida.
-- Procesamiento de imagen y texto (`pipeline_tag: image-text-to-text`), lo que implica capacidad multimodal de entrada.
-- Soporte de contexto largo: hasta 393.216 tokens servidos, con recuperación verificada de una aguja en 100k tokens (PASS).
-- Capacidad de servir múltiples secuencias concurrentes (hasta 4 configuradas, `max-num-seqs: 4`).
-- Compatibilidad con caché de prefijo (`prefix-cache-mib: 4096`) para reutilización de contexto.
-- Colocación de expertos en tiers (`expert_tiered`) con pool de host de 16 GiB y tier de disco para pesos.
-- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información disponible.
+- Generacion de texto en ingles en las pruebas documentadas (conversacional y pregunta-respuesta directa).
+- Razonamiento integrado en la plantilla de chat embebida, mediante etiquetas think gestionadas por la plantilla y el runtime; no hay conmutador de modo de razonamiento.
+- Contexto nominal de hasta 1.048.576 tokens, con pruebas separadas de recuperacion tipo aguja a 100k tokens.
+- Soporte de conversaciones multi-turno a traves de la API compatible con `/v1/chat/completions` del servidor Radiance.
+- Capacidades de codigo y matematicas: no documentadas en la informacion proporcionada (la prueba de humo del autor es una suma aritmetica simple).
+- Tool calling y function calling: no soportados por la plantilla de chat de esta conversion.
+- Comportamiento de agentes y razonamiento multi-paso: no disponible.
+- Multilingue: no disponible.
+- Vision y audio: no disponibles; las componentes de vision se omitieron deliberadamente.
+- Carga con reparto por niveles: colocacion `expert_tiered` con pool de host y nivel de disco para los pesos.
 
 ## Casos de uso
 
-- Recuperación de información en documentos largos: con 393.216 tokens de contexto y recuperación verificada de aguja a 100k, el modelo puede responder preguntas sobre contratos, informes o bases de código extensas sin fragmentación.
-- Asistencia conversacional multi-turno: la plantilla de chat embebida y la caché de prefijo de 4 GiB permiten mantener sesiones largas con reutilización de contexto entre turnos.
-- Procesamiento de documentos escaneados con imagen: el pipeline image-text-to-text habilita la extracción de información de capturas, formularios o diagramas combinados con texto.
-- Despliegue en infraestructura AMD: organizaciones con clústeres RDNA4 (Radeon AI PRO R9700) pueden servir un MoE de gran tamaño sin depender de CUDA, usando el runtime Radiance y el formato `.rad`.
-- Evaluación comparativa de cuantizaciones extremas: útil para investigadores que quieran medir el impacto de IQ1_S frente a recetas menos agresivas sobre el mismo checkpoint base.
-- Servicio de inferencia con concurrencia moderada: con 172,7 tok/s agregados en 4 streams, adecuado para cargas de trabajo de equipo pequeño o prototipado interno.
-- Reproducción de resultados del modelo oficial: al ser byte-fiel y sin abliteration, sirve como referencia para validar que las diferencias observadas en variantes censuradas provienen del paso de abliteration y no de la cuantización.
+- Inferencia local de un MoE de gran escala en hardware AMD: el artefacto esta pensado para ejecutarse en GPUs RDNA4 (gfx1201) con Radiance y colocacion `expert_tiered`, de modo que los expertos enrutados se reparten entre VRAM, memoria del host y disco. Es el escenario para el que se construyo.
+- Procesamiento de documentos largos con contexto de hasta 1M de tokens: el modelo esta configurado con 1.048.576 tokens y KV cache en FP8, adecuado para resumen o extraccion sobre contratos, informes o registros extensos siempre que se valide la recuperacion efectiva con pruebas propias, dado que el autor solo acredita 100k tokens en aguja.
+- Servidor de chat compatible con OpenAI en red local: el runtime expone `/v1/chat/completions` y `/health`, lo que permite conectarlo a clientes y frameworks existentes sin adaptadores; en el ejemplo publicado se limita a `max-num-seqs: 4` y 4.096 tokens por lote.
+- Evaluacion de cuantizaciones de 1 bit en expertos: util para investigadores que quieran medir la degradacion de IQ1_S e IQ2_XXS frente al checkpoint FP8/MXFP4 original, con la advertencia de que la cuantizacion cambia las salidas.
+- Banco de pruebas de runtimes alternativos a llama.cpp: el modelo sirve para comparar Radiance con otras rutas de inferencia en el mismo hardware AMD, incluyendo el efecto de `prefix-cache-mib: 4096` y de la cola de peticiones.
+- Experimentos academicos de contexto ultralargo: con la limitacion explicita de que el autor no ha demostrado recuperacion fiable a 1M tokens y que la ejecucion de 1M fallo al menos la sonda de velocidad de decodificacion.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor sobre 4× AMD Radeon AI PRO R9700 (gfx1201), sin límite de potencia o a 300 W, el 2026-12-05:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Metrica | Valor |
-|---|---|
-| Decodificacion, 1 stream | 71,5 tok/s |
-| Decodificacion, 4 streams | 172,7 tok/s agregados (43,2 por stream) |
-| Prefill @ 2k | 1.234 tok/s |
-| Prefill @ 8k | 2.489 tok/s |
-| Prefill @ 32k | 3.412 tok/s |
-| Recuperacion de aguja a 100k tokens | PASS (prefill 2.227 tok/s) |
-| Sondas de humo | 6/8 limpias, 2 ruidosas pero correctas |
-
-Como referencia, la variante sin censura de la misma receta mide 69,6 tok/s en 1 stream y 171,6 tok/s en 4, dentro del margen de ruido. No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor solo reporta datos operativos: pruebas de humo irregulares (6 de 8 respuestas limpias y dos ruidosas en contexto corto; fallo de la sonda de velocidad de decodificacion en la ejecucion a 1M), una prueba de aguja de 100k tokens superada en el fork y mediciones de throughput de decodificacion greedy agregado con hasta 128 tokens de salida por peticion en 4 x Radeon AI PRO R9700 (gfx1201, 32 GiB cada una), 251 GiB de RAM y 96 nucleos, con TP4 y KV cache FP8. Los valores concretos de throughput no estan disponibles en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM: el contenedor pesa 243 GiB; con `tp: 4` sobre 4 GPUs, cada una aloja aproximadamente 60 GiB de pesos, más KV cache en bf16 y pool de host de 16 GiB.
-- GPUs recomendadas: 4× AMD Radeon AI PRO R9700 (gfx1201, RDNA4) según la configuración validada por el autor.
-- No cabe en GPU de consumo individual; requiere un nodo multi-GPU con interconexión `tp-wire: exact`.
-- Despliegue: runtime Radiance mediante podman, imagen `quay.io/wvdschel/radiance:bakon-ds41-novl-b8542e34455d`, con acceso a `/dev/kfd` y `/dev/dri`, `--privileged` y `memlock` ilimitado.
-- Opciones de disco: `disk-tier` y `weights-disk-tier: true` permiten descargar pesos a disco; `ngram-placement: disk` coloca la tabla n-gram en disco.
-- Latencias y throughput: ver tabla de benchmarks; `load-timeout` configurado a 3600 s por el tamaño del contenedor.
+- 244 GiB minimos para el archivo del modelo, mas espacio de cache y runtime segun las instrucciones de descarga del autor; el repo ocupa 261,1 GB.
+- Configuracion medida: 4 x Radeon AI PRO R9700 (gfx1201, 32 GiB cada una), 251 GiB de RAM de sistema, 96 nucleos de CPU.
+- Pool de memoria del host de 200.000 MiB (`host-pool-mib: 200000`) y nivel de disco para pesos (`weights-disk-tier: true`); se recomienda reserva de disco para el nivel de expertos.
+- Acceso a GPU AMD mediante `/dev/kfd` y `/dev/dri`, con `memlock` ilimitado en el servicio de contenedores.
+- No cabe en GPU de consumo convencionales: requiere reparto entre varias GPU profesionales de 32 GiB y RAM masiva, o disco como ultimo nivel.
+- Runtime: Radiance 2.4.1 con imagen `quay.io/wvdschel/radiance:bakon-ds41-novl-b8542e34455d`; no compatible con llama.cpp segun el autor.
+- Configuracion de referencia: `tp: 4`, `tp-wire: exact`, `max-model-len: 1048576`, `max-num-seqs: 4`, `max-num-batched-tokens: 4096`, `kv-cache-dtype: fp8`, `prefix-cache-mib: 4096`, `num-speculative-tokens: 0`.
+- Latencia y throughput: no disponibles como cifras; el autor indica que con 8 peticiones concurrentes y limite de 4 secuencias hay encolado.
+- El modelo tarda en cargarse: `load-timeout: 3600s` en la configuracion de ejemplo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Formato |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Este contenedor (DeepSeek-V4.1-Flash-1017 IQ1_S Radiance) | no disponible | 393.216 | 71,5 tok/s x1 en 4× R9700 | MIT | `.rad` |
-| bakon3/DeepSeek-V4.1-Flash-1017-uncensored-rad | no disponible | no disponible | 69,6 tok/s x1 en 4× R9700 | no disponible | `.rad` |
-| deepseek-ai/DeepSeek-V4.1-Flash-1017 (oficial) | no disponible | 1.048.576 | no disponible | no disponible | safetensors (presumible) |
+| wimmmm/deepseek-v4.1-flash-iq1s-radiance | No disponible | 1.048.576 | IQ1_S/IQ2_XXS en expertos, Q6_K/Q5_K/Q8_0 en atencion; `.rad` | MIT | AMD RDNA4 (gfx1201), Radiance |
+| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | No disponible | No disponible | GGUF (matriz de importancia de referencia usada aqui) | No disponible en la informacion proporcionada | llama.cpp y derivados |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | No disponible | No disponible; el contexto configurado de la conversion es 1.048.576 | FP8 en tronco, MXFP4 en expertos | No disponible en la informacion proporcionada | GPU de datacenter |
 
-La comparativa se limita a las variantes documentadas en la información disponible; no se dispone de datos de modelos de la competencia con los que contrastar parámetros o benchmarks.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de estas variantes; la comparacion anterior se limita a formato, precision y destino de ejecucion.
 
 ## Limitaciones y advertencias
 
-- Cuantización extremadamente agresiva (IQ1_S en expertos): puede degradar la calidad frente al checkpoint oficial; las sondas de humo reportan 2 de 8 "ruidosas pero correctas".
-- Contexto reducido a 393.216 tokens frente a los 1.048.576 nativos, lo que limita casos de uso que requieran la ventana completa.
-- Sin decodificación especulativa (`num-speculative-tokens: 0`), por lo que el throughput depende enteramente del decodificado autorregresivo.
-- Requiere hardware AMD RDNA4 específico y el runtime Radiance; no es portable a CUDA ni a llama.cpp sin reconversión.
-- La licencia MIT del contenedor no necesariamente cubre los términos del checkpoint base; conviene verificar la licencia de `deepseek-ai/DeepSeek-V4.1-Flash-1017` antes de uso comercial.
-- Sin datos publicados sobre sesgos, tasas de alucinación o cobertura idiomática; no se puede evaluar su comportamiento multilingüe.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria independiente.
-- El despliegue exige `--privileged` y acceso a dispositivos KFD/DRI, lo que puede no ser admisible en entornos con políticas de seguridad estrictas.
+- La cuantizacion a IQ1_S e IQ2_XXS en los expertos enrutados altera las salidas; el autor lo advierte explicitamente. No debe asumirse equivalencia con el checkpoint FP8/MXFP4.
+- Los resultados de pruebas de humo publicados son irregulares: 6 de 8 respuestas limpias y 2 ruidosas en contexto corto, y fallo de la sonda de velocidad de decodificacion en la ejecucion a 1M de contexto.
+- La prueba de aguja superada es de 100k tokens; no hay evidencia de recuperacion fiable a 1M de tokens pese al contexto configurado.
+- La plantilla de chat embebida no implementa conmutador de modo de razonamiento ni tool calling; los flujos de agentes y function calling no funcionan sin modificar la plantilla.
+- Las capacidades de vision se omitieron en la conversion, por lo que el modelo es estrictamente de texto.
+- La decodificacion especulativa esta desactivada (`num-speculative-tokens: 0`, `spec-ngram: 0`), lo que limita el throughput en generacion larga.
+- Requiere hardware AMD RDNA4 y el runtime Radiance; no es desplegable en llama.cpp, vLLM, TGI ni Ollama segun la documentacion disponible.
+- El ejemplo de despliegue usa `--privileged`, `--network host` y un servidor en `127.0.0.1` sin autenticacion; el autor recomienda usarlo solo con imagenes de confianza.
+- El fork local de Radiance que desactiva la correccion del router de vision (`rc.vl = 0`) no tiene URL publica verificada, lo que dificulta reproducir la imagen de forma independiente.
+- Tamano del repo y de la descarga (261,1 GB el repo, 244 GiB minimos libres) lo hacen inviable en estaciones de trabajo con almacenamiento reducido.
+- No hay informacion disponible sobre sesgos, idiomas soportados ni calidad multilingue.
+- La licencia MIT del repositorio de cuantizacion no aclara por si sola los terminos de redistribucion del modelo base; conviene revisar la licencia del checkpoint original `deepseek-ai/DeepSeek-V4.1-Flash-1017` antes de uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wimmmm/deepseek-v4.1-flash-iq1s-radiance
+- Repositorio en Hugging Face: https://huggingface.co/wimmmm/deepseek-v4.1-flash-iq1s-radiance
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Variante sin censura de referencia: https://huggingface.co/bakon3/DeepSeek-V4.1-Flash-1017-uncensored-rad
-- Imagen del runtime: `quay.io/wvdschel/radiance:bakon-ds41-novl-b8542e34455d`
-- Proyecto Radiance (rama `deepseek41-wip`, commit `b8542e34455d`): no disponible como URL directa en la información proporcionada
-- Imagen de conversión: `stilldeadcode/radiance:2.4.1`
+- GGUF de referencia y matriz de importancia: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Runtime Radiance: https://codeberg.org/StillDeadcode/radiance
+- Rama de trabajo de baKon para DeepSeek 4.1: https://codeberg.org/bakon/radiance/src/branch/deepseek41-wip
+- Imagen de contenedor: https://quay.io/repository/wvdschel/radiance?tab=tags
+- Digest de la imagen: `quay.io/wvdschel/radiance:bakon-ds41-novl-b8542e34455d` (sha256:cbc7b0ba3d2043c303b46d8f665197067f7f8fe94fea96ae4dbaec45b3667aea)
+- SHA256 del archivo de pesos: `04cefd18ffd66f5d21174e3dec5bf225db788901bb43584ad9279dd4f9f0a7a3`

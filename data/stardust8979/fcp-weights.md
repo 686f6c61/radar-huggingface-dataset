@@ -2,48 +2,49 @@
 
 ## Resumen
 
-FCP-weights (Future-Context Planning) es un conjunto de pesos para un modelo de planificacion en el espacio latente orientado a robótica y control de agentes en entornos simulados. Lo publica el usuario stardust8979 en Hugging Face bajo el pipeline `robotics`, con los tags `world-model`, `planning` y `robotics`. El modelo resuelve el problema de generar subobjetivos latentes intermedios que guien a un planificador de acciones de bajo nivel hacia una meta final, sin necesidad de reentrenar el codigo de control del entorno.
+FCP-weights es un repositorio de pesos en PyTorch publicado por el usuario stardust8979 que contiene los checkpoints del modelo Future-Context Planning (FCP), un sistema de planificacion basado en world models orientado a tareas de robotica y control. El repositorio incluye pesos para seis entornos: PushT, Cube, LIBERO Scene2, LIBERO Caddy, AntMaze D3 y FourRoom, cada uno con un generador de contexto futuro compartido, solvers de subobjetivos y priors de accion para las variantes FCP-True y FCP-Generated.
 
-El repositorio contiene pesos para seis entornos de simulacion distintos: PushT, Cube, LIBERO Scene2, LIBERO Caddy, AntMaze D3 y FourRoom. Para cada entorno se distribuyen tres artefactos: un generador de contexto futuro compartido (`fcg.safetensors`), un solucionador de subobjetivos guiado por futuros demostrados (`fgss_true.safetensors`) y otro guiado por futuros generados (`fgss_generated.safetensors`). La arquitectura concreta, el numero de parametros y la longitud de contexto no se detallan en la model card.
+El paquete tambien distribuye los modelos LeWM reentrenados empleados para AntMaze D3 y FourRoom, ubicados en los directorios `antmaze/lower_model/` y `fourroom/lower_model/`, incluyendo en cada caso el checkpoint y su normalizador. El repositorio ocupa 3,8 GB y no registra descargas ni likes en el momento de la consulta.
 
-La relevancia del proyecto radica en su enfoque de planificacion jerarquica: el modelo opera sobre latentes de observacion congelados y produce un subobjetivo latente, delegando la ejecucion en bucle cerrado al encoder, world model y busqueda de acciones del entorno. Es un componente de investigacion mas que un modelo listo para produccion, y no se han publicado resultados de benchmarks ni especificaciones completas en la informacion disponible.
+La relevancia de este modelo radica en su enfoque de planificacion guiada por futuros generados en lugar de trayectorias unicas, una linea de trabajo creciente en robotica basada en aprendizaje. La informacion publica disponible es muy limitada: no se detallan la arquitectura, el numero de parametros, el contexto ni la licencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de planificacion latente con generador de contexto futuro y solucionadores de subobjetivos) |
+| Arquitectura | no disponible (descrito como world model con generador de contexto futuro, solvers de subobjetivos y priors de accion) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo orientado a control roboticos, no a texto) |
+| Tipos de cuantizacion | no disponible (pesos nativos en PyTorch; no se publican versiones GGUF ni cuantizadas) |
+| Idiomas soportados | no aplicable / no disponible (modelo de robotica, no de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (`fcg.safetensors`, `fgss_true.safetensors`, `fgss_generated.safetensors`) y `config.json` por entorno |
+| Formato de pesos | checkpoints de PyTorch (libreria pytorch), con normalizadores asociados en AntMaze D3 y FourRoom |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un esquema jerarquico de planificacion: un generador de contexto futuro (FCG) compartido por entorno y dos solucionadores de subobjetivos guiados por futuro (FGSS), uno entrenado con futuros demostrados (`fgss_true`) y otro con futuros generados (`fgss_generated`). En inferencia, ambos solucionadores utilizan las predicciones del FCG. La arquitectura concreta (tipo de red, dimensiones, atencion, etc.) no se especifica mas alla de que se define en el `config.json` de cada carpeta.
+La model card describe FCP (Future-Context Planning) como un esquema en el que un generador de contexto futuro compartido produce representaciones de futuros y, a partir de ellas, solvers de subobjetivos y priors de accion resuelven la planificacion en cada entorno. Se proporcionan dos variantes, FCP-True y FCP-Generated, que corresponden presumiblemente a contextos futuros derivados de la dinamica real y de contextos generados por el modelo, respectivamente.
 
-El entrenamiento se organiza por entorno y se documenta mediante epocas: el FCG alcanza entre 154 y 200 epocas segun el entorno, el solucionador `true` entre 114 y 198, y el `generated` entre 78 y 280. No se indica el numero de tokens, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o aprendizaje por refuerzo. Tampoco se detalla ninguna innovacion tecnica adicional (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
+Los entornos cubiertos son PushT y Cube (manipulacion simulada), LIBERO Scene2 y LIBERO Caddy (tareas de manipulacion de la suite LIBERO), AntMaze D3 y FourRoom (navegacion en laberintos continuos y discretos). Para AntMaze D3 y FourRoom se incluyen modelos LeWM reentrenados con su normalizador. No se especifican detalles sobre datos de entrenamiento, numero de tokens o pasos, composicion del dataset, ni si se empleo RLHF, DPO u otra forma de ajuste. Tampoco consta informacion sobre innovaciones tecnicas concretas como decodificacion especulativa o mecanismos de atencion lineal.
 
 ## Capacidades
 
-- Generacion de subobjetivos latentes a partir de historial de latentes de observacion y un latente de meta, mediante el metodo `model.sample(history_latents, goal_latent, samples=8)`.
-- Planificacion jerarquica en el espacio latente para entornos de simulacion roboticos.
-- Soporte de dos modos de solucionador: guiado por futuros demostrados y guiado por futuros generados.
-- Integracion con el encoder, world model, busqueda de acciones y prior de acciones del entorno para ejecucion en bucle cerrado.
-- Cobertura de seis entornos: PushT, Cube, LIBERO Scene2, LIBERO Caddy, AntMaze D3 y FourRoom.
-- No se documentan capacidades de generacion de texto, codigo, matematicas, vision general, tool calling, agentes conversacionales ni multilingues.
+- Planificacion a horizonte futuro en entornos de control continuo y discreto mediante generacion de contexto futuro y solvers de subobjetivos.
+- Soporte de priors de accion para guiar la seleccion de acciones en cada entorno.
+- Dos modos de planificacion: FCP-True, usando contextos futuros reales, y FCP-Generated, usando contextos generados por el modelo.
+- Cobertura de seis entornos de referencia en robotica y navegacion (PushT, Cube, LIBERO Scene2, LIBERO Caddy, AntMaze D3, FourRoom).
+- No consta soporte de generacion de texto, vision, tool calling ni razonamiento multi-paso en sentido general; el pipeline declarado es `robotics`.
+- No se han documentado capacidades multilingues por no tratarse de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Planificacion en manipulacion robotica simulada (PushT, Cube): el modelo genera subobjetivos latentes que un planificador de bajo nivel puede perseguir para completar tareas de empuje o apilamiento, usando los pesos `fgss_true` o `fgss_generated` segun el tipo de futuro disponible.
-- Navegacion en laberintos y entornos de recompensa dispersa (AntMaze D3, FourRoom): el FCG predice contexto futuro que guia al solucionador hacia regiones relevantes del espacio latente, reduciendo la dependencia de recompensas densas.
-- Evaluacion de tareas de LIBERO (Scene2, Caddy): permite reproducir experimentos de planificacion jerarquica en benchmarks de manipulacion de largo horizonte con los pesos publicados.
-- Investigacion en world models: el modelo sirve como modulo superior para estudiar como los futuros generados frente a los demostrados afectan a la calidad de los subobjetivos.
-- Prototipado de pipelines de control en bucle cerrado: al aceptar latentes de observacion congelados, se puede integrar con el encoder y el world model del entorno sin reentrenar el modulo de planificacion.
-- Comparacion de estrategias de entrenamiento de solucionadores: los pares `fgss_true` y `fgss_generated` por entorno permiten analizar el impacto de usar futuros generados en lugar de demostrados.
+- Planificacion en manipulacion simulada (PushT): usar los checkpoints de PushT para evaluar politicas de empuje de bloques en entornos 2D, aprovechando los solvers de subobjetivos para descomponer la tarea en metas intermedias.
+- Control de robot para tareas de apilado (Cube): emplear los pesos de Cube y su prior de accion para generar trayectorias de agarre y colocacion en simulacion.
+- Evaluacion de politicas en la suite LIBERO (Scene2 y Caddy): comparar FCP-True frente a FCP-Generated en tareas de manipulacion de objetos en escenas estructuradas, midiendo la brecha entre contextos futuros reales y generados.
+- Navegacion en laberintos continuos (AntMaze D3): integrar el checkpoint LeWM y su normalizador del directorio `antmaze/lower_model/` para planificar rutas en un espacio de estados continuo.
+- Navegacion en entornos discretos (FourRoom): reutilizar el modelo LeWM de `fourroom/lower_model/` como base para planificacion en un entorno de cuatro habitaciones.
+- Investigacion en world models para robotica: servir como referencia reproducible para comparar enfoques de planificacion basados en generacion de futuros frente a metodos basados en modelos de dinamica clasicos.
+- Prototipado de pipelines de planificacion jerarquica: combinar el generador de contexto futuro con los solvers de subobjetivos para construir un planificador de dos niveles en aplicaciones de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -51,26 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 3,0 GB, lo que da una cota superior aproximada del almacenamiento de pesos, pero no de la VRAM necesaria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card solo documenta carga mediante la libreria `fcp` (`from fcp import load_fcp`) sobre PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible. El repositorio ocupa 3,8 GB en disco, lo que da una cota inferior aproximada para cargar todos los checkpoints, pero no se detalla el tamano individual de cada modelo ni el pico de memoria en inferencia.
+- GPU recomendadas: no disponible. Al tratarse de modelos de robotica y world models de tamano moderado, es razonable esperar que puedan ejecutarse en GPUs de consumo, pero no hay datos publicados que lo confirmen.
+- Cabe en consumer GPU: no confirmado por el autor; no se especifican requisitos minimos.
+- Opciones de despliegue: inferencia nativa con PyTorch; no se publican versiones GGUF ni configuraciones para llama.cpp, Ollama, vLLM o TGI, que ademas estan orientados a modelos de lenguaje y no a estos checkpoints de robotica.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparacion.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FCP-weights | no disponible | no disponible | no disponible | no disponible | Hugging Face, repo de 3,8 GB, 0 descargas |
+| World models para robotica comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para establecer una comparativa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- No se especifica la licencia, por lo que el uso comercial no esta autorizado de forma explicita hasta que el autor la defina.
-- No hay informacion sobre sesgos, riesgos de alucinacion ni limitaciones de contexto o idioma; el modelo no es de proposito general y opera sobre latentes de entornos concretos.
-- Los pesos estan atados a seis entornos de simulacion especificos; no se documenta su generalizacion a otros entornos o a robotica real.
-- La inferencia requiere el encoder, world model, busqueda de acciones y prior de acciones del entorno correspondiente, que no forman parte del repositorio.
-- El repositorio tiene 0 descargas y 0 likes, y no se han publicado evaluaciones externas ni benchmarks, lo que limita la validacion independiente.
-- La model card no detalla la arquitectura ni el numero de parametros, lo que dificulta estimar costes de despliegue y comparar con alternativas.
+- Licencia no disponible: no se especifican terminos de uso, lo que impide confirmar si se permite el uso comercial.
+- Documentacion muy escasa: falta informacion sobre arquitectura, parametros, datos de entrenamiento y contexto, lo que dificulta la reproducibilidad.
+- Repositorio sin actividad: 0 descargas y 0 likes en el momento de la consulta, sin evidencia de mantenimiento ni soporte de la comunidad.
+- Sin benchmarks publicados: no hay resultados que permitan evaluar el rendimiento frente a alternativas.
+- Uso restringido a los seis entornos documentados: los checkpoints estan entrenados para tareas especificas (PushT, Cube, LIBERO Scene2, LIBERO Caddy, AntMaze D3, FourRoom) y no se garantiza su transferencia a otros dominios.
+- Riesgo de alucinacion en contextos futuros generados: la variante FCP-Generated depende de futuros sintetizados por el modelo, cuya fidelidad a la dinamica real no esta cuantificada en la informacion disponible.
+- No es un modelo de lenguaje: no debe emplearse para generacion de texto, codigo ni tareas conversacionales.
+- Posible sesgo de simulacion: al entrenarse en entornos simulados, el comportamiento en robotica real no esta validado en la documentacion publicada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stardust8979/FCP-weights
-- Tareas de evaluacion: https://huggingface.co/datasets/stardust8979/FCP-evaluation-tasks
+- Directorio de modelos LeWM para AntMaze D3: https://huggingface.co/stardust8979/FCP-weights/tree/main/antmaze/lower_model
+- Directorio de modelos LeWM para FourRoom: https://huggingface.co/stardust8979/FCP-weights/tree/main/fourroom/lower_model
+- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.

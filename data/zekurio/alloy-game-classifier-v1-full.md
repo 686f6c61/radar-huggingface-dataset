@@ -1,117 +1,139 @@
 # zekurio/alloy-game-classifier-v1-full
 
 ## Resumen
-Alloy Game Classifier v1 Full es un modelo de clasificacion de imagenes por vision artificial desarrollado por zekurio, disenado para identificar videojuegos a partir de capturas de pantalla y clips de gameplay. Se trata de un fine-tuning de ConvNeXt Small (base `timm/convnext_small.fb_in22k_ft_in1k`) exportado a ONNX para inferencia con ONNX Runtime. El modelo reconoce 723 juegos distintos y puede rechazar una sugerencia cuando la evidencia visual es debil, una capacidad clave para evitar falsos positivos en aplicaciones reales.
 
-Con un peso de 51,3 MiB en formato ONNX, el modelo esta pensado para integrarse en Alloy, una herramienta que sugiere un juego a partir de un clip subido por el usuario. Su relevancia actual radica en que combina un backbone moderno (ConvNeXt Small) con un catalogo amplio de etiquetas y una evaluacion detallada por juego, lo que lo hace adecuado para sistemas de recomendacion, catalogacion automatica de contenido o moderacion de plataformas de videojuegos.
+Alloy Game Classifier v1 Full (publicado bajo el ID `zekurio/alloy-game-classifier-v1-full`) es un clasificador de imágenes especializado en identificar videojuegos a partir de capturas de gameplay. Lo desarrolla el usuario zekurio sobre el backbone ConvNeXt Small preentrenado de `timm/convnext_small.fb_in22k_ft_in1k`, y se distribuye como modelo ONNX de 51,3 MiB con soporte de rechazo cuando la evidencia es débil. El modelo reconoce 723 juegos distintos, incluyendo títulos populares como League of Legends, Fortnite, Teamfight Tactics, Hearthstone, Diablo IV, StarCraft II, Escape from Tarkov o Call of Duty: Warzone.
 
-El proyecto incluye variantes mas ligeras (Tiny y Nano) con las mismas etiquetas, y publica datos de evaluacion por juego, receta de entrenamiento y benchmarks, lo que facilita la reproducibilidad y la comparacion entre versiones.
+El problema que resuelve es el etiquetado automático de capturas y clips en plataformas de contenido de videojuegos, donde la carga manual es inviable. Alcanza un 90,99% de top-1 en capturas individuales sobre el conjunto de test Funkbild v1 (35.479 imágenes) y un 95,32% de top-1 empleando agregación de cuatro fotogramas por clip (1.048 clips). Es relevante porque los clasificadores de este tipo publicados abiertamente con cobertura de 723 juegos y licencia Apache 2.0 no son comunes, y el empaquetado ONNX lo hace desplegable en servidores sin GPU.
 
-## Especificaciones tecnicas
+El formato de pesos es exclusivamente ONNX Runtime (tres ficheros: `model.onnx`, `labels.json`, `model_config.json`), y el modelo está pensado para integrarse como backend de sugerencia de juego dentro de la aplicación Funkbild, aunque puede usarse de forma independiente.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | ConvNeXt Small (backbone `timm/convnext_small.fb_in22k_ft_in1k`) |
-| Parametros totales | no disponible (el repo pesa 0,1 GB; el archivo ONNX 51,3 MiB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible (exportado a ONNX; el tag indica `base_model:quantized`) |
-| Idiomas soportados | no disponible (modelo de imagen; las etiquetas son nombres de juegos) |
+| Arquitectura | ConvNeXt Small (backbone CNN moderno, base `timm/convnext_small.fb_in22k_ft_in1k`) |
+| Parámetros totales | no disponible (el repo pesa 0,1 GB y el fichero ONNX son 51,3 MiB; el detalle de parámetros no se publica) |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
+| Tipos de cuantización | no disponible (solo se distribuye el ONNX de 51,3 MiB) |
+| Idiomas soportados | no disponible a nivel de texto; las etiquetas de clase están en inglés en su mayoría |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ONNX (`model.onnx`, `labels.json`, `model_config.json`) |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en ConvNeXt Small, una red convolucional moderna que incorpora ideas de los transformers (kernels grandes, normalizacion LayerNorm, activaciones GELU) manteniendo la eficiencia de las CNN. El backbone parte de pesos preentrenados en ImageNet-22k (`fb_in22k_ft_in1k`) y se ha ajustado (fine-tuning) para la tarea especifica de clasificacion de gameplay entre 723 clases.
 
-No se dispone en la informacion proporcionada del numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos, regularizacion o ajuste fino con perdidas especificas. Tampoco se detalla si hubo etapas de destilacion o calibracion para la capacidad de rechazo. La model card menciona que el modelo puede "declinar una sugerencia cuando la evidencia es debil", lo que sugiere un mecanismo de umbral o clase de rechazo, pero no se especifica su implementacion.
+El modelo emplea un backbone ConvNeXt Small, una arquitectura de red convolucional pura que moderniza el diseño de ResNet tomando préstamos de transformers (convoluciones en profundidad con kernel 7x7, activación GELU, LayerNorm y estructura de etapas con profundidades 3-3-27-3). El backbone base es `timm/convnext_small.fb_in22k_ft_in1k`, preentrenado por Facebook/Meta en ImageNet-22k y afinado en ImageNet-1k. Sobre ese backbone se ha realizado un ajuste fino específico para clasificación de 723 clases de juego a partir de capturas de gameplay del catálogo Funkbild v1.
 
-La exportacion a ONNX y el uso de ONNX Runtime indican que el modelo esta optimizado para despliegue en produccion con baja latencia, aunque no se publican detalles sobre cuantizacion int8 o fp16 en la informacion disponible.
+No se han publicado datos sobre el número de tokens (no aplica), la composición exacta del dataset de entrenamiento, ni si hubo etapas de RLHF o DPO. La model card indica únicamente que forma parte de una familia de tres modelos (Full, Tiny, Nano) con las mismas clases y backbones de distinto tamaño, y que existe una "receta de entrenamiento" referenciada en `evaluation/recipe.json`. No se detalla ninguna innovación técnica de decodificación especulativa u optimización de atención, ya que no corresponde a un modelo de lenguaje.
+
+Una particularidad reseñable es la capacidad de **rechazo**: el modelo puede declinar ofrecer una sugerencia cuando la confianza es baja, lo que sugiere una calibración de la capa de salida o un umbral de confianza en postprocesado. La identificación de juegos se complementa con metadatos `steamgriddb_id` en `labels.json` para 700 de los 723 juegos, lo que facilita el enlazado a catálogos externos.
 
 ## Capacidades
-- Clasificacion de imagenes de gameplay en 723 clases de videojuegos.
-- Capacidad de rechazo (declinar una sugerencia) cuando la evidencia visual es debil.
-- Funciona tanto con capturas de pantalla individuales como con clips de varios fotogramas (la evaluacion usa cuatro fotogramas por clip).
-- Inferencia via ONNX Runtime, compatible con despliegue en servidor y en entornos con recursos limitados.
-- No es un modelo de texto: no soporta generacion de lenguaje, tool calling, agentes ni razonamiento multi-paso.
-- No soporta vision generalista (no es un VLM): solo clasificacion de imagenes de videojuegos.
-- Multilingue: no aplica; las etiquetas son nombres de juegos en su mayoria en ingles.
+
+- Clasificación de imágenes de gameplay en 723 clases de videojuego.
+- Rechazo activo de sugerencia cuando la evidencia es débil (evita forzar una clase cuando la captura no es claramente reconocible).
+- Agregación multi-fotograma opcional: el autor reporta que pasar de un frame a cuatro frames por clip eleva el top-1 del 90,99% al 95,32%.
+- Inferencia vía ONNX Runtime, lo que permite despliegue en CPU o GPU sin depender de PyTorch en producción.
+- Cubre los 73 juegos del prototipo original más 650 etiquetas nuevas, con fuerte cobertura de títulos de Steam, Twitch, Epic, Xbox, PlayStation y Blizzard/Activision.
+- Soporte de integración con la aplicación Funkbild mediante la variable de entorno `FUNKBILD_ML_MODEL` o el ajuste de administración, y descarga automática de los tres ficheros (`model.onnx`, `labels.json`, `model_config.json`) desde un repositorio versionado (`@v1.0`).
+- No ofrece detección de objetos, segmentación, OCR ni descripción de texto; su única salida es la clase de juego y la confianza asociada.
 
 ## Casos de uso
-- Sugerencia automatica de juego en Alloy: el modelo recibe un clip subido por el usuario y devuelve el juego mas probable; su capacidad de rechazo evita sugerencias erroneas cuando la captura no es concluyente.
-- Catalogacion automatica de contenido en plataformas de video: permite etiquetar clips de gameplay con el juego correspondiente para mejorar la busqueda y la recomendacion.
-- Moderacion y organizacion de bibliotecas de capturas: un usuario o sistema puede clasificar miles de screenshots por juego sin intervencion manual, aprovechando la precision del 90,99 % en top-1.
-- Recomendacion en tiendas o launchers: integrar el modelo para detectar que juego esta en pantalla y ofrecer contenido relacionado (guías, DLC, comunidad).
-- Analisis de audiencia en streaming: clasificar clips de Twitch o YouTube para medir que juegos dominan en un canal o periodo, con cobertura del 99 % de los 100 juegos mas vistos en Twitch segun la evaluacion.
-- Deteccion de juegos en capturas de soporte tecnico: ayudar a un sistema de atencion al cliente a identificar el juego del usuario a partir de una captura para enrutar la consulta.
-- Investigacion de tendencias: usar el modelo para procesar grandes volumenes de imagenes y estudiar la evolucion de juegos populares en distintas plataformas (Steam, Epic, Xbox, PlayStation, Switch).
+
+- **Organización automática de bibliotecas de capturas de jugadores**: un servicio recibe galerías de screenshots y etiqueta cada imagen con el nombre del juego correspondiente. El top-1 del 90,99% es suficiente para una categorización con revisión manual esporádica, y el rechazo ayuda a no asignar juegos erróneos a imágenes que no sean de gameplay.
+- **Sugerencia de juego en plataformas de clips**: al subir un clip, muestrear cuatro fotogramas y agregar las predicciones eleva el top-1 al 95,32%, lo que permite autocompletar el campo "game" en interfaces de publicación sin interacción del usuario.
+- **Moderación y clasificación de contenido por categoría de juego**: en un foro o servidor comunitario, el modelo permite filtrar publicaciones de imágenes por juego (por ejemplo, restringir contenido de un título concreto o redirigir a subforos específicos) sin modelos generativos.
+- **Analítica de catálogos de streaming de juegos**: los datos de cobertura de la model card (90/91 en Steam most played, 99/100 en Twitch por horas vistas) indican que el modelo sirve para estimar qué juegos dominan un corpus de capturas de una plataforma y segmentar audiencias.
+- **Análisis de datasets audiovisuales**: investigación en comunicación digital y estudios de comunidades gamer pueden usar el modelo para clasificar miles de capturas en minutos cuando el reconocimiento exacto (juego concreto) sea necesario frente a categorías genéricas.
+- **Integración en pipelines de catalogación de contenidos**: con ONNX Runtime se puede incorporar en un servicio HTTP o worker de cola que procese lotes de imágenes a bajo coste, ya que el modelo de 51,3 MiB cabe en memoria en máquinas modestas y no exige GPU.
+- **Motor de búsqueda visual de juegos**: usando la salida del clasificador como filtro previo, un buscador puede sugerir el juego al usuario a partir de una captura para que este confirme o busque más información.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Los resultados declarados por el autor (no verificados externamente, `verified: false`) son los siguientes:
 
-| Metrica | Valor |
-|---|---|
-| Top-1 en capturas individuales (35.479 capturas, 723 juegos) | 0,90989 |
-| Top-5 en capturas individuales | 0,956763 |
-| Macro F1 en capturas individuales | 0,902529 |
-| Top-1 en clips de cuatro fotogramas (1.048 clips) | 0,953244 |
+| Tarea | Conjunto de evaluación | Métrica | Valor |
+|---|---|---|---|
+| Clasificación de gameplay | Funkbild v1 held-out screenshots (723 juegos, 35.479 imágenes) | Single-frame top-1 | 0,90989 |
+| Clasificación de gameplay | Funkbild v1 held-out screenshots (723 juegos) | Single-frame top-5 | 0,956763 |
+| Clasificación de gameplay | Funkbild v1 held-out screenshots (723 juegos) | Macro F1 | 0,902529 |
+| Clasificación de gameplay | Funkbild v1 held-out clips (1.048 clips, 4 fotogramas cada uno) | Four-frame top-1 | 0,953244 |
 
-Cobertura por catalogo (precision top-1 sobre capturas retenidas de los juegos v1 presentes en cada lista):
+El autor también reporta una precisión global del 90,99% sobre las 35.479 imágenes y 999 de 1.048 clips identificados correctamente, coherentes con las métricas de la tabla.
 
-| Catalogo | Juegos cubiertos (prototipo -> v1) | Precision v1 Full |
+Cobertura por catálogo (según la model card, snapshot de diciembre de 2026), con la precisión de v1 Full sobre las capturas filtradas de los juegos cubiertos:
+
+| Catálogo | Etiquetas cubiertas (v1 / total) | Precisión v1 Full |
 |---|---|---|
-| Steam most played (12 dic) | 42/91 -> 90/91 | 90,6 % de 5.067 |
-| Steam 250 most reviewed (13 dic) | 63/247 -> 241/247 | 91,2 % de 13.077 |
-| Steam 250 top rated (13 dic) | 34/248 -> 232/248 | 92,9 % de 11.717 |
-| Twitch por horas de visionado (30 dias hasta 13 dic) | 28/100 -> 99/100 | 90,6 % de 5.239 |
-| Twitch por canales en directo (30 dias hasta 13 dic) | 35/100 -> 97/100 | 90,7 % de 5.299 |
-| Blizzard games (mapa del sitio US) | 2/12 -> 11/12 | 92,3 % de 543 |
-| Activision games (mapa del sitio US) | 0/8 -> 7/8 | 83,8 % de 357 |
-| Epic most played (principios de diciembre) | 19/97 -> 92/97 | 89,7 % de 4.850 |
-| Xbox most played (US) | 9/24 -> 22/24 | 88,3 % de 1.193 |
-| PS5 descargas (US y Canada, noviembre) | 4/20 -> 18/20 | 86,8 % de 978 |
-| PS5 descargas (Europa, noviembre) | 5/20 -> 19/20 | 87,9 % de 1.073 |
-| Switch ventas acumuladas hasta septiembre | 0/10 -> 8/10 | 78,4 % de 310 |
-| Switch 2 ventas acumuladas hasta septiembre | 0/9 -> 6/9 | 73,2 % de 179 |
+| Steam most played | 90/91 | 90,6% de 5.067 |
+| Steam 250 most reviewed | 241/247 | 91,2% de 13.077 |
+| Steam 250 top rated | 232/248 | 92,9% de 11.717 |
+| Twitch por horas vistas | 99/100 | 90,6% de 5.239 |
+| Twitch por canales activos | 97/100 | 90,7% de 5.299 |
+| Blizzard (site map US) | 11/12 | 92,3% de 543 |
+| Activision (site map US) | 7/8 | 83,8% de 357 |
+| Epic most played | 92/97 | 89,7% de 4.850 |
+| Xbox most played (US) | 22/24 | 88,3% de 1.193 |
+| PS5 downloads (US y Canadá) | 18/20 | 86,8% de 978 |
+| PS5 downloads (Europa) | 19/20 | 87,9% de 1.073 |
+| Switch lifetime sales (sept) | 8/10 | 78,4% de 310 |
+| Switch 2 lifetime sales (sept) | 6/9 | 73,2% de 179 |
+
+No se han publicado resultados comparativos frente a otros clasificadores de gameplay de terceros en la información disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: al tratarse de un archivo ONNX de 51,3 MiB, la huella en memoria es muy reducida; no se publican cifras exactas de VRAM, pero es compatible con entornos de baja memoria.
-- GPU recomendadas: no se especifican; el modelo puede ejecutarse en CPU con ONNX Runtime y en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) sin problemas de capacidad.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna e incluso en CPU.
-- Opciones de despliegue: ONNX Runtime (libreria nativa del modelo); integracion en Alloy; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision ONNX).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+
+- **VRAM estimada para inferencia**: no disponible en la model card. Por las dimensiones del fichero ONNX (51,3 MiB) y la arquitectura ConvNeXt Small, el coste de memoria debería ser muy bajo, del orden de unos cientos de MiB overhead de runtime más la activación de una imagen; no se publican cifras exactas.
+- **GPU recomendadas**: no se especifican. Al ser un modelo de 51,3 MiB en ONNX, es compatible con cualquier GPU con soporte ONNX Runtime (CUDA o ROCm) y también con CPU.
+- **Cabe en GPU consumer**: sí, por tamano del artefacto cualquier GPU consumer moderna (RTX 3060 en adelante e incluso integradas) puede ejecutar inferencia sin problemas de capacidad de memoria, aunque no hay benchmark publicado.
+- **Opciones de despliegue**: ONNX Runtime (runtime oficial implícito por la librería declarada), integración en la aplicación Funkbild que descarga `model.onnx`, `labels.json` y `model_config.json`. No se mencionan soporte de llama.cpp, vLLM, Ollama ni Hugging Face TGI, que no son aplicables a este tipo de modelo clasificador.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Alloy Game Classifier v1 Full | ConvNeXt Small (no disponible) | no aplica | Top-1 90,99 % en 723 juegos | Apache 2.0 | Hugging Face (ONNX) |
-| Alloy Game Classifier v1 Tiny | backbone menor (no disponible) | no aplica | no disponible | Apache 2.0 | Hugging Face (ONNX) |
-| Alloy Game Classifier v1 Nano | backbone menor (no disponible) | no aplica | no disponible | Apache 2.0 | Hugging Face (ONNX) |
-| Alloy Game Classifier prototype | ConvNeXt Small | no aplica | 73 juegos (cobertura menor) | Apache 2.0 | Hugging Face (ONNX) |
+El autor publica dos variantes más de la misma familia con las mismas 723 etiquetas y distintos backbones. No se conocen comparativas con clasificadores de gameplay de otros autores en la información disponible.
 
-No se dispone de datos de benchmarks de las variantes Tiny y Nano en la informacion proporcionada. No se conocen modelos comparables de terceros para esta tarea especifica en la informacion disponible.
+| Modelo | Backbone | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `zekurio/alloy-game-classifier-v1-full` (esta ficha) | ConvNeXt Small | 723 | Apache 2.0 | ONNX en HF, 51,3 MiB |
+| `elster-works/funkbild-game-classifier-v1` (Tiny) | Backbone menor (no especificado) | 723 | Apache 2.0 (según colección) | HF |
+| `elster-works/funkbild-game-classifier-v1-nano` (Nano) | Backbone mínimo (no especificado) | 723 | Apache 2.0 (según colección) | HF |
+| `elster-works/funkbild-game-classifier-poc` (prototipo) | Mismo ConvNeXt Small | 73 | no disponible | HF |
+
+El modelo base `timm/convnext_small.fb_in22k_ft_in1k` es público y está bajo licencia de Hugging Face/timm para uso general, lo que permite auditar el backbone sin restricciones adicionales.
 
 ## Limitaciones y advertencias
-- El modelo solo clasifica imagenes de gameplay; no es un VLM ni un modelo de texto, por lo que no puede generar descripciones ni razonar sobre el contenido.
-- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
-- Cobertura incompleta: faltan etiquetas separadas para tres juegos de las listas de Twitch (R2 Online, ARK: Survival Ascended y Perfect World) y dos del mapa del sitio de Blizzard (Warcraft Rumble y Call of Duty: Modern Warfare 2 Campaign Remastered).
-- Grand Theft Auto V Enhanced comparte etiqueta con GTA V, por lo que su AppID cuenta como no emparejado en Steam.
-- La precision cae en catalogos de Nintendo (78,4 % en Switch y 73,2 % en Switch 2), lo que sugiere menor representacion o mayor dificultad visual en esos titulos.
-- Riesgo de confusion entre juegos visualmente similares o con interfaces genericas; la capacidad de rechazo mitiga pero no elimina este riesgo.
-- Para uso en produccion con Alloy, es obligatorio mantener `model.onnx`, `labels.json` y `model_config.json` de la misma revision; los indices de clase y embeddings son especificos de cada modelo.
-- No se detallan sesgos conocidos ni limitaciones de idioma (las etiquetas son nombres de juegos, mayoritariamente en ingles).
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones de los datasets de entrenamiento (no disponibles).
+
+- **Sesgo de catálogo**: el modelo se entrenó sobre juegos presentes en catálogos occidentales (Steam, Twitch, Epic, Xbox, PlayStation, Blizzard, Activision, Nintendo). Coberturas como Switch (8/10) o PS5 Europa (19/20) son menores, y juegos indie o regiones asiáticas pueden estar infrarrepresentados.
+- **Riesgo de confusión entre juegos similares**: con 723 clases y top-1 del 90,99%, existe un 9% aproximado de errores en capturas individuales. La agregación de cuatro fotogramas reduce el error al 4,68%, pero no lo elimina.
+- **Rechazo condicionado a un umbral**: la capacidad de rechazo depende de un umbral no publicado; sin acceso al código de postprocesado de Funkbild, el comportamiento exacto en casos límite puede ser difícil de reproducir.
+- **Clases combinadas**: el autor advierte que algunas clases agrupan varios juegos (por ejemplo, GTA V y GTA V Enhanced comparten etiqueta), lo que puede generar resultados ambiguos en analíticas finas.
+- **Versionado estricto**: la model card insiste en emparejar `model.onnx`, `labels.json` y `model_config.json` de la misma revisión; los índices de clase y embeddings cambian entre versiones. Para fijar una revisión, usar `@v1.0`.
+- **No es un modelo generativo**: no responde a preguntas sobre la imagen, no genera texto, no describe escenas y no detecta elementos dentro de la captura; no debe usarse como alternativa a un VLM.
+- **Idioma**: pese a la licencia Apache 2.0, no hay garantías sobre la aparición de texto no inglés en las etiquetas ni sobre la sensibilidad cultural de los catálogos.
+- **Datos de benchmark no verificados**: las métricas son declaradas por el autor con `verified: false`; no hay publicación independiente ni revisión por pares.
+- **Licencia**: Apache 2.0 permite uso comercial y modificación, con las obligaciones estándar de atribución y cesión de patentes; no se han declarado restricciones adicionales.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/zekurio/alloy-game-classifier-v1-full
-- Variante Tiny: https://huggingface.co/zekurio/alloy-game-classifier-v1
-- Variante Nano: https://huggingface.co/zekurio/alloy-game-classifier-v1-nano
-- Coleccion de clasificadores Alloy: https://huggingface.co/collections/zekurio/alloy-game-classifiers-6b210bad4bc1fc17459b0029
-- Prototipo original: https://huggingface.co/zekurio/alloy-game-classifier-poc/tree/d3e1d674dc0a7bffe07274c63bd7aaa06519d93f
-- Repositorio Alloy en GitHub: https://github.com/zekurio/alloy
-- Matcher actual de Alloy: https://github.com/zekurio/alloy/blob/8c2b44624fa5
-- Datos de evaluacion por juego: `evaluation/games.csv` (en el repo del modelo)
-- Resultados de benchmarks: `evaluation/benchmarks.json` (en el repo del modelo)
-- Receta de entrenamiento: `evaluation/recipe.json` (en el repo del modelo)
-- Modelo base: https://huggingface.co/timm/convnext_small.fb_in22k_ft_in1k
+
+- Repositorio Hugging Face del modelo: https://huggingface.co/zekurio/alloy-game-classifier-v1-full
+- Variante Tiny: https://huggingface.co/elster-works/funkbild-game-classifier-v1
+- Variante Nano: https://huggingface.co/elster-works/funkbild-game-classifier-v1-nano
+- Prototipo original (73 juegos): https://huggingface.co/elster-works/funkbild-game-classifier-poc/tree/d3e1d674dc0a7bffe07274c63bd7aaa06519d93f
+- Colección Funkbild Game Classifiers: https://huggingface.co/collections/elster-works/funkbild-game-classifiers-6b2a9f85add8bd4fbfcaf0d4
+- Aplicación Funkbild (GitHub): https://github.com/elster-works/funkbild
+- Backbone base: https://huggingface.co/timm/convnext_small.fb_in22k_ft_in1k
+- Steam most played (datos de cobertura): https://store.steampowered.com/charts/mostplayed
+- Steam 250 most reviewed: https://steam250.com/reviews
+- Steam 250 top rated: https://steam250.com/top250
+- Twitch metrics (viewership): https://www.twitchmetrics.net/games/viewership
+- Twitch metrics (played): https://www.twitchmetrics.net/games/played
+- Blizzard site map: https://www.blizzard.com/en-us/site-map
+- Epic Games most played: https://store.epicgames.com/collection/most-played?lang=en-US
+- Xbox most played (US): https://www.xbox.com/en-US/games/browse/Popular
+- PS5 top downloads (noviembre 2026): https://blog.playstation.com/2026/12/07/playstation-store-november-2026s-top-downloads/
+- Nintendo Switch software sales: https://www.nintendo.co.jp/ir/en/finance/software/switch.html
+- Nintendo Switch 2 software sales: https://www.nintendo.co.jp/ir/en/finance/software/index.html
+- Ficheros de evaluación referenciados por el autor (dentro del repo): `evaluation/benchmarks.json`, `evaluation/games.csv`, `evaluation/recipe.json`
+- SteamGridDB (para enlazar juegos por ID): https://www.steamgriddb.com/

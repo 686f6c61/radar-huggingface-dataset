@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Hy4-Uncensored es una variante "abliterated" de tencent/Hy4, el modelo multimodal de referencia de Tencent para lectura de contexto largo y ejecución de agentes. Silk Compute, el autor del repositorio, elimina el comportamiento de rechazo del modelo original y lo distribuye exclusivamente como servicio gestionado a través de su propia API, sin publicar pesos descargables en Hugging Face.
+Hy4-Uncensored es una version "abliterated" (con el comportamiento de rechazo eliminado) del modelo tencent/Hy4, publicada por silkcompute. El objetivo declarado es disponer de un modelo multimodal de texto e imagen con contexto muy largo (1.048.576 tokens) y modo de razonamiento configurable, orientado a lectura de documentos extensos y ejecucion de agentes. La ablacion elimina las negativas del modelo base y, segun el autor, no se anade ningun filtro de contenido adicional.
 
-El modelo acepta entradas de texto e imagen y ofrece tres niveles de esfuerzo de razonamiento (`low`, `high` y `max`). Su ventana de contexto alcanza 1.048.576 tokens con una salida máxima de 65.536 tokens, lo que lo sitúa en la categoría de modelos de contexto ultra-largo orientados a tareas de agente y análisis de documentos extensos.
+El modelo se ofrece por ahora exclusivamente a traves de la API alojada de Silk Compute con el identificador `hy4-uncensored`, compatible con clientes OpenAI y Anthropic. Los pesos no estan subidos al repositorio de Hugging Face: la model card indica explicitamente que se anadiran cuando esten listos, por lo que a fecha de esta ficha no es posible descargar ni ejecutar el modelo en local.
 
-La relevancia de esta ficha radica en que se trata de un despliegue comercial con precios públicos (1,60 USD por millón de tokens de entrada, 0,30 USD en caché y 3,20 USD de salida, tarifas de diciembre de 2026) y compatibilidad con las APIs de OpenAI y Anthropic, lo que facilita su integración en agentes de programación como Claude Code, Codex, OpenCode o Cursor mediante el CLI `npx silkcompute`.
+Su relevancia actual reside en la combinacion de ventana de contexto de mas de un millon de tokens, salida maxima de 65.536 tokens, entrada de imagenes y niveles de esfuerzo de razonamiento (`low`, `high`, `max`), todo sobre un modelo de la familia Hunyuan de Tencent, lo que lo situa en la categoria de modelos de razonamiento de contexto largo para agentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (heredada de tencent/Hy4; multimodal texto-imagen) |
+| Arquitectura | no disponible (derivada de tencent/Hy4) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | FP8 (precisión de servicio en la API) |
-| Idiomas soportados | inglés (`en`) |
+| Salida maxima | 65.536 tokens |
+| Tipos de cuantizacion | FP8 (precision declarada en la model card); no se detallan otras |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (no se distribuyen pesos; solo API) |
+| Formato de pesos | no disponible (los pesos no estan publicados) |
+| Modalidades de entrada | texto e imagen (pipeline image-text-to-text) |
+| Esfuerzo de razonamiento | low, high, max |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información detallada sobre la arquitectura interna de Hy4-Uncensored en la documentación disponible. Se sabe que deriva de tencent/Hy4, descrito por el autor como el modelo multimodal insignia de Tencent para lectura de contexto largo y ejecución de agentes, y que la variante ha sido sometida a un proceso de "abliteration" para eliminar el comportamiento de rechazo del modelo base.
+La informacion disponible no detalla la arquitectura interna del modelo. Se sabe que deriva de tencent/Hy4 (familia Hunyuan de Tencent) y que la modificacion aplicada por silkcompute es una ablacion de direcciones de rechazo, tecnica habitual para eliminar el comportamiento de negativa sin reentrenar desde cero. No se publican datos sobre el numero de parametros, la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se emplearon tecnicas de RLHF, DPO u otras.
 
-No hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal. El modelo se sirve en precisión FP8 y expone tres niveles de esfuerzo de razonamiento (`low`, `high`, `max`), lo que sugiere un modo de razonamiento configurable, aunque no se detalla su implementación.
+Tampoco se documenta el procedimiento exacto de ablacion (capas afectadas, metodo de calculo de direcciones, evaluacion del impacto en capacidades). La model card menciona niveles de esfuerzo de razonamiento (`low`, `high`, `max`), lo que sugiere un modo de razonamiento explicito con etiquetas think internas, pero no se describe su implementacion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`).
-- Comprensión de imágenes (pipeline `image-text-to-text`), con entradas multimodales de texto e imagen.
-- Soporte de tool calling y function calling, según las etiquetas del repositorio.
-- Orientado a agentes de programación y razonamiento multi-paso (`coding-agents`, `reasoning`).
-- Contexto ultra-largo de 1.048.576 tokens, adecuado para lectura de repositorios, documentos extensos y sesiones de agente prolongadas.
-- Comportamiento de rechazo eliminado (abliterated) y sin filtro de contenido adicional por parte de Silk Compute.
-- Compatibilidad con las APIs de OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
-- Capacidades multilingües limitadas al inglés según la etiqueta de idioma del repositorio.
+- Generacion de texto en ingles con soporte de razonamiento configurable en tres niveles (`low`, `high`, `max`).
+- Procesamiento de imagenes junto con texto (pipeline image-text-to-text): lectura de documentos, capturas o diagramas combinados con instrucciones textuales.
+- Lectura de contexto largo: hasta 1.048.576 tokens de entrada, adecuado para repositorios completos, libros o historiales extensos.
+- Generacion de salidas largas: hasta 65.536 tokens, util para informes o refactorizaciones extensas.
+- Tool calling / function calling, segun las etiquetas del repositorio.
+- Razonamiento multi-paso orientado a agentes, segun la descripcion del autor ("agent runs").
+- Comportamiento sin rechazos (abliterated): el modelo no aplica negativas por contenido y la plataforma anfitriona no anade filtros.
+- Integracion con clientes OpenAI y Anthropic mediante la API de Silk Compute, y con herramientas como Claude Code, Codex, OpenCode, Cursor o Hermes Agent a traves de `npx silkcompute`.
 
 ## Casos de uso
 
-- Agentes de programación integrados en IDE: el modelo puede conectarse a Claude Code, Codex, OpenCode, Cursor o Hermes Agent mediante `npx silkcompute`, aprovechando el soporte de tool calling y la ventana de 1.048.576 tokens para mantener el contexto de un repositorio completo durante sesiones largas.
-- Análisis de bases de código extensas: con más de un millón de tokens de contexto, es posible cargar varios servicios o módulos completos y comparar su manejo de errores, como ilustra el ejemplo de la model card con dos servicios en Go.
-- Revisión de documentación técnica y contratos: la entrada de imágenes permite procesar diagramas, capturas de pantalla y documentos escaneados junto con texto, útil en auditorías y revisiones legales o de arquitectura.
-- Pipelines de CI/CD con agentes autónomos: la compatibilidad con las APIs de OpenAI y Anthropic facilita sustituir el backend de herramientas existentes sin reescribir el cliente, manteniendo razonamiento multi-paso en tareas de corrección y refactorización.
-- Asistentes de investigación sobre corpus largos: lectura y síntesis de informes, papers o expedientes que superan la ventana de modelos convencionales, con salidas de hasta 65.536 tokens.
-- Escenarios que requieren ausencia de rechazos: análisis de seguridad ofensiva, pruebas de penetración o investigación de contenido sensible donde el modelo base bloquearía solicitudes legítimas.
-- Procesamiento multimodal en producción: extracción de información de capturas, gráficos o imágenes combinadas con texto en flujos de atención al cliente o back-office.
+- Analisis de repositorios completos: con 1.048.576 tokens de contexto, el modelo puede cargar un repositorio entero y responder preguntas sobre arquitectura, dependencias o errores sin trocear el codigo. La salida de 65.536 tokens permite generar parches o refactorizaciones extensas.
+- Agentes de programacion en CLI: la integracion con Claude Code, Codex, OpenCode o Cursor mediante `npx silkcompute` permite usar el modelo como backend de un agente que lee ficheros, ejecuta herramientas y planifica varios pasos con `reasoning_effort` ajustable.
+- Revision de documentacion tecnica con imagenes: al aceptar texto e imagen, puede revisar manuales con diagramas, capturas de interfaz o esquemas junto al texto explicativo en una sola llamada.
+- Analisis forense o de seguridad sin filtros: el caracter abliterated lo hace adecuado para tareas donde el modelo base rechazaria contenido legitimo, como analisis de malware, descripcion de exploits o estudio de texto sensible, siempre que el usuario asuma la responsabilidad legal.
+- Procesamiento de expedientes largos: contratos, historiales o normativa de cientos de miles de tokens se pueden pasar completos para extraer clausulas, comparar versiones o resumir secciones concretas.
+- Comparacion de servicios o codigo en varios ficheros: el ejemplo de la model card (comparar el manejo de errores entre dos servicios Go) ilustra el uso para revision tecnica comparativa con contexto amplio.
+- Evaluacion de investigacion sobre ablacion: util para investigadores que estudian el efecto de eliminar rechazos sobre capacidades de razonamiento, aunque no hay pesos publicados para reproducir el experimento en local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a una entrada de blog del autor para "benchmarks and comparisons", pero los numeros no aparecen en el repositorio de Hugging Face.
 
 ## Requisitos de hardware
 
-- No se distribuyen pesos descargables: el modelo solo está disponible como API gestionada por Silk Compute, por lo que no requiere hardware propio.
-- No es posible ejecutarlo en GPU de consumo (RTX 4090, etc.) ni en instancias propias con vLLM, llama.cpp, Ollama o TGI, al no existir artefactos de pesos en el repositorio.
-- El acceso se realiza mediante el endpoint `https://api.silkcompute.com` con claves de API de Silk Compute.
-- No se han publicado datos de latencia ni throughput del servicio.
-- La precisión de servicio es FP8, según la tabla de la model card.
+- VRAM estimada para inferencia: no disponible. No se publican parametros totales ni pesos descargables, por lo que no se puede calcular el requisito de memoria. El modelo se ofrece unicamente como API alojada.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: solo via API de Silk Compute (`https://api.silkcompute.com`) con clientes OpenAI o Anthropic. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI porque no hay pesos.
+- Latencia y throughput: no disponibles. La precaucion de FP8 en el modelo alojado sugiere despliegue en hardware con soporte nativo de FP8 (generaciones Hopper o posteriores), pero el autor no lo confirma.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidades | Contexto | Precio entrada / caché / salida (USD por 1M) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| silkcompute/Hy4-Uncensored | Texto, imágenes | 1.048.576 | 1,60 / 0,30 / 3,20 | no disponible | Solo API |
-| silkcompute/DeepSeek-V4.1-Flash-1214-Uncensored | Texto, imágenes | no disponible | 0,24 / 0,038 / 0,90 | no disponible | Solo API |
-| silkcompute/Kimi-K3.1-Pro-Uncensored | Texto, imágenes, vídeo | no disponible | 2,80 / 0,28 / 8,00 | no disponible | Solo API |
-| silkcompute/GLM-5.3-Uncensored | Texto | no disponible | 1,50 / 0,30 / 3,00 | no disponible | Solo API |
+| Modelo | Contexto | Modalidad | Licencia | Disponibilidad de pesos |
+|---|---|---|---|---|
+| silkcompute/Hy4-Uncensored | 1.048.576 tokens | texto e imagen | no disponible | no publicados (solo API) |
+| tencent/Hy4 | no disponible en esta ficha | texto e imagen (modelo base) | no disponible | disponible en Hugging Face (repositorio referenciado) |
+| Otras variantes abliterated de modelos de contexto largo | no disponible | no disponible | no disponible | no disponible |
 
-Hy4-Uncensored se posiciona como la opción de contexto más largo de la familia Silk Compute, con un precio intermedio entre DeepSeek-V4.1-Flash y Kimi-K3.1-Pro. No se dispone de datos de parámetros ni de benchmarks para establecer una comparación de rendimiento.
+No hay datos suficientes para comparar rendimiento con modelos alternativos de la misma categoria. La comparacion mas directa es con el modelo base tencent/Hy4, del que se desconocen en esta ficha los parametros y resultados de benchmarks.
 
 ## Limitaciones y advertencias
 
-- El modelo está "abliterated": se ha eliminado el comportamiento de rechazo y Silk Compute no aplica filtro de contenido, lo que traslada al usuario la responsabilidad sobre el uso y el cumplimiento normativo.
-- No se distribuyen pesos: existe dependencia total del servicio de Silk Compute y de sus condiciones comerciales.
-- La licencia no está especificada en el repositorio, por lo que no puede confirmarse el régimen de uso comercial ni las obligaciones derivadas del modelo base tencent/Hy4.
-- El idioma soportado es únicamente inglés según la etiqueta del repositorio; el rendimiento en castellano no está garantizado.
-- No hay información sobre sesgos, tasa de alucinación ni evaluación de seguridad del proceso de abliteration.
-- No se han publicado benchmarks que permitan validar la calidad del modelo ni compararlo con el base tencent/Hy4.
-- Los precios indicados corresponden a diciembre de 2026 y pueden variar; la model card remite a la página del modelo para tarifas en vivo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso público verificable.
+- Ausencia de pesos: el repositorio no contiene pesos descargables, solo documentacion y enlaces a la API. No es posible usar el modelo en local ni auditarlo.
+- Licencia no disponible: sin licencia explicita no se puede confirmar si el uso comercial esta permitido ni bajo que condiciones. Conviene consultar con el autor antes de integrarlo en produccion.
+- Solo ingles: el modelo esta etiquetado unicamente con `en`; no se garantiza calidad en castellano ni en otros idiomas.
+- Eliminacion de rechazos: al ser abliterated, el modelo puede generar contenido danino, ilegal o sensible sin negarse. El uso en produccion requiere filtros propios y evaluacion de riesgos.
+- Riesgo de alucinacion: no hay benchmarks publicados que cuantifiquen la degradacion de capacidades tras la ablacion, un efecto conocido en este tipo de modificaciones.
+- Contexto largo no verificado: aunque se declara 1.048.576 tokens, no hay evidencia publicada sobre la calidad de recuperacion en el extremo de esa ventana.
+- Opacidad del proveedor: el modelo se sirve a traves de una API de terceros; el autor afirma que no almacena prompts ni salidas, pero no se documentan auditorias ni garantias contractuales.
+- Dependencia de un unico proveedor: no hay alternativa de despliegue propio, lo que implica riesgo de disponibilidad y de cambios en el modelo servido sin aviso.
+- Repositorio con cero descargas y cero likes y creado en diciembre de 2026: no existe todavia validacion comunitaria del comportamiento real.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/silkcompute/Hy4-Uncensored
-- Modelo base: https://huggingface.co/tencent/Hy4
-- Página del modelo y precios: https://silkcompute.com/models/hy4-uncensored
-- Documentación de inicio rápido: https://silkcompute.com/docs/quickstart
-- Documentación del CLI: https://silkcompute.com/docs/cli
-- Blog con benchmarks y guía: https://silkcompute.com/blog/hy4-uncensored
-- Registro para obtener clave de API: https://platform.silkcompute.com/signup
-- DeepSeek-V4.1-Flash-1214-Uncensored: https://huggingface.co/silkcompute/DeepSeek-V4.1-Flash-1214-Uncensored
-- Kimi-K3.1-Pro-Uncensored: https://huggingface.co/silkcompute/Kimi-K3.1-Pro-Uncensored
-- GLM-5.3-Uncensored: https://huggingface.co/silkcompute/GLM-5.3-Uncensored
-- GLM-5.3-Flash-Uncensored: https://huggingface.co/silkcompute/GLM-5.3-Flash-Uncensored
-- Qwen4-35B-A3B-Uncensored: https://huggingface.co/silkcompute/Qwen4-35B-A3B-Uncensored
-- Ergo-1.0-Cyber: https://huggingface.co/silkcompute/Ergo-1.0-Cyber
+- Modelo base tencent/Hy4: https://huggingface.co/tencent/Hy4
+- Pagina del modelo en Silk Compute: https://silkcompute.com/models/hy4-uncensored
+- Documentacion de inicio rapido: https://silkcompute.com/docs/quickstart
+- Guia de CLI: https://silkcompute.com/docs/cli
+- Notas y benchmarks del autor: https://silkcompute.com/blog/hy4-uncensored
+- Endpoint de la API: https://api.silkcompute.com

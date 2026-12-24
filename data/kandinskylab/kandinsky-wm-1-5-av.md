@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Kandinsky WM 1.5 AV es un modelo de mundo (world model) generativo de vídeo especializado en conducción autónoma, desarrollado por KandinskyLab. Adapta el backbone de vídeo preentrenado de Kandinsky 6.0 Video Lite a escenas de carretera, empleando un transformer de difusión latente para vídeo, el VAE de HunyuanVideo y codificadores de texto Qwen y CLIP. Su propósito es generar metraje sintético de conducción para investigación en Physical AI, con énfasis en movimiento plausible de vehículos, geometría de la vía e interacciones tanto rutinarias como poco frecuentes.
+Kandinsky WM 1.5 AV es un modelo de generacion de video orientado a conduccion autonoma, publicado por KandinskyLab (vinculado a Sberbank). Se trata de un world model que adapta el backbone de video preentrenado de Kandinsky 6.0 Video Lite a escenas de carretera, generando video sintetico de conduccion para investigacion en Physical AI. El enfasis esta en la plausibilidad del movimiento de vehiculos, la geometria de la via y las interacciones en escenarios tanto rutinarios como raros.
 
-El modelo se entrenó con flow matching sobre clips de cinco segundos de tráfico, maniobras y colisiones en distintas carreteras, condiciones meteorológicas e iluminación, seguido de ajuste fino con corrección parcial de la dirección de denoising predicha y fusión de modelos especializados. El repositorio agrupa cuatro checkpoints (Base AV, UCPE, AR y Multireference) que cubren image-to-video, continuación de vídeo, control explícito de cámara, continuación autorregresiva y generación entre dos fotogramas de referencia.
+Arquitectonicamente es un diffusion transformer de video en espacio latente, que combina un VAE de HunyuanVideo con codificadores de texto Qwen y CLIP. El repositorio agrupa cuatro checkpoints: Base AV (image-to-video y continuacion con prompts temporizados), UCPE (condicionamiento por texto, imagen o video con trayectoria de camara calibrada), AR (continuacion autorregresiva con trayectoria calibrada o control en vivo) y Multireference (generacion entre primer y ultimo fotograma).
 
-La relevancia actual radica en la escasez de datos reales etiquetados para conducción autónoma, especialmente en escenarios raros o peligrosos (colisiones, maniobras evasivas). Un world model capaz de generar vídeo condicionado por trayectorias de cámara calibradas permite aumentar datasets de entrenamiento y validar percepciones en simulación con control geométrico preciso.
+Los modelos de clip corto apuntan a unos cinco segundos a 768x512 y 24 fps. El checkpoint AR extiende la escena en ventanas sucesivas de 16 fotogramas y acepta poses de camara desde archivo de trayectoria o desde una demo de teclado. El tamano del repositorio es de 77,6 GB y el modelo se distribuye bajo la libreria `kandinsky-wm` con pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión latente para vídeo (latent video diffusion transformer) con VAE de HunyuanVideo y codificadores de texto Qwen y CLIP |
+| Arquitectura | Diffusion transformer de video en espacio latente (flow matching); VAE de HunyuanVideo; codificadores de texto Qwen y CLIP |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (ventana de generación de aproximadamente 5 segundos a 24 fps; AR opera en ventanas de 16 fotogramas) |
+| Longitud de contexto | no disponible (generacion por ventanas de 16 fotogramas en modo AR) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (librería diffusers) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en un transformer de difusión latente para vídeo que reutiliza el backbone de Kandinsky 6.0 Video Lite, combinado con el VAE de HunyuanVideo para codificar y decodificar vídeo en el espacio latente y con codificadores de texto Qwen y CLIP para el condicionamiento textual. El entrenamiento emplea flow matching sobre clips de cinco segundos que cubren tráfico, maniobras y colisiones en diversas carreteras, condiciones meteorológicas e iluminación. Posteriormente se aplica un ajuste fino con corrección parcial de la dirección de denoising predicha y una fusión de modelos especializados.
+Kandinsky WM 1.5 AV parte del backbone de video de Kandinsky 6.0 Video Lite y lo adapta a escenas viales. El modelo es un diffusion transformer sobre representaciones latentes de video, con VAE de HunyuanVideo para la compresion temporal y espacial y con codificadores Qwen y CLIP para el condicionamiento textual. El entrenamiento emplea flow matching, seguido de un ajuste fino con correccion parcial de la direccion de denoising predicha y fusion de modelos especializados.
 
-La familia incluye cuatro checkpoints con modos de generación diferenciados: Base AV (image-to-video y continuación de vídeo con prompts textuales o temporizados), UCPE (condicionamiento por texto, imagen o vídeo con trayectoria de cámara calibrada), AR (continuación autorregresiva con trayectoria calibrada o conducción en vivo mediante teclado) y Multireference (generación del primer al último fotograma a lo largo de una trayectoria de cámara calibrada). La resolución objetivo es 768×512 a 24 fps para clips cortos, y el modo AR extiende la escena en ventanas sucesivas de 16 fotogramas aceptando poses de cámara desde un fichero de trayectoria o desde la demo de teclado.
+El checkpoint Base AV se adapto sobre clips de cinco segundos con trafico, maniobras y colisiones en distintos tipos de carretera, condiciones meteorologicas e iluminacion. Acepta un prefijo de imagen o video y permite asignar prompts distintos a ventanas temporales diferentes. La familia incorpora ademas control explicito de camara, continuacion autorregresiva en ventanas de 16 fotogramas y generacion entre dos fotogramas de referencia. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de vídeo image-to-video y continuación de vídeo a partir de un prefijo de imagen o vídeo.
-- Prompts textuales con asignación de distintos prompts a distintas ventanas temporales.
-- Control explícito de cámara mediante trayectorias calibradas (UCPE, AR y Multireference).
-- Continuación autorregresiva de escenas en ventanas sucesivas de 16 fotogramas.
-- Conducción interactiva en vivo mediante la demo de teclado en el modo AR.
-- Generación entre dos fotogramas de referencia (first-to-last-frame) siguiendo una trayectoria de cámara calibrada.
-- Generación de escenas de conducción rutinarias y poco frecuentes: intersecciones con colisión, conducción nocturna bajo lluvia, adelantamientos de motocicletas, apertura de puertas de vehículos.
-- Condicionamiento multimodal: texto, imagen o vídeo según el checkpoint.
+- Generacion de video de conduccion a partir de una imagen (image-to-video) o de un prefijo de video.
+- Continuacion de video con prompts temporizados, es decir, instrucciones distintas por ventana de tiempo.
+- Control explicito de camara mediante trayectorias calibradas.
+- Generacion autorregresiva de clips de 16 fotogramas, con extension progresiva de la escena.
+- Control en tiempo real de la trayectoria mediante demo de teclado.
+- Generacion entre primer y ultimo fotograma (interpolacion condicionada por camino de camara calibrado).
+- Sintesis de maniobras, colisiones y escenarios raros de trafico en condiciones variadas de clima e iluminacion.
+- No hay evidencia en la informacion disponible de soporte de tool calling, agentes, vision general fuera del dominio vial ni capacidades multilingues documentadas.
 
 ## Casos de uso
 
-- Aumento de datos para percepción en conducción autónoma: generar clips sintéticos de escenarios raros (colisiones en intersecciones, adelantamientos peligrosos, apertura de puertas) para entrenar detectores y modelos de predicción de trayectorias donde los datos reales son escasos.
-- Simulación con control geométrico de cámara: usar UCPE o AR con trayectorias calibradas para producir vídeo coherente con una trayectoria de ego-vehículo concreta, útil para validar algoritmos de planificación en bucle cerrado.
-- Evaluación de sistemas de percepción en condiciones adversas: generar secuencias nocturnas con lluvia o distintas iluminaciones para medir la robustez de modelos de detección y segmentación.
-- Generación de vídeo entre dos fotogramas de referencia: con Multireference, interpolar una maniobra completa entre un estado inicial y uno final conocidos, útil para reconstruir secuencias de entrenamiento a partir de fotogramas clave.
-- Investigación en Physical AI y world models: servir como banco de pruebas para estudiar la plausibilidad física de movimientos de vehículos y la consistencia temporal de interacciones en escenas de tráfico.
-- Prototipado interactivo de escenarios: la demo de teclado del modo AR permite a investigadores explorar escenarios de conducción en tiempo real para diseñar casos de prueba antes de llevarlos a simulación formal.
-- Generación de material para formación y comunicación técnica: crear clips ilustrativos de maniobras y situaciones de riesgo para documentación de sistemas ADAS o formación de evaluadores.
+- Generacion de datos sinteticos para entrenamiento de percepcion y planificacion en conduccion autonoma: el checkpoint Base AV produce clips de cinco segundos a 768x512 y 24 fps con maniobras y colisiones etiquetables, utiles para aumentar datasets reales en escenarios raros.
+- Simulacion de escenarios de riesgo: la generacion entre primer y ultimo fotograma del checkpoint Multireference permite construir trayectorias controladas hacia una situacion de colision o de maniobra evasiva, con la trayectoria de camara fijada por el usuario.
+- Evaluacion de sistemas de conduccion en condiciones meteorologicas adversas: el modelo se entreno con clips en lluvia, noche y distintas iluminaciones, por lo que sirve para probar robustez de un stack ante entradas sinteticas de esas condiciones.
+- Continuacion de video largo para pruebas de navegacion: el checkpoint AR, con ventanas de 16 fotogramas y trayectoria de camara calibrada, permite extender un recorrido de forma autorregresiva sin recomputar el clip completo.
+- Prototipado interactivo de politicas de conduccion: la demo de teclado del checkpoint AR permite a investigadores recorrer una escena generada en vivo y observar la respuesta del world model ante cambios de trayectoria.
+- Benchmarking de modelos de video en dominio vial: al estar disponibles los cuatro checkpoints en un mismo repositorio y con configuraciones de inferencia nativas, sirve como referencia reproducible para comparar metodos de condicionamiento por camara o por prompts temporizados.
+- Aumento de datos para deteccion de peatones, motocicletas y maniobras de apertura de puertas: la model card muestra ejemplos de adelantamiento de motocicleta y apertura de puerta de coche, escenarios dificiles de capturar en volumen en datos reales.
 
 ## Benchmarks y rendimiento
 
@@ -54,37 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 77,6 GB e incluye cuatro checkpoints; el espacio en disco necesario para descargar la familia completa es de al menos 78 GB.
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Por el tamaño del repositorio y el uso de un transformer de difusión latente con VAE de HunyuanVideo, se espera que la inferencia requiera GPU de gama alta, pero no se han publicado cifras concretas.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la model card indica que los checkpoints se ejecutan con sus pipelines nativos de diffusers mediante los quickstarts del repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
-- Latencia y throughput estimados: no disponible.
+- El repositorio completo ocupa 77,6 GB, lo que sugiere un modelo pesado para inferencia en local; no hay datos oficiales de parametros totales ni de VRAM requerida.
+- No se especifican GPU recomendadas ni minimos en la model card.
+- No hay informacion sobre si cabe en GPUs de consumo; dado el tamano del repositorio, es improbable que quepa en tarjetas con menos de 24 GB en precision nativa sin cuantizacion.
+- No se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI; el modelo usa la libreria propietaria `kandinsky-wm` y se integra con diffusers segun las etiquetas.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. La model card cita Kandinsky 6.0 Video Lite como backbone preentrenado del que deriva este modelo, pero no ofrece comparativas cuantitativas con otras familias de world models para conducción autónoma.
+| Modelo | Tipo | Parametros | Contexto / duracion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Kandinsky WM 1.5 AV | Diffusion transformer de video en latente | no disponible | clips de ~5 s, ventanas AR de 16 fotogramas | no disponible | Hugging Face (kandinskylab) |
+| Kandinsky 6.0 Video Lite | Backbone de video base | no disponible | no disponible | no disponible | no disponible |
+| Alternativas genericas de video (p. ej. Wan, CogVideoX) | Diffusion transformer de video | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
+
+No se dispone de datos suficientes en la informacion proporcionada para una comparativa cuantitativa con modelos similares concretos.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se especifica la licencia del modelo, por lo que el uso comercial queda sin garantía hasta que el autor la publique.
-- Idiomas soportados no disponibles: no se detalla el soporte multilingüe de los prompts, aunque los codificadores de texto son Qwen y CLIP.
-- Los clips cortos están orientados a aproximadamente cinco segundos a 768×512 y 24 fps; escenas más largas requieren el modo autorregresivo AR en ventanas de 16 fotogramas, con el posible riesgo de deriva acumulada entre ventanas.
-- Riesgo de alucinación visual: como modelo generativo de vídeo, puede producir geometría de vía o movimientos de vehículos físicamente implausibles; la model card enfatiza la plausibilidad, pero no cuantifica tasas de fallo.
-- Orientado específicamente a escenas de conducción: no está pensado para otros dominios de vídeo.
-- El control de cámara requiere trayectorias calibradas; trayectorias mal calibradas degradarán la coherencia geométrica de la generación.
-- Repositorio de 77,6 GB con cuatro checkpoints: el coste de almacenamiento y descarga es elevado para entornos con recursos limitados.
-- Descargas registradas: 0 en el momento de la consulta, lo que indica un modelo recién publicado y con poca validación comunitaria todavía.
+- La licencia no esta especificada en el repositorio, por lo que no se puede confirmar si el uso comercial esta permitido; conviene consultar con el autor antes de integrarlo en produccion.
+- No hay informacion sobre sesgos del dataset de entrenamiento, composicion geografica ni idiomas; el dominio parece limitado a escenas viales rusas o europeas, sin confirmacion.
+- Riesgo de alucinacion: como modelo generativo de video, puede producir geometrias viales y movimientos fisicamente plausibles pero incorrectos; no debe usarse como simulador fisico de alta fidelidad sin validacion.
+- El horizonte temporal es corto: los clips base son de unos cinco segundos y la extension autorregresiva se hace en ventanas de 16 fotogramas, lo que puede acumular deriva en escenas largas.
+- No se documentan cuantizaciones oficiales, por lo que el despliegue en hardware limitado no esta soportado directamente.
+- El numero de descargas es muy bajo (1) y la fecha de creacion reciente (2026-11-26), por lo que se trata de un lanzamiento inicial con poca validacion externa.
+- No hay benchmarks publicados que permitan verificar el rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-WM-1.5-AV
+- Repositorio de Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-WM-1.5-AV
+- Sitio de KandinskyLab: https://kandinskylab.ai/
 - Repositorio GitHub: https://github.com/kandinskylab/kandinsky-wm-1.5
+- Articulo en Habr (Sberbank): https://habr.com/ru/companies/sberbank/articles/1110862
+- Informe tecnico de Kandinsky 6.0 Video: https://arxiv.org/abs/2610.05608
 - Quickstart Base AV: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/src/base_av/README.md
 - Quickstart UCPE: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/src/ucpe/README.md
-- Quickstart AR y demo de teclado: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/src/ar/README.md
+- Quickstart AR: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/src/ar/README.md
 - Quickstart Multireference: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/src/multireference/README.md
 - Ejemplos y convenciones de coordenadas: https://github.com/kandinskylab/kandinsky-wm-1.5/blob/main/examples/README.md
-- Informe técnico de Kandinsky 6.0 Video (arXiv): https://arxiv.org/abs/2610.05608
-- Sitio web de KandinskyLab: https://kandinskylab.ai/
-- Artículo en Habr: https://habr.com/ru/companies/sberbank/articles/1110862

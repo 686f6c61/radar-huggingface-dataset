@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "kubjn7/tbai-models",
+  "slug": "kubjn7-tbai-models",
+  "author": "kubjn7",
+  "url": "https://huggingface.co/kubjn7/tbai-models",
+  "created_at": "2025-06-19T21:29:02.000Z",
+  "updated_at": "2026-12-24T15:36:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 461790515,
+  "storage_human": "462 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

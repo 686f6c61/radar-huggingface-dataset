@@ -1,96 +1,81 @@
 # MetOffice/FastNet-2
 
 ## Resumen
+FastNet 2.0 (checkpoint `FastNet-2.0-det-global`) es un modelo de predicción numérica del tiempo (NWP) basado en aprendizaje profundo para rango medio, desarrollado conjuntamente por la Oficina Meteorológica del Reino Unido (Met Office) y el Alan Turing Institute. Emplea una arquitectura de grafos encoder-processor-decoder sobre una malla icosaédrica refinada seis veces, con un processor que avanza el estado latente en incrementos de seis horas mediante rollout autorregresivo. El modelo se ha entrenado exclusivamente con datos de reanálisis ERA5 del período 1980-2022.
 
-FastNet-2.0-det-global es un modelo global determinista de predicción meteorológica numérica (NWP) de rango medio desarrollado conjuntamente por la Oficina Meteorológica del Reino Unido (Met Office) y el Alan Turing Institute. Se enmarca dentro del framework Anemoi y es la segunda generación de la familia FastNet, tras FastNet 1.1, con mejoras en RMSE, un mayor número de variables y una mayor fidelidad espectral gracias a una función de pérdida basada en wavelets.
+La versión global determinista publicada incorpora varias mejoras frente a FastNet 1.1: menores errores RMSE, más variables de salida y una función de pérdida definida en espacio wavelet que penaliza separadamente los errores a distintas escalas espaciales, lo que mejora la fidelidad espectral y la representación de características de pequeña escala frente a otros modelos deterministas. Se distribuye bajoOpen Government Licence v3.0 (OGL) y está orientado a investigación e inferencia exploratoria, no a operaciones de predicción reales.
 
-El modelo sigue una arquitectura encoder-processor-decoder con graph transformers sobre una malla icosaédrica refinada seis veces. El encoder proyecta el estado atmosférico desde la rejilla de entrada a un espacio latente de menor resolución sobre nodos de malla; el processor avanza ese estado latente en incrementos de seis horas; y el decoder devuelve la predicción al dominio de salida. Las predicciones se generan mediante rollout autorregresivo, con una formulación residual en la que el decoder predice el incremento a sumar al estado de entrada.
-
-Su relevancia radica en que ofrece una alternativa determinista a los modelos NWP tradicionales, con una ventana de evaluación típica de hasta 10 días y un enfoque de optimización sensible a la escala espacial que reduce artefactos y mejora la representación de características de pequeña escala. Se publica únicamente para inferencia, no para entrenamiento ni ajuste fino.
+Es relevante porque demuestra cómo modelos de grafos pueden igualar o aproximar a otros modelos de NWP por IA manteniendo un coste de inferencia reducido y una licencia abierta institucional, en un contexto donde el modelado meteorológico con IA está pasando rápidamente a la esfera pública y académica.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Encoder-processor-decoder con graph transformers sobre malla icosaédrica refinada 6 veces |
+| Arquitectura | GNN encoder-processor-decoder con graph transformer y malla icosaédrica refinada (6 subdivisiones) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de predicción meteorológica, no de lenguaje) |
+| Parametros activos | no disponible (no MoE) |
+| Longitud de contexto | no disponible (rollout autorregresivo; evaluación habitual hasta 10 dias de plazo) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | OGL v3.0 (pesos); scripts de inferencia bajo AGPL v3.0 |
-| Formato de pesos | no disponible (tamaño del repo: 1,4 GB) |
+| Idiomas soportados | no disponible (modelo de datos meteorológicos, no multilingüe) |
+| Licencia | OGL v3.0 (pesos); scripts de inferencia AGPL v3.0 |
+| Formato de pesos | no disponible (repo de 1,4 GB; framework Anemoi) |
 
 ## Arquitectura y entrenamiento
+FastNet 2.0 sigue un esquema encoder-processor-decoder. El encoder es un grafo bipartito direccional que conecta el estado atmosférico actual definido sobre celdas de la rejilla de entrada con un espacio latente de menor resolución definido sobre nodos de una malla icosaédrica refinada seis veces. El processor avanza el estado latente en pasos de seis horas, y el decoder mapea dicho estado de vuelta al dominio de salida. El modelo usa formulación residual: el decoder produce el incremento a añadir al estado de entrada mediante conexiones skip, en lugar de predecir el campo completo desde cero. Durante el rollout, cada predicción se realimenta como entrada del siguiente paso.
 
-FastNet-2.0-det-global emplea una estructura encoder-processor-decoder en la que los tres componentes son graph transformers. El encoder es un grafo bipartito direccional que enlaza el estado atmosférico actual definido en las celdas de la rejilla de entrada con un espacio latente de menor resolución definido sobre nodos de malla. La malla es una malla icosaédrica refinada seis veces: partiendo de los vértices y aristas de un icosaedro, cada cara triangular se subdivide en cuatro y el proceso se repite seis veces. El processor avanza el estado latente en la malla en incrementos de seis horas. El decoder mapea la representación latente de vuelta al dominio de salida y la predicción se realimenta como entrada para los pasos siguientes durante el rollout autorregresivo.
-
-El modelo utiliza una formulación residual: la salida del decoder representa el incremento que se suma al estado de entrada mediante conexiones skip-level, en lugar de predecir el campo completo desde cero. Se entrenó con una función de pérdida en el espacio de wavelets que penaliza por separado los errores a distintas escalas espaciales, lo que mejora la fidelidad espectral respecto a modelos deterministas similares. El entrenamiento se realizó exclusivamente con datos históricos de ERA5 del periodo 1980-2022, y el modelo se inicializa con ERA5. No se especifica el número de tokens ni la composición detallada del dataset más allá de la fuente ERA5.
+El entrenamiento se realizó con una función de pérdida en espacio wavelet que penaliza de forma separada errores a distintas escalas espaciales, lo que mejora la fidelidad espectral frente a modelos deterministas similares. El modelo se entrenó exclusivamente con ERA5 (1980-2022) y se inicializa con ERA5; no se ha entrenado con análisis del Met Office, y la versión publicada es solo de inferencia (no se soportan entrenamiento ni fine-tuning). No se han proporcionado datos sobre cantidad de tokens, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
-
-- Predicción meteorológica global determinista de rango medio, con evaluación típica hasta 10 días de horizonte temporal.
-- Rollout autorregresivo en incrementos de seis horas.
-- Generación de predicciones sobre múltiples variables atmosféricas (el modelo amplía las variables respecto a FastNet 1.1, aunque no se detalla la lista completa).
-- Optimización sensible a la escala espacial mediante pérdida en espacio de wavelets, que reduce artefactos y mejora la representación de características de pequeña escala.
-- Formulación residual con conexiones skip-level para predecir incrementos sobre el estado de entrada.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües ni de visión, audio o modo de razonamiento explícito.
-- Soporta experimentos de sensibilidad (perturbación de campos de entrada) y análisis de casos de estudio de eventos notables.
+- Predicción meteorológica global determinista a medio plazo, con plazos evaluados típicamente hasta 10 días.
+- Generación autorregresiva en pasos de 6 horas sobre una malla icosaédrica.
+- Salida de múltiples variables meteorológicas (la model card no detalla la lista concretas).
+- Mejora de la fidelidad espectral y de la representación de pequeñas escalas gracias a la pérdida wavelet.
+- Integración con el framework Anemoi para inferencia.
+- Experimentos de sensibilidad (por ejemplo, perturbación de campos de entrada) y análisis de casos de estudio.
+- Benchmarking frente a líneas base.
+- No soporta tool calling ni razonamiento multi-paso en el sentido de LLM.
 
 ## Casos de uso
-
-- Benchmarking frente a líneas base: el modelo puede utilizarse para comparar métricas RMSE frente a otros modelos NWP deterministas, gracias a su evaluación documentada hasta 10 días de horizonte.
-- Experimentos de sensibilidad: al ser un modelo de inferencia pura, permite perturbar los campos de entrada (por ejemplo, condiciones iniciales) y observar el efecto en la predicción resultante.
-- Análisis de casos de estudio de eventos meteorológicos notables: el modelo puede generar predicciones globales para episodios históricos concretos y compararlas con reanálisis ERA5.
-- Investigación en predicción meteorológica basada en machine learning: sirve como referencia reproducible para estudiar arquitecturas graph transformer aplicadas a NWP.
-- Evaluación de fidelidad espectral: su función de pérdida en wavelets lo hace adecuado para estudiar la representación de características de pequeña escala y la aparición de artefactos en modelos deterministas.
-- Generación de predicciones globales a partir de reanálisis histórico o en tiempo real: el modelo acepta entradas de reanálisis atmosférico para producir patrones meteorológicos globales.
-- Exploración de inicialización con distintos análisis: permite estudiar cómo varía el rendimiento al inicializar desde análisis del Met Office frente a datos consistentes con ERA5.
+- Benchmarking frente a modelos NWP deterministas: FastNet 2.0 se puede usar como línea base global determinista en estudios comparativos con otros modelos de NWP por IA, dado que se libera con pesos y scripts de inferencia.
+- Experimentos de sensibilidad: se pueden perturbar campos de entrada (temperatura, viento, presión) y lanzar rollouts autorregresivos para analizar la respuesta del modelo a cambios en las condiciones iniciales.
+- Análisis de casos de estudio: para eventos meteorológicos notables, el modelo puede generar predicciones deterministas hasta 10 días usando ERA5 como condición inicial.
+- Investigación sobre fidelidad espectral de modelos NWP con IA: al usar pérdida wavelet y grafo jerárquico, permite estudiar cómo distintas arquitecturas representan escalas pequeñas.
+- Prototipado de sistemas de predicción en entornos académicos o de investigación: el modelo tiene requisitos de 30 GB de VRAM y se ejecuta en GPU A100 o superior, lo que encaja en clústeres de investigación.
+- Evaluación de la transferencia de ERA5 a otros reanálisis: al liberarse solo con inicialización ERA5, permite cuantificar el impacto de inicializar con análisis del Met Office u otras fuentes.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica mejoras en RMSE respecto a FastNet 1.1 y mejor fidelidad espectral, pero no incluye tablas numéricas de MMLU, HumanEval, GSM8K u otras métricas.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 30 GB de memoria de GPU según la model card.
-- GPU recomendadas: Nvidia con compute capability 8.0 o superior (equivalente a A100 o superior). Dispositivos con compute capability inferior no han sido probados.
-- Soporte en GPU AMD: experimental.
-- Cabe en GPU consumer: no disponible; los requisitos de 30 GB de VRAM y compute capability 8.0 excluyen las GPU consumer habituales según la información disponible.
-- Opciones de despliegue: framework Anemoi (anemoi-inference) con Python 3.12 (requisito estricto: Python >=3.11, <3.13). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
-- Dependencia opcional: la configuración de ejemplo de anemoi-inference descarga una porción de datos ERA5 del Copernicus Climate Data Store, lo que requiere registro y clave de API.
+- VRAM para inferencia: 30 GB de memoria GPU según la model card.
+- GPU recomendadas: Nvidia con compute capability 8.0 o superior (A100 equivalente o superior); dispositivos con menor compute capability no han sido probados.
+- Soporte AMD: experimental.
+- Cabe en GPU de consumo? No de forma fiable: una RTX 4090 con 24 GB queda por debajo de los 30 GB indicados; el modelo no está pensado para GPUs de consumo.
+- Despliegue: framework Anemoi (anemoi.readthedocs.io), con scripts de inferencia en el repo; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Contexto / plazo | Licencia | Notas |
 |---|---|---|---|---|---|
-| FastNet-2.0-det-global | no disponible | no aplica | Mejora de RMSE respecto a FastNet 1.1 (sin cifras publicadas) | OGL v3.0 (pesos) / AGPL v3.0 (scripts) | Hugging Face (MetOffice/FastNet-2) |
-| FastNet 1.1 (FastNet-global) | no disponible | no aplica | Línea base de la familia FastNet | no disponible | Hugging Face (MetOffice/FastNet-global) |
-| Otros modelos NWP deterministas | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La información disponible solo permite comparar con FastNet 1.1, del que se indica que FastNet v2 mejora los RMSE y añade variables. No se proporcionan datos de otros modelos comparables.
+| FastNet 2.0 | GNN encoder-processor-decoder (graph transformer) | no disponible | hasta 10 dias evaluados | OGL v3.0 + AGPL v3.0 scripts | Global determinista, inicializado con ERA5 |
+| FastNet 1.1 (FastNet-global) | GNN encoder-processor-decoder | no disponible | no disponible | no disponible en la informacion proporcionada | Predecesor; FastNet 2.0 reporta mejor RMSE y mas variables |
+| Otros modelos NWP por IA (p.ej. Pangu-Weather, GraphCast, FourCastNet) | no disponible en la informacion proporcionada | no disponible | no disponible | no disponible | No se proporcionan datos comparativos en la ficha |
 
 ## Limitaciones y advertencias
-
-- Entrenado exclusivamente con ERA5, por lo que hereda sus características, sesgos y limitaciones.
-- ERA5 tiene un espaciado de rejilla horizontal de aproximadamente 30 km; la resolución efectiva de características no ligadas a diferencias de escala de rejilla (como costas u orografía) es varias veces ese espaciado.
-- No debe esperarse que represente con precisión fenómenos por debajo de esa escala, como precipitación convectiva localizada u otras características de alta resolución.
-- Entrenado solo con datos históricos (1980-2022); puede no representar con precisión eventos sin precedentes que el cambio climático reciente haya hecho más probables.
-- No ha sido entrenado ni ajustado con análisis del Met Office; su rendimiento al inicializarse desde análisis del Met Office puede diferir del obtenido con datos consistentes con ERA5.
-- La salida se trata actualmente como "analysis-ready" según la clasificación del Met Office.
-- Es un modelo determinista y no proporciona indicación de incertidumbre en sus salidas.
-- Se publica solo para inferencia: no se soportan entrenamiento ni ajuste fino en esta versión.
-- Fuera de alcance: no está destinado a predicción operativa, toma de decisiones críticas para la seguridad ni emisión de avisos públicos.
-- Restricciones de licencia: los pesos están bajo OGL v3.0 y los scripts de inferencia bajo AGPL v3.0; debe revisarse el cumplimiento de la AGPL para uso en producción.
-- Soporte en AMD GPUs experimental; dispositivos con compute capability inferior a 8.0 no han sido probados.
+- Entrenado solo con ERA5 (1980-2022): hereda sesgos, características y limitaciones de ERA5.
+- ERA5 tiene espaciado de rejilla de ~30 km; la resolución efectiva de características no ligadas a la rejilla es varias veces mayor, por lo que no representa bien precipitación convectiva localizada u otros fenómenos de alta resolución.
+- Riesgo de no representar bien eventos sin precedentes asociados al cambio climático reciente, al entrenarse solo con datos históricos hasta 2022.
+- No entrenado ni fine-tuneado con análisis del Met Office: su rendimiento puede diforir al inicializarse con análisis del Met Office en lugar de datos consistentes con ERA5.
+- Salida tratada como "analysis-ready" según la Met Office, no como salida operativa.
+- Modelo determinista: no proporciona indicación de incertidumbre.
+- Uso fuera de alcance: no destinado a predicción operativa, decisiones críticas para la seguridad ni emisión de avisos públicos.
+- Licencia: pesos bajo OGL v3.0 (permite uso comercial con atribución según la licencia); scripts de inferencia bajo AGPL v3.0, lo que puede afectar a la reutilización en productos derivados.
+- Repositorio sin apenas tracción (0 descargas, 2 likes): no hay evidencia pública de validación independiente.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MetOffice/FastNet-2
+- Modelo en Hugging Face: https://huggingface.co/MetOffice/FastNet-2
 - FastNet 1.1: https://huggingface.co/MetOffice/FastNet-global
-- Paper: https://arxiv.org/abs/2610.37325
-- Documentación de Anemoi: https://anemoi.readthedocs.io/en/latest/
+- Framework Anemoi: https://anemoi.readthedocs.io/en/latest/
+- Paper (optimización scale-aware): https://arxiv.org/abs/2610.37325
+- Technical overview (arquitectura FastNet v2.0): https://arxiv.org/abs/2612.26768
 - Licencia OGL v3.0: https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/
-- Clasificación data-readiness del Met Office: https://reference.metoffice.gov.uk/DataCategories/data-readiness
+- Data readiness (Met Office): https://reference.metoffice.gov.uk/DataCategories/data-readiness

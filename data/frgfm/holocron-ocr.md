@@ -2,109 +2,104 @@
 
 ## Resumen
 
-HolOCRon v0.1.0 es un sistema de OCR y comprensión de documentos desarrollado por frgfm, orientado a la lectura offline de documentos impresos en inglés y francés. El modelo convierte una imagen de página en texto estructurado con posiciones (bounding boxes) y orden de lectura, combinando tres componentes especializados: un detector de líneas, un lector de caracteres y un modelo de orden de lectura.
+HolOCRon-ocr es un modelo de reconocimiento optico de caracteres (OCR) y comprension de documentos desarrollado por frgfm, publicado en Hugging Face bajo licencia Apache 2.0. Con tan solo 348.566 parametros, su propuesta es radicalmente distinta a la de los grandes modelos multimodales: ofrece lectura de texto impreso en ingles y frances de forma completamente offline, con un coste computacional minimo que le permite ejecutarse en CPU o en un iPhone.
 
-Su principal peculiaridad es el tamaño extremadamente reducido: 292.083 parámetros en total, lo que permite ejecutarlo en CPU, en un iPhone mediante Core ML o en entornos con recursos muy limitados sin GPU. Todo el entrenamiento se realizó desde pesos aleatorios con datos sintéticos (dataset PleIAs/SYNTH-OCR), sin usar predicciones de profesores ni escaneos reales, lo que simplifica el análisis de sesgos y la reproducibilidad del pipeline.
+El modelo resuelve tres tareas concretas: lectura de texto en recibos y documentos, deteccion de texto en multiples orientaciones y localizacion de codigos de barras y QR. Se entreno exclusivamente con datos sinteticos, incluido el dataset SYNTH-OCR de PleIAs, lo que elimina dependencias de corpus con problemas de privacidad o licencia. La version actual es v0.1.0, build 12, y se distribuye en tres formatos: PyTorch FP32, ONNX FP32 y Core ML.
 
-Es relevante para desarrolladores que necesitan OCR ligero, privado y ejecutable en dispositivo (edge), con salida estructurada lista para pipelines de extracción documental, y para investigadores interesados en entrenamiento puramente sintético de sistemas de visión.
+Su relevancia actual radica en el nicho de OCR embebido y de bajo consumo: frente a soluciones basadas en modelos de vision-lenguaje de miles de millones de parametros, HolOCRon-ocr demuestra que una red de 348K parametros puede alcanzar un 2,34 % de tasa de error de caracteres en recibos sinteticos con 36,6 ms de mediana de procesamiento en un iPhone 13 mini. es una alternativa viable para procesamiento local en dispositivos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de tres modelos: detector de líneas (40.956 parámetros), lector de caracteres (238.269 parámetros) y modelo de orden de lectura (12.858 parámetros) |
-| Parametros totales | 292.083 |
+| Arquitectura | Red neuronal compacta para OCR y comprension de documentos (arquitectura interna no detallada en la model card) |
+| Parametros totales | 348.566 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo image-to-text, no basado en secuencias de texto) |
-| Tipos de cuantizacion | FP32 (PyTorch y ONNX), INT8 (ONNX), FP16 con compresión a 8 bits en Core ML para programas convolucionales |
-| Idiomas soportados | Inglés (en), francés (fr) |
+| Longitud de contexto | No disponible (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | FP32 (PyTorch, ONNX y Core ML); no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (en) y frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (.pth), ONNX (.onnx, FP32 e INT8), Core ML (.mlpackage) |
-
-Tamaños de los artefactos publicados:
-
-| Formato | Tamano |
-|---|---|
-| PyTorch FP32 (checkpoint completo) | 1.311.755 B |
-| ONNX FP32 (detector + reader + layout + metadata) | 1.203.858 B |
-| ONNX INT8 (detector + reader + layout + metadata) | 388.717 B |
-| Core ML (tres .mlpackage + Swift + proyecto Xcode) | 419.294 B |
+| Formato de pesos | PyTorch (.pth), ONNX (cuatro redes y metadatos), Core ML (cuatro paquetes y metadatos) |
 
 ## Arquitectura y entrenamiento
 
-El sistema no es un transformer generativo, sino un pipeline de visión compuesto por tres redes pequeñas: un detector que localiza líneas de texto en la página, un lector que reconoce los caracteres de cada línea y un modelo de layout que predice el orden de lectura y roles (cabeceras, pies, cuerpo). El checkpoint de PyTorch contiene tres state dictionaries independientes (`detector`, `reader`, `layout`), todos en FP32.
+La model card no detalla la arquitectura interna del modelo, mas alla de describirlo como una red de 348.566 parametros que lee texto impreso, detecta texto en multiples orientaciones y localiza codigos de barras y QR. El despliegue se organiza en cuatro redes independientes segun la documentacion de los paquetes ONNX y Core ML, lo que sugiere un pipeline modular: deteccion de regiones de texto, orientacion, reconocimiento y localizacion de codigos. El checkpoint utiliza el formato de checkpoint 5, que requiere el codigo de Holocron en la revision 5509cce2db6eeeecc38e6aded5ea5480e2baf003.
 
-El entrenamiento partió de pesos aleatorios y usó exclusivamente datos sintéticos: 252 páginas renderizadas localmente y 984 páginas elegibles del dataset SYNTH-OCR de PleIAs, además de tiras de texto en vivo. El lector muestreó 4.576.000 líneas (incluyendo recortes repetidos). No se usaron predicciones de modelos profesores ni escaneos reales. La receta completa (generación sintética, entrenamiento, calibración y evaluación) está documentada en el repositorio Holocron. La conversión a Core ML usa inferencia en CPU con programas convolucionales en FP16 y pesos elegibles comprimidos a 8 bits, y layout en FP32.
+El entrenamiento se realizo integramente con datos sinteticos, incluido el dataset SYNTH-OCR de PleIAs. La model card no especifica el numero de tokens ni la composicion exacta del dataset, y tampoco indica si se emplearon tecnicas de RLHF o DPO. La receta de entrenamiento esta publicada en el repositorio de GitHub de Holocron, en la seccion de reconocimiento compacto. Una innovacion operativa destacable es el pipeline en Swift para iOS con seleccion de campos (comercio, fecha e importe total) y la posibilidad de delegar la decodificacion de codigos en Apple Vision bajo demanda.
 
 ## Capacidades
 
-- Reconocimiento óptico de caracteres (OCR) sobre documentos impresos en inglés y francés.
-- Detección de líneas de texto con bounding boxes en píxeles de la imagen de entrada.
-- Reconstrucción del orden de lectura en páginas de varias columnas (el ejemplo incluido procesa una página a dos columnas).
-- Clasificación de roles de línea (cabeceras, pies de página, cuerpo) y opción de excluir cabeceras y pies en la salida Markdown (`--body-only`).
-- Salida en texto plano, Markdown y JSON con líneas, roles y coordenadas.
-- Modo `--scan` para imágenes con perspectiva o rotación (corrección de escaneo).
-- Ejecución offline en CPU (ONNX INT8 sin PyTorch) y en dispositivo Apple (Core ML en iPhone con iOS 17 o superior, y en macOS con Apple Silicon).
-- No dispone de tool calling, function calling, modo agente, razonamiento multi-paso ni capacidades multimodales más allá de imagen a texto.
+- Reconocimiento de texto impreso en ingles y frances sobre recibos y documentos.
+- Deteccion de texto en multiples orientaciones, segun indica la model card.
+- Localizacion de codigos de barras y codigos QR en la imagen.
+- Extraccion estructurada de campos en recibos: comercio, fecha, total, redondeo y total neto.
+- Salida en JSON con texto reconocido y posiciones, mediante la opcion `--scan` del runtime ONNX.
+- Modo recibo especifico (`--receipt`) que separa lineas de ajuste y precio final.
+- Soporte de ejecucion offline en iPhone (iOS 17 o superior) y en CPU, sin GPU.
+- No incluye capacidades de tool calling, generacion de texto libre ni razonamiento multi-paso: es un modelo exclusivamente de imagen a texto.
 
 ## Casos de uso
 
-- Digitalización de documentos en dispositivo: el modelo ONNX INT8 ocupa 388.717 B y se ejecuta en CPU sin PyTorch, lo que permite integrar OCR en aplicaciones de escritorio o servidores ligeros sin GPU para extraer texto de facturas, informes o artículos impresos.
-- Aplicaciones iOS de lectura asistida: el paquete Core ML incluye un proyecto Xcode con modos Photo y Live; el modo Live resalta líneas reconocidas en tiempo real con la cámara, útil para accesibilidad o lectura de documentos en movilidad.
-- Extracción estructurada en pipelines documentales: la salida JSON con bounding boxes y roles permite alimentar sistemas de extracción de campos (por ejemplo, cabeceras de informe o tablas de dos columnas) sin depender de servicios en la nube.
-- Procesamiento por lotes de archivos históricos o internos: al ser Apache 2.0 y ejecutarse offline, es adecuado para digitalizar documentos confidenciales que no pueden salir de la infraestructura propia.
-- Investigación en OCR sintético: el checkpoint PyTorch incluye metadatos de entrenamiento y la receta está publicada, lo que permite reproducir o extender el entrenamiento con nuevos idiomas o dominios usando el generador sintético.
-- Prototipado rápido en entornos sin GPU: con `uv` y el runner de Python incluido se puede probar una página en CPU en segundos, útil para validar la calidad del OCR antes de invertir en infraestructura.
-- Digitalización de documentos bilingües inglés-francés: el soporte nativo de ambos idiomas cubre documentos administrativos o científicos europeos sin necesidad de modelos separados.
+- Digitalizacion de tickets y recibos en dispositivos moviles: la app de iOS procesa el ticket offline en 36,6 ms de mediana en un iPhone 13 mini y extrae comercio, fecha y total, con un CER del 2,34 % sobre imagenes sinteticas.
+- Gestion documental en entornos sin conectividad: al ejecutarse en CPU via ONNX, permite digitalizar formularios o facturas en equipos de campo sin acceso a red ni GPU.
+- Automatizacion de contabilidad: el runtime con `--receipt` separa conceptos como `GRAND TOTAL`, `Rounding` y `Net total` en filas independientes con posiciones, lo que facilita volcar los importes a un sistema de cierre contable.
+- Verificacion de documentos en el propio dispositivo: el procesamiento local evita enviar imagenes de facturas o documentos legales a servicios en la nube.
+- Logistica y trazabilidad: la deteccion de codigos de barras y QR con `--codes` permite localizar e identificar etiquetas en procesos de inventario o clasificacion de paquetes.
+- Indexacion de archivos escaneados: el modo ordinario (sin `--receipt`) devuelve texto y posiciones en JSON, util para poblar un indice de busqueda sobre documentos en ingles o frances.
+- Prototipado de pipelines OCR en CPU de bajo coste: miles de parametros (348.566) permiten iterar rapido en entornos CI sin GPU, reduciendo costes de infraestructura.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluación del modelo ONNX INT8 con la métrica Character Error Rate (CER), pero los valores numéricos no están disponibles en la información proporcionada (la tabla aparece truncada). No se han publicado en la información disponible resultados de benchmarks estándar como MMLU, HumanEval o GSM8K, que además no aplican a un modelo de OCR.
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Tiempo mediano de procesamiento | 36,6 ms | iPhone 13 mini, 56 imagenes sinteticas de recibos, build 12, de imagen decodificada a seleccion de campo |
+| Percentil 95 de procesamiento | 45,7 ms | Mismas condiciones que la fila anterior |
+| Tasa de error de caracteres (CER) | 2,34 % | Mismas condiciones, sin incluir captura de camara ni carga del modelo |
+| Totales correctos en SROIE y WildReceipt | 405 de 654 | Pipeline Swift en Mac; 26 incorrectos y 223 sin resolver |
 
-Dato cualitativo disponible: en la imagen de ejemplo incluida (página a dos columnas), las tres rutas de inferencia en Python detectaron 53 líneas; Core ML detectó 54 porque contó una barra en la cabecera como línea separada.
+No hay disponibles resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks estandar en la informacion proporcionada, por tratarse de un modelo de OCR y no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en la práctica; el modelo está diseñado para CPU. El checkpoint FP32 completo ocupa 1,3 MB y el ONNX INT8 389 KB, por lo que cabe en cualquier memoria disponible.
-- GPU recomendadas: no se requieren GPU. Cualquier CPU moderna es suficiente; en Apple Silicon se puede usar Core ML en CPU.
-- Compatibilidad con GPU de consumo: irrelevante por el tamaño; funciona en cualquier equipo, incluidos portátiles básicos y teléfonos iPhone con iOS 17 o superior.
-- Opciones de despliegue: ONNX Runtime (INT8 o FP32) mediante el runner `ocr.py` incluido; PyTorch FP32 desde el repositorio Holocron; Core ML en iOS y macOS con Xcode. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles de forma numérica. La model card indica que la inferencia ONNX INT8 funciona offline en CPU y que el runner declara sus propias dependencias.
+- VRAM estimada: no disponible como cifra oficial; con 348.566 parametros en FP32, el peso del modelo es de 1,63 MB en PyTorch, por lo que la huella de memoria es minima y cabe en cualquier dispositivo.
+- GPU recomendadas: no requiere GPU; la model card solo documenta ejecucion en CPU y en iPhone con iOS 17 o superior.
+- Cabida en GPU consumer: si, en cualquier GPU consumer e incluso en CPU sin aceleracion dedicada.
+- Opciones de despliegue: runtime ONNX en CPU (Python 3.11, sin PyTorch, via uv y Rust estable), PyTorch FP32, app nativa de iOS con Core ML, y ejecucion via el paquete de Core ML con Xcode y XcodeGen.
+- Latencia y throughput estimados: 36,6 ms de mediana y 45,7 ms en el percentil 95 para recibos sinteticos en iPhone 13 mini; no se proporcionan cifras de throughput en otros dispositivos.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada. Como referencia estructural, los sistemas OCR clásicos basados en deep learning (por ejemplo, detectores y reconocedores tipo CRNN o DBNet) suelen tener entre varios millones y decenas de millones de parámetros, mientras que HolOCRon totaliza 292.083 parámetros, un orden de magnitud menor. No se han encontrado en la información disponible comparativas directas con alternativas concretas de OCR ligero.
+| Modelo | Parametros | Contexto | Licencia | Ejecucion local | Observaciones |
+|---|---|---|---|---|---|
+| HolOCRon-ocr | 348.566 | No aplica (vision) | Apache 2.0 | CPU, iOS via Core ML, ONNX | OCR especializado en texto impreso, codigos y recibos; CER 2,34 % en sinteticos |
+| Modelos OCR basados en VLM de gran escala (familia tipo Qwen-VL, PaliGemma) | Miles de millones | No disponible en esta ficha | Variable (varias licencias) | Requieren GPU o cuantizacion | Capacidad de comprension de documento mas amplia, pero con mayor huella de memoria y despliegue |
+| Tesseract OCR | No disponible | No aplica | Apache 2.0 | CPU | OCR clasico sin modelos de lenguaje; sin localizacion de codigos de barras o QR integrada |
+| DocTR | No disponible | No aplica | Apache 2.0 | CPU, GPU | Framework OCR de documentos en Python; sin integracion nativa en iOS documentada en esta ficha |
 
-| Modelo | Parametros | Idiomas | Licencia | Formatos |
-|---|---|---|---|---|
-| HolOCRon v0.1.0 | 292.083 | en, fr | Apache 2.0 | PyTorch, ONNX, Core ML |
-| Alternativas OCR ligeras | No disponible | No disponible | No disponible | No disponible |
+Los datos de referencia de los modelos comparados no se han extraido de la informacion proporcionada; se listan solo como referencia de categoria y sus valores concretos deben verificarse en sus respectivas fichas.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y francés; otros idiomas o alfabetos no están cubiertos.
-- Entrenado exclusivamente con datos sintéticos y sin escaneos reales, por lo que el rendimiento en documentos reales con ruido, degradación, sellos o caligrafía puede degradarse respecto a los datos sintéticos.
-- El modelo es OCR de texto impreso; no se documentan capacidades para manuscrito, tablas complejas ni fórmulas matemáticas.
-- Riesgo de errores de reconocimiento en caracteres ambiguos; la model card muestra un caso en que Core ML contó una barra de cabecera como línea separada, lo que indica sensibilidad del pipeline a elementos gráficos.
-- La evaluación publicada usa CER sobre ONNX INT8, pero los valores no están disponibles en la información proporcionada; no hay garantías cuantitativas de precisión en producción.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar las obligaciones de aviso de licencia en la distribución.
-- El ejemplo de PyTorch requiere clonar el repositorio Holocron en un commit concreto y usar `uv`; el runner ONNX y la app Apple son autocontenidos.
-- La implementación Core ML usa preprocesamiento distinto al de Python, lo que puede producir diferencias en el número de líneas detectadas.
-- No dispone de mecanismos de razonamiento, tool calling ni agentes; su uso debe limitarse a la tarea de imagen a texto.
+- No dispone de entrenamiento especializado para lectura de escritura manuscrita ni para interpretacion de graficos.
+- Riesgo de alucinacion y de errores de lectura: la model card advierte que el modelo puede omitir texto pequeno, confundir digitos y reordenar lineas.
+- En la evaluacion sobre 654 totales etiquetados de SROIE y WildReceipt, 223 importes quedaron sin resolver y 26 fueron incorrectos; hay que revisar los campos criticos antes de copiarlos.
+- Los resultados de CER (2,34 %) y latencia (36,6 ms) se obtuvieron sobre imagenes sinteticas de recibos, no sobre documentos reales de produccion.
+- SROIE y WildReceipt se utilizaron como guia de desarrollo, por lo que los datos de evaluacion no son completamente independientes del proceso de desarrollo.
+- Idiomas limitados a ingles y frances; no hay soporte documentado para castellano.
+- No es un modelo de lenguaje: no admite prompts de texto libre, tool calling ni razonamiento multi-turno.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion y distribucion de la licencia, sin las clausulas de proteccion de patentes adicionales que si incluyen licencias como Apache 2.0 con terminos modificados; en cualquier caso, verificar el aviso de licencia del repositorio.
+- El checkpoint utiliza el formato 5 y requiere el codigo de Holocron en una revision concreta; los archivos de la raiz siguen sirviendo el lector original en posicion vertical, lo que puede llevar a errores si se mezclan pesos y codigo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/frgfm/holocron-ocr
-- Checkpoint PyTorch FP32: https://huggingface.co/frgfm/holocron-ocr/resolve/main/ocr.pth
-- Detector ONNX FP32: https://huggingface.co/frgfm/holocron-ocr/resolve/main/detector.onnx
-- Reader ONNX FP32: https://huggingface.co/frgfm/holocron-ocr/resolve/main/reader.onnx
-- Detector ONNX INT8: https://huggingface.co/frgfm/holocron-ocr/resolve/main/detector.int8.onnx
-- Reader ONNX INT8: https://huggingface.co/frgfm/holocron-ocr/resolve/main/reader.int8.onnx
-- Modelo de layout ONNX: https://huggingface.co/frgfm/holocron-ocr/resolve/main/layout.onnx
-- Metadatos: https://huggingface.co/frgfm/holocron-ocr/resolve/main/metadata.json
-- Paquete Core ML: https://huggingface.co/frgfm/holocron-ocr/resolve/main/coreml.zip
-- Imagen de ejemplo: https://huggingface.co/frgfm/holocron-ocr/resolve/main/page.png
-- Repositorio Holocron: https://github.com/frgfm/holocron
-- Receta de entrenamiento (COMPACT.md): https://github.com/frgfm/holocron/blob/915b003332c382a05b67497c9c6838a96e9ca547/references/recognition/COMPACT.md
+- Hugging Face: https://huggingface.co/frgfm/holocron-ocr
 - Dataset SYNTH-OCR: https://huggingface.co/datasets/PleIAs/SYNTH-OCR
-- Documentación de uv: https://docs.astral.sh/uv/
+- Repositorio en GitHub: https://github.com/frgfm/holocron
+- Receta de entrenamiento (reconocimiento compacto): https://github.com/frgfm/holocron/blob/5509cce2db6eeeecc38e6aded5ea5480e2baf003/references/recognition/COMPACT.md#fine-print
+- Detalles de evaluacion (pull request 648): https://github.com/frgfm/holocron/pull/648
+- Checkpoint PyTorch FP32: https://huggingface.co/frgfm/holocron-ocr/resolve/5de18e45b3efda33905d4968006fc8932d05c086/print/ocr.pth
+- Paquetes ONNX FP32: https://huggingface.co/frgfm/holocron-ocr/tree/5de18e45b3efda33905d4968006fc8932d05c086/print/fp32
+- Paquetes Core ML: https://huggingface.co/frgfm/holocron-ocr/resolve/5de18e45b3efda33905d4968006fc8932d05c086/print/coreml.zip
+- Sumas de comprobacion SHA256: https://huggingface.co/frgfm/holocron-ocr/raw/5de18e45b3efda33905d4968006fc8932d05c086/print/SHA256SUMS
+- Imagen de ejemplo (recibo sintetico): https://huggingface.co/frgfm/holocron-ocr/resolve/5de18e45b3efda33905d4968006fc8932d05c086/print/rounding.png
+- Model card original: https://huggingface.co/frgfm/holocron-ocr/blob/75d79cb74cb198e7acea3edd1daa3806de0f2639/README.md

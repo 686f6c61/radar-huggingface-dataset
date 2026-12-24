@@ -5,7 +5,7 @@
   "author": "rajdeepsingh67",
   "url": "https://huggingface.co/rajdeepsingh67/dawasaathi-reader-4b-GGUF",
   "created_at": "2026-12-02T04:16:40.000Z",
-  "updated_at": "2026-12-17T12:38:59.000Z",
+  "updated_at": "2026-12-17T13:49:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 332,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

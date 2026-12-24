@@ -5,7 +5,7 @@
   "author": "tejes49",
   "url": "https://huggingface.co/tejes49/buildkart-order-parser-tanglish",
   "created_at": "2026-12-23T07:29:38.000Z",
-  "updated_at": "2026-12-24T05:17:58.000Z",
+  "updated_at": "2026-12-24T05:42:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

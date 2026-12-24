@@ -2,85 +2,86 @@
 
 ## Resumen
 
-Ukuzola-0.77B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica, publicado en Hugging Face bajo una licencia de investigacion academica propia (`stargate-africa-research-academic-licence`). Con aproximadamente 770 millones de parametros, esta orientado especificamente a cuatro lenguas bantu del sur de Africa: xhosa (xh), zulu (zu), ndebele meridional (nr) y swati (ss). El repositorio ocupa 4,6 GB y el acceso esta restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos.
+Ukuzola-0.77B es un modelo de reconocimiento automático del habla (ASR) desarrollado por StargateAfrica, obtenido mediante ajuste fino del checkpoint openai/whisper-medium. Está especializado en cuatro idiomas del sur de África: xhosa (xh), zulú (zu), ndebele del sur (nr) y suazi (ss), un grupo de lenguas bantúes con muy poca representación en los modelos ASR de propósito general. El identificador indica 0,77 mil millones de parámetros, coherente con la arquitectura del modelo base.
 
-El modelo resuelve un problema de cobertura: las lenguas bantu meridionales cuentan con muy pocos recursos ASR de calidad en comparacion con ingles, frances o espanol. Ukuzola-0.77B se posiciona como una alternativa especializada de tamano contenido, adecuada para despliegues con recursos limitados en contextos de investigacion linguistica, accesibilidad y digitalizacion de contenido oral.
+El modelo resuelve un problema concreto de cobertura: Whisper medium, aunque multilingüe, rinde de forma desigual en lenguas africanas de bajos recursos, y las organizaciones que necesitan transcribir audio en xhosa, zulú o suazi suelen recurrir a modelos ajustados, más que a un modelo general. Su relevancia reside en que ofrece una alternativa específica y de tamaño contenido (4,6 GB en el repositorio) para tareas de transcripción en estos idiomas.
 
-La informacion publica disponible es limitada: no se han publicado detalles sobre la arquitectura exacta, el corpus de entrenamiento, los resultados de benchmarks ni las condiciones completas de la licencia en la ficha de Hugging Face. Esta ficha refleja exclusivamente los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato no confirmado.
+El acceso es restringido: requiere aceptar las condiciones de la licencia en Hugging Face antes de descargar los pesos. La licencia es una licencia propia de investigación y uso académico de Stargate Africa, lo que condiciona su viabilidad en entornos comerciales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR; probablemente encoder transformer tipo wav2vec2/Conformer, sin confirmar) |
-| Parametros totales | ~0,77 mil millones (770M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | xh (xhosa), zu (zulu), nr (ndebele meridional), ss (swati) |
-| Licencia | stargate-africa-research-academic-licence (acceso restringido) |
-| Formato de pesos | no disponible (repo de 4,6 GB; probablemente safetensors, sin confirmar) |
+| Arquitectura | Transformer encoder-decoder (Whisper medium), según el modelo base openai/whisper-medium |
+| Parametros totales | 0,77 mil millones (según el identificador del modelo; no se detalla la descomposición encoder/decoder) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (Whisper medium procesa ventanas de audio de 30 segundos en su configuración estándar, pero no se especifica en la ficha) |
+| Tipos de cuantizacion | No disponible (no se indica cuantización propia; el repositorio ocupa 4,6 GB) |
+| Idiomas soportados | xh (xhosа), zu (zulú), nr (ndebele del sur), ss (suazi) |
+| Licencia | stargate-africa-research-academic-licence (otra, con acceso restringido) |
+| Formato de pesos | No disponible (el repositorio de 4,6 GB sugiere pesos tipo safetensors o binarios de PyTorch, pero no se confirma el formato exacto) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en los metadatos disponibles. Por el tamano (0,77B) y la tarea (ASR multilingue de lenguas de bajos recursos), es plausible que se trate de un encoder acustico transformer entrenado con tecnicas de adaptacion multilingue, pero esto no esta confirmado en la ficha oficial. No hay datos publicos sobre el numero de horas de audio utilizadas, la composicion del corpus, el uso de tecnicas de autosupervision (tipo wav2vec2 o XLS-R), ni sobre posibles etapas de ajuste fino supervisado o decodificacion con modelo de lenguaje externo.
+El modelo hereda la arquitectura de Whisper medium: un transformer encoder-decoder entrenado originalmente por OpenAI para reconocimiento de voz multilingüe, con procesamiento de entrada en ventanas de audio. Sobre esa base se ha realizado un ajuste fino (finetune) orientado a los cuatro idiomas citados, lo que supone adaptar los decodificadores de tokens a vocabularios y fonética propios de xhosа, zulú, ndebele del sur y suazi.
 
-Tampoco se dispone de informacion sobre innovaciones tecnicas especificas (attention linear, decodificacion especulativa, destilacion, adaptadores de idioma). Cualquier afirmacion al respecto seria especulativa.
+No se dispone de datos públicos sobre el volumen de horas de audio empleadas, la composición del dataset, la procedencia de las transcripciones ni si hubo técnicas de regularización, destilación o ajuste por preferencias (RLHF/DPO) en el proceso. Tampoco se documentan innovaciones técnicas específicas del entrenamiento. La información disponible se limita a la ficha de Hugging Face y a su tamaño en disco.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en xhosa, zulu, ndebele meridional y swati.
-- Transcripcion de audio a texto en un pipeline `automatic-speech-recognition`.
-- Cobertura multilingue limitada a las cuatro lenguas bantu indicadas; no se declara soporte para otras lenguas.
-- No se declara soporte de tool calling, function calling, agentes ni razonamiento multi-step (no es un modelo generativo de proposito general).
-- No se declara soporte de vision, audio generativo ni modo "thinking".
-- Capacidad multilingue cruzada entre las cuatro lenguas: no confirmada explicitamente, aunque el etiquetado multilingue lo sugiere.
+- Reconocimiento automático del habla en xhosa, zulú, ndebele del sur y suazi.
+- Transcripción de audio de tipo conversación, lectura o habla espontánea, con la arquitectura estándar de Whisper medium.
+- Capacidad multilingüe limitada a los cuatro idiomas bantúes declarados; no está documentada una detección de idioma fiable fuera de ese conjunto.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no aplica (modelo ASR).
+- Modos especiales (thinking, visión, audio adicional): no disponible; únicamente ASR.
 
 ## Casos de uso
 
-- Transcripcion de archivos de radio comunitaria en zulu y xhosa: el modelo puede convertir emisiones de audio en texto para indexacion y busqueda, aprovechando su especializacion en lenguas bantu meridionales donde los modelos genericos tienen coberturas pobres.
-- Subtitulado automatico de contenido audiovisual educativo: util para producir subtitulos en ndebele meridional y swati en materiales de formacion, con un modelo de 0,77B que cabe en infraestructura modesta.
-- Digitalizacion de archivos orales de investigacion linguistica: transcripcion de grabaciones de campo en las cuatro lenguas para construir corpus anotados, en linea con la licencia academica del modelo.
-- Accesibilidad para personas con discapacidad auditiva: generacion de transcripciones en tiempo cuasi-real de conversaciones y reuniones en lenguas bantu meridionales, desplegando el modelo en servidores locales.
-- Sistemas de atencion al ciudadano en administraciones sudafricanas: transcripcion de llamadas o mensajes de voz en xhosa y zulu para su enrutamiento y analisis posterior.
-- Investigacion en reconocimiento de habla de bajos recursos: uso del modelo como linea base o punto de partida para fine-tuning en variedades dialectales o dominios especificos, dado su tamano contenido y su licencia academica.
+- Transcripción de entrevistas y encuestas de campo en xhosa y zulú: el modelo puede convertir grabaciones de audio en texto para estudios etnográficos, antropológicos o de salud pública, donde la transcripción manual en estas lenguas es costosa y lenta.
+- Subtitulado de contenido audiovisual en lenguas del sur de África: radios comunitarias, televisión regional o vídeos educativos pueden generar subtítulos automáticos en xhosa, zulú, ndebele o suazi.
+- Investigación lingüística y creación de corpus: permite generar transcripciones iniciales que luego se revisan, acelerando la construcción de datasets etiquetados para estas lenguas.
+- Atención al ciudadano en administraciones locales: cada vez más servicios públicos de Sudáfrica y países vecinos atienden en lenguas bantúes; un ASR local puede transcribir llamadas o mensajes de voz para su enrutamiento.
+- Accesibilidad en documentos sanitarios o legales dictados: convertir notas de voz de profesionales que hablan en zulú o xhosa en texto revisable.
+- Búsqueda y análisis de archivo sonoro: indexar colecciones de audio histórico o radiofónico con transcripciones etiquetadas por idioma.
+
+En todos los casos, el uso comercial debe verificarse contra la licencia de investigación y uso académico, y el acceso restringido exige aceptación previa de condiciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP32: aproximadamente 3,1 GB solo para pesos (0,77B × 4 bytes), mas activaciones y buffers de audio; en FP16, unos 1,5-1,6 GB.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para FP16 con margen operativo; RTX 3060, RTX 4070, RTX 4090, A10, L4, A100 y H100 son opciones validas.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas en FP16; en FP32 se recomienda 12 GB o mas para trabajar con holgura.
-- Opciones de despliegue: no se han publicado instrucciones oficiales; por el pipeline `automatic-speech-recognition` de Hugging Face, es compatible con `transformers` y potencialmente con servidores tipo TGI o vLLM (soporte ASR de vLLM no confirmado). Para CPU, `transformers` con PyTorch es la via mas directa.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: un modelo de 0,77 mil millones de parámetros en precisión FP16 requiere aproximadamente 1,6 GB solo para pesos, más el estado de activaciones y caché; en la práctica, unos 2-4 GB para inferencia de transcripción.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM (GTX 1650, RTX 3050, T4, L4). Para lotes grandes o gran concurrencia, A10G, L4 o A100.
+- Cabe en GPU de consumo: sí, en GPU de gama media (RTX 3060, RTX 4060, GTX 1660 y superiores) y en algunas integradas con memoria compartida, siempre que se gestione la cuantización o el tamaño de lote.
+- Opciones de despliegue: al ser un modelo compatible con la arquitectura Whisper, puede servirse con vLLM-Whisper (según versión), Faster-Whisper, WhisperX (con alineamiento de timestamps), Transformers de Hugging Face, o convertido a otros formatos soportados por llama.cpp/whisper.cpp si se generan pesos compatibles (no confirmado en la ficha).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas ASR | Licencia | Disponibilidad |
+| Modelo | Parametros | Idiomas | Contexto / entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ukuzola-0.77B | ~770M | no disponible | xh, zu, nr, ss | stargate-africa-research-academic-licence | Gated en HF |
-| Whisper (small) | ~244M | 30 s de audio | ~99 idiomas (incluye zu, xh de forma limitada) | MIT | Abierta |
-| Whisper (medium) | ~769M | 30 s de audio | ~99 idiomas | MIT | Abierta |
-| wav2vec2-base | ~95M | no aplica (encoder) | depende del fine-tuning | MIT/Apache-2.0 | Abierta |
+| StargateAfrica/Ukuzola-0.77B | ~0,77B | xh, zu, nr, ss | Ventana de audio de 30 s (Whisper) | Investigación y uso académico (acceso restringido) | Hugging Face (gated) |
+| openai/whisper-medium | 0,77B | Multilingüe (99 idiomas) | Ventana de audio de 30 s | MIT | Público en Hugging Face |
+| openai/whisper-large-v3 | ~1,55B | Multilingüe (99 idiomas) | Ventana de audio de 30 s | MIT | Público en Hugging Face |
+| Modelos ASR ajustados a lenguas africanas (varios) | Variable | Variable | Variable | Variable | Hugging Face (mayoría públicos o gated) |
 
-La comparativa con Whisper es la mas directa por tamano (Whisper medium ronda los 769M parametros). Whisper ofrece cobertura multilingue amplia pero con rendimiento historicamente desigual en lenguas bantu meridionales; Ukuzola-0.77B se especializa en cuatro de ellas, a costa de una licencia restringida y acceso gated. No hay datos publicados que permitan comparar WER entre ambos.
+La diferencia clave frente a Whisper medium es la especialización en cuatro lenguas africanas, a costa de renunciar a parte de la cobertura multilingüe y de una licencia más restrictiva. Frente a Whisper large-v3, este modelo es más ligero pero no se dispone de datos comparativos de precisión (WER) en los idiomas cubiertos.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Licencia academica: la `stargate-africa-research-academic-licence` previsiblemente restringe el uso comercial; es imprescindible revisar el texto completo antes de cualquier despliegue en produccion.
-- Cobertura linguistica acotada: solo cuatro lenguas bantu meridionales; no se declara soporte para ingles, afrikaans ni otras lenguas sudafricanas.
-- Sin datos de rendimiento: no hay WER publicado, ni por idioma ni por dominio, lo que impide estimar la calidad real en produccion.
-- Riesgo de sesgo de dominio: al no conocerse el corpus de entrenamiento, se desconoce su cobertura de acentos, registros (formal/informal) y condiciones acusticas (telefonia, ruido).
-- Riesgo de alucinacion en transcripcion: como cualquier modelo ASR, puede generar texto plausible en segmentos de silencio o ruido; requiere postprocesado y validacion en casos criticos.
-- Sin garantias de mantenimiento: el modelo fue creado en junio de 2026 y actualizado en noviembre de 2026, pero no se ha publicado hoja de ruta ni soporte oficial.
-- Formato y pesos no confirmados: conviene verificar el contenido del repositorio tras aceptar la licencia antes de planificar el pipeline de despliegue.
+- Sesgos conocidos: los derivados de los datos de audio utilizados para el ajuste fino, no documentados; puede haber sesgo hacia acentos o variantes dialectales presentes en el corpus.
+- Riesgo de alucinación: los modelos ASR de la familia Whisper pueden producir transcripciones plausibles en segmentos de silencio o ruido; en lenguas de bajos recursos este riesgo puede acentuarse.
+- Limitaciones de contexto o idioma: el modelo solo declara xh, zu, nr y ss; no está garantizado su comportamiento en otras lenguas ni en la detección automática de idioma.
+- Restricciones de licencia: stargate-africa-research-academic-licence limita el uso a investigación y ámbito académico; cualquier aplicación comercial requeriría permisos adicionales.
+- Acceso restringido: gated, requiere aceptar condiciones en Hugging Face antes de descargar.
+- Caveat de producción: no se han publicado métricas de WER ni pruebas de robustez con ruido, lo que obliga a una evaluación previa en el dominio de uso antes de desplegar.
+- El repositorio indica un tamaño de 4,6 GB, notablemente superior a los ~1,6 GB esperados para 0,77B en FP16; puede incluir más de un formato de pesos o archivos adicionales, detalle no documentado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/StargateAfrica/Ukuzola-0.77B
-- Perfil del autor: https://huggingface.co/StargateAfrica
-- No se han encontrado papers, blogs, repositorios de codigo ni demos adicionales en la informacion disponible.
+- Modelo base: https://huggingface.co/openai/whisper-medium
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

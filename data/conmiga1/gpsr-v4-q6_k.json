@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "conmiga1/GPSR-v4-Q6_K",
+  "slug": "conmiga1-gpsr-v4-q6_k",
+  "author": "conmiga1",
+  "url": "https://huggingface.co/conmiga1/GPSR-v4-Q6_K",
+  "created_at": "2026-12-24T18:08:21.000Z",
+  "updated_at": "2026-12-24T18:09:37.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen2",
+    "robotics",
+    "gpsr",
+    "command-parsing",
+    "fine-tuned",
+    "text-generation",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 2538167040,
+  "storage_human": "2.5 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

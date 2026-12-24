@@ -2,88 +2,108 @@
 
 ## Resumen
 
-FrameQwen2.5-14B-Instruct-FN17-Multilingual es un modelo derivado (fine-tune) de la familia Qwen2.5-14B-Instruct, publicado por el grupo de investigación sag-uniroma2 (Universidad de Roma Tor Vergata). El nombre indica que se trata de una adaptación orientada a marcos semanticos (FrameNet, con la referencia "FN17" que apunta a la versión 1.7 de FrameNet) y con un componente multilingue. El modelo base, Qwen2.5-14B-Instruct, es un transformer denso de 14.700 millones de parametros desarrollado por Alibaba Qwen, con 32.768 tokens de contexto nativo y capacidad de generacion, razonamiento y codigo.
+FrameQwen2.5-14B-Instruct-FN17-Multilingual es un ajuste fino (LoRA fusionado) de Qwen/Qwen2.5-14B-Instruct desarrollado por el grupo SAG de la Universita di Roma Tor Vergata. El modelo se entrena sobre datos de instrucciones derivados de FrameNet 1.7 en ingles, italiano y urdu, con el objetivo de estudiar como el idioma de los datos de entrenamiento con semantica de marcos afecta al razonamiento semantico entre lenguas. Es parte del estudio FrameLLaMA-Multilingual, publicado como Findings of EACL 2027.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: la model card del repositorio no incluye descripcion tecnica, datos de entrenamiento, benchmarks ni idiomas soportados. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no declara pipeline de inferencia. Por tanto, esta ficha se construye a partir de los datos verificables del repositorio y de las caracteristicas conocidas del modelo base Qwen2.5-14B-Instruct, marcando explicitamente como "no disponible" todo aquello que el autor no ha documentado.
+Con 14.000 millones de parametros y una adaptacion LoRA de rango 8 sobre las proyecciones de self-attention, el modelo se evalua en inferencia de lenguaje natural (NLI) y respuesta a preguntas en las tres lenguas. Su relevancia radica en que demuestra que el ajuste con datos frame-semanticos multilingues mejora la precision media en NLI (de 0,61 a 0,67 en zero-shot) y, de forma notable, la recuperacion en urdu en SQuAD (Exact Match de 0,08 a 0,21), una lengua con recursos escasos.
 
-El interes practico reside en su posible uso para tareas de analisis semantico basado en frames (deteccion de marcos, roles semanticos, etiquetado FrameNet) en entornos multilingues, siempre que se valide empiricamente su comportamiento, ya que el autor no ha publicado evaluaciones.
+El dataset de entrenamiento contiene 828.000 instancias (276.000 por idioma), cubriendo 1.221 marcos de FrameNet y 40 familias de tareas. El modelo se distribuye con licencia Apache 2.0 y pesos en safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (heredada de Qwen2.5-14B-Instruct) |
-| Parametros totales | 14.700 millones (modelo base Qwen2.5-14B-Instruct) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (modelo base Qwen2.5-14B-Instruct); no confirmado para el fine-tune |
-| Tipos de cuantizacion | no disponible en el repositorio; el modelo base admite GPTQ, AWQ, GGUF y bitsandbytes |
-| Idiomas soportados | no disponible (el nombre indica "Multilingual", sin listado oficial) |
+| Arquitectura | Transformer decoder-only (Qwen2.5) con adaptacion LoRA fusionada en las proyecciones de self-attention |
+| Parametros totales | 14B (heredados del modelo base Qwen/Qwen2.5-14B-Instruct) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso de vLLM fija `max_model_len=4096`) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en), italiano (it), urdu (ur) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio no detalla safetensors ni GGUF) |
+| Formato de pesos | Safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un fine-tune sobre Qwen2.5-14B-Instruct, un transformer decoder-only denso con atención completa, RoPE, RMSNorm y activación SwiGLU, entrenado por Alibaba Qwen con un corpus multilingue de hasta 18 billones de tokens y sometido a post-entrenamiento con SFT y preferencias (RLHF/DPO) en el modelo base. El sufijo "FN17" sugiere un ajuste sobre FrameNet 1.7, probablemente para tareas de frame semantics, y el sufijo "Multilingual" indica que el ajuste se extendio a varios idiomas.
+El modelo parte de Qwen2.5-14B-Instruct, un transformer decoder-only de 14.000 millones de parametros, y se ajusta mediante LoRA con rango 8, alpha 8 y dropout 0,1 aplicado sobre las proyecciones de self-attention. El adaptador LoRA se fusiona con el modelo base para obtener un checkpoint unico de safetensors.
 
-Sin embargo, la model card publicada no especifica el numero de tokens de entrenamiento del fine-tune, la composicion del dataset, la tecnica de ajuste (LoRA, QLoRA o full fine-tuning), ni si se aplico RLHF o DPO adicional. Tampoco se documentan innovaciones tecnicas propias (decodificacion especulativa, atención lineal, etc.). Toda esta informacion debe considerarse "no disponible" hasta que el autor publique una ficha tecnica completa.
+Los datos de entrenamiento provienen del dataset sag-uniroma2/FrameLLaMA-Multilingual-Instructions, con 827,7K instancias repartidas equilibradamente entre ingles, italiano y urdu (276K cada uno). Cada instancia contiene los campos Instruction, Question, Answer y Task Family. Los datos cubren 1.221 marcos de FrameNet 1.7 y 40 familias de tareas —definiciones de marcos, elementos de marco, unidades lexicas, ejemplos anotados y relaciones entre marcos— con preguntas abiertas, de si/no y de eleccion multiple. Los textos en italiano y urdu son traducciones automaticas en las que los nombres de FrameNet (por ejemplo, Killing, Victim) se mantienen sin cambios. La configuracion de entrenamiento esta disponible en el directorio `configs/adaptation/` del repositorio GitHub.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen2.5-14B-Instruct.
-- Generacion de codigo y resolucion de problemas matematicos, capacidades presentes en el modelo base.
-- Analisis semantico orientado a frames (FrameNet 1.7), segun indica el nombre del modelo; sin evaluacion publicada.
-- Soporte multilingue declarado en el nombre del modelo; el listado concreto de idiomas no esta disponible.
-- Soporte de tool calling y function calling: disponible en el modelo base Qwen2.5-14B-Instruct; no confirmado para este fine-tune.
-- Capacidades de agente y razonamiento multi-paso: disponibles en el modelo base; no verificadas tras el ajuste.
-- Modo "thinking" o vision: no disponible en este modelo (el modelo base es solo texto).
+- Generacion de texto y razonamiento en ingles, italiano y urdu.
+- Inferencia de lenguaje natural (NLI) en tres clases (entailment, contradiction, neutral) con prompts especificos del paper.
+- Respuesta a preguntas extractiva (QA) sobre contextos, evaluada en SQuAD.
+- Razonamiento con semantica de marcos (FrameNet): identificacion de marcos, elementos de marco, unidades lexicas y relaciones entre marcos.
+- Seguimiento de instrucciones y modo conversacional, heredados del modelo base Qwen2.5-14B-Instruct.
+- Multilinguee limitado a en/it/ur en la adaptacion especifica; capacidades adicionales del base no verificadas para esta ficha.
+- Compatible con text-generation-inference y endpoints_compatible segun los tags del repositorio.
 
 ## Casos de uso
 
-- Etiquetado de frames semanticos: uso del modelo para asignar marcos FrameNet 1.7 a oraciones en distintos idiomas, aprovechando el ajuste especifico y la ventana de 32.768 tokens del modelo base para procesar documentos completos.
-- Extraccion de roles semanticos: identificacion de participantes y roles (agente, paciente, instrumento) en textos multilingues para pipelines de analisis linguistico o construccion de bases de conocimiento.
-- Anotacion asistida en corpus linguisticos: generacion de pre-anotaciones FrameNet que revisores humanos validan, reduciendo el coste de anotacion manual en proyectos de linguistica computacional.
-- Analisis de sentimiento basado en eventos: deteccion de marcos y roles para interpretar opiniones ligadas a eventos concretos en resenas o redes sociales en varios idiomas.
-- Procesamiento de documentos largos: resumen y extraccion de informacion en contratos o informes de hasta 32.768 tokens (limite del modelo base), con salida estructurada.
-- Prototipado de asistentes multilingues: generacion de respuestas y razonamiento en varios idiomas en entornos de investigación, con la cautela de que el rendimiento por idioma no esta documentado.
-- Generacion de codigo en pipelines internos: si se confirma que el fine-tune conserva las capacidades del modelo base, puede integrarse en tareas de autocompletado y generacion de tests, aunque requiere validacion previa.
+- Inferencia de lenguaje natural multilingue: el modelo puede clasificar pares premisa-hipotesis en ingles, italiano y urdu en un unico paso (salida de una letra E/C/N), adecuado para pipelines de evaluacion de sistemas de NLI en castellano no incluido.
+- Respuesta a preguntas extractiva sobre documentos en urdu: la mejora en Exact Match (0,08 a 0,21) lo hace util para sistemas de busqueda de respuestas en una lengua con recursos escasos.
+- Analisis semantico con FrameNet: extraccion de marcos y elementos de marco a partir de textos anotados o sin anotar, aprovechando los 1.221 marcos vistos en entrenamiento.
+- Prototipos de investigacion en linguistica computacional: comparacion de efectos de datos de entrenamiento en distintos idiomas sobre el razonamiento semantico, con checkpoints y configuracion reproducibles.
+- Clasificacion de relaciones semanticas entre marcos (frame relations) en corpus especializados, con preguntas de eleccion multiple o abiertas.
+- Evaluacion comparativa de modelos: punto de referencia multilingue frente al base Qwen2.5-14B-Instruct en tareas NLI y QA, usando el script `examples/nli_demo.py`.
+- Asistencia en anotacion semantica: generacion de respuestas candidatas de definiciones de marcos y unidades lexicas para revision humana en proyectos FrameNet.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones especificas de FrameNet en la model card.
+Precision media en NLI sobre los cuatro conjuntos de test del paper (XNLI-EN, XNLI-UR, MT-MNLI-IT, MT-MNLI-UR):
+
+| Configuracion | Base | Este modelo |
+|---|---:|---:|
+| Zero-shot | 0,61 | 0,67 |
+| Three-shot | 0,64 | 0,69 |
+
+Respuesta a preguntas en SQuAD (Exact Match / F1):
+
+| Modelo | Ingles | Italiano | Urdu |
+|---|---|---|---|
+| Base | 0,44 / 0,57 | 0,39 / 0,51 | 0,08 / 0,40 |
+| Este modelo | 0,45 / 0,64 | 0,34 / 0,53 | 0,21 / 0,42 |
+
+Resultados de las tablas 3 y 5 del paper, con decodificacion greedy y vLLM. Segun la model card, los cambios dependen del modelo y no se ejecuto un control de igual tamano para Qwen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 28-30 GB para los 14.700 millones de parametros, mas overhead de cache KV.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 15-16 GB.
-- VRAM estimada en cuantizacion de 4 bits: aproximadamente 9-10 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para FP16 con contexto largo; L40S o RTX 6000 Ada (48 GB) para FP16 ajustado.
-- GPU de consumo: cabe en RTX 4090 (24 GB) en 8 bits o 4 bits; en FP16 requiere al menos 32 GB, por lo que no cabe en GPUs de 24 GB sin cuantizar.
-- Opciones de despliegue: vLLM, TGI, llama.cpp y Ollama si se generan pesos GGUF; el repositorio no publica pesos cuantizados, por lo que habria que convertirlos.
-- Latencia y throughput: no disponibles; dependen del hardware y del backend, sin mediciones publicadas por el autor.
+- VRAM estimada para inferencia: no disponible como dato verificado. Como referencia orientativa para un transformer de 14B, se requieren aproximadamente 28 GB en fp16/bf16, 14 GB en 8 bits y 8-9 GB en 4 bits; estos calculos no provienen de la informacion proporcionada.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Una A100 40 GB o H100 encajan en bf16 para un modelo de 14B; una RTX 4090 (24 GB) requeriria cuantizacion.
+- Cabe en consumer GPU?: probablemente con cuantizacion, no confirmado por el autor; la model card solo muestra ejecucion con vLLM y `max_model_len=4096`.
+- Opciones de despliegue: vLLM (usado en el ejemplo oficial y en los benchmarks) y text-generation-inference (tag text-generation-inference). No se documentan GGUF, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Tamano del repositorio: 29,6 GB.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| FrameQwen2.5-14B-Instruct-FN17-Multilingual | 14.700 M | 32.768 (base) | Apache 2.0 | Hugging Face (0 descargas) | Fine-tune FrameNet sin benchmarks publicados |
-| Qwen2.5-14B-Instruct | 14.700 M | 32.768 | Apache 2.0 | Hugging Face, muy extendido | Modelo base, con benchmarks publicados por Alibaba |
-| Mistral-Nemo-Instruct-2407 | 12.000 M | 128.000 | Apache 2.0 | Hugging Face | Contexto mayor, sin ajuste FrameNet |
-| Llama-3.1-8B-Instruct | 8.000 M | 128.000 | Llama 3.1 Community License | Hugging Face | Menor tamano, licencia con restricciones de uso |
+| FrameQwen2.5-14B-Instruct-FN17-Multilingual | 14B | no disponible | Apache 2.0 | Hugging Face, vLLM, TGI | Ajuste LoRA sobre Qwen2.5-14B-Instruct con datos FrameNet en en/it/ur |
+| Qwen/Qwen2.5-14B-Instruct | 14B | no disponible | Apache 2.0 | Hugging Face, vLLM, TGI | Modelo base; precision NLI media 0,61 zero-shot, 0,64 three-shot |
+| FrameLLaMA (trabajo previo, solo ingles, ACL 2026) | no disponible | no disponible | no disponible | GitHub y paper | Version anterior centrada en ingles; no comparable en tamano |
+| Otros modelos Qwen2.5-14B ajustados con LoRA | 14B | no disponible | depende del autor | Hugging Face | No se ejecuto control de igual tamano para Qwen segun la model card |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se especifican datos de entrenamiento, hiperparametros ni evaluaciones, lo que impide estimar la calidad del ajuste.
-- Riesgo de degradacion del modelo base: los fine-tunes especializados pueden perder capacidades generales (codigo, matematicas, instrucciones) si el ajuste no preserva la distribucion original; no hay evidencia publicada al respecto.
-- Idiomas no documentados: aunque el nombre indica "Multilingual", no se lista que idiomas cubre ni con que calidad.
-- Riesgo de alucinacion: inherente a los modelos generativos de 14B; sin evaluaciones especificas de fidelidad en tareas FrameNet.
-- Sesgos: no documentados; el modelo base Qwen2.5 presenta sesgos conocidos en datos web multilingues, y el ajuste no declara mitigaciones.
-- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene revisar las condiciones del modelo base Qwen2.5, tambien Apache 2.0.
-- Disponibilidad y mantenimiento: 0 descargas y 0 likes, sin actualizaciones desde su creacion; no hay evidencia de mantenimiento activo.
-- Formato de pesos no confirmado: verificar antes de integrar en pipelines de produccion (safetensors, GGUF, etc.).
+- Los textos en italiano y urdu son traducciones automaticas; los errores de traduccion pueden afectar al rendimiento y a la cobertura de matices.
+- Los nombres de FrameNet se mantienen en ingles en los textos traducidos, lo que puede introducir artefactos en la evaluacion y en la inferencia en italiano y urdu.
+- En italiano el Exact Match en SQuAD empeora respecto al base (0,34 frente a 0,39), mostrando un deterioro especifico por tarea.
+- El modelo esta ajustado para tareas frame-semanticas y NLI/QA; su uso general fuera de ese dominio no esta evaluado.
+- El idioma castellano no forma parte del conjunto de entrenamiento ni de evaluacion.
+- No se ejecuto un control de igual tamano para Qwen, segun la model card, lo que limita la atribucion de mejoras al ajuste.
+- Riesgo de alucinacion y sesgos propios del modelo base Qwen2.5-14B-Instruct; no se documentan analisis especificos de sesgo.
+- Licencia Apache 2.0, compatible con uso comercial, pero se recomienda revisar los terminos del modelo base.
+- Las evaluaciones se hicieron con decodificacion greedy y vLLM; otros parametros de muestreo pueden alterar los resultados.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sag-uniroma2/FrameQwen2.5-14B-Instruct-FN17-Multilingual
-- Modelo base Qwen2.5-14B-Instruct: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
-- FrameNet: https://framenet.icsi.berkeley.edu/
-- Repositorio de Qwen2.5 en GitHub: https://github.com/QwenLM/Qwen2.5
+- Modelo en Hugging Face: https://huggingface.co/sag-uniroma2/FrameQwen2.5-14B-Instruct-FN17-Multilingual
+- Repositorio GitHub: https://github.com/crux82/FrameLLaMA-Multilingual
+- Dataset de entrenamiento: https://huggingface.co/datasets/sag-uniroma2/FrameLLaMA-Multilingual-Instructions
+- Paper (Findings of EACL 2027): Multilingual Frame-Semantic Adaptation for Cross-Lingual Semantic Reasoning, Shahid Iqbal Rai, Roberto Basili, Danilo Croce (enlace no disponible en la informacion proporcionada)
+- Trabajo previo solo en ingles (ACL 2026), paper: https://aclanthology.org/2026.acl-short.55/
+- Trabajo previo solo en ingles (ACL 2026), codigo: https://github.com/crux82/FrameLLaMA
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-14B-Instruct
+- Configuracion de adaptacion: https://github.com/crux82/FrameLLaMA-Multilingual/tree/main/configs/adaptation
+- Script de demostracion NLI: https://github.com/crux82/FrameLLaMA-Multilingual (archivo `examples/nli_demo.py`)
+- vLLM: https://github.com/vllm-project/vllm

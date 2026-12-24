@@ -41,5 +41,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Paiement de proximité - impots.gouv.fr",
+      "url": "https://www.impots.gouv.fr/paiement-de-proximite",
+      "snippet": "La carte des points d'accueil pour le paiement de proximité chez les buralistes et partenaires agréés a changé d'adresse ..."
+    }
+  ]
 }

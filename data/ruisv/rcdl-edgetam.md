@@ -2,108 +2,111 @@
 
 ## Resumen
 
-EdgeTAM para RK3588 es un conjunto de cinco modelos compilados en formato `.rnpu` (fp16) que implementan el pipeline de segmentación y seguimiento de objetos en vídeo de EdgeTAM sobre la NPU del SoC Rockchip RK3588 y RK3588S. Lo publica el autor `ruisv` como parte de RCDL, una biblioteca en C++17 y Python para visión y voz en placas Rockchip, cuyo compilador propietario genera los `.rnpu` a partir de ONNX y cuyo runtime controla directamente el driver del kernel rknpu, sin necesidad de librknnrt ni rknn-toolkit2. La propuesta es relevante porque permite ejecutar un modelo de video object segmentation de Meta (EdgeTAM, Apache-2.0 en código y pesos) en hardware de borde de bajo consumo, de forma redistribuible incluso comercialmente.
+EdgeTAM para RK3588 es un conjunto de cinco modelos compilados en formato `.rnpu`, listos para ejecutarse en la NPU de los SoC Rockchip RK3588 y RK3588S. El paquete lo publica el autor ruisv dentro del ecosistema RCDL, una biblioteca en C++17 y Python para visión y voz en estas placas, y está construido a partir del modelo EdgeTAM original de Meta (Facebook Research).
 
-El modelo resuelve el problema de, dado un clic o una caja sobre un objeto en un fotograma, devolver su máscara en ese fotograma y en los posteriores, además de indicar si el objeto sigue presente. La arquitectura subyacente es la de EdgeTAM (una variante optimizada de SAM 2 orientada a dispositivos de borde), dividida aquí en cinco etapas con formas fijas: codificador de fotograma a 1024×1024, atención de memoria, dos decodificadores de máscara (2 y 3 puntos de prompt) y codificador de memoria que produce 512 tokens.
+El modelo resuelve el seguimiento de objetos en vídeo a partir de una única indicación del usuario: un clic o una caja delimitadora sobre un fotograma inicial. A partir de ahí devuelve la máscara del objeto en ese fotograma y en los posteriores, e indica si el objeto sigue presente. Es relevante porque permite ejecutar segmentación y seguimiento de vídeo de alta calidad (la familia SAM 2 optimizada para borde) sobre hardware embebido de bajo consumo, sin depender de `librknnrt` ni de `rknn-toolkit2`, y con licencia Apache-2.0 tanto en código como en pesos, lo que habilita su redistribución comercial.
 
-El rendimiento medido es de aproximadamente 0,9 s por fotograma seguido en un solo núcleo NPU y unos 0,49 s repartiendo los modelos entre los tres núcleos del RK3588, con un IoU medio de máscara de 0,949 frente a un movimiento conocido de zoom y paneo. Está pensado por tanto para seguimiento sobre fotogramas muestreados, no para vídeo en directo a plena tasa.
+El repositorio ocupa 0,2 GB y se distribuye en fp16 con formas fijas para la entrada de 1024×1024. El rendimiento medido ronda los 0,9 s por fotograma seguido en un núcleo NPU y los 0,49 s repartiendo los modelos entre los tres núcleos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | EdgeTAM (variante de SAM 2 para borde), dividida en 5 submodelos: encoder, memory attention, 2 decodificadores de máscara y memory encoder |
+| Arquitectura | EdgeTAM (familia SAM 2): encoder de imagen, atención sobre memoria, decodificador de máscaras y encoder de memoria; compilado a NPU |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; memoria de 512 tokens por fotograma, con ventana de 6 fotogramas recientes más 16 object pointers |
-| Tipos de cuantizacion | fp16 (única variante publicada, `.rnpu`) |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (código y pesos, redistribuible comercialmente) |
-| Formato de pesos | `.rnpu` (formato compilado propietario de RCDL para NPU Rockchip); no hay build `.rknn` |
-| Resolucion de entrada | 1024×1024 uint8 RGB |
-| Hardware objetivo | Rockchip RK3588 / RK3588S (NPU, driver rknpu 0.9.8) |
-| Tamano del repo | 0,2 GB |
-| Runtime | RCDL 0.3.1 o superior (Linux aarch64) |
+| Longitud de contexto | no disponible (memoria de vídeo fija: fotograma con prompt, 6 últimos fotogramas y 16 punteros de objeto) |
+| Tipos de cuantizacion | fp16 (todos los ficheros `.rnpu`) |
+| Idiomas soportados | no disponible (modelo de visión, sin interfaz de lenguaje) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.rnpu` (compilados para NPU RK3588; no existe build `.rknn`) |
+
+Desglose de artefactos:
+
+| Fichero | Función | Tamano |
+|---|---|---|
+| `edgetam_enc_1024_fp16.rnpu` | Encoder de fotograma (1024×1024 uint8 RGB → características) | 10,4 MB |
+| `edgetam_memattn_1024_fp16.rnpu` | Atención sobre memoria | 90,3 MB |
+| `edgetam_dec_p2_fp16.rnpu` | Decodificador de máscara con 2 puntos de prompt (clic) | 29,7 MB |
+| `edgetam_dec_p3_fp16.rnpu` | Decodificador de máscara con 3 puntos de prompt (caja) | 29,7 MB |
+| `edgetam_memenc_1024_fp16.rnpu` | Encoder de memoria (fotograma + máscara → 512 tokens de memoria) | 7,1 MB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una compilación para NPU del EdgeTAM original de Meta, que a su vez deriva de SAM 2 con optimizaciones para dispositivos de borde. El pipeline se descompone en cinco redes con formas fijas exportadas desde ONNX mediante `scripts/edgetam_export.py`: un codificador de fotograma (`edgetam_enc_1024_fp16.rnpu`, 10,4 MB) que procesa cada fotograma una sola vez; una atención de memoria (`edgetam_memattn_1024_fp16.rnpu`, 90,3 MB) que relaciona las características del fotograma con la memoria acumulada; dos decodificadores de máscara (`edgetam_dec_p2_fp16.rnpu` y `edgetam_dec_p3_fp16.rnpu`, 29,7 MB cada uno) para prompts de clic y de caja respectivamente; y un codificador de memoria (`edgetam_memenc_1024_fp16.rnpu`, 7,1 MB) que convierte un fotograma y su máscara en 512 tokens de memoria.
+El paquete exporta cinco modelos independientes con formas fijas que reproducen el predictor de EdgeTAM original, pero adaptados para no crecer dinámicamente en memoria. Mientras el predictor de referencia de EdgeTAM acumula memoria sin límite a medida que avanza el vídeo, aquí se fija una ventana de estados: el fotograma con prompt, los seis fotogramas más recientes y 16 punteros de objeto, con los ausentes enmascarados. La clase `rcdl.VideoObjectTracker` mantiene ese estado entre fotogramas y devuelve las máscaras en píxeles del vídeo original.
 
-A diferencia del predictor de referencia de EdgeTAM, que hace crecer la memoria conforme avanza el vídeo, aquí las cinco redes tienen formas fijas y es la clase `rcdl.VideoObjectTracker` la que gestiona la memoria entre fotogramas: mantiene el fotograma con prompt, los seis fotogramas más recientes y 16 object pointers, enmascarando los ausentes. Las máscaras se devuelven en píxeles de la imagen fuente. No se dispone de información sobre el dataset de entrenamiento, número de tokens ni procesos de RLHF o DPO, ya que esta ficha se refiere a una compilación de pesos, no a un entrenamiento propio.
+La conversión se realiza desde ONNX mediante el compilador propio de RCDL, y su runtime invoca directamente el driver de kernel `rknpu`. Por eso no se necesita `librknnrt` ni `rknn-toolkit2`: basta con el driver que ya trae la imagen de la placa. No se publican detalles sobre el entrenamiento original de EdgeTAM (número de tokens, composición del dataset, uso de RLHF/DPO) en la información disponible.
 
 ## Capacidades
 
-- Segmentación de objetos en vídeo a partir de un único prompt: un clic (`point=(x, y)`) o una caja (`box=(x1, y1, x2, y2)`), en píxeles de la imagen fuente.
-- Seguimiento del objeto a través de fotogramas posteriores sin nuevo prompt, usando la memoria acumulada.
-- Indicador de presencia del objeto (`.present`) que señala si el modelo considera que el objeto sigue en escena.
-- Generación de máscaras binarias (uint8, valores 0 y 1) en resolución de la imagen original.
-- Un prompt por trayectoria: llamar de nuevo a `start()` inicia una nueva pista.
-- Reparto opcional de los cinco submodelos entre los tres núcleos NPU del RK3588 (`core=rcdl.NpuCore.ALL`).
-- No incluye procesamiento de lenguaje, tool calling, agentes ni capacidades multilingües: es un modelo puramente visual.
+- Segmentación de vídeo inducida por prompt: una caja (`start(frame, box=...)`) o un clic (`start(frame, point=...)`), en píxeles de origen.
+- Seguimiento del objeto en fotogramas posteriores sin nuevo prompt, a partir de la memoria interna.
+- Generación de máscaras binarias (uint8 con valores 0 y 1) devueltas en resolución de origen.
+- Indicador de presencia del objeto (`present`) para detectar pérdida o ausencia de la entidad seguida.
+- Soporte de prompt único cubierto en el paquete: los cinco modelos están preparados para un prompt por seguimiento (`start()` reinicia una nueva pista).
+- Ejecución en los tres núcleos NPU de forma opcional (`core=rcdl.NpuCore.ALL`).
+- Sin capacidades de texto, lenguaje, tool calling ni agentes; es un modelo estrictamente visual.
 
 ## Casos de uso
 
-- Seguimiento de personas u objetos en vídeo muestreado: dado un clic o una caja sobre un sujeto en un fotograma, el tracker devuelve su máscara en los siguientes fotogramas desde memoria, adecuado para analítica de vídeo en placas RK3588 donde no se necesita cada fotograma.
-- Segmentación asistida en herramientas de etiquetado: un operario marca un objeto en el primer fotograma y el modelo propaga la máscara a lo largo de un clip, reduciendo el trabajo manual de anotación.
-- Vigilancia y conteo en el borde: seguimiento de un objeto de interés a través de fotogramas con detección de presencia, integrable en dispositivos empotrados que ya ejecutan el driver rknpu sin stack adicional.
-- Robótica y drones con RK3588: seguimiento visual de un objetivo a partir de una caja inicial, con latencias de ~0,5–0,9 s por fotograma que encajan en bucles de control de baja frecuencia.
-- Análisis de vídeo industrial o agrícola: seguimiento de piezas, vehículos o cultivos sobre fotogramas muestreados en entornos sin GPU, aprovechando la licencia Apache-2.0 para despliegue comercial.
-- Prototipado de pipelines de video object segmentation: servir de base para comparar el rendimiento de SAM 2/EdgeTAM en NPU frente a GPU, usando las métricas de IoU publicadas como referencia.
-- Aplicaciones de realidad aumentada o edición de vídeo en dispositivo: generación de máscaras de objeto para composición o borrado, siempre que la tasa de fotogramas no sea crítica.
+- Seguimiento de personas u objetos en vídeo almacenado: extraer los fotogramas de muestreo de una grabación, indicar una caja sobre la persona de interés en un fotograma y obtener máscaras por fotograma a ~0,9 s cada uno; adecuado para analítica offline.
+- Videovigilancia en borde con muestreo temporal: procesar uno de cada tres o cinco fotogramas para seguir un vehículo o una persona, aprovechando el indicador `present` para saber cuándo el objeto entra o sale del plano.
+- Análisis de imágenes médicas o científicas en placa: segmentar manualmente una región mediante clic y seguirla en una secuencia de cortes o fotogramas consecutivos, dado que el modelo opera sobre píxeles sin requisito de webcam.
+- Automatización industrial con cámara fija: seguir el contorno de una pieza en movimiento con una caja inicial y verificar su planta mediante IoU entre máscaras de referencia y máscaras producidas.
+- Robótica y drones embebidos con cámara a bordo: mantener la máscara de un objeto objetivo en fotogramas muestreados, con el coste computacional acotado a la NPU y a ~500-900 ms por fotograma.
+- Demostraciones y prototipos de edición de vídeo interactiva: permitir que el usuario haga clic sobre un objeto y obtenga una máscara por fotograma que puede alimentar tareas posteriores de composición o borrado.
+- Investigación en segmentación de vídeo sobre placas Rockchip: comparar el comportamiento de EdgeTAM en NPU con la referencia en GPUs, dada la coincidencia de máscaras (IoU 1,000) entre el predictor y los modelos exportados.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados por el autor comparan el tracker construido a partir de los modelos exportados con el predictor de referencia de EdgeTAM, y miden latencia e IoU en placas RK3588S y RK3588.
+Los datos publicados comparan los modelos exportados y el predictor de referencia de EdgeTAM, y miden tiempos de seguimiento en RK3588 y RK3588S.
 
 | Metrica | Valor |
 |---|---|
-| IoU del tracker exportado frente al predictor de referencia (2 vídeos, 25 fotogramas) | 1,000 |
-| IoU medio de máscara de los builds NPU (2 vídeos) | 0,988 y 0,995 |
-| IoU con movimiento conocido (bus.jpg, 10 fotogramas) | mínimo 0,943; medio 0,949 |
-| Latencia por fotograma seguido, un núcleo NPU, RK3588S | 897,5 ms |
-| Latencia por fotograma seguido, un núcleo NPU, RK3588 | 882,6 ms |
-| Latencia por fotograma seguido, tres núcleos NPU, RK3588 | ~490 ms |
+| Similitud con el predictor de referencia de EdgeTAM (dos vídeos, 25 fotogramas cada uno) | IoU 1,000 |
+| IoU media de las máscaras producidas por los modelos en NPU | 0,988 y 0,995 |
+| Tiempo por fotograma seguido en RK3588S (un núcleo NPU) | 897,5 ms |
+| Tiempo por fotograma seguido en RK3588 (un núcleo NPU) | 882,6 ms |
+| Tiempo por fotograma seguido en RK3588 con los tres núcleos (`core=rcdl.NpuCore.ALL`) | ~490 ms |
+| IoU con el movimiento conocido en la prueba de `bus.jpg` (10 fotogramas, zoom 2 % y desplazamiento de 6 px) | mínima 0,943; media 0,949 |
+| Seguimiento de un disco en movimiento desde caja o clic | IoU superior a 0,9 en todos los fotogramas |
 
-Las mediciones se realizaron con paquetes de RCDL 0.3.0 sobre su propio runtime NPU, con todos los modelos en un núcleo NPU y driver 0.9.8 (kernels BSP 6.1.118 y 6.1.141), con el gobernador de CPU en `performance`. La mayor parte del tiempo por fotograma corresponde a la atención de memoria: 4096 consultas contra el propio fotograma y hasta 3648 tokens de memoria. Con el gobernador por defecto `schedutil`, las tareas que alternan NPU y CPU pueden medirse hasta cuatro veces más lentas.
+Condiciones declaradas: paquetes de RCDL 0.3.0, runtime NPU propio, driver NPU 0.9.8 (kernels BSP 6.1.118 y 6.1.141), gobernador de CPU `performance` y todos los modelos en un núcleo NPU salvo en la medición de tres núcleos. Según la documentación, la mayor parte del tiempo por fotograma corresponde a la atención sobre memoria (4096 consultas frente al propio fotograma y hasta 3648 tokens de memoria).
 
 ## Requisitos de hardware
 
-- Hardware objetivo: SoC Rockchip RK3588 o RK3588S con NPU integrada; no se ejecuta en GPU ni CPU convencionales.
-- Memoria: los cinco modelos suman aproximadamente 167 MB en fp16 (10,4 + 90,3 + 29,7 + 29,7 + 7,1 MB), más el estado de memoria del tracker (fotograma con prompt, 6 fotogramas recientes y 16 object pointers).
-- Driver: rknpu 0.9.8 con kernels BSP 6.1.118 o 6.1.141; no requiere librknnrt ni rknn-toolkit2.
-- Sistema operativo: Linux aarch64.
-- Despliegue: instalación de RCDL 0.3.1 o superior vía conda (`conda create -n rcdl -c https://mirrors.ruis.ai/conda -c conda-forge rcdl`) y carga de los cinco `.rnpu` con `rcdl.VideoObjectTracker.from_files(...)`.
-- Latencia: ~0,88–0,90 s por fotograma en un núcleo y ~0,49 s repartiendo entre los tres núcleos del RK3588.
-- No cabe en GPU de consumo tipo RTX 4090 ni en A100/H100: el formato `.rnpu` es específico de la NPU Rockchip.
-- Recomendación de gobernador de CPU: `performance`, ya que `schedutil` penaliza hasta 4× en cargas que alternan NPU y CPU.
+- VRAM/NPU: el paquete va destinado íntegramente a la NPU de Rockchip RK3588 / RK3588S. El conjunto de cinco ficheros suma ~167 MB en disco, con el mayor de ellos (atención sobre memoria) en 90,3 MB.
+- GPU: no es un modelo diseñado para GPU; se suministra compilado en `.rnpu` y no existe un `.rknn` equivalente. Para ejecutarlo en GPU habría que recurrir al EdgeTAM original.
+- Placas objetivo: RK3588 y RK3588S con kernel BSP 6.1.118 o 6.1.141 y driver `rknpu` 0.9.8.
+- Despliegue: la única vía soportada por la documentación es RCDL >= 0.3.1 en `linux-aarch64`, instalado mediante conda desde `https://mirrors.ruis.ai/conda` y `conda-forge`. No hay soporte anunciado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: ~0,9 s por fotograma en un núcleo y ~0,49 s repartiendo entre los tres.
+- Ajuste de rendimiento: activar el gobernador de CPU `performance`; con `schedutil` (por defecto) las tareas que alternan NPU y CPU pueden llegar a ser hasta cuatro veces más lentas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/memoria | Hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| EdgeTAM para RK3588 (esta ficha) | no disponible | 512 tokens por fotograma, ventana de 6 fotogramas + 16 pointers | NPU RK3588/RK3588S | Apache-2.0 | Hugging Face (`.rnpu`) |
-| EdgeTAM original (Meta) | no disponible | memoria creciente con el vídeo | GPU/CPU convencional | Apache-2.0 | GitHub facebookresearch/EdgeTAM |
-| SAM 2 (Meta) | no disponible | memoria creciente con el vídeo | GPU/CPU convencional | Apache-2.0 (versión base) | Repositorio oficial de Meta |
+| Modelo | Tipo de paquete | Gestión de memoria de vídeo | Licencia | Disponibilidad en NPU RK3588 |
+|---|---|---|---|---|
+| rcdl-edgetam | Cinco modelos `.rnpu` fp16 con formas fijas | Ventana acotada (prompt + 6 fotogramas + 16 punteros) | Apache-2.0 | Sí, con RCDL |
+| EdgeTAM (referencia) | Predictor de Meta (formato original) | Crece con la duración del vídeo | Apache-2.0 | No; requiere exportación y conversión |
+| Modelos SAM / SAM 2 originales | Pesos PyTorch, no compilados | Ventana de memoria configurable en SAM 2 | Apache-2.0 en algunos pesos | No disponible de forma directa |
 
-La comparación cuantitativa de parámetros y rendimiento frente a EdgeTAM original y SAM 2 no está disponible en la información proporcionada; el autor solo aporta la equivalencia de máscaras (IoU 1,000) con el predictor de referencia de EdgeTAM y las latencias en NPU.
+La comparativa es aproximada: la información disponible solo permite contrastar con el EdgeTAM de referencia citado en la model card, que produce el mismo resultado en máscaras (IoU 1,000) pero sin la limitación fija de memoria y sobre un formato no compilado para NPU.
 
 ## Limitaciones y advertencias
 
-- Latencia alta: ~0,9 s por fotograma en un núcleo y ~0,49 s en tres, insuficiente para vídeo en directo a tasa completa; adecuado solo para fotogramas muestreados.
-- Dependencia de hardware: exclusivo para NPU Rockchip RK3588/RK3588S; no hay build `.rknn` ni versión para GPU/CPU.
-- Dependencia de software: requiere RCDL 0.3.1 o superior y el driver rknpu 0.9.8; el rendimiento se degrada hasta 4× con el gobernador `schedutil` por defecto.
-- Un solo prompt por trayectoria: no admite múltiples objetos simultáneos en la misma pista; hay que iniciar una nueva con `start()`.
-- Memoria acotada: a diferencia del predictor original, la memoria es fija (6 fotogramas recientes y 16 object pointers), lo que puede afectar a seguimientos largos con oclusiones prolongadas.
-- Riesgo de deriva y falsos negativos de presencia: el indicador `.present` puede fallar en oclusiones o cambios de apariencia; el IoU mínimo medido con movimiento conocido fue 0,943, no 1,0.
-- Sesgos: no se documentan sesgos específicos, pero al derivar de SAM 2/EdgeTAM hereda los sesgos de sus datos de entrenamiento, no disponibles en esta ficha.
-- Licencia Apache-2.0 permite uso comercial y redistribución, pero conviene verificar las condiciones del EdgeTAM original y de SAM 2 en los que se basa.
-- Sin soporte de lenguaje: no es un modelo conversacional ni multilingüe; cualquier integración con texto debe hacerse en una capa externa.
+- Velocidad: ~0,9 s por fotograma seguido en un núcleo y ~490 ms en tres. Adecuado para seguimiento sobre fotogramas muestreados, no para flujos en directo fotograma a fotograma.
+- Ventana de memoria limitada y fija por diseño: fotograma con prompt, últimos 6 fotogramas y 16 punteros de objeto. Objetos que cambian de apariencia o que se ocluyen durante periodos largos pueden perder su máscara.
+- Un prompt por pista: llamar a `start()` reinicia el seguimiento; no se documenta soporte multipista simultáneo.
+- Sensibilidad al gobernador de CPU: con `schedutil` las tareas mixtas NPU/CPU pueden ser hasta 4 veces más lentas.
+- Dependencia de una placa concreta y de la versión de RCDL: `linux-aarch64`, RCDL >= 0.3.1, kernel BSP concreto y driver `rknpu` 0.9.8. No hay build `.rknn` para otras herramientas.
+- Ausencia de idiomas: es un modelo puramente visual; no se documenta ningún tratamiento de texto.
+- Riesgo de alucinación de máscara en objeto débilmente definido no cuantificado en la documentación; el indicador `present` mitiga parcialmente, pero no cubre falsos positivos de segmentación.
+- Licencia Apache-2.0: se permite uso comercial y redistribución, sin restricciones adicionales anunciadas sobre los ficheros `.rnpu` ni sobre los pesos heredados de EdgeTAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ruisv/rcdl-edgetam
-- Repositorio RCDL: https://github.com/ruisv/rcdl
-- Documentación del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
-- EdgeTAM original (Meta): https://github.com/facebookresearch/EdgeTAM
-- Imágenes de ejemplo de RCDL: https://github.com/ruisv/rcdl/tree/main/data/images
-- Canal conda de RCDL: https://mirrors.ruis.ai/conda
+- [Modelo en Hugging Face](https://huggingface.co/ruisv/rcdl-edgetam)
+- [Repositorio RCDL](https://github.com/ruisv/rcdl)
+- [Documentación de la pila NPU abierta (OPEN_NPU.md)](https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md)
+- [EdgeTAM (repositorio de referencia de Meta)](https://github.com/facebookresearch/EdgeTAM)
+- [Imágenes de ejemplo de RCDL (`bus.jpg`)](https://github.com/ruisv/rcdl/tree/main/data/images)

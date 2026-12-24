@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "OpenVoiceOS-Model-Exports/dnsmos-pro-onnx",
+  "slug": "openvoiceos-model-exports-dnsmos-pro-onnx",
+  "author": "OpenVoiceOS-Model-Exports",
+  "url": "https://huggingface.co/OpenVoiceOS-Model-Exports/dnsmos-pro-onnx",
+  "created_at": "2026-12-24T15:49:31.000Z",
+  "updated_at": "2026-12-24T15:49:35.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "speech-quality-assessment",
+    "mos-prediction",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 896916,
+  "storage_human": "896916 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

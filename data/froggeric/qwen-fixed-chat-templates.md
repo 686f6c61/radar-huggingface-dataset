@@ -2,100 +2,91 @@
 
 ## Resumen
 
-`froggeric/Qwen-Fixed-Chat-Templates` no es un modelo de lenguaje, sino un repositorio de plantillas Jinja de chat diseñadas para corregir errores graves en las plantillas oficiales de los modelos Qwen 3.5, 3.6 y 3.8. Desarrollado por el usuario froggeric, este artefacto resuelve problemas de renderizado, invalidación de caché KV, desperdicio de tokens, inyección de bloques de razonamiento vacíos y bloqueos en flujos agénticos que afectan a la inferencia local y a los pipelines de agentes.
+Qwen-Fixed-Chat-Templates es un repositorio de plantillas Jinja de chat corregidas para las familias de modelos Qwen 4 y Qwen 3.5 / 3.6 / 3.8, publicado por el usuario froggeric bajo licencia Apache 2.0. No se trata de un modelo con pesos: es un conjunto de ficheros `chat_template.jinja` (y sus equivalentes en una linea para `tokenizer_config.json`) que se inyectan en motores de inferencia compatibles para sustituir la plantilla oficial incluida en el tokenizador.
 
-La versión actual (v22) añade soporte completo para la generación Qwen 3.8, incluyendo el control de presupuesto de razonamiento (`reasoning_effort`), la restauración del modo rápido sin razonamiento y la corrección del bug de "empty think" que duplicaba bloques vacíos en conversaciones multi-turno. El repositorio es un único archivo `chat_template.jinja` que funciona como reemplazo directo en LM Studio, llama.cpp, vLLM, MLX, oMLX, KoboldCPP y cualquier motor que soporte plantillas Jinja de Hugging Face.
+El problema que resuelve es la incompatibilidad entre las plantillas oficiales de Alibaba y los motores de despliegue reales (LM Studio, llama.cpp, vLLM, SGLang, MLX, Splash, Strata, KoboldCPP). Las plantillas oficiales provocan errores HTTP 500 o 400 con combinaciones validas de `enable_thinking` y `reasoning_effort`, rompen la invalidacion de la cache KV en arquitecturas hibridas, desperdician tokens con lineas en blanco superfluas y fallan al parsear en motores MiniJinja o en versiones antiguas de llama.cpp.
 
-Su relevancia radica en que las plantillas oficiales de Qwen contienen lógica específica de Python que falla en motores C++ como llama.cpp, y restricciones que rompen flujos de tool calling y agentes. Esta plantilla unificada elimina esas barreras, permitiendo a los desarrolladores desplegar modelos Qwen 3.5/3.6/3.8 con todas sus capacidades de razonamiento y llamada a herramientas sin parches adicionales.
+Su relevancia actual es alta porque Qwen 4 introdujo un formato de cable nuevo (turnos `<|im_start|>tool` dedicados, bloques `think` compactos, ausencia de saltos de linea entre bloques paralelos de `tool_call`, reordenacion de `tool_call_id`) y una arquitectura hibrida Gated DeltaNet + Sparse Attention en la que cualquier desajuste de lineas en blanco fuerza un rollback de estado en lugar de un prefill incremental. La version v23.0 para Qwen 4 produce, segun el autor, salida byte a byte identica a `encoding_qwen4.py` en entradas estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Tipo de artefacto | Plantilla Jinja de chat (no es un modelo de pesos) |
-| Version | v22 (2026-08-13) |
-| Modelos compatibles | Qwen 3.5, Qwen 3.6, Qwen 3.8 (todas las tallas) |
-| Arquitectura | Plantilla Jinja compatible con minijinja (sin filtros Python) |
-| Parametros totales | No aplica (no contiene pesos) |
-| Longitud de contexto | No aplica (depende del modelo Qwen subyacente) |
-| Motores soportados | LM Studio, llama.cpp, vLLM, MLX, oMLX, KoboldCPP, cualquier motor con soporte Jinja de Hugging Face |
-| Funcionalidades clave | Tool calling, razonamiento (thinking), control de esfuerzo de razonamiento, modo rapido sin razonamiento |
+| Arquitectura | No aplica: repositorio de plantillas Jinja de chat, sin pesos de modelo |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es un modelo) |
+| Longitud de contexto | No disponible; heredada del modelo Qwen al que se aplique la plantilla |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de distribucion | Archivo `chat_template.jinja` (texto plano) y `chat_template_oneline.txt` |
+| Formato de pesos | Plantillas Jinja (`qwen4/chat_template.jinja`, `qwen3/chat_template.jinja`) y ficheros de una linea (`chat_template_oneline.txt`) para `tokenizer_config.json` |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no contiene un modelo entrenado, sino una plantilla de serializacion de conversaciones escrita en Jinja. Su "arquitectura" es la estructura de la plantilla en si: un arbol de sintaxis abstracta (AST) aplanado que evita el anidamiento profundo, lo que reduce la caida de rendimiento en llama.cpp (el autor afirma que el anidamiento profundo de las plantillas oficiales reduce la velocidad hasta en un 80%). Todos los filtros estan reescritos para ser 100% compatibles con minijinja, el motor de plantillas de llama.cpp, eliminando la dependencia de funciones Python.
+No hay entrenamiento ni pesos. El repositorio contiene plantillas de chat escritas en Jinja que reproducen el protocolo de serializacion de conversaciones de Qwen. Para Qwen 4 (version v23.0) la plantilla se construye directamente sobre el protocolo oficial `encoding_qwen4.py` en lugar de portar la maquetacion de Qwen 3.x; para Qwen 3.5 / 3.6 / 3.8 (version v22.6) la plantilla vive en el directorio `qwen3/`, en espejo de `qwen4/`.
 
-No hay datos de entrenamiento ni proceso de RLHF/DPO. La "innovacion tecnica" es el diseno de la plantilla: mantiene un historial cronologico estricto para lograr una tasa de acierto del 100% en la caché KV, extrae bloques de razonamiento de forma limpia sin duplicar etiquetas, y maneja argumentos de herramientas tanto como diccionarios Python como cadenas JSON (el formato estandar de OpenAI y Ollama). La version v22 incorpora ademas el soporte nativo del flag `--reasoning-preserve` de llama.cpp mediante el alias `preserve_reasoning`.
+Las innovaciones tecnicas se centran en portabilidad y robustez del parser: se eliminan `{% generation %}`, `.get()`, `| items`, `| sort(attribute=)` y slices inversos, de modo que las plantillas parsean en Jinja2 estandar, en `transformers`, en `minijinja` y en `minja` de llama.cpp. Tambien se anaden normalizacion de niveles de esfuerzo de razonamiento (`none` a `off`, `minimal` a `low`, `medium` a `high`, `extra_high`/`max`/`ultracode`/`extreme` a `xhigh`, con normalizacion de mayusculas y espacios), extraccion limpia de razonamiento desde `reasoning_content`, `thinking`, `reasoning` y bloques `think` embebidos en `content`, y manejo de argumentos de herramienta como dict, lista de dicts, JSON serializado como cadena, escalares y cadena vacia sin lanzar excepciones.
 
 ## Capacidades
 
-- Correccion de errores de renderizado en las plantillas oficiales de Qwen 3.5, 3.6 y 3.8, incluyendo el bloqueo fatal cuando se pasa `enable_thinking=false` en Qwen 3.8.
-- Control de presupuesto de razonamiento (`reasoning_effort`) con niveles `xhigh` (por defecto), `high`, `medium` y `low`, inyectando las instrucciones oficiales en el prompt de sistema.
-- Restauracion del modo rapido sin razonamiento, permitiendo desactivar el thinking via kwargs o con la etiqueta inline `<|think_off|>`.
-- Extraccion limpia de bloques de razonamiento en conversaciones multi-turno, eliminando el "empty think poisoning" que inyectaba bloques vacios y sesgaba al modelo hacia no llamar a herramientas.
-- Soporte universal de argumentos de herramientas: acepta tanto diccionarios Python como cadenas JSON y argumentos escalares, evitando el error `TypeError: Can only get item pairs from a mapping` de la plantilla oficial 3.8.
-- Compatibilidad con el formato de razonamiento DeepSeek en llama.cpp (`--reasoning-format deepseek`), que extrae los bloques `thinking` al campo `reasoning_content` de la API, evitando que los tokens de razonamiento se filtren al flujo de texto y detengan las llamadas a herramientas.
-- Mecanismo de escalado de errores en dos niveles para corregir bucles agénticos donde el modelo repite la misma llamada a herramienta fallida.
-- Preservacion de la caché KV al 100% mediante un historial cronologico estricto, evitando la invalidacion por mutacion de turnos pasados.
+- Serializacion correcta de conversaciones multi-turno para modelos Qwen 4 y Qwen 3.5 / 3.6 / 3.8.
+- Soporte de tool calling: turnos `tool` dedicados, bloques `tool_call` paralelos sin saltos de linea intermedios y reordenacion de `tool_call_id`.
+- Soporte de modo thinking con niveles de esfuerzo (`off`, `low`, `high`, `xhigh`) y `preserve_thinking` activado por defecto en Qwen 4.
+- Compatibilidad con bloques de la API de Anthropic: `tool_use`, `tool_result`, `thinking`, `redacted_thinking`, `document`, `input_audio` y `tool_reference`, renderizados sin excepcion.
+- Mapeo de contenido de audio (`audio`, `audio_url`, `input_audio`) a los tokens `<|audio_start|>`, `<|audio_pad|>`, `<|audio_end|>`.
+- Extras opcionales desactivados por defecto: etiquetas `think` de chat intercaladas, `tool_call_format="json"`, avisos de error de herramienta (`tool_error_warnings`) y limites de truncado.
+- Compatibilidad declarada con LM Studio, llama.cpp, vLLM, SGLang, MLX, oMLX, Splash, Strata y KoboldCPP.
+- Alias `preserve_reasoning` para `--reasoning-preserve` de llama.cpp.
 
 ## Casos de uso
 
-- Despliegue local de Qwen 3.8 en llama.cpp: al usar `llama-server` con `--jinja --chat-template-file chat_template.jinja --reasoning-format deepseek`, se consigue que los agentes de codigo como OpenCode, Claude Code o Pi.dev reciban el razonamiento en el campo `reasoning_content` y no interrumpan las llamadas a herramientas.
-- Integracion de tool calling en vLLM: reemplazando la cadena `chat_template` en `tokenizer_config.json` y usando `--tool-call-parser qwen3_xml`, se habilita el parseo correcto de llamadas a funciones en produccion con Qwen 3.8.
-- Configuracion de LM Studio para uso personal: sustituir la plantilla del panel derecho por el contenido de `chat_template.jinja` permite usar Qwen 3.5/3.6/3.8 con razonamiento y tool calling sin errores de renderizado.
-- Flujos agénticos multi-paso: la correccion del "empty think poisoning" y el escalado de errores evita que el modelo se quede atascado repitiendo llamadas a herramientas fallidas, lo que es critico para agentes que consultan APIs o bases de datos.
-- Aplicaciones con presupuesto de razonamiento ajustable: gracias al soporte de `reasoning_effort`, se puede configurar el nivel de thinking (de `low` a `xhigh`) segun la latencia deseada, util para chatbots de atencion al cliente que necesitan respuestas rapidas o para tareas complejas de analisis.
-- Migracion de pipelines existentes de Qwen 3.5/3.6 a 3.8: la plantilla unificada permite cambiar de generacion sin reescribir la logica de serializacion de conversaciones, manteniendo la compatibilidad con todos los motores.
+- Despliegue de Qwen 4 en llama.cpp sin fallos de arranque: usar `--chat-template-file qwen4/chat_template.jinja` evita los HTTP 500 por combinacion de `enable_thinking=false` con `reasoning_effort="high"`, frecuentes con el auto-nombrado de LM Studio y con `llama-server --reasoning off`.
+- Maximizacion de aciertos de cache KV: al preservar exactamente el formato oficial y eliminar lineas en blanco en los limites de `think` y `tool_call`, se evita el rollback de estado en la arquitectura hibrida Gated DeltaNet + Sparse Attention, manteniendo el prefill incremental.
+- Integracion en pipelines con vLLM o SGLang: la plantilla normaliza alias de esfuerzo (`medium`, `minimal`, `max`, `ultracode`, `extreme`) en lugar de devolver HTTP 400, lo que simplifica la capa de enrutamiento de peticiones.
+- Migracion desde Claude Code o clientes con bloques Anthropic: los bloques `tool_reference`, `tool_use`, `tool_result`, `thinking`, `redacted_thinking`, `document` y `input_audio` se renderizan en vez de lanzar `Unexpected content part type`.
+- Soporte de audio en asistentes de voz: el mapeo de `input_audio` a los tokens de audio de Qwen permite pasar contenido de audio por la misma ruta de plantilla sin transformaciones previas.
+- Portabilidad a motores ligeros: el uso de Jinja sin extensiones de Hugging Face permite aplicar la plantilla en `minijinja` y en versiones antiguas de llama.cpp como `ik_llama`, donde la plantilla oficial no llega a parsear.
+- Evitar el doble etiquetado de razonamiento en historiales largos: la extraccion limpia de `reasoning_content` y de bloques `think` en `content` evita la contaminacion doble en contextos de conversacion extensos.
+- Configuracion directa en `tokenizer_config.json`: los ficheros `chat_template_oneline.txt` permiten fijar la plantilla en una sola linea sin romper el formato JSON del tokenizador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks numericos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que este repositorio no contiene un modelo sino una plantilla. El autor reporta mejoras cualitativas de rendimiento:
-
-| Metrica | Valor reportado |
-|---|---|
-| Tasa de acierto de caché KV | 100% (historial cronologico estricto) |
-| Reduccion de velocidad en llama.cpp por anidamiento Jinja | Hasta un 80% (corregido con AST aplanado) |
-| Duplicacion de bloques de razonamiento en Qwen 3.8 | Eliminada (cured empty think poisoning) |
-
-Estas cifras provienen de las afirmaciones del autor en la model card y no han sido verificadas de forma independiente.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente afirma equivalencia byte a byte de la salida con `encoding_qwen4.py` en entradas estandar para la version v23.0.
 
 ## Requisitos de hardware
 
-- No aplica directamente: al ser una plantilla de texto, no requiere VRAM ni GPU propia.
-- El hardware necesario es el del modelo Qwen subyacente (por ejemplo, Qwen3.8-2.4T-A95B requiere multiples GPUs de alta capacidad).
-- La plantilla esta disenada para funcionar en motores de inferencia locales como llama.cpp, que pueden ejecutarse en CPU o GPU consumer (RTX 3090/4090) con modelos cuantizados.
-- Para despliegue en produccion con vLLM, se recomienda GPU con al menos 24 GB de VRAM para modelos de 7B-14B cuantizados, o multiples A100/H100 para modelos mayores.
-- La plantilla no anade requisitos adicionales de memoria; su objetivo es precisamente reducir el desperdicio de tokens y mejorar la eficiencia de la caché KV.
+- Varios: el repositorio no ejecuta inferencia por si mismo. El consumo de memoria y de VRAM lo determina el modelo Qwen sobre el que se aplique la plantilla, no la plantilla.
+- Con Qwen 4 (`Qwen4-35B-A3B`, segun el ejemplo de llamada de `llama-server` de la model card) el requisito corresponde a un modelo MoE de 35B totales con 3B activos, descendiendo sensitivamente con cuantizacion Q8_K_XL; no se dan cifras concretas de VRAM en la informacion proporcionada.
+- GPUs recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible como dato explicito; depende del modelo subyacente y de la cuantizacion elegida.
+- Opciones de despliegue: llama.cpp / llama-server / KoboldCPP con `--jinja --chat-template-file`, vLLM, SGLang, LM Studio, MLX, oMLX, Splash y Strata.
+- Latencia y throughput: no disponibles. La eliminacion de lineas en blanco ociosas y la preservacion exacta del formato tienen como objetivo proteger los aciertos de cache KV y reducir desperdicio de tokens, pero no se acompanan de mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No existen alternativas equivalentes publicadas como repositorios independientes de plantillas Jinja para Qwen. La comparacion relevante es con las plantillas oficiales de Qwen:
+| Plantilla | Familia | Version | Panificacion de fallos de flags de thinking | Portabilidad Jinja | Bloques Anthropic | Parseo de argumentos de herramienta |
+|---|---|---|---|---|---|---|
+| `qwen4/chat_template.jinja` (froggeric) | Qwen 4 | v23.0 | Resuelve de forma determinista el conflicto `enable_thinking` frente a `reasoning_effort` | Jinja2 estandar, `transformers`, `minijinja`, `minja` | Renderiza sin excepcion | dict, lista de dicts, JSON cadena, escalares, cadena vacia |
+| Plantilla oficial de Qwen 4 (`encoding_qwen4.py` / tokenizer-compat) | Qwen 4 | oficial | HTTP 500 en combinaciones conflictivas; HTTP 400 en alias no reconocidos | Depende de extensiones de Hugging Face y de Python | Lanza `Unexpected content part type` | Acepta dict y lista de dicts; falla con JSON en cadena |
+| `qwen3/chat_template.jinja` (froggeric) | Qwen 3.5 / 3.6 / 3.8 | v22.6 | Contempla las anadiendotes propias de 3.x | Jinja2 estandar, `transformers`, `minijinja`, `minja` | Igual que la version de Qwen 4 | Igual que la version de Qwen 4 |
 
-| Aspecto | Plantilla oficial Qwen 3.8 | Qwen-Fixed-Chat-Templates v22 |
-|---|---|---|
-| Modo rapido sin razonamiento | Falla con excepcion fatal | Funciona via kwargs o `<\|think_off\|>` |
-| Argumentos de herramientas JSON | Error `TypeError` | Soporte universal (dict, JSON string, escalar) |
-| Compatibilidad con minijinja | Filtros Python que fallan en C++ | 100% minijinja |
-| Caché KV | Se invalida con turnos mutados | 100% de acierto |
-| Control de razonamiento | Solo via prompt manual | `reasoning_effort` integrado (xhigh, high, medium, low) |
-| Licencia | Apache 2.0 | Apache 2.0 |
+Otras alternativas de la misma categoria (plantillas comunitarias para Qwen): no disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no se puede usar directamente para generar texto; requiere un modelo Qwen 3.5, 3.6 o 3.8 subyacente.
-- Las afirmaciones de rendimiento (100% KV cache hit rate, reduccion del 80% de velocidad) son del autor y no estan respaldadas por benchmarks publicos independientes.
-- La plantilla depende de la version del motor de inferencia: por ejemplo, el flag `--reasoning-preserve` de llama.cpp solo esta disponible en builds recientes; en versiones antiguas hay que usar `--reasoning-format deepseek`.
-- El soporte de `reasoning_effort` esta pensado para Qwen 3.8; en Qwen 3.5 y 3.6 puede no tener efecto o requerir ajustes.
-- Aunque la licencia es Apache 2.0, el uso de la plantilla con modelos Qwen esta sujeto a la licencia de los propios modelos (Qwen 3.8 usa Apache 2.0, pero verificar cada version).
-- No se garantiza compatibilidad con futuras versiones de Qwen o de los motores; el autor mantiene actualizaciones frecuentes (v19, v21, v22), pero es un proyecto comunitario sin soporte comercial.
-- El repositorio tiene 0 descargas registradas en Hugging Face (aunque 1058 likes), lo que sugiere que la mayoria de usuarios lo obtienen via mirrors de GitHub o lo copian manualmente; verificar la integridad del archivo antes de usarlo en produccion.
+- No es un modelo: no genera texto por si mismo, no tiene parametros ni contextos propios. Cualquier expectativa de rendimiento depende del modelo Qwen al que se aplique.
+- "Caveat" de inyeccion de la oficialidad: `encoding_qwen4.py` codifica el cuerpo de los mensajes con `allow_special=false`, de modo que texto no confiable con la etiqueta `think` literal no se convierte en un ID de token de control. Una plantilla Jinja plana no puede expresar banderas `allow_special` por segmento; si se necesita paridad exacta de IDs de token en entrenamiento o evaluacion adversaria, hay que usar `apply_chat_template(tokenize=True)` con `trust_remote_code=True`.
+- Riesgo de ruptura con la funcion: cualquier cambio futuro en el formato oficial de Qwen 4 puede invalida la equivalencia byte a byte declarada para v23.0.
+- Convivencia de plantillas: no se deben mezclar las plantillas de Qwen 4 y de Qwen 3.x; el autor separa los directorios `qwen3/` y `qwen4/` precisamente por esto.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con las obligaciones habituales de atribucion y avisos de cambios.
+- Sesgos y alucinacion: no aplica como modelo; no se han evaluado en esta ficha.
+- Idiomas y longitud de contexto: no documentados en la informacion disponible.
+- Los datos de likes (1913) y descargas (0) de la ficha de Hugging Face son los que constan en el momento de consulta y no constituyen una valoracion tecnica.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
-- Mirror en Hugging Face (v19): https://huggingface.co/CCSSNE/froggeric-Qwen-Fixed-Chat-Templates
-- Mirror en GitHub (clach04): https://github.com/clach04/froggeric_Qwen-Fixed-Chat-Templates
-- Mirror en GitHub (rchildre3): https://github.com/rchildre3/Qwen-Fixed-Chat-Templates
-- Ficha en aimodels.fyi: https://www.aimodels.fyi/models/huggingFace/qwen-fixed-chat-templates-froggeric
+- Repositorio en Hugging Face: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- Directorio de plantilla Qwen 4 (referencia interna del repo): `qwen4/chat_template.jinja` y `qwen4/chat_template_oneline.txt`
+- Directorio de plantilla Qwen 3.x (referencia interna del repo): `qwen3/chat_template.jinja` y `qwen3/chat_template_oneline.txt`
+- Protocolo oficial de Qwen 4 citado por el autor: `encoding_qwen4.py`
+- Otros enlaces (papers, blogs, repos, demos): no disponibles en la informacion proporcionada.

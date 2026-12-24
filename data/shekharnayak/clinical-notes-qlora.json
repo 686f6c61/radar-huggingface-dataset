@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "ShekharNayak/clinical-notes-qlora",
+  "slug": "shekharnayak-clinical-notes-qlora",
+  "author": "ShekharNayak",
+  "url": "https://huggingface.co/ShekharNayak/clinical-notes-qlora",
+  "created_at": "2026-12-24T20:11:19.000Z",
+  "updated_at": "2026-12-24T20:13:14.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "unsloth",
+    "clinical-notes",
+    "en",
+    "base_model:unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 85333278,
+  "storage_human": "85 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

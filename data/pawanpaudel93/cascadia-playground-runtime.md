@@ -2,50 +2,47 @@
 
 ## Resumen
 
-Cascadia Playground runtime (Linux arm64) es un repositorio de artefactos binarios publicado por pawanpaudel93 que reúne las piezas necesarias para ejecutar el playground web de Cascadia, un servidor de inferencia de LLM escrito en Rust. El repositorio no contiene pesos de modelos: contiene dos compilaciones de Cascadia para Linux arm64 (una estática con musl y otra enlazada contra OpenVINO GenAI 2026.5.0), una compilación de unkernel (Linux en el navegador), un plugin de dispositivo Vulkan para OpenVINO, OpenVINO CPU compilado como WebAssembly nativo junto con su plugin invitado, y `llama-server` de llama.cpp b12843 compilado también como WebAssembly.
+Cascadia Playground runtime (Linux arm64) no es un modelo de lenguaje, sino un paquete de binarios de inferencia publicado por pawanpaudel93 en Hugging Face para ejecutar el servidor de LLM Cascadia y sus dependencias (parte del servidor en arquitecturas arm64 y parte en WebAssembly). El repositorio contiene las compilaciones de Cascadia, de unkernel (Linux en el navegador), del plugin Vulkan de OpenVINO, de OpenVINO y llama.cpp compilados a WASM, y un paquete npm de unkernel, que en conjunto permiten al Cascadia Web Playground servir modelos como Qwen3, Qwen3.5 e Inkling-2-Mini dentro del navegador.
 
-Su relevancia es de infraestructura más que de modelado: permite que el navegador ejecute inferencia real de Qwen3, Qwen3.5 e Inkling-2-Mini sin depender de binarios oficiales de arm64 que aún no existen para Cascadia ni de versiones publicadas de unkernel con las mejoras incluidas. El repositorio ocupa 0,3 GB y tiene licencia "other", con licencias y avisos por componente dentro de cada subdirectorio.
+Su relevancia es de infraestructura: hasta ahora Cascadia no tenía descarga oficial para arm64, el build de unkernel incluye cambios no liberados y los plugins de OpenVINO y los binarios WASM de OpenVINO y llama.cpp no existían como binarios descargables. Este repo reúne exactamente esos ficheros. El tamaño total del repositorio es de 0,3 GB y no se distribuyen pesos de ningún modelo aquí: los modelos se cargan desde sus fuentes oficiales (por ejemplo, Qwen3-0.6B desde Hugging Face) verificándose contra sus SHA-256.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: repositorio de binarios de runtime (servidor de inferencia Cascadia, unkernel, plugins de OpenVINO y llama-server en WASM) |
-| Parametros totales | No disponible (no contiene pesos de modelo) |
+| Arquitectura | No es un modelo de lenguaje: paquete de binarios y plugins de inferencia (Cascadia, unkernel, OpenVINO, llama.cpp) |
+| Parametros totales | No aplica (servidor de inferencia y plugins) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible en el repositorio; la model card menciona modelos int8/int4 ejecutados por el plugin Vulkan de OpenVINO |
-| Idiomas soportados | No disponible |
-| Licencia | other (licencias y avisos por componente en `ov-vulkan/LICENSE`, `ov-vulkan/NOTICE`, `ov-wasm/LICENSE`, `ov-wasm/NOTICE`, `ov-wasm/third-party-licenses/`, `llama-wasm/LICENSE` y `llama-wasm/third-party-licenses/`) |
-| Formato de pesos | No aplica (binarios ELF arm64 y módulos WebAssembly; los modelos se descargan de fuentes oficiales) |
+| Longitud de contexto | No disponible (depende del modelo servido, no del runtime) |
+| Tipos de cuantizacion | No disponible en el runtime; declara soporte para modelos int8 e int4 de Qwen3, Qwen3.5 e Inkling-2-Mini mediante el plugin Vulkan de OpenVINO |
+| Idiomas soportados | No disponibles |
+| Licencia | other (con ficheros LICENSE/NOTICE por componente) |
+| Formato de pesos | No aplica a este repo; los modelos se cargan desde fuentes oficiales en formatos compatibles con llama.cpp (GGUF) y OpenVINO GenAI |
 
 ## Arquitectura y entrenamiento
 
-No es un modelo entrenado, sino un conjunto de artefactos de despliegue. Los componentes son: `cascadia` (binario estático musl de 16.014.456 bytes, ejecuta modelos con llama.cpp), `cascadia-ov/cascadia` (binario glibc de 22.177.152 bytes enlazado contra OpenVINO GenAI 2026.5.0, sin incluir las librerías de Intel), `unkernel/unkernel-0.3.0-261208-a1.tgz` (paquete npm de 6.705.991 bytes con instrucciones Arm SDOT/UDOT y `asimddp`, ruta GPU más rápida y un anillo compartido que despierta a su propietario al vaciarse en lugar de usar un temporizador), `ov-vulkan/libopenvino_vulkan_plugin.so` (plugin de dispositivo VULKAN de 1.578.272 bytes), `ov-wasm/ovserve.wasm` (83.862.414 bytes, OpenVINO 2026.5.0 core, frontend IR y plugin CPU compilados en `wasm32-wasip1-threads` con SIMD128, relaxed SIMD y threads), `ov-wasm/libopenvino_ovwasm_plugin.so` (200.048 bytes, plugin OVWASM que arranca `ovserve.wasm` y le envía cada paso por TCP 127.0.0.1) y `llama-wasm/llama-server.wasm` (24.339.428 bytes, llama.cpp b12843 compilado en `wasm32-wasip1-threads` con SIMD128, threads y exception handling).
+No aplica: este repositorio no contiene un modelo entrenado, sino artefactos de ejecución. Los componentes son: `cascadia` (build estático musl de 16,0 MB que ejecuta modelos con llama.cpp), `cascadia-ov/cascadia` (build glibc de 22,2 MB enlazado contra OpenVINO GenAI 2026.5.0, con un parche `arm64-libdir.patch` de 1,3 KB para localizar las librerías de Intel bajo `lib/aarch64`), `unkernel-0.3.0-261208-a1.tgz` (paquete npm de unkernel, 6,7 MB), `ov-vulkan/libopenvino_vulkan_plugin.so` (plugin de dispositivo "VULKAN" de OpenVINO 2026.5.0 para arm64, 1,6 MB), `ov-wasm/ovserve.wasm` (OpenVINO 2026.5.0 compilado a `wasm32-wasip1-threads`, 83,9 MB) con `ov-wasm/libopenvino_ovwasm_plugin.so` (plugin "OVWASM", 200 KB) y `llama-wasm/llama-server.wasm` (llama.cpp b12843 compilado a WASM, 24,3 MB).
 
-Las compilaciones de Cascadia provienen del commit `812ed1efdff11991b6eb3445edca37de95fa105b` de la rama `pawan/playground-latest-261209`, que es `main` en `e4f014adeddfb7626be53c9704b08006c2d5392c` más los pull requests abiertos #199, #201, #202 y #204: ruta por defecto (stateful) de OpenVINO que emite token a token, gestión de plantilla de chat para los marcadores de razonamiento y respuesta de Inkling-2-Mini, y stop words aplicadas solo después del razonamiento. Los binarios se construyeron desde el commit padre `55b68887cd7468abcd17bb2b40599b2711ad1804` con rustc 1.97.1, cargo-zigbuild y zig 0.13.0 sobre Ubuntu 24.04 x86_64; la variante OpenVINO aplica el parche `cascadia-ov/arm64-libdir.patch` para localizar las librerías de Intel en `lib/aarch64`. Todo lo que carga OpenVINO está compilado contra 2026.5.0 (`libopenvino.so.2650`): las compilaciones 2026.4.1 de la revisión `74b9fd37` no cargan en 2026.5.0 y viceversa.
+Los binarios de Cascadia se generaron desde el commit `812ed1efdff11991b6eb3445edca37de95fa105b` de la rama `pawan/playground-latest-261209` (no publicada), que parte de `main` en `e4f014adeddfb7626be53c9704b08006c2d5392c` más los pull requests abiertos #199, #201, #202 y #204; las compilaciones se hicieron desde el commit padre `55b68887cd7468abcd17bb2b40599b2711ad1804` con rustc 1.97.1 y cargo-zigbuild/zig 0.13.0 sobre Ubuntu 24.04 x86_64. Los cambios incluidos en esos PRs son: la ruta por defecto (stateful) de OpenVINO que emite la respuesta token a token, el manejo de plantillas de chat que necesita Inkling-2-Mini (sus marcadores de razonamiento y respuesta) y la aplicación de stop words solo después del razonamiento. El paquete de unkernel (0.3.0-261208-a1) incorpora instrucciones dot-product arm (SDOT/UDOT, `asimddp`) que OpenVINO necesita para mantener pesos comprimidos en memoria, una ruta GPU más rápida (command buffer reutilizado enviado una vez, submit que devuelve lo escrito, envío de trabajo GPU sin esperar el turno de CPU) y un anillo compartido que despierta a su propietario al vaciarse en lugar de un temporizador que una pestaña oculta ejecuta aproximadamente una vez por segundo.
 
 ## Capacidades
 
-- Ejecución de un servidor de inferencia LLM (Cascadia) en Linux arm64, tanto con backend llama.cpp como con OpenVINO GenAI.
-- Ejecución de OpenVINO dentro del navegador mediante WebAssembly nativo (`wasm32-wasip1-threads`) en lugar de la emulación del plugin CPU arm64.
-- Aceleración por GPU Vulkan desde el plugin VULKAN de OpenVINO, que en el playground se corresponde con WebGPU del navegador a través de unkernel.
-- Ejecución de `llama-server` de llama.cpp b12843 como WebAssembly nativo para inferencia en CPU.
-- Servicio de modelos Qwen3, Qwen3.5 e Inkling-2-Mini en el playground web.
-- Soporte de modelos cuantizados int8 e int4 mediante el plugin Vulkan.
-- Verificación de integridad: cada archivo incluye su SHA-256 en la model card.
-- Gestión de plantillas de chat y stop words posteriores al razonamiento para Inkling-2-Mini.
-- No se documentan capacidades de tool calling, agentes, visión ni audio en la información disponible.
+- Servir modelos de lenguaje (Qwen3, Qwen3.5, Inkling-2-Mini) desde un servidor Cascadia compilado para Linux arm64, con backend llama.cpp o con backend OpenVINO GenAI.
+- Ejecución acelerada en GPU Vulkan mediante el plugin "VULKAN" de OpenVINO 2026.5.0; en el playground equivale a WebGPU a través de unkernel.
+- Ejecución en WebAssembly nativa en el navegador: `ovserve.wasm` para el plugin CPU de OpenVINO y `llama-server.wasm` para llama.cpp, ambos con SIMD128 (y relaxed SIMD en el caso de OpenVINO) y threads (`wasm32-wasip1-threads`); llama.cpp con exception handling.
+- Compatibilidad con dos rutas de ejecución OpenVINO: la ruta por defecto stateful con streaming token a token y la ruta por plugin OVWASM que delega cada paso por TCP en 127.0.0.1 a `ovserve.wasm`.
+- Soporte de cuantizaciones int8 e int4 para modelos Qwen3, Qwen3.5 e Inkling-2-Mini al correr sobre el plugin Vulkan.
+- Gestión de plantillas de chat específicas, incluida la de Inkling-2-Mini (marcadores de razonamiento y respuesta y stop words aplicados tras el razonamiento).
+- No se declaran capacidades de tool calling, agentes, visión o audio en la información disponible; dependen del modelo servido y del runtime, no documentadas aquí.
 
 ## Casos de uso
 
-- Demostración de LLM en navegador sin backend: el playground ejecuta Cascadia dentro de unkernel y sirve Qwen3, Qwen3.5 e Inkling-2-Mini, de modo que un usuario puede probar inferencia real sin instalar nada ni enviar datos a un servidor.
-- Inferencia local en Linux arm64: los binarios `cascadia` permiten levantar un servidor con llama.cpp en máquinas arm64 (por ejemplo, portátiles o servidores con CPU Arm) donde no existe descarga oficial de Cascadia para esa arquitectura.
-- Aceleración GPU con OpenVINO: `cascadia-ov/cascadia` junto con el plugin VULKAN ejecuta modelos int8/int4 en GPU Vulkan, útil para equipos arm64 con GPU compatible y para reducir el consumo de memoria frente a pesos en punto flotante.
-- Ejecución de OpenVINO en el navegador: `ovserve.wasm` y el plugin OVWASM permiten correr el plugin CPU de OpenVINO de forma nativa en WebAssembly, evitando la penalización de emular arm64 y manteniendo los pesos comprimidos en memoria gracias a las instrucciones SDOT/UDOT.
-- Integración en aplicaciones web con WebGPU: el plugin VULKAN expone la GPU del navegador a través de unkernel, adecuado para prototipos de asistentes o demos interactivas que aprovechan la GPU del cliente.
-- Servidor llama.cpp en WebAssembly: `llama-server.wasm` permite ofrecer una API compatible con llama.cpp desde el navegador, útil para entornos de pruebas y validación de plantillas de chat sin infraestructura de servidor.
-- Reproducibilidad de despliegues: los SHA-256 y las instrucciones de compilación permiten reconstruir y auditar cada binario en pipelines internos, algo relevante en entornos con requisitos de cadena de suministro.
+- Pruebas de inferencia de LLM en navegador: el playground ejecuta unkernel (Linux en WebAssembly) y dentro Cascadia, permitiendo cargar Qwen3-0.6B y evaluar la respuesta del modelo sin instalar nada en local.
+- Ejecución de llama-server en el navegador: `llama-server.wasm` (llama.cpp b12843) permite servir un modelo GGUF desde una pestaña con el motor nativo WASM en CPU en vez de la CPU arm64 emulada, útil para demos reproducibles y fáciles de enlazar.
+- Despliegue en placas y servidores arm64 sin build propio: el binario estático `cascadia` (musl) y el binario `cascadia-ov/cascadia` (glibc + OpenVINO 2026.5.0) cubren Linux arm64, donde Cascadia no tiene descarga oficial todavía.
+- Aceleración GPU mediante Vulkan en arm64: `libopenvino_vulkan_plugin.so` habilita los modelos int8/int4 de Qwen3, Qwen3.5 e Inkling-2-Mini sobre una GPU Vulkan, escenario habitual en SoC arm con GPU integrada.
+- Integración de OpenVINO GenAI en entornos sin binarios de Intel para arm64: `ovserve.wasm` + `libopenvino_ovwasm_plugin.so` compilan el modelo en el guest y lo ejecutan en WASM nativo por TCP en 127.0.0.1, evitando el plugin CPU arm64 emulado.
+- Reproducción de builds de referencia: las instrucciones de compilación y los SHA-256 publicados permiten auditar y reconstruir cada artefacto (incluido el parche de 1,3 KB) en pipelines propios de CI para arm64.
 
 ## Benchmarks y rendimiento
 
@@ -53,32 +50,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: no disponible para el repositorio en conjunto; depende del modelo servido (Qwen3, Qwen3.5 o Inkling-2-Mini) y de la cuantización int8/int4 usada por el plugin Vulkan.
-- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU con soporte Vulkan para el plugin VULKAN y WebGPU en el navegador para el playground.
-- CPU: los binarios están compilados para Linux arm64; `ovserve.wasm` y `llama-server.wasm` requieren un navegador con WebAssembly threads, SIMD128 y relaxed SIMD.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: Cascadia (estático musl o enlazado a OpenVINO GenAI 2026.5.0), unkernel 0.3.0-261208-a1, plugin VULKAN de OpenVINO, plugin OVWASM con `ovserve.wasm` y `llama-server.wasm` de llama.cpp b12843.
-- Dependencias externas verificadas por SHA-256: llama.cpp b12843, OpenVINO GenAI 2026.5.0, imagen Debian de unkernel y dos paquetes Debian, y Qwen3-0.6B desde Hugging Face.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible; depende del modelo servido (el playground usa Qwen3-0.6B) y de la cuantizacion (int8 o int4 en la ruta Vulkan).
+- GPU recomendadas: no se especifican modelos concretos; se requiere una GPU con Vulkan para el plugin "VULKAN" (en navegador, WebGPU a través de unkernel).
+- CPU: Linux arm64 con extensiones dot-product (SDOT/UDOT, `asimddp`), necesarias para que OpenVINO mantenga pesos comprimidos en memoria.
+- Navegador: soporte de WebAssembly con SIMD128, threads y relaxed SIMD (OpenVINO); llama.cpp WASM requiere además exception handling.
+- Opciones de despliegue: binario nativo Cascadia (musl o glibc con OpenVINO GenAI 2026.5.0, que debe obtenerse por separado del archivo `openvino_genai_ubuntu22_2026.5.0.0_arm64.tar.gz` de Intel), llama.cpp b12843, OpenVINO GenAI 2026.5.0 y el entorno unkernel (imagen Debian de su release de GitHub más dos paquetes Debian).
+- Latencia y throughput: no disponibles. Como referencia estructural, la model card menciona mejoras en la ruta GPU (envío de command buffer reutilizado y envíos que devuelven lo escrito) y en la sincronización de unkernel, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo, sino un conjunto de binarios de runtime; no se han proporcionado alternativas comparables en la información.
+No disponible: este repositorio no es un modelo de lenguaje, por lo que no hay parámetros, contexto ni benchmarks comparables con modelos de la misma categoría. Como referencias de la misma función (servidores de inferencia para arm64 y WASM) cabría citar llama.cpp y OpenVINO GenAI, cuyas versiones exactas utiliza este paquete (llama.cpp b12843 y OpenVINO GenAI 2026.5.0); no se dispone de datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No contiene pesos de modelo: es un repositorio de binarios; el rendimiento real depende de los modelos que se descarguen de sus fuentes oficiales.
-- Compatibilidad estricta de versiones: todo lo que carga OpenVINO está compilado contra 2026.5.0 (`libopenvino.so.2650`); las compilaciones 2026.4.1 de la revisión `74b9fd37` no son intercambiables.
-- `cascadia-ov/cascadia` no incluye las librerías de OpenVINO: hay que aportar `openvino_genai_ubuntu22_2026.5.0.0_arm64.tar.gz` de Intel.
-- Las compilaciones de Cascadia provienen de una rama no publicada (`pawan/playground-latest-261209`) con pull requests abiertos, por lo que su estado es previo a una release estable.
-- El paquete de unkernel incluye cambios que aún no están en una release de unkernel.
-- Licencia "other": las condiciones concretas dependen de las licencias y avisos por componente incluidos en el repositorio; no se detalla si permite uso comercial.
-- Solo Linux arm64: no hay binarios para x86_64 ni para otras plataformas.
-- Idiomas soportados no documentados.
-- Riesgo de alucinación y sesgos: no evaluables a partir de la información disponible, al no tratarse de un modelo.
+- No es un modelo: no contiene pesos; los modelos se descargan de sus fuentes oficiales y se verifican con SHA-256.
+- Acoplamiento de versiones estricto: todos los ficheros que cargan OpenVINO están compilados contra OpenVINO 2026.5.0 (`libopenvino.so.2650`); los builds 2026.4.1 de la revisión `74b9fd37` no cargan en 2026.5.0 y estos no cargan en 2026.4.1.
+- `cascadia-ov/cascadia` no incluye las librerías de OpenVINO: hay que aportar el archivo de Intel `openvino_genai_ubuntu22_2026.5.0.0_arm64.tar.gz` (sha256 `b6c44334efa577c3b30a1c380c9b2b07f72b27feb628eaf36ef5d96587f16c13`).
+- Los binarios de Cascadia proceden de un commit y una rama no publicados (`pawan/playground-latest-261209`), por lo que pueden divergir de `main` y de los PRs abiertos #199, #201, #202 y #204 hasta que se integren.
+- El build de unkernel incluye cambios que no están en ninguna release de unkernel.
+- La licencia es "other" y los componentes tienen licencias y avisos propios (`ov-vulkan/LICENSE`, `ov-vulkan/NOTICE`, `ov-wasm/LICENSE`, `ov-wasm/NOTICE`, `ov-wasm/third-party-licenses/`, `llama-wasm/LICENSE`, `llama-wasm/third-party-licenses/`): hay que revisar cada una antes de uso comercial.
+- El repositorio tiene 0 descargas y 0 likes, sin pipeline declarado ni idiomas soportados, y no se documentan sesgos, riesgo de alucinación ni limitaciones de contexto, que dependerían de los modelos servidos.
+- El rendimiento en navegador depende de WebAssembly con SIMD y threads, y en la ruta Vulkan de WebGPU; sin esas capacidades no se puede usar la aceleración prevista.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/pawanpaudel93/cascadia-playground-runtime
-- Cascadia: https://github.com/labscommunity/cascadia
-- unkernel: https://github.com/pithings/unkernel
+- Cascadia (repositorio del servidor): https://github.com/labscommunity/cascadia
+- unkernel (Linux en el navegador): https://github.com/pithings/unkernel
+- llama.cpp (release b12843): https://github.com/ggml-org/llama.cpp/releases
+- OpenVINO GenAI 2026.5.0 (archivo arm64 de Intel): https://storage.openvinotoolkit.org/repositories/openvino_genai/packages/2026.5.0/
+- Qwen3-0.6B en Hugging Face: https://huggingface.co/Qwen/Qwen3-0.6B

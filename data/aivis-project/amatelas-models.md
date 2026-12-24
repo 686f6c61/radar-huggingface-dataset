@@ -2,83 +2,85 @@
 
 ## Resumen
 
-Amatelas (acrónimo de *Acoustic Mora Accent Tone Estimator for Labeling Aligned Speech*) es un conjunto de modelos acústicos publicados por Aivis-Project, un proyecto de código abierto centrado en la síntesis de voz en japonés. El repositorio no contiene un modelo generativo de lenguaje, sino los ficheros de pesos que emplea internamente la herramienta AivisBuilder para estimar la estructura moraica y los patrones de acento tonal (pitch accent) a partir de audio alineado, un paso previo imprescindible para construir voces sintéticas con prosodia correcta en japonés.
+Amatelas (Acoustic Mora Accent Tone Estimator for Labeling Aligned Speech) es un paquete de ficheros de modelo publicado por Aivis-Project en Hugging Face, diseñado para estimar mora, acento y tono acústico sobre voz alineada. No se trata de un modelo de lenguaje generativo, sino de un componente de anotación acústica utilizado internamente por AivisBuilder, la herramienta del proyecto para construir modelos de síntesis de voz.
 
-El modelo se construye mediante fine-tuning sobre `imprt/kushinada-hubert-large`, un codificador basado en HuBERT de tipo large adaptado al japonés. La librería declarada es PyTorch y el repositorio ocupa aproximadamente 0,1 GB, lo que sugiere un conjunto de pesos compacto, coherente con una tarea de clasificación/etiquetado acústico más que con un modelo de gran escala.
+El repositorio incluye una copia sin modificar de `imprt/kushinada-hubert-large` (revisión `a402c6f57f8a03936d9d385acbb5927ae15c1d9a`), que actúa como modelo base. El autor indica explícitamente que los ficheros están pensados para consumirse a través de AivisBuilder y no para cargarse de forma directa, por lo que la documentación pública sobre pesos propios de Amatelas, hiperparámetros y cabeceras de salida es escasa.
 
-Su relevancia es acotada pero específica: cubre la fase de etiquetado prosódico dentro del pipeline de AivisBuilder, una cadena de herramientas para generar modelos de voz (estilo VOICEVOX/Aivis) a partir de corpus de voz. El autor advierte explícitamente de que estos ficheros deben consumirse a través de AivisBuilder y no cargarse de forma directa, lo que condiciona cualquier uso fuera de ese ecosistema.
+El interés actual del repositorio es acotado: sirve a desarrolladores del ecosistema japonés de TTS que necesitan anotación prosódica (mora, acento tonal) sobre corpus alineados. Su relevancia es operativa dentro de ese ecosistema, no como modelo generalista.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de `imprt/kushinada-hubert-large`, codificador tipo HuBERT) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (modelo base de tipo HuBERT; cabeceras de Amatelas no documentadas) |
+| Parametros totales | no disponible (tamano del repo: 1,5 GB) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | japonés (ja) |
+| Tipos de cuantizacion | no disponible (pesos PyTorch sin cuantizar en el repo) |
+| Idiomas soportados | japones (ja) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (librería PyTorch; probablemente `.pt`/`.bin`/`.safetensors`, sin confirmar) |
+| Formato de pesos | PyTorch (biblioteca `pytorch`); formato exacto de los ficheros no documentado |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `imprt/kushinada-hubert-large`, un checkpoint HuBERT de tamaño *large* ajustado al japonés. HuBERT es un codificador auto-supervisado que aprende representaciones de audio mediante predicción de unidades discretas enmascaradas; sobre esa base, Aivis-Project ha realizado un fine-tuning específico para la tarea de estimación de moras y acentos tonales sobre habla alineada.
+El repositorio contiene en el subdirectorio `kushinada-hubert-large` copias sin modificar de los ficheros requeridos de `imprt/kushinada-hubert-large`, un modelo de la familia HuBERT en variante `large`. Amatelas añade, según la descripción del propio acrónimo, estimación de mora, acento y tono sobre habla alineada, pero la model card no detalla las cabeceras, las capas de salida ni la configuración de entrenamiento empleada.
 
-No se detalla en la información disponible el volumen de datos de entrenamiento, la composición del corpus, ni si se aplicaron técnicas de ajuste fino supervisado con anotaciones prosódicas manuales o automáticas. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.), algo esperable en un modelo de etiquetado acústico y no de generación. La única referencia arquitectónica fiable es el modelo base citado en los metadatos.
+No se han publicado números de tokens de entrenamiento, composición del dataset, procesos de RLHF/DPO ni innovaciones técnicas concretas. La utilidad del paquete se define por su integración en AivisBuilder, que gestiona la carga y el flujo de anotación de extremo a extremo.
 
 ## Capacidades
 
-- Estimación de la estructura moraica del habla japonesa alineada (segmentación en moras).
-- Estimación de patrones de acento tonal (pitch accent) a nivel acústico.
-- Etiquetado de habla alineada para su uso en la construcción de modelos de voz.
-- Procesamiento exclusivo de audio en japonés.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni razonamiento multi-paso.
-- No se documenta modo *thinking* ni capacidades multimodales más allá del audio de entrada.
+- Estimación de mora (unidades rítmicas) sobre voz japonesa previamente alineada.
+- Estimación de acento tonal (*accent*) y tono acústico.
+- Anotación prosódica orientada al etiquetado de corpus alineados.
+- Integración directa con AivisBuilder para pipelines de construcción de modelos de voz.
+- Soporte exclusivo del idioma japonés.
+- No se documentan capacidades de generación de texto, codigo, matematicas, vision, tool calling ni razonamiento agente.
 
 ## Casos de uso
 
-- Construcción de modelos de voz en japonés: AivisBuilder emplea estos pesos para derivar etiquetas prosódicas que alimentan el entrenamiento de voces sintéticas; es el uso previsto por el autor.
-- Etiquetado automático de corpus de voz: permite anotar moras y acentos en grabaciones alineadas sin intervención manual, reduciendo el coste de preparar datasets de TTS.
-- Control de prosodia en pipelines de síntesis: las etiquetas generadas pueden guiar la entonación de un sintetizador para que respete el acento tonal del japonés estándar.
-- Investigación en prosodia japonesa: sirve como extractor de características acústicas para estudiar patrones de acento en corpus lingüísticos.
-- Reentrenamiento de voces personalizadas: dentro del flujo de AivisBuilder, facilita la creación de voces a partir de muestras de un hablante concreto.
-- Verificación de calidad de anotaciones: comparar las etiquetas automáticas con anotaciones humanas para auditar corpus existentes.
+- Etiquetado prosódico de corpus japoneses alineados: usar Amatelas vía AivisBuilder para añadir anotaciones de mora, acento y tono a transcripciones ya alineadas, como paso previo al entrenamiento de modelos de síntesis.
+- Construcción de modelos AivisSpeech: el paquete alimenta el flujo de AivisBuilder, de modo que cualquier desarrollador que genere un modelo de voz con ese pipeline consume Amatelas de forma indirecta.
+- Preparación de datasets para TTS con prosodia controlada: la anotación de acento tonal permite filtrar o reetiquetar audios con realizaciones inconsistentes antes de entrenar un modelo acústico.
+- Validación de alineamientos: si la estimación de mora no concuerda con el alineamiento previo, puede usarse como señal para descartar o revisar segmentos del corpus.
+- Investigación en prosodia japonesa: uso de las anotaciones como capa etiquetada para estudiar patrones de acento y mora en voces concretas.
+- Integración en herramientas de curaduría de voz: pipelines internos que necesiten categorizar clips japoneses por estructura prosódica antes de su selección.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; el tamaño del repositorio (0,1 GB) sugiere un modelo compacto que probablemente quepa en GPU de consumo, aunque no se confirma.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada, pero plausible por el tamaño del repositorio.
-- Opciones de despliegue: el autor indica usar AivisBuilder en lugar de cargar los ficheros directamente; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible en la documentacion; el repo ocupa 1,5 GB, lo que da una cota inferior del orden de varios GB al cargar los pesos en memoria junto con el modelo base HuBERT-large.
+- GPU recomendadas: no disponible. Por el tipo de modelo (encoder acústico HuBERT-large), cabría esperar ejecución en GPU de consumo moderna, pero no hay datos confirmados.
+- Cabe en GPU de consumo: no confirmado por el autor; el tamano del repo sugiere que si en GPUs con al menos 8-12 GB, sin datos oficiales.
+- Opciones de despliegue: integracion recomendada a traves de AivisBuilder; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no son backends adecuados para un encoder acústico).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| Amatelas models | Etiquetado prosódico (HuBERT fine-tuned) | ja | Apache 2.0 | no disponible | Hugging Face |
-| `imprt/kushinada-hubert-large` | Codificador HuBERT large | ja | no disponible | no disponible | Hugging Face |
-| HuBERT large original | Codificador auto-supervisado | en (principalmente) | no disponible | no disponible | Hugging Face |
+| Modelo | Tipo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Aivis-Project/amatelas-models | Encoder acustico + cabeceras prosodicas (via HuBERT) | no disponible (repo 1,5 GB) | no disponible | ja | Apache 2.0 | Hugging Face |
+| imprt/kushinada-hubert-large | Modelo base HuBERT | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Herramientas de anotacion prosodica japonesa (p. ej. extractores de acento tipo Open JTalk/Julius) | Reglas/acustico tradicional | no aplica | no aplica | ja | variable | open source |
 
-No se dispone de datos de rendimiento comparativo entre estas alternativas en la información proporcionada.
+Comparativa detallada no disponible: no hay benchmarks publicados de Amatelas ni cifras de parametros del paquete. El unico comparable claro es su modelo base, del que hereda los ficheros.
 
 ## Limitaciones y advertencias
 
-- El autor desaconseja cargar los ficheros directamente: deben usarse a través de AivisBuilder, lo que limita su integración en otros pipelines.
-- Solo soporta japonés; no hay evidencia de funcionamiento en otros idiomas.
-- No es un modelo generativo: no puede emplearse para texto, código ni conversación.
-- No se documentan sesgos específicos, pero al derivar de un codificador entrenado con corpus de voz japonesa puede heredar sesgos de acento, género o variedad dialectal de dichos datos.
-- Riesgo de etiquetado incorrecto en habla con ruido, solapamientos o acentos no estándar; no se documenta su robustez.
-- Licencia Apache 2.0 permite uso comercial, pero la falta de documentación sobre el modelo base y los datos de entrenamiento introduce incertidumbre sobre la cadena de licencias.
-- No hay información sobre benchmarks, latencia ni requisitos de hardware, lo que dificulta evaluar su idoneidad en producción.
+- El autor pide explicitamente usar AivisBuilder en lugar de cargar los ficheros directamente; hacerlo al margen puede provocar comportamientos no soportados.
+- Solo japones: no debe aplicarse a otros idiomas ni a habla no alineada.
+- Sin benchmarks publicados: no se puede evaluar la precision de la estimacion de mora, acento y tono frente a alternativas.
+- Descargas y validacion muy bajas (0 descargas, 1 like en el momento de la consulta): sin evidencia publica de uso en produccion.
+- Riesgo de alucinacion: no aplica como generador de texto, pero no se documentan tasas de error en la etiquetacion acustica.
+- Licencia Apache 2.0: uso comercial permitido con las obligaciones estandar de atribucion y preservacion del aviso de licencia; revisar `LICENSE.txt` incluido para los terminos del modelo base.
+- Falta de informacion sobre versionado del paquete: el autor fija la revision del modelo base, pero no documenta el esquema de versiones de Amatelas.
+- No apto para tareas de NLP general: no es un LLM y no ofrece generacion de texto ni capacidades conversacionales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Aivis-Project/amatelas-models
 - Modelo base: https://huggingface.co/imprt/kushinada-hubert-large
-- AivisBuilder (GitHub): https://github.com/Aivis-Project/AivisBuilder
+- Herramienta recomendada (AivisBuilder): https://github.com/Aivis-Project/AivisBuilder
+- Licencia del modelo base: fichero `LICENSE.txt` en el repositorio

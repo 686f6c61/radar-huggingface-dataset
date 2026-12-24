@@ -2,107 +2,102 @@
 
 ## Resumen
 
-Qwen3.5-0.8B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo Qwen/Qwen3.5-0.8B, preparado por Xylolabs Inc. para ejecutarse sobre la NPU Mobilint MLA100 (plataforma ARIES). El modelo base es un transformer causal de 0,8B parámetros con arquitectura híbrida que combina Gated DeltaNet (atención lineal) con atención con compuerta y FFN, desarrollado por Qwen (Alibaba) con soporte nativo de 262.144 tokens de contexto.
+Qwen3.5-0.8B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo Qwen/Qwen3.5-0.8B, empaquetado por Xylolabs Inc. (Jiyong Youn / hletrd) para ejecutarse sobre la NPU Mobilint ARIES (MLA100). No se trata de un modelo nuevo, sino de una distribucion optimizada para aceleradores NPU: la arquitectura subyacente es la del Qwen3.5-0.8B original, un transformer causal con arquitectura hibrida de Gated DeltaNet (atencion lineal) y Gated Attention, con 0,8B de parametros y una longitud de contexto nativa de 262.144 tokens.
 
-La relevancia de este artefacto es de despliegue: no es un modelo nuevo, sino un bundle de inferencia optimizado para hardware NPU, generado con el compilador abierto `aries-open-compiler` y consumido por `aries-open-runtime`/`aries-open-driver`. La cuantización W8A16 (Global8) reduce el tamaño a 1,30 GB y la huella en DRAM de la NPU a 735 MiB, con una pérdida de calidad mínima medida frente a FP32 (KL de 0,0017 en WikiText-2 y 96,88 % de top-1).
+El modelo resuelve un problema muy concreto: ejecutar inferencia de un LLM pequeno sobre hardware NPU en lugar de GPU, con el ahorro de consumo y coste asociado. El bundle incluido usa cuantizacion W8A16 (Global8), ocupa 1,30 GB y consume 735 MiB de DRAM de la NPU, con una fidelidad del 96,88% en top-1 frente al modelo FP32 de referencia.
 
-Está pensado para prototipado y desarrollo en dispositivos con MLA100, no para servidores GPU convencionales. Su licencia Apache-2.0 permite uso comercial, y el proyecto es una iniciativa comunitaria independiente no afiliada a Mobilint.
+En el momento de redactar (diciembre de 2026) el repositorio tiene 0 descargas y 0 likes, se creo el 20 de diciembre de 2026 y se actualizo el 22 del mismo mes. Es un proyecto comunitario independiente, sin afiliacion con Mobilint, Inc.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal híbrido: Gated DeltaNet (atención lineal) + Gated Attention + FFN; layout 6 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN)) |
-| Parametros totales | 0,8B (modelo base Qwen3.5-0.8B) |
-| Parametros activos | no disponible (no se indica que el modelo sea MoE) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | W8A16 (Global8); empaquetado propietario `.mxqpack` |
-| Idiomas soportados | en, zh, ko, multilingual (el modelo base declara cobertura de 201 idiomas y dialectos) |
+| Arquitectura | Transformer causal hibrido (Gated DeltaNet + Gated Attention) con encoder de vision en el modelo base; paquete NPU sin encoder de vision en las metricas publicadas |
+| Parametros totales | 0,8B |
+| Parametros activos | no disponible (no es un MoE en el bundle; el modelo base Qwen3.5 usa MoE disperso en escalas mayores) |
+| Longitud de contexto | 262.144 tokens nativos (segun la model card de Qwen3.5-0.8B) |
+| Tipos de cuantizacion | W8A16 (esquema Global8, 8 nucleos, prefill batcheado M=64) |
+| Idiomas soportados | Ingles, chino, coreano y multilingues; la model card de Qwen3.5 declara soporte de 201 idiomas y dialectos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.mxqpack` (bundle NPU Mobilint ARIES); el modelo base está en safetensors para Transformers |
-
-Datos adicionales del modelo base: dimensión oculta 1024, 24 capas, embedding de tokens 248.320 (con padding), dimensión intermedia del FFN 3584, Gated DeltaNet con 16 cabezas lineales para V y 16 para QK (dimensión de cabeza 128), Gated Attention con 8 cabezas Q y 2 KV (dimensión 256, RoPE 64), salida LM atada al embedding y MTP entrenado con múltiples pasos.
+| Formato de pesos | `.mxqpack` (bundle para NPU ARIES; no es GGUF ni safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.5-0.8B emplea una arquitectura híbrida que alterna bloques de Gated DeltaNet (atención lineal con estado recurrente) y bloques de Gated Attention clásica, intercalados con FFN. Este diseño busca alto rendimiento de inferencia con latencia y coste reducidos, y es coherente con el contexto nativo de 262.144 tokens. El modelo base se presenta como un modelo causal con codificador de visión, entrenado en dos fases (pre-entrenamiento y post-entrenamiento) con fusión temprana de tokens multimodales y RL escalado en entornos multiagente; no se detallan en la información disponible el número de tokens de entrenamiento ni la composición exacta del dataset.
+El modelo base Qwen3.5-0.8B sigue un layout hibrido con 24 capas, dimension oculta 1024, embedding de tokens de 248.320 (padded), FFN con dimension intermedia 3584 y salida LM atada al embedding. El layout se organiza como `6 × (3 × (Gated DeltaNet → FFN) → 1 × (Gated Attention → FFN))`: tres bloques de atencion lineal Gated DeltaNet (16 cabezas lineales para V y 16 para QK, dimension de cabeza 128) seguidos de una capa de Gated Attention (8 cabezas para Q, 2 para KV, dimension de cabeza 256, RoPE de 64). El modelo incluye MTP (multi-token prediction) entrenado en varios pasos.
 
-El artefacto de Xylolabs no reentrena el modelo: aplica cuantización W8A16 con el esquema Global8 y lo compila para la NPU MLA100 mediante `aries-open-compiler`. Las métricas declaradas se midieron en una MLA100 por PCIe 4.0 x8 (firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS), con decodificación greedy y prefill por lotes de 8 núcleos (`M=64`), evaluando sobre WikiText-2 de 256 tokens y prompts de chat en inglés y coreano frente a FP32 de Hugging Face.
+Qwen3.5 destaca por una fusion temprana de tokens multimodales para alinear vision y lenguaje, y por una escala de reinforcement learning entrenada sobre entornos con millones de agentes. La cuantizacion a W8A16 Global8 se ha realizado con el compilador `aries-open-compiler` de Xylolabs para el runtime `aries-open-runtime`. Las metricas del bundle se midieron en una MLA100 con PCIe 4.0 x8, firmware 1.2.8, CPU Ryzen 5 9600X, 64 GB DDR5 y Ubuntu 26.04.1 LTS, con decodificacion greedy y prefill batcheado `M=64`, sobre WikiText-2 de 256 tokens y prompts de chat EN+KO frente al modelo FP32 de Hugging Face.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base, con modo de pensamiento (etiquetas think) heredado de la familia Qwen3.5.
-- Capacidad multimodal del modelo base (lenguaje y visión) según la model card de Qwen3.5-0.8B; el bundle `.mxqpack` se distribuye con pipeline `text-generation`, por lo que la ruta de visión no está confirmada en este artefacto.
-- Contexto largo nativo de 262.144 tokens, útil para documentos extensos y conversaciones multi-turno.
-- Soporte multilingüe declarado (en, zh, ko y multilingual; el base declara 201 idiomas y dialectos).
-- Ejecución en NPU Mobilint MLA100 mediante `aries-rt` (comando `pack-llm` con modo `--chat`).
-- Multi-token prediction (MTP) entrenado en el modelo base, orientado a decodificación especulativa.
-- No se documenta en la información disponible soporte explícito de tool calling o function calling para este bundle.
+- Generacion de texto autoregresiva multilingue (ingles, chino, coreano y multilingue amplio).
+- Razonamiento y codigo heredados del modelo base Qwen3.5-0.8B, que la model card del base referencia en benchmarks de razonamiento, coding, agentes y comprension visual.
+- Capacidades de agente y multi-step reasoning por el entrenamiento RL del modelo base.
+- Soporte MTP (multi-token prediction) en el modelo base.
+- El modelo base incluye encoder de vision; el bundle NPU publicado reporta metricas solo de chat de texto (EN+KO) y WikiText-2.
+- Compatible con tool calling a nivel de modelo base (no se documenta explicitamente en la model card del bundle).
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo con NPU MLA100: el bundle permite ejecutar chat multi-turno con 52,31 tok/s y TTFT de 275 ms a 128 tokens, adecuado para interfaces locales con presupuesto energético de 17,60 W.
-- Procesamiento de documentos largos en el borde: el contexto nativo de 262.144 tokens permite resumir o consultar contratos, informes o logs sin troceado agresivo, siempre que la memoria de la NPU lo permita.
-- Prototipado de aplicaciones multilingües: cobertura declarada de inglés, chino, coreano y multilingüe para pruebas de internacionalización antes de escalar a modelos mayores.
-- Evaluación de hardware NPU: el paquete sirve como referencia reproducible (KL 0,0017 en WikiText-2, 96,88 % top-1) para validar el rendimiento de la MLA100 en cargas de decodificación LLM.
-- Generación de texto en entornos con restricciones de memoria: 735 MiB de DRAM en NPU y 1,30 GB en disco lo hacen viable en equipos compactos.
-- Fine-tuning y experimentación sobre el modelo base: la model card de Qwen indica que el tamaño de 0,8B está orientado a prototipado, ajuste específico de tareas e investigación; el bundle cuantizado sirve para validar el comportamiento antes de entrenar.
-- Integración en pipelines de CI para regresión de calidad de cuantización: las métricas de KL y top-1 permiten comparar versiones del compilador o del esquema de cuantización.
+- **Despliegue en dispositivos edge con NPU**: el bundle esta pensado para ejecutarse en la MLA100 en lugar de GPU, con 735 MiB de DRAM de NPU, lo cual permite integrar un LLM en un terminal de borde con alto rendimiento por vatio.
+- **Chatbot multilingue de bajo coste**: los idiomas soportados (EN, ZH, KO y multilingues) y el contexto nativo de 262.144 tokens permiten conversaciones multi-turno largas en dispositivos sin GPU.
+- **Prototipado rapido de agentes**: el modelo base Qwen3.5 esta orientado a agentes y entornos multi-paso; el bundle permite probar flujos de agente en NPU antes de pasar a modelos mayores.
+- **Generacion de codigo asistida en entornos cautivos**: para flujos de autocompletado de codigo locales donde no hay GPU, el modelo 0,8B es suficiente para sugerencias cortas con latencia medida de 52,31 tok/s y TTFT de 275 ms a 128 tokens.
+- **Atencion al cliente automatizada en asiatico oriental**: al cubrir ZH y KO, es util para sistemas de soporte en coreano o chino desplegados en hardware local.
+- **Procesamiento por lotes en NPU con prefill batcheado M=64**: el esquema Global8 permite servir varios prompts simultaneamente ("8-core batched prefill"), util para trabajos offline de resumen o generacion masiva.
 
 ## Benchmarks y rendimiento
 
-Métricas del bundle en MLA100 (medidas por el autor, decodificación greedy, prefill Global8 con `M=64`):
+Datos medidos por el autor en la MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, greedy decode, Global8 8-core, prefill M=64) frente a Hugging Face FP32:
 
 | Metrica | Valor |
 |---|---|
-| Precision | W8A16 (Global8) |
-| Tamano del archivo | 1,30 GB |
-| DRAM en NPU | 735 MiB |
-| WikiText-2 KL (256 tokens) | 0,0017 (96,88 % top-1) |
-| Chat EN+KO KL | 0,0024 (96,88 % top-1) |
-| Throughput | 52,31 tok/s |
+| Tamaño del bundle | 1,30 GB |
+| DRAM de NPU | 735 MiB |
+| WikiText-2 (256 tokens) | KL 0,0017, top-1 96,88% |
+| Chat EN+KO | KL 0,0024, top-1 96,88% |
+| Throughput decodificacion | 52,31 tok/s |
 | TTFT a 128 tokens | 275 ms |
-| Consumo | 17,60 W |
-| Eficiencia | 0,337 J/tok |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para este bundle ni para el modelo base en la model card citada.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU Mobilint MLA100 (plataforma ARIES), accesible en `/dev/aries0` mediante `aries-open-driver` y `aries-rt`.
-- Memoria: 735 MiB de DRAM en la NPU para el bundle W8A16; 1,30 GB de almacenamiento en disco.
-- Entorno de referencia medido: PCIe 4.0 x8, firmware 1.2.8, CPU Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS.
-- No cabe en GPU consumer (RTX 4090, etc.) en este formato: el artefacto es un `.mxqpack` específico de NPU y no un checkpoint safetensors/GGUF.
-- Despliegue: `aries-rt pack-llm` tras descargar el bundle con `hf download`; el modelo base, en cambio, es compatible con Transformers, vLLM, SGLang y KTransformers.
-- Rendimiento medido: 52,31 tok/s, TTFT de 275 ms a 128 tokens, 17,60 W y 0,337 J/tok en MLA100.
+- **Hardware objetivo**: NPU Mobilint ARIES (MLA100), con interfaz PCIe 4.0 x8 y firmware 1.2.8.
+- **DRAM de NPU**: 735 MiB para el bundle W8A16 Global8 (tamano en disco 1,30 GB).
+- **Host probado**: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS.
+- **GPU**: no aplica; el bundle `.mxqpack` no se ejecuta en GPU, no se puede cargar con vLLM, llama.cpp, Ollama ni TGI sin reempaquetar los pesos.
+- **Software requerido**: `aries-rt` v0.1.5 o posterior, `aries-open-driver` y `aries-open-runtime` en `/dev/aries0`. Versiones anteriores rechazan ciertos textos en hindi, bengali y vietnamita y coreano descompuestos.
+- **Latencia y throughput**: 52,31 tok/s en decodificacion greedy; TTFT de 275 ms para 128 tokens en prefill M=64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Plataforma |
 |---|---|---|---|---|---|
-| Qwen3.5-0.8B-Mobilint-ARIES | 0,8B | 262.144 | `.mxqpack` / NPU MLA100 | Apache-2.0 | Cuantizado W8A16, 52,31 tok/s en MLA100 |
-| Qwen/Qwen3.5-0.8B (base) | 0,8B | 262.144 | safetensors / GPU, CPU | Apache-2.0 | Modelo original sin cuantizar; compatible con vLLM, SGLang, Transformers |
-| Otros bundles MLA100 | no disponible | no disponible | `.mxqpack` / NPU MLA100 | no disponible | No se dispone de datos comparativos en la información proporcionada |
+| Qwen3.5-0.8B-Mobilint-ARIES | 0,8B | 262.144 | `.mxqpack` (NPU) | Apache-2.0 | NPU ARIES MLA100 |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | 262.144 | safetensors (Transformers) | Apache-2.0 | GPU/CPU, vLLM, SGLang |
+| Otros paquetes NPU de 0,8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de comparativas con otros modelos cuantizados para NPU en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El artefacto solo es ejecutable en NPU Mobilint MLA100 con el runtime y driver de ARIES; no sirve para GPU ni para llama.cpp/Ollama.
-- La cuantización W8A16 introduce una degradación pequeña pero medible (KL 0,0017–0,0024, 96,88 % top-1); en tareas sensibles conviene validar con el modelo FP32.
-- El modelo base de 0,8B está orientado por Qwen a prototipado, ajuste de tareas e investigación, no a despliegues de máxima exigencia.
-- Riesgo de alucinación inherente a modelos de este tamaño; no se han publicado tasas de alucinación en la información disponible.
-- La cobertura multilingüe del bundle se limita a los idiomas declarados (en, zh, ko, multilingual); el rendimiento en castellano no está verificado.
-- Aunque la licencia es Apache-2.0 y permite uso comercial, el proyecto es comunitario e independiente, sin afiliación ni respaldo de Mobilint; "Mobilint" y "ARIES" son marcas de Mobilint, Inc.
-- No se documenta soporte de tool calling ni de visión en este bundle concreto; asumir solo generación de texto.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria extensa.
+- Es un paquete cuantizado a W8A16 (Global8) sobre NPU; la fidelidad reportada es del 96,88% en top-1 frente a FP32, por lo que hay perdida de calidad frente al modelo original.
+- El bundle publicado no expone metricas de vision; aunque el modelo base es multimodal, este paquete solo se evalua en texto (EN+KO y WikiText-2).
+- La ejecucion depende del runtime `aries-rt` v0.1.5 o posterior; las versiones anteriores rechazan texto en hindi, bengali y vietnamita/coreano descompuestos.
+- No se ejecuta en GPU ni en frameworks estandar (vLLM, llama.cpp, Ollama, TGI); el formato `.mxqpack` es propietario del ecosistema Xylolabs/Mobilint.
+- El modelo base Qwen3.5-0.8B esta orientado a prototipado, fine-tuning y desarrollo, no a produccion a gran escala.
+- El proyecto es comunitario e independiente; no esta respaldado por Mobilint, Inc. y no se ha verificado su soporte a largo plazo.
+- El repositorio presenta 0 descargas y 0 likes en el momento de la consulta; no hay validacion comunitaria del paquete.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-Mobilint-ARIES
+- Repositorio del modelo: https://huggingface.co/Xylolabs/Qwen3.5-0.8B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Compilador: https://github.com/XylolabsInc/aries-open-compiler
 - Runtime: https://github.com/XylolabsInc/aries-open-runtime
 - Driver: https://github.com/XylolabsInc/aries-open-driver
-- Benchmarks del proyecto: https://github.com/XylolabsInc/npu-benchmarks
+- Repositorio de herramientas: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmark NPU: https://github.com/XylolabsInc/npu-benchmarks
 - Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
 - Qwen Chat: https://chat.qwen.ai
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Documentacion de metricas del bundle: BENCHMARKS.md y MANIFEST dentro del repositorio

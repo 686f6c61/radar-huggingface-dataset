@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zai-org/GLM-5.4-FP8",
+  "slug": "zai-org-glm-5-4-fp8",
+  "author": "zai-org",
+  "url": "https://huggingface.co/zai-org/GLM-5.4-FP8",
+  "created_at": "2026-12-01T12:44:34.000Z",
+  "updated_at": "2026-12-23T15:45:48.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glm_loop",
+    "text-generation",
+    "conversational",
+    "en",
+    "zh",
+    "arxiv:2602.15763",
+    "license:other",
+    "endpoints_compatible",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 13,
+  "downloads_30d": 449,
+  "trending_score": 12,
+  "parameters": 753985860610,
+  "parameters_human": "753.99B",
+  "storage_bytes": 756979094460,
+  "storage_human": "757.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

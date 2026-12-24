@@ -2,93 +2,85 @@
 
 ## Resumen
 
-SuperMimic manipulation checkpoints es un conjunto de agentes entrenados con el algoritmo SuperMimic para tres tareas de manipulacion robotica simulada sobre un brazo ARX5 en MuJoCo. Lo desarrolla el usuario emopointer y se publica bajo licencia MIT. No es un modelo de lenguaje ni un transformer generativo: es un agente de aprendizaje por refuerzo basado en world model, con actor, critico y normalizadores de observacion empaquetados en cada checkpoint.
+SuperMimic Manipulation es una coleccion de checkpoints de modelos de mundo y politicas de control entrenados para 12 tareas de manipulacion robotica con refuerzo. Lo publica el usuario de Hugging Face emopointer, vinculado al repositorio de GitHub `super mimíc manipulation`, y se distribuye bajo licencia MIT. El modelo no procesa texto ni imagenes: trabaja con observaciones de estado y produce acciones de control a 20 Hz para un brazo robotico de 7 grados de libertad con pinza Robotiq 2F-85.
 
-El paquete resuelve el problema de reproducibilidad en investigacion de RL robotico: cada checkpoint incluye no solo los pesos del actor, sino tambien el world model, el critico, los estados del optimizador y los ficheros de configuracion (`env.yaml`, `agent.yaml`, `mdp.json`, `runtime.json`) necesarios para evaluar o continuar el entrenamiento. Los tres checkpoints se tomaron a las 4.000 iteraciones de entrenamiento.
+Cada checkpoint contiene un modelo de mundo compacto de tipo MLP de 5 capas, junto con el actor, el critico, los normalizadores y los estados del optimizador. La evaluacion se realiza en MuJoCo bajo control de impedancia articular nativo en FP64, lo que da una referencia de simulacion precisa para las politicas.
 
-La relevancia es acotada pero concreta: sirve como referencia reproducible para las tareas `lemon`, `box_in_bin` y `mug_hang`, con tasas de exito retenidas del 100,0 %, 94,9 % y 96,9 % respectivamente sobre los bancos de reset publicados. No hay informacion sobre arquitectura de red, numero de parametros ni longitud de contexto, ya que no aplica al paradigma de RL con world model.
+Su interes practico para desarrolladores e investigadores es acotado pero directo: sirve como punto de partida reproducible para aprendizaje por refuerzo en manipulacion, para estudiar modelos de mundo hibridos con actor-critico en tareas de precision, y para comparar configuraciones de control de impedancia. El tamaño total del repositorio es de 1,7 GB repartidos entre los 12 checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente de aprendizaje por refuerzo con world model (SuperMimic); actor, critico y normalizadores de observacion |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible (checkpoints en punto flotante PyTorch, sin variantes cuantizadas publicadas) |
-| Idiomas soportados | no disponible (no procesa lenguaje natural) |
+| Arquitectura | Modelo de mundo MLP de 5 capas con actor y critico asociados (RL basado en modelo) |
+| Parametros totales | No disponible (miden 1,7 GB el repositorio completo, incluidos optimizadores) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (politicas de estado a 20 Hz; no hay ventana de tokens) |
+| Tipos de cuantizacion | No disponible; pesos en FP32/FP64 segun el checkpoint |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `.pt` (PyTorch), con ficheros YAML y JSON de configuracion por tarea |
-| Tamano del repositorio | 0,7 GB |
-| Iteraciones de entrenamiento | 4.000 por checkpoint |
-| Entorno de simulacion | MuJoCo, brazo ARX5 |
-| Hardware de entrenamiento | 1x NVIDIA A100-SXM4-80GB por ejecucion |
+| Formato de pesos | PyTorch `.pt` (`model_<iter>.pt`) |
 
 ## Arquitectura y entrenamiento
 
-Cada checkpoint contiene el agente completo de SuperMimic: world model, actor, critico, normalizadores de observacion y estados del optimizador. El world model define el contrato de estado, accion y recompensa imaginada en `mdp.json`, mientras que `agent.yaml` recoge los hiperparametros y `env.yaml` la configuracion del entorno de entrenamiento, que la evaluacion verifica contra el entorno actual. No se detalla en la informacion disponible el tipo de red (MLP, recurrente, transformer) ni el numero de capas o unidades.
+La arquitectura combina un modelo de mundo compacto, un MLP de cinco capas, con un actor y un critico entrenados mediante aprendizaje por refuerzo basado en modelo. Las politicas operan a 20 Hz sobre observaciones de estado de un brazo de 7-DoF con pinza Robotiq 2F-85. El entrenamiento se ha realizado por tarea, con 12 configuraciones independientes cuyos pasos de entrenamiento varian entre 3.051 y 8.000 iteraciones segun el checkpoint (`model_003051.pt` para `shelf_place` hasta `model_008000.pt` para `box_in_bin`, `banana`, `mug_hang` y `gear_mesh`).
 
-El entrenamiento se realizo durante 4.000 iteraciones por tarea, con tiempos de 1,8 h (`lemon`), 1,9 h (`box_in_bin`) y 2,8 h (`mug_hang`) sobre una A100-SXM4-80GB. La evaluacion se hace sobre bancos de reset retenidos (`held-out`) publicados como dataset aparte, con 256 episodios completos por tarea (64 por cada una de las cuatro categorias de reset). No se especifica en la informacion disponible si hubo RLHF, DPO ni tecnicas de decodificacion especulativa, ya que no aplican al paradigma.
+La informacion disponible no detalla el conjunto de datos de entrenamiento, el numero de tokens o episodios, ni si hubo etapas de ajuste con RLHF o DPO (no aplica en este dominio). Tampoco se documentan innovaciones tecnicas concretas mas alla del propio flujo de RL con modelo de mundo. La evaluacion se lleva a cabo en MuJoCo con control de impedancia articular en FP64, lo que permite reproducir la dinamica de la simulacion sin errores de redondeo apreciables en la referencia.
 
 ## Capacidades
 
-- Control de manipulacion robotica en simulacion para tres tareas concretas: recoger un limon (`lemon`), introducir una caja en un contenedor (`box_in_bin`) y colgar una taza (`mug_hang`).
-- Aprendizaje por refuerzo basado en world model, con recompensa imaginada definida en `mdp.json`.
-- Evaluacion reproducible mediante `clab eval policy` con bancos de reset versionados.
-- Continuacion del entrenamiento desde el checkpoint, al incluir estados del optimizador.
-- Generalizacion a cuatro categorias de reset por tarea, con tasas de exito por categoria reportadas.
-- No soporta tool calling, function calling, agentes multi-paso en lenguaje natural, capacidades multilingues, vision, audio ni modo de razonamiento textual.
+- Control de manipulacion robotica para 12 tareas especificas: `box_in_bin`, `banana`, `knob_turn`, `shelf_place`, `door_open`, `tee_place`, `hook_pull`, `square`, `mug_hang`, `gear_mesh`, `drawer` y `cup_stack`.
+- Generacion de politicas a 20 Hz a partir de observaciones de estado (no de imagen ni texto).
+- Modelo de mundo interno para prediccion de dinamica dentro del lazo de aprendizaje por refuerzo.
+- Actor-critico acoplado al modelo de mundo para optimizacion de recompensa en cada tarea.
+- Compatibilidad con el entorno de evaluacion MuJoCo y con control de impedancia articular en FP64.
+- Normalizadores de observaciones y acciones incluidos en cada checkpoint.
+- No dispone de generacion de texto, razonamiento simbolico, codigo, vision por computador, tool calling ni soporte de agentes conversacionales.
 
 ## Casos de uso
 
-- Reproduccion de resultados de investigacion: descargar los checkpoints y los bancos de reset para verificar las tasas de exito reportadas (100,0 %, 94,9 % y 96,9 %) con `clab eval policy`, lo que permite comparar futuras variantes de SuperMimic contra una linea base fija.
-- Punto de partida para fine-tuning: al incluir estados del optimizador y el world model completo, se puede continuar el entrenamiento mas alla de las 4.000 iteraciones o adaptar el agente a variantes de tarea sin partir de cero.
-- Estudio del world model: inspeccionar `mdp.json` y `agent.yaml` para analizar como se define el contrato de estado, accion y recompensa imaginada en tareas de manipulacion con ARX5.
-- Benchmark de algoritmos de RL: usar los tres entornos como suite de evaluacion comparativa frente a otros algoritmos de RL con world model, con bancos de reset estandarizados y particion held-out.
-- Docencia y formacion: ejemplos ejecutables de evaluacion de politicas en MuJoCo con configuracion reproducible, utiles en cursos de robotica o RL.
-- Validacion de pipelines de simulacion: comprobar la integracion de `clab` con MuJoCo, CUDA graphs (`--cuda-graph-mode plain`) y ejecucion multi-entorno (`--num-envs 64`) antes de escalar a entrenamientos propios.
-- Analisis de robustez ante resets: las cuatro categorias de reset por tarea permiten estudiar la sensibilidad del agente a distintas condiciones iniciales (por ejemplo, `mug_hang` cae del 100 % al 94 % en la categoria 0).
+- Investigacion en aprendizaje por refuerzo basado en modelo: los checkpoints sirven como linea base reproducible para comparar nuevas variantes de modelo de mundo o de actor-critico sobre las mismas 12 tareas.
+- Validacion de controladores de impedancia articular: al evaluarse en MuJoCo en FP64, permiten medir desviaciones de un controlador real frente a la referencia de simulacion antes de desplegarlo en hardware.
+- Desarrollo de bancos de reinicio: las policy se emparejan con los bancos de reset publicados en `emopointer/supermimic-manipulation-reset-banks`, lo que facilita configuraciones experimentales repetibles para pruebas de robustez.
+- Estudio de tareas de precision fina: `gear_mesh`, `knob_turn`, `square` o `hook_pull` son tareas con tolerancias ajustadas adecuadas para medir sensibilidad al ruido de estado en entornos de simulacion.
+- Prototipado de manipulacion con pinza Robotiq 2F-85: los checkpoints fijan una cinematica y una pinza concretas, lo que acelera la integracion en pipelines simulados que usan ese efector.
+- Docencia y cursos de robotica: un conjunto de 12 tareas con checkpoints y bancos de reset permite montar practicas de RL con resultados verificables sin entrenar desde cero.
+- Analisis de transferencia de politicas: comparar el rendimiento de politicas por tarea permite estudiar cuantas iteraciones de entrenamiento hacen falta segun la dificultad de cada manipulacion.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor sobre bancos de reset retenidos, 256 episodios por tarea (64 por categoria):
-
-| Tarea | Exito held-out | Categoria 0 | Categoria 1 | Categoria 2 | Categoria 3 | Tiempo de entrenamiento |
-|---|---|---|---|---|---|---|
-| `lemon` | 100,0 % | 100 % | 100 % | 100 % | 100 % | 1,8 h |
-| `box_in_bin` | 94,9 % | 97 % | 91 % | 95 % | 97 % | 1,9 h |
-| `mug_hang` | 96,9 % | 94 % | 98 % | 95 % | 100 % | 2,8 h |
-
-No se han publicado resultados comparativos frente a otros algoritmos en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el repositorio pesa 0,7 GB, lo que da una cota superior muy holgada para cargar los tres checkpoints en memoria.
-- GPU recomendadas: el autor entreno con una NVIDIA A100-SXM4-80GB por ejecucion; para evaluacion no se especifica requisito minimo.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; por tamano del repositorio es plausible que quepa en GPUs de consumo, pero no hay dato oficial.
-- Opciones de despliegue: evaluacion mediante `clab eval policy` sobre MuJoCo, con soporte de CUDA graphs (`--cuda-graph-mode plain`) y ejecucion multi-entorno (`--num-envs 64`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repositorio completo ocupa 1,7 GB, lo que da una cota superior bruta para los 12 checkpoints con normalizadores y estados de optimizador; un unico checkpoint individual pesa menos.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Dado el tamano de un MLP de 5 capas, el cuello de botella no es la inferencia de la red sino la simulacion MuJoCo en FP64 y el numero de entornos en paralelo.
+- Cabe en GPU de consumo: previsiblemente si para la inferencia de la red, pero no se especifican modelos concretos de GPU (no disponible).
+- Opciones de despliegue: carga directa de tensores con PyTorch (`torch.load` sobre los `.pt`), integracion en el entorno `super mimíc manipulación` y su simulador MuJoCo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput: no disponibles. Las politicas estan disenadas para ejecutarse a 20 Hz, es decir, 50 ms de presupuesto por paso de control.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye otros agentes de RL con world model comparables ni sus especificaciones, por lo que no se puede construir una tabla comparativa fiable.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SuperMimic Manipulation | No disponible (MLP de 5 capas por modulo) | No aplica (control a 20 Hz) | No disponible | MIT | Hugging Face, repo de 1,7 GB |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de informacion sobre modelos comparables en el mismo dominio (politicas de manipulacion robotica por refuerzo con modelo de mundo) dentro de los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Ambito muy restringido: solo tres tareas simuladas sobre ARX5 en MuJoCo; no hay evidencia de transferencia a robot real ni a otras morfologias.
-- Sin datos de arquitectura ni de parametros: imposibilita estimar coste computacional, latencia o requisitos de memoria con precision.
-- Sin informacion sobre sesgos: al no tratar lenguaje ni datos humanos, los sesgos tipicos de LLM no aplican, pero tampoco se documenta el comportamiento del agente fuera de las condiciones de reset evaluadas.
-- Riesgo de sobreajuste a los bancos de reset publicados: las tasas de exito se miden sobre particiones held-out del propio autor, no sobre entornos externos.
-- Dependencia de la configuracion: `env.yaml` se verifica contra el entorno actual en evaluacion, por lo que cambios en el entorno pueden invalidar los resultados.
-- Licencia MIT: permite uso comercial y modificacion, pero conviene revisar las licencias de las dependencias (`clab`, MuJoCo, ARX5) antes de desplegar en produccion.
-- Sin variantes cuantizadas ni formatos alternativos de pesos: el despliegue esta atado a PyTorch y al stack `clab`.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay validacion independiente por parte de la comunidad.
+- Los checkpoints estan entrenados para una cinematica concreta (brazo de 7-DoF con pinza Robotiq 2F-85) y para las 12 tareas listadas; no se garantiza transferencia a otra morfologia o a otras tareas.
+- No hay datos publicados de sesgos, distribucion de estados de entrenamiento ni cobertura fuera de la distribucion de la simulacion.
+- La evaluacion se realiza exclusivamente en MuJoCo con control de impedancia en FP64; el rendimiento en hardware real puede ser inferior y no esta documentado.
+- No se proporcionan metricas de exito por tarea, curvas de aprendizaje ni comparaciones con otros metodos, lo que dificulta evaluar su calidad frente a alternativas.
+- La ausencia de informacion sobre el dataset de entrenamiento impide auditar la cobertura de escenarios y el riesgo de sobreajuste a las condiciones de simulacion.
+- La licencia MIT permite uso comercial, pero los checkpoints se distribuyen sin garantia; el autor no ofrece soporte formal.
+- El modelo no admite entradas en texto o imagen, por lo que no es util en aplicaciones fuera de control de robots o simulacion.
+- Las politicas asumen observaciones de estado completas y normalizadas; entradas ruidosas o mal normalizadas pueden degradar el comportamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/emopointer/supermimic-manipulation
-- Dataset de bancos de reset: https://huggingface.co/datasets/emopointer/supermimic-manipulation-reset-banks
+- Hugging Face: https://huggingface.co/emopointer/supermimic-manipulation
 - Repositorio de codigo: https://github.com/emoPointer/supermimic_manipulation
-- Paper SuperMimic: arXiv:2610.28480
-- Referencia OmniReset: ICLR 2026
+- Bancos de reinicio (dataset): https://huggingface.co/datasets/emopointer/supermimic-manipulation-reset-banks

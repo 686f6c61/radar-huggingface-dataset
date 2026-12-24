@@ -2,102 +2,109 @@
 
 ## Resumen
 
-ExpertAtlas-Kimi-K3.1-Pro es un paquete de motor de inferencia, no un modelo de pesos, desarrollado por Fiore-lab para ejecutar Kimi K3.1-Pro de Moonshot AI en un clúster de NVIDIA DGX Spark. El modelo original ocupa 1,56 TB en su formato de publicación, lo que lo sitúa fuera del alcance de cualquier GPU individual; este proyecto resuelve ese problema distribuyendo la inferencia entre varios nodos DGX Spark mediante una arquitectura de paralelismo tensorial (TP) combinada con nodos "Pendant" que alojan expertos del modelo.
+ExpertAtlas-Kimi-K3.1-Pro es un paquete de motor de inferencia desarrollado por Fiore-lab que permite ejecutar el modelo Kimi K3.1-Pro de Moonshot AI (1,56 TB en su version original) exclusivamente sobre NVIDIA DGX Spark. No es un modelo de pesos en si mismo, sino una capa de software y cuantizacion que adapta un modelo MoE de gran escala a flotas de 4, 8, 12 o 16 nodos mediante tecnicas de compresion EXL3 y MXFP4 con promocion ARQ.
 
-El paquete permite dos configuraciones: 16 nodos (8 TP + 8 Pendant) con los expertos en MXFP4 tal como se publicaron, o 12 nodos (8 TP + 4 Pendant) con los expertos cuantizados a EXL3 de 3 bits. Solo los 8 nodos TP necesitan conectarse a un switch de 200G; cada nodo Pendant se cablea directamente a un nodo TP, lo que reduce el coste de red a un switch de 8 puertos.
-
-Es relevante porque demuestra una vía práctica para servir un modelo de escala frontera (contexto de 1M tokens, arquitectura MoE) sobre hardware de consumo profesional como DGX Spark, con decodificación especulativa mediante el modelo borrador DSpark. El repositorio de Hugging Face no contiene archivos: todo el código, scripts e instrucciones están en GitHub bajo licencia Apache-2.0, mientras que los pesos del modelo quedan sujetos a la licencia de Kimi K3.1-Pro de Moonshot AI.
+El paquete incluye el motor de inferencia, un demonio Pendant para los nodos auxiliares, una API compatible con OpenAI con tool calls y salida estructurada JSON, soporte de entrada de imagen mediante el codificador MoonViT en C++/CUDA nativo, un panel de control con visualizacion en vivo del cambio de anchura de bits de los expertos, y una herramienta `pull-weights` que descarga y verifica los pesos por SHA256. Su relevancia radica en que hace viable la ejecucion de un modelo de 1,56 TB en hardware DGX Spark mediante cuantizacion agresiva de expertos, con modos de 4 a 16 nodos que equilibran precision y velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) del modelo base Kimi K3.1-Pro; motor de inferencia distribuido propio de Fiore-lab |
-| Parametros totales | no disponible (el modelo base ocupa 1,56 TB en su formato de publicacion) |
+| Arquitectura | MoE (Mixture of Experts) con codificador de vision MoonViT |
+| Parametros totales | 1,56 TB en pesos originales (modelo base Kimi K3.1-Pro) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (configuracion medida con contexto 1M) |
-| Tipos de cuantizacion | MXFP4 (expertos, formato original); EXL3 3-bit (expertos); EXL3 5-bit (no expertos) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 para los archivos de Fiore-lab; pesos bajo Kimi K3.1-Pro License (Moonshot AI) |
-| Formato de pesos | no disponible (el paquete no contiene pesos; se descargan de repositorios externos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 (1, 2, 3 y 5 bits), MXFP4, promocion ARQ R1 (3-bit) y R2 (4-bit) |
+| Idiomas soportados | no disponibles (documentacion en ingles, japones y chino) |
+| Licencia | Apache-2.0 para los archivos de Fiore-lab; Kimi K3.1-Pro License (Moonshot AI) para el modelo y los pesos derivados |
+| Formato de pesos | EXL3, MXFP4; descarga mediante `pull-weights` con verificacion SHA256 |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo: es un motor de inferencia que orquesta la ejecucion del modelo Kimi K3.1-Pro de Moonshot AI, de arquitectura MoE, sobre un cluster de DGX Spark. La topologia de despliegue combina 8 nodos con paralelismo tensorial (TP) conectados a un switch de 200G, mas nodos Pendant que alojan los expertos y se cablean directamente a cada nodo TP. En la configuracion de 16 nodos los expertos se mantienen en MXFP4 (formato original de publicacion); en la de 12 nodos se cuantizan a EXL3 de 3 bits. Los pesos no-expertos pueden servirse en EXL3 de 5 bits.
+El modelo subyacente, Kimi K3.1-Pro de Moonshot AI, es una arquitectura MoE de gran escala (1,56 TB en su version publicada) que incluye un codificador de vision MoonViT para entrada de imagenes. ExpertAtlas no reentrena el modelo: redistribuye y cuantiza sus pesos para ejecutarlo en DGX Spark. Los expertos se almacenan en distintos niveles de precision segun el perfil de nodos: EXL3 1-bit con promocion ARQ 3/4-bit en 4 nodos, EXL3 2-bit con ARQ en 8 nodos, EXL3 3-bit y MXFP4 con intercambio en vivo en 12 nodos (8 TP + 4 Pendant), y MXFP4 original en 16 nodos (8 TP + 8 Pendant). Los no-expertos se sirven en EXL3 5-bit.
 
-El motor incluye un daemon Pendant, una API compatible con OpenAI, un panel de control, un lanzador y una herramienta de gestion de pesos, todo codigo propio de Fiore-lab. Para acelerar la decodificacion incorpora decodificacion especulativa mediante el modelo borrador DSpark de Inferact (desarrollado con el equipo speculators de Red Hat AI), que segun las mediciones multiplica por 1,5-2 la velocidad de decodificacion segun el contenido. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre procesos de RLHF o DPO en la informacion proporcionada.
+El paquete incorpora decodificacion especulativa mediante el modelo borrador DSpark de Inferact (desarrollado con el equipo speculators de Red Hat AI), activo en todos los perfiles. En el perfil de 4 nodos puede activarse una decodificacion de 2 pasadas de alta precision en vivo o por peticion. El motor, el demonio Pendant, la API, el panel, el lanzador y la herramienta de pesos son codigo propio de Fiore-lab con fuentes en GitHub.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento mediante el modelo base Kimi K3.1-Pro (capacidades detalladas del modelo no disponibles en la informacion proporcionada).
-- Ventana de contexto de hasta 1M tokens, segun la configuracion medida por el autor.
-- Decodificacion especulativa con el modelo borrador DSpark para acelerar la generacion.
-- API compatible con OpenAI, lo que facilita la integracion con clientes y frameworks existentes.
-- Panel de control para gestion y monitorizacion del despliegue.
-- Despliegue distribuido multi-nodo con dos perfiles de hardware (12 o 16 nodos DGX Spark).
-- Soporte de tool calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento sobre un modelo MoE de escala 1,56 TB.
+- Entrada de imagen mediante el codificador MoonViT en C++/CUDA nativo.
+- API compatible con OpenAI con soporte de tool calls.
+- Salida estructurada JSON schema, activada por defecto.
+- Decodificacion especulativa con el modelo borrador DSpark.
+- Decodificacion de 2 pasadas de alta precision (perfil de 4 nodos, activable en vivo o por peticion).
+- Gestion dinamica de anchura de bits de expertos con visualizacion en vivo en el panel Expert Atlas.
+- Despliegue en 4, 8, 12 o 16 nodos DGX Spark con un solo paquete.
+- Instalacion y verificacion de pesos con `k31-install.sh pull-weights --profile tp4|tp8|tp8-pen4|tp8-pen8`.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos: con una ventana de 1M tokens, el modelo puede ingerir libros completos, expedientes o bases de codigo en una sola peticion, adecuado para analisis legal, auditoria documental o revision de contratos largos.
-- Investigacion sobre inferencia distribuida: el paquete sirve como referencia reproducible para estudiar paralelismo tensorial, cuantizacion de expertos y decodificacion especulativa sobre hardware DGX Spark.
-- Despliegue de modelos frontera en entornos con hardware modesto: permite servir un modelo de 1,56 TB sin acceso a GPUs de centro de datos, agregando capacidad mediante nodos DGX Spark y un unico switch de 8 puertos.
-- Laboratorios de evaluacion de modelos: la API compatible con OpenAI permite conectar el despliegue a harnesses de evaluacion existentes sin adaptadores adicionales.
-- Pruebas de cuantizacion extrema: la comparativa entre expertos en MXFP4 y EXL3 3-bit permite medir el impacto de la cuantizacion en calidad y velocidad sobre el mismo modelo base.
-- Prototipado de asistentes con contexto largo: integracion en aplicaciones de chat o analisis que requieran mantener conversaciones o estados de decenas o cientos de miles de tokens.
-- Formacion y demostraciones: el panel de control y el lanzador facilitan montar demostraciones de inferencia multi-nodo en entornos academicos o de formacion tecnica.
+- Inferencia de modelos de frontera en infraestructura DGX Spark: el paquete permite ejecutar Kimi K3.1-Pro (1,56 TB) en flotas de 4 a 16 nodos sin necesidad de GPUs de centro de datos como B300, con perfiles que ajustan precision frente a numero de nodos.
+- Procesamiento multimodal de documentos: la entrada de imagen via MoonViT permite extraer informacion de documentos escaneados o capturas y generar resumenes o extracciones estructuradas mediante JSON schema activado por defecto.
+- Pipelines de agentes con tool calling: la API compatible con OpenAI y el soporte de tool calls permiten integrar el modelo en frameworks de agentes existentes sin adaptadores personalizados.
+- Servicio de generacion de texto con salida estructurada: el JSON schema por defecto facilita integrar el modelo en backends que requieren respuestas parseables para bases de datos o APIs internas.
+- Evaluacion de cuantizacion en produccion: el panel Expert Atlas con visualizacion en vivo del cambio de anchura de bits permite monitorizar el intercambio de expertos entre EXL3 y MXFP4 en el perfil de 12 nodos.
+- Investigacion sobre decodificacion especulativa: el modelo borrador DSpark y la decodificacion de 2 pasadas permiten medir el impacto de la aceleracion especulativa en calidad (KLD, Top-1) y velocidad (tok/s) sobre el modelo base.
+- Despliegue en red switchless: el perfil de 4 nodos funciona con un anillo switchless o con un switch de 200G, util en entornos donde no hay infraestructura de interconexion dedicada.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor sobre su flota: prompt de 128K, una peticion, no-expertos en EXL3 5-bit, contexto 1M.
+Datos medidos en las flotas de Fiore-lab con no-expertos en EXL3 5-bit y DSpark activo:
 
-| Metrica | 12 nodos (expertos EXL3 3-bit) | 16 nodos (expertos MXFP4) |
-|---|---:|---:|
-| Prefill | 954 tok/s | 983 tok/s |
-| Decodificacion sin DSpark | 16,5 tok/s (60,6 ms/token) | 15,8 tok/s (63,3 ms/token) |
-| Decodificacion con DSpark | aprox. 1,5-2x segun contenido | aprox. 1,5-2x segun contenido |
+| Metrica | 12 nodos | 8 nodos | 4 nodos |
+|---|---:|---:|---:|
+| Prefill | ~929 tok/s | 901–934 tok/s | 465–568 tok/s |
+| Decode | 35,1–37,5 tok/s | 32,3–33,7 tok/s | 24–61 tok/s (1-pass), 13,5–17,7 tok/s (2-pass) |
+| Assistant KLD (512 cuts) | 0,01501 | 0,03145 | 0,06596 |
+| Assistant Top-1 (512 cuts) | 96,78 % | 94,43 % | 91,08 % |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Las dos ultimas filas comparan la salida con los logits FP32 del modelo original generados en 8x NVIDIA B300 sobre la ruta de prefill; menor KLD y mayor Top-1 indican mayor fidelidad. Como referencia, la tarjeta `E8-1.15bpw` reporta 0,07391 / 90,54 %. El perfil de 16 nodos no se midio de esta forma. La velocidad de decode depende del texto. Los datos brutos y las condiciones estan en el repositorio GitHub de benchmarks.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: NVIDIA DGX Spark (GB10). El paquete solo funciona en esta plataforma, segun el autor.
-- Configuracion minima: 12 nodos DGX Spark (8 TP + 4 Pendant) con expertos en EXL3 3-bit.
-- Configuracion completa: 16 nodos DGX Spark (8 TP + 8 Pendant) con expertos en MXFP4.
-- Red: un switch de 200G de 8 puertos para los nodos TP; los Pendant se conectan directamente a un nodo TP.
-- Almacenamiento: el modelo base ocupa 1,56 TB en su formato de publicacion, mas los pesos auxiliares (no-expertos EXL3 5-bit, expertos EXL3 3-bit y modelo borrador DSpark).
-- Opciones de despliegue: motor propio de Fiore-lab con API compatible con OpenAI; no se menciona soporte para vLLM, llama.cpp, Ollama o TGI.
-- VRAM por nodo, GPU consumer compatibles, latencia y throughput fuera de las cifras medidas: no disponible.
+- Exclusivo para NVIDIA DGX Spark. No se soportan otras plataformas.
+- Flotas de 4, 8, 12 o 16 nodos DGX Spark segun el perfil elegido.
+- Descarga de pesos por perfil: ~3,65 TB (tp4), ~3,31 TB (tp8), ~2,62 TB (tp8-pen4), ~1,60 TB (tp8-pen8).
+- Memoria libre en ejecucion: aproximadamente 3–5 GB por nodo.
+- Interconexion: switch de 200G para los nodos TP; cada Pendant se conecta directamente a un nodo TP. El perfil de 4 nodos puede funcionar como anillo switchless.
+- Opciones de despliegue: paquete propio de Fiore-lab con API compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (prefill 465–934 tok/s; decode 13,5–61 tok/s segun perfil y modo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ExpertAtlas-Kimi-K3.1-Pro (este paquete) | no disponible (modelo base de 1,56 TB) | 1M tokens | Apache-2.0 (codigo) + Kimi K3.1-Pro License (pesos) | GitHub, requiere 12-16 nodos DGX Spark |
-| Kimi K3.1-Pro (Moonshot AI, modelo base) | no disponible (1,56 TB) | 1M tokens | Kimi K3.1-Pro License | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de informacion sobre otros paquetes de inferencia distribuida comparables en la informacion proporcionada.
+| Modelo / paquete | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ExpertAtlas-Kimi-K3.1-Pro | 1,56 TB (base) | no disponible | Prefill hasta ~934 tok/s; decode hasta 61 tok/s (1-pass, 4 nodos) | Apache-2.0 (paquete) + Kimi K3.1-Pro License (pesos) | GitHub Fiore-lab; pesos via Hugging Face |
+| Kimi-K3.1-Pro (Moonshot AI) | 1,56 TB | no disponible | no disponible en la informacion proporcionada | Kimi K3.1-Pro License | Hugging Face moonshotai/Kimi-K3.1-Pro |
+| Kimi-K3.1-Pro en 8x NVIDIA B300 | 1,56 TB | no disponible | Referencia FP32 para KLD/Top-1 | Kimi K3.1-Pro License | Infraestructura B300 |
+| Kimi-K3.1-Pro-DSpark (Inferact) | Modelo borrador | no disponible | no disponible | no disponible | Hugging Face Inferact/Kimi-K3.1-Pro-DSpark |
 
 ## Limitaciones y advertencias
 
-- Dependencia total de hardware: solo funciona en NVIDIA DGX Spark; no es desplegable en GPUs convencionales ni en la nube generica.
-- El repositorio de Hugging Face no contiene archivos; el paquete, los scripts y la documentacion estan en GitHub y los pesos deben descargarse por separado.
-- Los pesos del modelo y cualquier derivado estan sujetos a la Kimi K3.1-Pro License de Moonshot AI, no a Apache-2.0; es necesario revisar sus terminos para uso comercial.
-- El rendimiento medido es del autor sobre su propia flota; no hay verificacion independiente.
-- La decodificacion sin DSpark es lenta (15,8-16,5 tok/s) para un modelo de esta escala; la aceleracion con DSpark depende del contenido.
-- Con cuantizacion EXL3 3-bit en los expertos puede haber perdida de calidad respecto a MXFP4; no se han publicado evaluaciones de calidad.
-- Proyecto independiente no afiliado a Moonshot AI, NVIDIA, Inferact ni Red Hat; sin descargas ni likes en Hugging Face en el momento de la consulta.
-- Sesgos, riesgo de alucinacion e idiomas soportados del modelo base: no disponible en la informacion proporcionada.
-- Requiere gestion de un cluster multi-nodo (12-16 maquinas), con la complejidad operativa que ello implica en produccion.
+- Las entradas largas consumen tiempo considerable; la memoria libre es escasa (3–5 GB por nodo en ejecucion).
+- Si un solo nodo cae, el motor completo se detiene.
+- El repositorio de Hugging Face no contiene archivos: el paquete y los pesos se obtienen desde GitHub y mediante `pull-weights`.
+- Las cuantizaciones EXL3 de 1 y 2 bits degradan la fidelidad frente al modelo original (KLD de 0,06596 en 4 nodos frente a 0,01501 en 12 nodos).
+- El perfil de 16 nodos no se ha medido contra logits FP32 en la informacion disponible.
+- El modelo base y los pesos derivados se rigen por la Kimi K3.1-Pro License de Moonshot AI, no por Apache-2.0; verificar terminos de uso comercial antes de produccion.
+- Projecto independiente: no afiliado, patrocinado ni respaldado por Moonshot AI, NVIDIA, Inferact ni Red Hat.
+- Kimi, NVIDIA, CUDA, DGX Spark y ConnectX son marcas registradas de sus respectivos titulares.
+- El paquete solo funciona en DGX Spark; no es portable a otras GPUs.
+- Riesgo de alucinacion y sesgos inherentes al modelo base: no se han publicado evaluaciones especificas en la informacion disponible.
+- Idiomas soportados por el modelo: no disponibles en la informacion proporcionada (la documentacion del paquete existe en ingles, japones y chino).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/fiore-lab/ExpertAtlas-Kimi-K3.1-Pro
+- Hugging Face (repositorio del paquete): https://huggingface.co/fiore-lab/ExpertAtlas-Kimi-K3.1-Pro
 - Repositorio GitHub: https://github.com/fiore-labo/ExpertAtlas-Kimi-K3.1-Pro
 - Ultima release: https://github.com/fiore-labo/ExpertAtlas-Kimi-K3.1-Pro/releases/latest
 - Issues: https://github.com/fiore-labo/ExpertAtlas-Kimi-K3.1-Pro/issues
-- Modelo base: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
+- Benchmarks: https://github.com/fiore-labo/ExpertAtlas-Kimi-K3.1-Pro/blob/main/benchmarks/BENCHMARKS_en.md
+- Modelo base Kimi-K3.1-Pro: https://huggingface.co/moonshotai/Kimi-K3.1-Pro
 - Modelo borrador DSpark: https://huggingface.co/Inferact/Kimi-K3.1-Pro-DSpark
 - No-expertos EXL3 5-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-non-expert-EXL3-5bit
 - Expertos EXL3 3-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-experts-EXL3-3bit
+- Expertos EXL3 2-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-experts-EXL3-2bit
+- Expertos EXL3 1-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-experts-EXL3-1bit
+- Expertos ARQ R1 3-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-experts-ARQ-R1-3bit
+- Expertos ARQ R2 4-bit: https://huggingface.co/fiore-lab/Kimi-K3.1-Pro-experts-ARQ-R2-4bit

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "anonymous-review-0/FCP-135M",
+  "slug": "anonymous-review-0-fcp-135m",
+  "author": "anonymous-review-0",
+  "url": "https://huggingface.co/anonymous-review-0/FCP-135M",
+  "created_at": "2026-10-05T11:45:22.000Z",
+  "updated_at": "2026-12-24T18:23:18.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "fcp",
+    "fact-conditional-pretraining",
+    "causal-lm",
+    "conversational",
+    "en",
+    "dataset:anonymous-review-0/FCP-pretrained-20B",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 134517888,
+  "parameters_human": "134.5M",
+  "storage_bytes": 538131472,
+  "storage_human": "538 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

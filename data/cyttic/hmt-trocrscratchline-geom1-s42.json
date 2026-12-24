@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "cyttic/hmt-trocrctc-geom1-s42 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/hmt-trocrctc-geom1-s42",
-      "snippet": "cyttic/hmt-trocrctc-geom1-s42 Augmentation study (htr-metrics-transfer), wave 1. Model trocrctc, augmentation geom1, seed 42. Trained on cyttic/hhd-optionb-split train minus the dev writers; HHD Option-B test, greedy decoding, no LM: CER 0.0773, WER 0.3366. Details in results.json. Downloads last month -"
-    },
-    {
-      "title": "cyttic/hmt-trocrctc-geom4-s42 · Hugging Face",
-      "url": "https://huggingface.co/cyttic/hmt-trocrctc-geom4-s42",
-      "snippet": "cyttic/hmt-trocrctc-geom4-s42 Augmentation study (htr-metrics-transfer), wave 1. Model trocrctc, augmentation geom4, seed 42. Trained on cyttic/hhd-optionb-split train minus the dev writers; HHD Option-B test, greedy decoding, no LM: CER 0.0712, WER 0.3156. Details in results.json. Downloads last month -"
-    }
-  ]
+  "sources": []
 }

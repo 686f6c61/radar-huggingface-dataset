@@ -1,113 +1,116 @@
 # Xylolabs/cellgemma-e4b-Mobilint-ARIES
 
 ## Resumen
+CellGemma E4B Mobilint ARIES es un paquete cuantizado en formato `.mxqpack` del modelo `google/cellgemma-e4b`, preparado para ejecutarse en la NPU Mobilint ARIES (MLA100). Esta variante, publicada por Xylolabs, conserva el comportamiento del modelo base y lo empaqueta para el compilador y el entorno de ejecución abiertos de ARIES, con una cuantización W8A16 (Global8) de 8,61 GB.
 
-cellgemma-e4b-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo google/cellgemma-e4b, preparado por Xylolabs Inc. para su ejecución en la NPU Mobilint ARIES (MLA100). CellGemma es un modelo ligero de Google DeepMind construido sobre la arquitectura Gemma 4 E4B y ajustado para predecir respuestas celulares a perturbaciones (fármacos, CRISPR, citocinas) a partir de datos de expresión génica basal.
+El modelo original, desarrollado por Google DeepMind, es un modelo de lenguaje de tipo decoder-only construido sobre la arquitectura Gemma 4 E4B y ajustado para predecir respuestas celulares a perturbaciones. Su vocabulario se amplía con símbolos de genes codificantes de proteínas humanas, y se entrena en dos fases: anotación de tipos celulares a partir de datos de scRNA-seq y ajuste fino sobre diez conjuntos de datos de perturbaciones. Forma parte de un sistema en dos etapas junto con decodificadores MLP específicos de cada dataset (`ExpressionDecoder`) que convierten las listas de genes diferencialmente expresados en vectores continuos de expresión y log-fold change.
 
-El modelo base opera como un sistema de dos etapas: un modelo de lenguaje decoder-only con vocabulario extendido de símbolos de genes humanos que predice genes diferencialmente expresados (residuales respecto a una línea base de desplazamiento medio), y decodificadores MLP específicos por dataset que convierten esa salida en vectores continuos de expresión y log-fold change. Este repositorio contiene únicamente el bundle cuantizado W8A16 para la NPU ARIES, no los decodificadores de expresión.
-
-La relevancia de este paquete es de despliegue: permite ejecutar inferencia de CellGemma en hardware NPU de bajo consumo (23,97 W activos según el autor) con una pérdida de calidad mínima respecto al modelo FP32 (KL de 0,0196 en WikiText-2 y coseno de 0,99999).
+Esta versión resulta relevante porque permite desplegar un modelo de biología celular en hardware NPU de bajo consumo: el paquete reporta 11,37 tok/s en generación y 24,14 W en el MLA100. No obstante, no es una versión conversacional ni un checkpoint de propósito general; su utilidad está acotada a la tarea de predicción de respuestas a perturbaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder-only transformer (Gemma 4 E4B), cuantizada para NPU |
+| Arquitectura | Decoder-only basada en Gemma 4 E4B (modelo de lenguaje con vocabulario extendido de genes) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W8A16 (Global8) en formato `.mxqpack` |
+| Tipos de cuantizacion | W8A16 (Global8); paquete `.mxqpack` |
 | Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | `.mxqpack` (bundle para NPU Mobilint ARIES/MLA100); modelo base en safetensors |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.mxqpack` (bundle para Mobilint ARIES); modelo base en formato Hugging Face |
+
+Datos adicionales del paquete:
+
+| Parametro | Valor |
+|---|---|
+| Tamano del archivo | 8,61 GB |
+| Memoria DRAM de la NPU | 4,44 GiB |
+| Vocabulario | 282.240 tokens |
+| Libreria | mobilint |
+| Modelo base | google/cellgemma-e4b (commit `6212145e01`) |
+| Fecha de creacion | 2026-12-20 |
+| Ultima actualizacion | 2026-12-23 |
+| Descargas / likes | 0 / 0 |
 
 ## Arquitectura y entrenamiento
+CellGemma se basa en la arquitectura Gemma 4 E4B, un transformer decoder-only. Google DeepMind extendio el tokenizador base con simbolos de genes codificantes de proteinas humanas, de modo que el vocabulario alcanza 282.240 tokens. El preentrenamiento se realizo sobre datos de scRNA-seq sin perturbaciones procedentes de scBaseCount, HCA y CellxGene, en tareas como la anotacion de tipos celulares. Posteriormente se ajusto fino sobre diez datasets publicos de perturbaciones que cubren moleculas pequenas, CRISPR simple y combinatorio, citoquinas y estudios clinicos.
 
-El modelo base google/cellgemma-e4b se construye sobre la arquitectura Gemma 4 E4B, un transformer decoder-only, y extiende el vocabulario del tokenizador base con símbolos de genes codificantes de proteínas humanas (el paquete reporta un vocabulario de 282.240 tokens). Según la model card del modelo base, se preentrenó con datos de scRNA-seq de una sola célula no perturbados procedentes de scBaseCount, HCA y CellxGene en tareas como anotación de tipos celulares, y después se ajustó con 10 datasets públicos de perturbación: moléculas pequeñas, CRISPR simple y combinatorio, citocinas y estudios clínicos.
+La innovacion principal del modelo es que predice el residuo respecto a una linea base de desplazamiento medio (*mean-shift*). El desplazamiento medio captura las respuestas compartidas entre perturbaciones, de modo que CellGemma solo modela las respuestas especificas de cada perturbacion. Un unico checkpoint cubre todos los datasets y tipos de perturbacion, mientras que los `ExpressionDecoder` son especificos de cada dataset. La etapa 1 predice genes diferencialmente expresados ordenados (`+GENE` para sobreexpresados, `-GENE` para infraexpresados) y la etapa 2, mediante MLP ligeros, los transforma en expresion continua y log-fold change. No se dispone de informacion sobre si hubo RLHF o DPO.
 
-CellGemma predice el residual respecto a una línea base de desplazamiento medio: la salida son genes diferencialmente expresados ordenados (`+GENE` para sobreexpresados, `-GENE` para infraexpresados). Un segundo componente, ExpressionDecoder, son MLP específicos por dataset que mapean esa salida a expresión continua y LFC. Este repositorio no incluye esos decodificadores.
-
-El paquete de Xylolabs se generó con el compilador aries-open-compiler (commit `ce5b43b`) para el runtime aries-open-runtime (`>= 2933c50`) y el driver aries-open-driver (`13c3856`). La cuantización W8A16 con esquema Global8 se midió frente a Hugging Face FP32 sobre WikiText-2 de 256 tokens y secuencias de prueba de chat, con KL de 0,0196 (94,53 % top-1) en WikiText y KL de 0,0099 (94,92 % top-1) en chat.
+La variante de Xylolabs se compilo con `aries-open-compiler` (commit `ce5b43b`) y requiere `aries-open-runtime` (`>= 2933c50`) y `aries-open-driver` (`13c3856`). La cuantizacion W8A16 Global8 se evaluo frente a Hugging Face FP32 sobre 256 tokens de WikiText-2 y secuencias de prueba de chat, con un KL de 0,0196 en WikiText-2 (94,53 % top-1, coseno 0,99999) y un KL de 0,0099 en chat (94,92 % top-1, coseno 0,99999).
 
 ## Capacidades
-
-- Predicción de respuestas celulares a perturbaciones: fármacos (nombre, SMILES y concentración), CRISPR simple y combinatorio, citocinas y condiciones clínicas.
-- Generación de listas ordenadas de genes diferencialmente expresados (residuales) a partir de expresión basal.
-- Modelo no conversacional: no está diseñado para diálogo general ni instrucciones abiertas.
-- Vocabulario extendido con símbolos de genes humanos codificantes de proteínas.
-- Capacidad de inferencia en NPU Mobilint ARIES (MLA100) mediante el runtime `aries-rt`.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso en la información disponible.
+- Prediccion de respuestas celulares a perturbaciones: moleculas pequenas, CRISPR simple y combinatorio, citoquinas y estudios clinicos.
+- Generacion de listas ordenadas de genes diferencialmente expresados con marcas de signo (`+GENE` / `-GENE`).
+- Procesamiento de entradas con condiciones experimentales (nombre de farmaco, SMILES, concentracion) y expresion basal celular (top 1.000 genes expresados).
+- Integracion con decodificadores `ExpressionDecoder` especificos de dataset para obtener expresion continua y log-fold change.
+- Anotacion de tipos celulares derivada del preentrenamiento en scRNA-seq.
+- Generacion de texto en ingles; el modelo no es conversacional.
+- No se documenta soporte de tool calling, agentes, razonamiento multi-paso, vision ni audio en la informacion disponible.
 
 ## Casos de uso
-
-- Investigación en biología computacional: predecir la firma transcripcional de un tratamiento con un fármaco concreto a partir de la expresión basal de una célula, usando el prompt con nombre, SMILES y concentración.
-- Cribado virtual de perturbaciones CRISPR: generar genes candidatos sobreexpresados o infraexpresados tras un knockout simple o combinatorio antes de validación experimental.
-- Priorización de citocinas y condiciones clínicas: obtener una lista ordenada de genes diferenciales para decidir qué experimentos de laboratorio realizar primero.
-- Despliegue en entornos con hardware NPU de bajo consumo: ejecutar inferencia local en una MLA100 con 23,97 W activos y 2,108 J/token, útil para laboratorios con restricciones de energía o sin GPU dedicada.
-- Integración en pipelines de análisis transcriptómico: el bundle `.mxqpack` se carga con `aries-rt pack-llm` y puede encadenarse con los ExpressionDecoder del repositorio base para obtener vectores continuos de LFC.
-- Reproducción y evaluación de cuantización: el paquete publica hashes SHA-256, MANIFEST y métricas de KL frente a FP32, lo que permite auditar la fidelidad de la cuantización en un entorno de producción.
+- Prediccion de respuesta a farmacos en cribado preclínico: se introduce el nombre del farmaco, su SMILES y la concentracion junto con la expresion basal de la celula, y el modelo devuelve los genes con mayor cambio de expresion para priorizar candidatos antes de validacion experimental.
+- Analisis de perturbaciones CRISPR en estudios geneticos: con el gen objetivo y el tipo celular de partida, CellGemma genera el perfil de genes diferencialmente expresados que alimenta al decodificador `ExpressionDecoder` correspondiente a los datasets de CRISPR.
+- Modelado de combinaciones de perturbaciones: su entrenamiento incluye CRISPR combinatorio, lo que permite explorar respuestas no aditivas de perturbaciones conjuntas sin entrenar un modelo nuevo por combinacion.
+- Integracion en plataformas de biologia computacional: el paquete `.mxqpack` y el entorno `aries-rt` permiten ejecutar la inferencia en una NPU MLA100 con 24,14 W, adecuado para estaciones de laboratorio o despliegues en el borde con restricciones de energia.
+- Validacion de estudios de citoquinas y datos clinicos: los decodificadores `parse`, `dong` y `tisch` permiten obtener expresion continua y LFC para este tipo de perturbaciones dentro del mismo schema de entrada.
+- Reproducibilidad de benchmarks en NPU: el repositorio `npu-benchmarks` y los archivos `BENCHMARKS.md` y `MANIFEST` permiten reproducir las metricas de calidad, latencia y consumo energetico sobre MLA100.
+- Evaluacion comparativa de cuantizacion: el paquete sirve de referencia para medir la perdida de calidad de W8A16 frente a FP32 en una tarea de biologia con vocabulario gene-nativo.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor en Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificación greedy, prefill batcheado Global8 de 8 núcleos con M=64), evaluados sobre WikiText-2 de 256 tokens y secuencias de chat frente a Hugging Face FP32:
-
 | Metrica | Valor |
 |---|---|
-| Precision | W8A16 (Global8) |
-| Tamano del archivo | 8,61 GB |
-| DRAM de la NPU | 4,44 GiB |
-| WikiText KL | 0,0196 (94,53 % top-1, coseno 0,99999) |
-| Chat KL | 0,0099 (94,92 % top-1, coseno 0,99999) |
-| Throughput (`tg128`) | 11,37 tok/s |
-| TTFT@12 | 262,6 ms |
-| Consumo activo | 23,97 W |
-| Energia por token | 2,108 J/tok |
+| Calidad WikiText-2 (256 tokens, vs HF FP32) | KL 0,0196; 94,53 % top-1; coseno 0,99999 |
+| Calidad chat (secuencias de prueba) | KL 0,0099; 94,92 % top-1; coseno 0,99999 |
+| Throughput en MLA100 | 11,37 tok/s (`tg128`) |
+| TTFT a 12 tokens | 262,6 ms |
+| Consumo | 24,14 W; 2,123 J/tok |
+| Configuracion de medida | MLA100, PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificacion greedy, Global8 con prefill batcheado de 8 nucleos, M=64 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K y similares) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Hardware objetivo: NPU Mobilint ARIES (MLA100), accesible en `/dev/aries0`.
-- DRAM de la NPU requerida: 4,44 GiB para el bundle W8A16.
-- Tamano en disco del bundle: 8,61 GB.
-- No cabe en GPU consumer: el formato `.mxqpack` es específico de la NPU ARIES y no se ejecuta en CUDA ni en CPU.
-- Software necesario: `aries-open-driver` (commit `13c3856`) y `aries-rt` de `aries-open-runtime` (`>= 2933c50`).
-- Despliegue: descarga con `hf download` y ejecución con `aries-rt pack-llm`.
-- Throughput medido: 11,37 tok/s en `tg128`; TTFT@12 de 262,6 ms; consumo de 23,97 W activos y 2,108 J/token.
-- No se documentan opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI) para este paquete.
+- Hardware objetivo: NPU Mobilint ARIES (MLA100); el paquete esta compilado y empaquetado especificamente para esta plataforma.
+- Memoria en la NPU: 4,44 GiB de DRAM para el bundle W8A16 Global8; tamano del archivo 8,61 GB.
+- Entorno validado: PCIe 4.0 x8, firmware `1.2.8`, Ryzen 5 9600X, 64 GB DDR5 y Ubuntu 26.04.1 LTS.
+- Software necesario: `aries-open-driver` y `aries-open-runtime` (`v0.1.5` o posterior) en `/dev/aries0`. Las versiones anteriores tokenizan mal los nombres de genes.
+- Despliegue: `aries-rt pack-llm` con el archivo `cellgemma_e4b_w8a16o16_global8.mxqpack`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput observados: 262,6 ms de TTFT a 12 tokens y 11,37 tok/s en generacion con decodificacion greedy.
+- No se dispone de datos de VRAM para GPU consumer; el paquete no esta orientado a GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Hardware |
-|---|---|---|---|---|---|
-| Xylolabs/cellgemma-e4b-Mobilint-ARIES | no disponible | no disponible | `.mxqpack` (W8A16) | Apache-2.0 | NPU Mobilint ARIES (MLA100) |
-| google/cellgemma-e4b | no disponible | no disponible | safetensors (FP32/BF16) | Apache-2.0 | GPU/CPU estándar |
-| Otros modelos de perturbación celular | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|---|
+| Xylolabs/cellgemma-e4b-Mobilint-ARIES | Paquete cuantizado W8A16 para NPU ARIES | no disponible | no disponible | Apache-2.0 | Hugging Face, 0 descargas | 11,37 tok/s y 24,14 W en MLA100 |
+| google/cellgemma-e4b | Modelo base de Google DeepMind | no disponible | no disponible | Apache-2.0 | Hugging Face, GitHub | Incluye decodificadores por dataset; uso en GPU o CPU |
+| Otras variantes de CellGemma | No disponibles en la informacion proporcionada | no disponible | no disponible | Apache-2.0 | no disponible | No se han documentado en la informacion disponible |
 
-La comparativa directa con alternativas de la misma categoría (modelos de predicción de respuesta celular a perturbaciones) no está disponible en la información proporcionada.
+No se dispone de modelos comparables adicionales de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Modelo no conversacional: no debe usarse para diálogo general ni como asistente.
-- Solo inglés (`en`); no se documenta soporte multilingüe.
-- El paquete contiene únicamente la etapa 1 (CellGemma); sin los ExpressionDecoder específicos por dataset no se obtienen vectores continuos de expresión ni LFC.
-- La cuantización W8A16 introduce una pérdida medible frente a FP32 (KL de 0,0196 en WikiText-2), aceptable según el autor pero no nula.
-- Formato y runtime propietarios de la NPU ARIES: no es portable a GPU, CPU ni a otros aceleradores.
-- Proyecto comunitario independiente: no está afiliado ni respaldado por Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint.
-- Riesgo de alucinación en la generación de genes: el modelo produce listas ordenadas de símbolos de genes y puede generar genes plausibles pero incorrectos para la perturbación; requiere validación experimental.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base proviene de Google DeepMind y el paquete incluye un NOTICE con atribuciones que deben conservarse.
-- No se documentan sesgos específicos ni límites de contexto en la información disponible.
+- Modelo no conversacional: no debe usarse como asistente general ni para dialogos abiertos.
+- Entrenado y documentado para ingles (`en`); no se ha verificado el comportamiento multilingue.
+- La prediccion se limita a las tareas y datasets de perturbacion incluidos; no se garantiza generalizacion a tipos de perturbacion o tejidos fuera de esos datos.
+- La etapa 2 depende de decodificadores `ExpressionDecoder` especificos de dataset; usar un decodificador incorrecto invalida la prediccion de expresion.
+- Riesgo de alucinacion en la generacion de genes: puede producir simbolos genicos no pertinentes o listas de genes plausibles pero incorrectas; requiere validacion biologica.
+- La version de `aries-rt` debe ser `v0.1.5` o posterior; versiones previas tokenizan incorrectamente los nombres de genes.
+- El paquete solo funciona en la NPU Mobilint ARIES con el driver y el runtime indicados; no hay soporte documentado para GPU ni CPU.
+- Licencia Apache-2.0, compatible con uso comercial; se recomienda revisar el archivo `NOTICE` para atribuciones.
+- Proyecto comunitario independiente, no afiliado ni respaldado por Mobilint, Inc.; Mobilint y ARIES son marcas de Mobilint, Inc.
+- El repositorio no tiene descargas ni likes en el momento de la consulta; los resultados de calidad y latencia provienen de mediciones del autor.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/cellgemma-e4b-Mobilint-ARIES
+- Hugging Face: https://huggingface.co/Xylolabs/cellgemma-e4b-Mobilint-ARIES
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- Repositorio del modelo base en GitHub: https://github.com/google-gemma
-- Blog de lanzamiento de CellGemma: https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/
-- Documentación de CellGemma: https://gemma.ai/models/cellgemma/model-card/
-- Licencia Apache 2.0 de Gemma: https://gemma.ai/resources/apache-2/
+- Commit del modelo base: https://huggingface.co/google/cellgemma-e4b/tree/6212145e0131d3744171739ea5232afc6aaa7c76
 - Compilador ARIES: https://github.com/XylolabsInc/aries-open-compiler
 - Runtime ARIES: https://github.com/XylolabsInc/aries-open-runtime
 - Driver ARIES: https://github.com/XylolabsInc/aries-open-driver
-- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Benchmarks en NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Blog de lanzamiento de CellGemma: https://blog.google/innovation-and-ai/models-and-research/google-deepmind/cellgemma/
+- Documentacion de CellGemma: https://gemma.ai/models/cellgemma/model-card/
+- GitHub de Gemma: https://github.com/google-gemma
+- Licencia Apache 2.0: https://gemma.ai/resources/apache-2/

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "sebast242/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3-S-STRATA",
+  "slug": "sebast242-muse-glimmer-1-5-30b-gsq-rco-iq3-s-strata",
+  "author": "sebast242",
+  "url": "https://huggingface.co/sebast242/Muse-Glimmer-1.5-30B-GSQ-RCO-IQ3-S-STRATA",
+  "created_at": "2026-12-24T16:15:07.000Z",
+  "updated_at": "2026-12-24T16:15:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "shaetherlm",
+    "strata",
+    "strata-0-2-41",
+    "strata-kit",
+    "muse-glimmer",
+    "meta",
+    "gguf",
+    "gsq",
+    "rco",
+    "iq3-s",
+    "windows",
+    "cuda",
+    "local-ai",
+    "text-generation",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ShaetherLm - a Hugging Face Space by sebast242",
+      "url": "https://huggingface.co/spaces/sebast242/ShaetherLm",
+      "snippet": "Upload a casual selfie video taken with your phone, and the system builds a deformable 3D portrait that you can view from any …"
+    },
+    {
+      "title": "sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-ST…",
+      "url": "https://huggingface.co/sebast242/LOOPED-ABLITERATED-QWEN4-35B-SC117-IQ4-XS-STRATA",
+      "snippet": "Text Generation model. Download, explore files and run it on Hugging Face."
+    },
+    {
+      "title": "sebast242-creator (Sébastien Armand) / Repositories · GitHub",
+      "url": "https://github.com/sebast242-creator?tab=repositories",
+      "snippet": "Nov 18, 2026 · I created ShaetherLm to make AI agents easier and more enjoyable to use: powerful tools, voice, memory, and built …"
+    },
+    {
+      "title": "sebast242 - abliteration.org",
+      "url": "https://abliteration.org/author/sebast242/",
+      "snippet": "1 model in the catalog. 0 downloads in total (all time). First published on Hugging Face 2026-12-09, last activity 2026-12-15. …"
+    },
+    {
+      "title": "GitHub - sebast242-creator/ShaetherLm: ShaetherLm is a free ...",
+      "url": "https://github.com/sebast242-creator/ShaetherLm",
+      "snippet": "ShaetherLm is a free, multilingual AI workspace for Windows. Run local models with Strata, Ollama or NInfer, give an AI agent tasks …"
+    }
+  ]
+}

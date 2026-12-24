@@ -2,50 +2,53 @@
 
 ## Resumen
 
-`meloncafe/comfyui-models-2` es un repositorio alojado en Hugging Face por el usuario meloncafe que agrupa un conjunto heterogeneo de pesos en formato safetensors orientados a ComfyUI, el entorno de generacion de imagenes por difusion. No se trata de un modelo unico con una arquitectura definida, sino de una coleccion de checkpoints y componentes (etiquetados como anima, moss_image, sdxl, wan y zimage) empaquetados bajo un mismo repositorio de 493,2 GB. El pipeline declarado es text-to-image.
+`meloncafe/comfyui-models-2` es un repositorio de Hugging Face publicado por el usuario meloncafe que empaqueta en un único espacio un conjunto heterogéneo de pesos en formato safetensors orientados a flujos de trabajo de ComfyUI. Los tags del repositorio identifican varias familias de modelos de generación de imagen: Anima, MOSS Image, SDXL (Stable Diffusion XL), WAN y Z-Image, además de la etiqueta text-to-image y la marca de contenido no apto para todos los públicos. No se trata, por tanto, de un modelo único con una arquitectura y una model card descriptiva, sino de una colección de checkpoints de terceros redistribuidos.
 
-El repositorio esta marcado como restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar. La licencia declarada es "original-creator-license" (license:other), lo que implica que cada componente puede tener terminos propios y que no existe una licencia unica aplicable al conjunto. Ademas lleva la etiqueta not-for-all-anchored audiences, lo que sugiere contenido para adultos o potencialmente sensible en alguno de sus pesos.
+El repositorio ocupa 495,7 GB, lo que confirma que agrupa múltiples checkpoints de gran tamaño (típicamente modelos base, LoRAs, VAE y encoders de texto) destinados a cargarse directamente en ComfyUI. La licencia declarada es `original-creator-license`, es decir, se respeta la licencia de cada creador original, y el acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar. No se proporciona información sobre arquitectura interna, número de parámetros, contexto ni idiomas de los componentes.
 
-Por la informacion disponible no es posible determinar arquitectura, numero de parametros, longitud de contexto ni regimen de entrenamiento de los modelos contenidos. Es relevante como ejemplo de repositorio agregador de pesos para ComfyUI mas que como modelo evaluable de forma individual; para uso en produccion habria que inspeccionar cada safetensors por separado.
+Su relevancia práctica es logística: simplifica el aprovisionamiento de nodos de generación de imagen en entornos ComfyUI al concentrar pesos de varios modelos en un solo repositorio versionado, aunque la ausencia de documentación por componente obliga a consultar las fuentes originales de cada familia antes de usarlo en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio agregado de pesos de difusion para ComfyUI) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | original-creator-license (license:other) |
+| Arquitectura | No disponible (coleccion de checkpoints de generacion de imagen: Anima, MOSS Image, SDXL, WAN, Z-Image) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (modelos de difusion para text-to-image; no aplica ventana de contexto de texto) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF no declaradas) |
+| Idiomas soportados | No disponibles |
+| Licencia | original-creator-license (licencia del creador original de cada componente) |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 495,7 GB |
+| Pipeline declarado | text-to-image |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Descargas / likes | 0 / 0 |
+| Fecha de creacion | 2026-11-08 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna de los pesos alojados. Los tags indican la presencia de componentes asociados a SDXL (modelo de difusion latente text-to-image), Wan (familia de modelos de generacion de video) y Z-Image, ademas de etiquetas "anima" y "moss_image" que no corresponden a arquitecturas publicas ampliamente documentadas. El pipeline declarado es text-to-image, aunque la mezcla de etiquetas sugiere que el repositorio podria contener tambien modelos de video o de edicion.
+No se ha publicado informacion sobre la arquitectura o el entrenamiento de los componentes en la informacion disponible. Por los tags y el formato, se trata de checkpoints de modelos de difusion para generacion de imagen (SDXL, WAN, Anima, MOSS Image y Z-Image) en safetensors, empaquetados para su uso en ComfyUI. No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de ajuste (RLHF, DPO, LoRA) ni innovaciones tecnicas especificas de este repositorio.
 
-No hay datos sobre volumen de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas (decodificacion especulativa, atencion lineal, etc.). El tamano del repositorio (493,2 GB) es coherente con la acumulacion de varios checkpoints de difusion de gran tamano en precision completa o fp16, pero no permite inferir el numero de modelos ni sus parametros.
+Tampoco existe una model card que describa diferencias entre los componentes ni instrucciones de carga; cualquier detalle de arquitectura debe obtenerse de las fuentes originales de cada familia de modelos.
 
 ## Capacidades
 
-- Generacion de imagenes a partir de texto (pipeline text-to-image declarado).
-- Presencia de pesos compatibles con ComfyUI, lo que permite cargarlos en flujos de trabajo basados en nodos.
-- Posible generacion o procesamiento de video si los pesos etiquetados como "wan" corresponden a la familia Wan, aunque no esta confirmado.
-- Posible uso de SDXL como base para img2img, inpainting o controlnet si los checkpoints incluidos lo permiten, sin confirmar.
-- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso ni multilingue.
-- No se declara modo thinking ni soporte de audio.
-- Contenido potencialmente sensible: la etiqueta not-for-all-audiences sugiere que algunos pesos pueden generar material para adultos.
+- Generacion de imagen a partir de texto (pipeline declarado: text-to-image).
+- Carga en ComfyUI mediante nodos y flujos de trabajo, segun los tags `comfyui` y `safetensors`.
+- Soporte de multiples familias de modelos de imagen (SDXL, WAN, Z-Image, Anima, MOSS Image) empaquetadas en un mismo repositorio.
+- Contenido marcado como no apto para todos los publicos (`not-for-all-audiences`).
+- No se declaran capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni multilingues.
 
 ## Casos de uso
 
-- Prototipado de flujos ComfyUI: el repositorio sirve como fuente unica de checkpoints para montar grafos de generacion de imagen en local, evitando descargar cada modelo por separado.
-- Evaluacion comparativa de modelos de difusion: al reunir pesos de distintas familias (SDXL, Wan, Z-Image), permite al investigador comparar resultados en el mismo entorno, siempre que la licencia de cada componente lo autorice.
-- Generacion de arte conceptual: uso de los checkpoints text-to-image para producir bocetos y variaciones en un pipeline de diseno, sujeto a la licencia del creador original.
-- Experimentacion con video generativo: si los pesos "wan" estan operativos, se podrian probar flujos de generacion de video corto en ComfyUI.
-- Fine-tuning o LoRA sobre los checkpoints base: util si se necesita adaptar un estilo concreto, aunque requiere verificar permisos de la licencia original.
-- Reproducibilidad de entornos: almacenar en un solo repositorio los pesos exactos usados en un proyecto para garantizar que otros puedan replicar el mismo grafo de ComfyUI.
-- Docencia y demostraciones: mostrar en talleres como se estructura un proyecto de difusion con multiples modelos, con la advertencia de acceso restringido.
+- Aprovisionamiento de entornos ComfyUI: descargar un unico repositorio en lugar de perseguir checkpoints dispersos por la nube, reduciendo la complejidad de instalacion en estaciones de trabajo de generacion de imagen.
+- Reproduccion de pipelines de imagen en investigacion: versionar el conjunto de pesos junto con los flujos de ComfyUI para poder repetir experimentos de generacion con los mismos checkpoints.
+- Despliegue en servidores de inferencia de imagen: usar el repositorio como fuente de pesos para servicios internos de generacion text-to-image bajo licencia de cada creador.
+- Evaluacion comparativa de familias de difusion: al agrupar SDXL, WAN, Z-Image y otros, permite comparar resultados visuales entre familias dentro de un mismo entorno.
+- Prototipado de aplicaciones creativas: cargar los pesos en ComfyUI para generar ilustraciones, conceptos o variaciones de imagen en estudios de diseno.
+- Formacion y talleres: distribuir un paquete cerrado de checkpoints para practicas de manejo de ComfyUI, sujeto a la licencia de cada componente y al acceso restringido.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +56,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Dependera de cada checkpoint individual; un SDXL en fp16 requiere en torno a 6-8 GB, pero no se confirma que todos los pesos sean SDXL.
-- GPU recomendadas: no disponible. Para modelos de difusion de gran tamano se suelen emplear RTX 4090 (24 GB), A100 (40/80 GB) o H100, pero no hay datos especificos del repositorio.
-- Cabe en GPU consumer: probablemente para los pesos tipo SDXL en cuantizacion fp16 en GPUs de 8-12 GB, sin confirmar. Los pesos de video o modelos grandes podrian no caber.
-- Opciones de despliegue: ComfyUI es el entorno declarado; tambien podria usarse con diffusers si los checkpoints son compatibles, sin confirmar.
+- VRAM: no disponible; depende del componente concreto cargado (SDXL suele requerir 8-12 GB en fp16, pero no hay datos en este repositorio).
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI (declarado por tags); no se indican otras integraciones como vLLM, llama.cpp u Ollama (no aplicables a modelos de difusion).
 - Latencia y throughput: no disponibles.
-- Almacenamiento: 493,2 GB de repo completo; conviene descargar solo los archivos necesarios.
+- Almacenamiento: el repositorio completo ocupa 495,7 GB, por lo que conviene descargar solo los archivos necesarios mediante descarga selectiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| meloncafe/comfyui-models-2 | no disponible | no disponible | original-creator-license | gated en Hugging Face |
-| stabilityai/stable-diffusion-xl-base-1.0 | ~3,5 B (UNet + VAE + text encoders) | no aplica | CreativeML Open RAIL++-M | publica |
-| Wan-AI/Wan2.1-T2V-14B | ~14 B | no aplica | Apache 2.0 | publica |
-| Tongyi-MAI/Z-Image-Turbo | no disponible | no aplica | no disponible | publica |
-
-La comparativa es orientativa: el repositorio de meloncafe agrega pesos de varias familias y no constituye un modelo unico comparable directamente con cada alternativa.
+No disponible.
 
 ## Limitaciones y advertencias
 
-- Repositorio agregado, no modelo unico: no hay garantia de coherencia entre los pesos ni documentacion de que versiones contiene.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face; no es descargable de forma anonima.
-- Licencia ambigua: "original-creator-license" y license:other implican que cada componente puede tener terminos distintos; es obligatorio revisar la licencia de cada safetensors antes de uso comercial.
-- Contenido para adultos: la etiqueta not-for-all-audiences advierte de material potencialmente sensible en alguno de los pesos.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar imagenes incoherentes, anatomia incorrecta o texto ilegible.
-- Sesgos: no documentados, pero los modelos de difusion suelen reproducir sesgos de genero, etnia y cultura presentes en sus datasets de entrenamiento.
-- Sin datos de idioma: no se puede confirmar el soporte multilingue de los prompts.
-- Sin benchmarks: imposible evaluar calidad objetiva frente a alternativas.
-- Tamano elevado: 493,2 GB dificultan el almacenamiento y la transferencia; conviene descargar archivos individuales.
-- Sin garantias de mantenimiento: el autor no ofrece soporte ni actualizaciones documentadas.
+- Repositorio agregado sin model card: no hay documentacion de arquitectura, parametros ni uso recomendado de cada componente.
+- Acceso restringido (gated): es obligatorio aceptar condiciones en Hugging Face antes de la descarga; no es un modelo de uso abierto sin friccion.
+- Licencia `original-creator-license`: las condiciones de uso comercial dependen de la licencia de cada creador original, que no se detalla en el repositorio; revise cada componente antes de produccion.
+- Contenido marcado como no apto para todos los publicos: puede no ser adecuado para entornos infantiles o corporativos sin filtrado.
+- Tamano de 495,7 GB: requiere espacio de disco significativo y descarga selectiva.
+- Cero descargas y cero likes en el momento de la consulta: sin validacion comunitaria ni senales de mantenimiento.
+- Riesgo de sesgos y alucinaciones visuales inherente a modelos de difusion; no se dispone de evaluacion especifica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/meloncafe/comfyui-models-2
-- ComfyUI (entorno declarado): https://github.com/comfyanonymous/ComfyUI
-- SDXL base (referencia de una de las familias etiquetadas): https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0
-- Familia Wan (referencia de una de las familias etiquetadas): https://huggingface.co/Wan-AI
-- Z-Image (referencia de una de las familias etiquetadas): https://huggingface.co/Tongyi-MAI
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

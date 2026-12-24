@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "turkishai/GLM-5-FP8",
+  "slug": "turkishai-glm-5-fp8",
+  "author": "turkishai",
+  "url": "https://huggingface.co/turkishai/GLM-5-FP8",
+  "created_at": "2026-12-24T12:49:48.000Z",
+  "updated_at": "2026-12-24T12:49:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glm_moe_dsa",
+    "text-generation",
+    "conversational",
+    "en",
+    "zh",
+    "arxiv:2602.15763",
+    "license:mit",
+    "endpoints_compatible",
+    "fp8",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 753864139008,
+  "parameters_human": "753.86B",
+  "storage_bytes": 756209259292,
+  "storage_human": "756.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

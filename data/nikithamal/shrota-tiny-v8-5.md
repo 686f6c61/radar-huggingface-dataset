@@ -2,93 +2,88 @@
 
 ## Resumen
 
-Shrota Tiny v8.5 es un modelo de reconocimiento automático de voz (ASR) en nepalí desarrollado por Nikit Hamal. Se trata de un Conformer-CTC de 14 capas con 27,7 millones de parámetros, diseñado específicamente para transcripción en tiempo real (streaming) y offline de audio en nepalí con salida en escritura devanagari. El modelo se distribuye en formato ONNX cuantizado a INT8 (aproximadamente 31 MB), lo que permite su despliegue en entornos con recursos limitados, incluidos navegadores web mediante ONNX Runtime Web.
+Shrota Tiny v8.5 es un modelo de reconocimiento automatico del habla (ASR) en nepalí desarrollado por Nikit Hamal. Se trata de un modelo Conformer-CTC de 14 capas y 27,7 millones de parametros, disenado especificamente para transcripcion de voz en nepalí con salida en escritura devanagari. Su principal caracteristica es que soporta tanto inferencia offline como streaming en fragmentos de 320 ms, todo ello con un peso ONNX INT8 de unos 31 MB.
 
-La relevancia de este modelo radica en su enfoque en un idioma de bajos recursos como el nepalí, combinando un encoder acústico compacto con un modelo de lenguaje de 3-gramas específico del idioma (29,61 MB) para mejorar la precisión en decodificación. Soporta dos modos de operación: inferencia offline sobre audio completo y streaming con fragmentos de 320 ms, lo que lo hace adecuado tanto para transcripción de archivos como para aplicaciones en tiempo real.
+El modelo resuelve el problema de la transcripcion en tiempo real de bajo coste en nepalí, un idioma con recursos limitados. Incluye un modelo de lenguaje 3-gram de palabras nepalíes (29,61 MB comprimido) que, combinado con decodificacion beam search, reduce el WER de forma medible respecto a la decodificacion greedy en todos los conjuntos de evaluacion publicados.
 
-El modelo se publica bajo la Shrota Model License v1.0, que permite uso personal, educativo, de investigación y comercial con atribución, pero prohíbe la redistribución de pesos modificados y el entrenamiento de otros modelos de voz con sus pesos o salidas.
+Es relevante ahora porque combina un tamano muy reducido (apto para dispositivos de borde y web via ONNX Runtime Web) con evaluacion exhaustiva en varios conjuntos de datos publicos de nepalí (OpenSLR54, FLEURS, Common Voice 17, IndicVoices) y una licencia CC BY 4.0 permisiva para uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer-CTC de 14 capas (streaming), d_model=288, 4 cabezas de atención, kernel de convolución 31 |
-| Parámetros totales | 27,7 millones |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de ASR; fragmentos de streaming de 320 ms con 32 chunks de contexto izquierdo) |
-| Tipos de cuantización | INT8 (ONNX) |
-| Idiomas soportados | Nepalí (ne), salida en devanagari |
-| Licencia | Shrota Model License v1.0 |
-| Formato de pesos | ONNX (model.int8.onnx offline, model.stream.int8.onnx streaming) |
+| Arquitectura | Conformer-CTC de 14 capas en streaming (`d_model=288`, 4 cabezas, kernel 31) |
+| Parametros totales | 27,7 M (27.946.707 segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio; ventana de streaming de 320 ms con 32 fragmentos izquierdos) |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | Nepalí (`ne`, salida en devanagari) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | ONNX (`model.int8.onnx`, `model.stream.int8.onnx`), ademas de GGUF segun tags |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Conformer-CTC de 14 capas con dimensión de modelo de 288, 4 cabezas de atención y kernel de convolución de 31. La entrada de audio consiste en PCM mono a 16.000 Hz convertido a espectrograma log-mel de 80 bins con normalización CMVN (estadísticas en `cmvn.json`). El decoder utiliza CTC codicioso (greedy) o búsqueda de prefijos con haz de 16 (16-beam prefix search) combinada con un modelo de lenguaje de 3-gramas de palabras en nepalí podado (`lm.bin.gz`, 29,61 MB).
+El modelo emplea una arquitectura Conformer-CTC de 14 capas con dimension de modelo de 288, 4 cabezas de atencion y kernel de convolucion 31. La entrada de audio es PCM mono a 16.000 Hz convertida a espectrograma log-mel de 80 bins, seguida de normalizacion CMVN (estadisticas en `cmvn.json`). Para streaming, procesa fragmentos de 320 ms (8 fotogramas submuestreados, con 32 fragmentos izquierdos de historial). El decodificador puede ser CTC greedy o busqueda de prefijos con 16 haces, opcionalmente combinada con un modelo de lenguaje 3-gram de palabras nepalíes.
 
-El modelo está optimizado para streaming con fragmentos de 320 ms (8 frames submuestreados, 32 chunks de contexto izquierdo), lo que permite transcripción incremental con latencia reducida. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La cuantización a INT8 reduce el tamaño del modelo a aproximadamente 31 MB, facilitando su ejecución en dispositivos con recursos limitados.
+La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas adicionales. La evaluacion se realizo sobre divisiones de test congeladas y no vistas de nepalí con normalizacion de texto identica para todos los sistemas, cubriendo OpenSLR54, FLEURS (`ne_np`), Common Voice 17 e IndicVoices.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en nepalí con salida en escritura devanagari.
-- Modo offline: transcripción de audio completo mediante `model.int8.onnx`.
-- Modo streaming: transcripción incremental con fragmentos de 320 ms mediante `model.stream.int8.onnx`.
-- Decodificación CTC codiciosa o con búsqueda de prefijos de haz de 16 combinada con modelo de lenguaje de 3-gramas en nepalí.
-- Conversión de devanagari a romanización (disponible en el repositorio de referencia).
-- Ejecución multiplataforma mediante ONNX Runtime (Python, C++, Node.js, ONNX Runtime Web).
-- No soporta tool calling, function calling, agentes, visión, audio como entrada más allá del ASR, ni razonamiento multi-paso.
+- Reconocimiento automatico del habla en nepalí con salida en escritura devanagari.
+- Streaming en tiempo real con fragmentos de 320 ms (`model.stream.int8.onnx`).
+- Inferencia offline con `model.int8.onnx`.
+- Decodificacion CTC greedy o busqueda de prefijos con beam de 16.
+- Soporte de modelo de lenguaje 3-gram nepalí para mejorar la precision del decodificado.
+- Conversion de devanagari a romanizado (disponible en el repositorio de referencia).
+- Ejecucion en ONNX Runtime (Python, C++, Node.js y ONNX Runtime Web).
 
 ## Casos de uso
 
-- Transcripción de audio en tiempo real en aplicaciones web: el modelo streaming con fragmentos de 320 ms permite integrarse en el navegador mediante ONNX Runtime Web para dictado o subtitulado en nepalí.
-- Procesamiento por lotes de grabaciones en nepalí: el modelo offline transcribe archivos completos con decodificación beam + LM para obtener mayor precisión (19,15% WER en OpenSLR54 test).
-- Atención al cliente en nepalí: transcripción de llamadas o mensajes de voz para sistemas de soporte, aprovechando el modelo de lenguaje de 3-gramas para mejorar la precisión en vocabulario común.
-- Accesibilidad y subtitulado: generación de subtítulos en devanagari para contenido audiovisual en nepalí, con opción de romanización para audiencias que no leen devanagari.
-- Investigación en ASR de bajos recursos: el modelo sirve como referencia reproducible (pesos ONNX, tokenizer, CMVN y LM incluidos) para experimentos con idiomas de bajos recursos.
-- Despliegue en dispositivos edge: el tamaño de 31 MB en INT8 permite ejecutar el modelo en dispositivos con poca memoria o en entornos sin GPU.
-- Integración en pipelines de transcripción con corrección posterior: la salida CTC y el LM pueden combinarse con post-procesado para dominios específicos.
+- Transcripcion de voz en tiempo real en navegador: el modelo de streaming de 31 MB puede ejecutarse con ONNX Runtime Web, permitiendo dictado o subtitulado en directo de audio en nepalí sin servidor.
+- Subtitulado y accesibilidad para contenido en nepalí: el modelo offline con beam search y LM 3-gram reduce el WER a 19,15 % en OpenSLR54, adecuado para generar subtitulos de calidad razonable en grabaciones.
+- Aplicaciones moviles y de borde: el peso INT8 de 31 MB y los 27,7 M de parametros permiten la inferencia en dispositivos con poca memoria.
+- Integracion en pipelines de atencion al cliente en nepalí: la variante streaming de 320 ms permite transcripcion casi en tiempo real de llamadas o mensajes de voz.
+- Extraccion de datos de grabaciones para investigacion linguistica: el modelo convierte audio nepalí a texto devanagari para corpus o analisis.
+- Sistemas de dictado y busqueda por voz: el modelo combinado con el LM 3-gram ofrece un WER de 32-35 % en conjuntos mas dificiles como Common Voice 17 e IndicVoices, util en entornos donde no existe alternativa ligera.
 
 ## Benchmarks y rendimiento
 
-WER normalizado estricto (%, menor es mejor) evaluado en splits de test en nepalí con normalización de texto idéntica para todos los sistemas:
+Los resultados publicados en la model card son WER (%) estricto y normalizado (menor es mejor) sobre divisiones de test no vistas:
 
-| Split | Clips de test | WER greedy | WER beam + LM 3-gramas | CER beam + LM |
+| Split | Clips de test | WER greedy | WER beam + LM 3-gram | CER beam + LM |
 |---|---:|---:|---:|---:|
-| OpenSLR54 test | 1.518 | 20,95% | 19,15% | 6,07% |
-| FLEURS (ne_np) | 726 | 34,50% | 32,08% | 11,75% |
-| Common Voice 17 | 283 | 35,23% | 32,98% | 9,09% |
-| IndicVoices (text-disjoint) | 2.181 | 36,76% | 34,94% | 13,51% |
-| IndicVoices (official valid) | 125 | 36,84% | 33,63% | 14,62% |
+| OpenSLR54 test | 1.518 | 20,95 % | 19,15 % | 6,07 % |
+| FLEURS (`ne_np`) | 726 | 34,50 % | 32,08 % | 11,75 % |
+| Common Voice 17 | 283 | 35,23 % | 32,98 % | 9,09 % |
+| IndicVoices (text-disjoint) | 2.181 | 36,76 % | 34,94 % | 13,51 % |
+| IndicVoices (official valid) | 125 | 36,84 % | 33,63 % | 14,62 % |
+
+No se han publicado otros resultados de benchmarks comparativos con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB (modelo de 31 MB en INT8 más el LM de 3-gramas de 29,61 MB y buffers de features).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (RTX 3060 o superior) es más que suficiente si se desea aceleración.
-- Cabe en cualquier GPU consumer y en dispositivos edge con poca memoria.
-- Opciones de despliegue: ONNX Runtime (Python, C++, Node.js, ONNX Runtime Web). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo ASR ONNX).
-- Latencia y throughput estimados: no disponibles. El modo streaming procesa fragmentos de 320 ms, lo que implica una latencia mínima de al menos un fragmento más el procesamiento.
+- VRAM estimada para inferencia: muy baja; el modelo INT8 ocupa unos 31 MB, por lo que cabe en cualquier dispositivo con al menos unos 100-200 MB de memoria disponible (incluyendo modelos LM de 30 MB).
+- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Para lotes grandes, cualquier GPU consumer (RTX 3060 o superior) es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU y tambien en CPU y en navegador via ONNX Runtime Web.
+- Opciones de despliegue: ONNX Runtime (Python, C++, Node.js, ONNX Runtime Web); no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos ASR en nepalí en la información proporcionada. Los benchmarks del modelo se presentan únicamente frente a sus propias variantes de decodificación (greedy vs. beam + LM), no frente a modelos externos.
-
-| Modelo | Parámetros | Contexto / Streaming | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Shrota Tiny v8.5 | 27,7M | Streaming 320 ms | Shrota Model License v1.0 | Hugging Face (ONNX) |
-| Alternativas en nepalí | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos comparativos con otros modelos ASR en nepalí en la informacion proporcionada. Los modelos comparables potenciales (como Whisper de OpenAI) no tienen resultados de evaluacion en nepalí incluidos en esta ficha, por lo que no es posible establecer una comparativa cuantitativa fiable. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- El modelo solo soporta nepalí (ne); no está entrenado para otros idiomas.
-- Los WER en datasets conversacionales o espontáneos (Common Voice 17: 32,98%; IndicVoices: 34,94%) son notablemente superiores a los de lectura (OpenSLR54: 19,15%), lo que indica menor robustez ante habla espontánea.
-- Riesgo de alucinación y errores de transcripción en audio con ruido, acentos no representados en el entrenamiento o vocabulario fuera del dominio del LM de 3-gramas.
-- La licencia Shrota Model License v1.0 exige atribución ("Powered by Shrota" + enlace al repositorio) para uso comercial y prohíbe la redistribución de pesos modificados y el entrenamiento de otros modelos de voz con los pesos o salidas del modelo.
-- No se dispone de información sobre sesgos específicos del modelo ni sobre la composición del dataset de entrenamiento.
-- El modelo está cuantizado a INT8, lo que puede introducir una ligera pérdida de precisión frente a una versión en punto flotante (no disponible en el repositorio).
-- La decodificación con LM requiere cargar un archivo adicional de 29,61 MB (`lm.bin.gz`), lo que aumenta el uso de memoria respecto al modo greedy.
+- El modelo solo soporta nepalí; no es multilingue.
+- WER elevado en conjuntos de datos con dominio o acento variado: 32-35 % en FLEURS, Common Voice 17 e IndicVoices frente al 19,15 % en OpenSLR54.
+- Riesgo de errores de transcripcion y alucinacion en audio ruidoso o fuera de dominio; la decodificacion con LM 3-gram mitiga parcialmente, pero no elimina el problema.
+- La licencia CC BY 4.0 permite uso comercial, pero exige atribucion a Shrota by Nikit Hamal (https://github.com/NikitHamal/asr) e indicar los cambios realizados.
+- El modelo emplea un LM 3-gram de palabras nepalíes que puede introducir sesgos hacia el vocabulario del corpus de entrenamiento.
+- No se han publicado detalles sobre el dataset de entrenamiento, posibles sesgos demograficos ni limitaciones de contexto/idioma mas alla del nepalí.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/NikitHamal/shrota-tiny-v8.5
 - Repositorio GitHub: https://github.com/NikitHamal/asr
 - Demo en vivo: https://nikithamal.github.io/asr/
-- Licencia de modelos: https://github.com/NikitHamal/asr/blob/main/LICENSE-MODELS.md
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/

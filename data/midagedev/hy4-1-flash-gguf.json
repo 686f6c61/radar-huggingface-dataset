@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "midagedev/Hy4.1-flash-GGUF",
+  "slug": "midagedev-hy4-1-flash-gguf",
+  "author": "midagedev",
+  "url": "https://huggingface.co/midagedev/Hy4.1-flash-GGUF",
+  "created_at": "2026-12-24T16:11:53.000Z",
+  "updated_at": "2026-12-24T17:22:44.000Z",
+  "license": "tencent-hy-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "ko",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "hy_v4_flash",
+    "moe",
+    "dgx-spark",
+    "bloomery",
+    "llama.cpp",
+    "image-text-to-text",
+    "en",
+    "ko",
+    "zh",
+    "base_model:tencent/Hy4.1-flash",
+    "base_model:quantized:tencent/Hy4.1-flash",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 218938353741,
+  "parameters_human": "218.94B",
+  "storage_bytes": 153645447360,
+  "storage_human": "153.6 GB",
+  "context_length": 1048576,
+  "base_model": "tencent/Hy4.1-flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "MEV-Boost in a Nutshell",
+      "url": "https://boost.flashbots.net/",
+      "snippet": "Sep 22, 2022 · MEV-Boost is an implementation of proposer-builder separation (PBS) built by Flashbots for proof of stake Ethereum. …Read more"
+    }
+  ]
+}

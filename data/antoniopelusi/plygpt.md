@@ -1,104 +1,78 @@
 # antoniopelusi/plygpt
 
 ## Resumen
+PlyGPT es un modelo de lenguaje decoder-only de 101.307.136 parámetros entrenado desde cero para jugar al ajedrez, desarrollado por antoniopelusi. A diferencia de los motores de ajedrez clásicos basados en búsqueda, PlyGPT trata las jugadas como tokens: predice la siguiente jugada de una partida escrita en notación algebraica estándar (SAN), un token por jugada, con un vocabulario reducido formado por una entrada por jugada más `<pad>` y `<bos>`.
 
-PlyGPT es un modelo de lenguaje decoder-only de 101.307.136 parámetros entrenado desde cero por antoniopelusi para jugar al ajedrez. La idea central es tratar cada jugada de una partida como una palabra: el modelo recibe una partida escrita en notación algebraica estándar (SAN) y predice la siguiente jugada, un token por movimiento. Está entrenado sobre el dataset PlyGPT-dataset del mismo autor y se distribuye con licencia Apache 2.0.
+El modelo se entrenó en dos fases sobre el dataset `antoniopelusi/plygpt-dataset`: primero con todas las partidas y después solo con partidas entre jugadores de 2500 ELO o superior. En tiempo de inferencia, una máscara de jugadas legales de `python-chess` garantiza movimientos conformes a las reglas, y el motor habla UCI, integrándose en cualquier interfaz de ajedrez compatible. Con la configuración por defecto (temperatura 0, `Assist` 1) alcanza aproximadamente 1800 ELO de Stockfish; sin asistencia (temperatura 0, `Assist` 0), unos 1500 ELO.
 
-Arquitectónicamente es un transformer clásico de 10 capas, tamaño oculto 896, 14 cabezas de atención de 64 dimensiones, feed-forward con GELU a 4 veces el tamaño oculto, Pre-LayerNorm, RoPE para posiciones y embeddings de entrada y salida atados. La ventana de contexto es de 704 jugadas, suficiente para partidas completas. El vocabulario contiene un token por jugada más `<pad>` y `<bos>`.
-
-El modelo no se usa como generador de texto libre: se integra como motor de ajedrez mediante el protocolo UCI. En tiempo de juego aplica una máscara de jugadas legales con `python-chess` y, opcionalmente, una búsqueda determinista pequeña (3 plies más capturas, solo material) que filtra jugadas que pierden material o permiten mate. Con esa asistencia activada rinde a unos 1800 ELO frente a Stockfish; sin ella, alrededor de 1500 ELO.
+Su relevancia radica en que es un ejemplo compacto de un SLM especializado en un dominio cerrado y estructurado, con tan solo 0,4 GB de repositorio y licencia Apache 2.0, lo que permite ejecutarlo en hardware muy modesto y estudiarlo como caso de aplicación de modelos de lenguaje a juegos de reglas estrictas.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Pre-LayerNorm, RoPE, embeddings atados) |
+| Arquitectura | Transformer decoder-only con RoPE y atención completa |
 | Parámetros totales | 101.307.136 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 704 jugadas |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | UCI (notación algebraica estándar de ajedrez) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 704 movimientos (tokens) |
+| Tipos de cuantización | No disponible (el repo solo distribuye `model.safetensors` en precisión completa; la model card no documenta cuantizaciones GGUF u otras) |
+| Idiomas soportados | UCI (notación de ajedrez en notación algebraica estándar) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`), más `vocab.json` |
-
-Detalles adicionales de arquitectura:
-
-| Componente | Valor |
-|---|---|
-| Capas | 10 |
-| Tamaño oculto | 896 |
-| Cabezas de atención | 14 (tamaño de cabeza 64) |
-| Feed-forward | GELU, 4 × tamaño oculto |
-| Normalización | Pre-LayerNorm |
-| Posiciones | Rotary (RoPE) |
-| Embeddings | entrada y salida atados |
-| Vocabulario | un token por jugada, más `<pad>` (id 0) y `<bos>` (id 1) |
+| Formato de pesos | safetensors (`model.safetensors`), con la arquitectura en los metadatos del archivo; `vocab.json` con el mapeo token a id (`<pad>` = 0, `<bos>` = 1) |
 
 ## Arquitectura y entrenamiento
+PlyGPT es un transformer decoder-only de 10 capas, tamaño oculto 896 y 14 cabezas de atención de dimensión 64 (head size 64). Usa normalización Pre-LayerNorm, posiciones rotatorias (RoPE), feed-forward con activación GELU de 4 veces el tamaño oculto y embeddings de entrada y salida compartidos (tied). El vocabulario asigna un token por cada jugada más los tokens especiales `<pad>` y `<bos>`, de modo que generar una partida equivale a predecir la secuencia de jugadas.
 
-PlyGPT es un transformer decoder-only entrenado desde cero, sin inicialización a partir de un modelo preentrenado. La formulación del problema es la de modelado de lenguaje autorregresivo: cada jugada en SAN es un token y el modelo aprende la distribución de la siguiente jugada condicionada a la partida previa. El vocabulario es específico del dominio (un token por jugada posible más los tokens especiales), lo que evita la tokenización subpalabra habitual y reduce el problema a clasificación sobre el conjunto de jugadas.
-
-El entrenamiento se realizó en dos etapas: primero sobre la totalidad de las partidas del PlyGPT-dataset y después sobre partidas entre jugadores con ELO 2500 o superior, un ajuste fino orientado a elevar la calidad de las jugadas. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO; esa información no está disponible en la documentación proporcionada, aunque el autor publica el log completo de entrenamiento en el repositorio de GitHub. La innovación principal no es arquitectónica sino de formulación: reutilizar un LM estándar como motor de ajedrez y delegar la legalidad de las jugadas a una máscara externa basada en `python-chess`.
+El entrenamiento se realizó en dos etapas: una primera sobre todas las partidas del dataset `antoniopelusi/plygpt-dataset` y una segunda de ajuste sobre partidas disputadas por jugadores de 2500 ELO o más, lo que concentra la distribución hacia jugadas de mayor calidad. No se especifica el número total de tokens de entrenamiento ni el uso de RLHF o DPO en la información disponible. En inferencia se aplica una máscara de jugadas legales mediante `python-chess` para garantizar legalidad, y un pequeño filtro determinista de búsqueda de 3 jugadas más capturas (solo material) descarta jugadas que pierden material o permiten mate cuando la opción `Assist` está activada (valor por defecto 1). El nivel ELO declarado se midió con torneos de CuteChess de 1000 partidas contra Stockfish 19 limitado a un ELO cercano al del motor, a profundidad fija 8, con una incertidumbre aproximada de ±20 ELO.
 
 ## Capacidades
-
-- Generación de la siguiente jugada de una partida de ajedrez en notación algebraica estándar, un token por jugada.
-- Juego completo de partidas gracias a una ventana de contexto de 704 jugadas.
-- Cumplimiento estricto de las reglas: una máscara de jugadas legales construida con `python-chess` impide jugadas ilegales en tiempo de inferencia.
-- Búsqueda determinista opcional (opción `Assist`, valores 0 o 1, por defecto 1): 3 plies más capturas, evaluando solo material, que descarta jugadas que pierden material o permiten mate.
-- Integración como motor UCI en cualquier GUI de ajedrez compatible (por ejemplo, CuteChess), con el directorio del repositorio como directorio de trabajo.
-- Nivel de juego estimado de ~1800 ELO con la configuración por defecto (temperatura 0, asistencia 1) y ~1500 ELO con el modelo solo (temperatura 0, asistencia 0).
-- No soporta tool calling, function calling, agentes, visión, audio ni capacidades multilingües en el sentido convencional; su "idioma" es la notación de ajedrez.
+- Generación de jugadas de ajedrez en notación algebraica estándar (SAN), un token por jugada.
+- Predicción de secuencias de partida completas con una ventana de hasta 704 movimientos.
+- Juego legal garantizado mediante máscara de movimientos de `python-chess`.
+- Protocolo UCI: el script `plygpt.py` puede añadirse como motor en interfaces UCI como CuteChess.
+- Modo asistido (`Assist=1`, por defecto) con búsqueda determinista de 3 jugadas más capturas y filtrado por material y detección de mate.
+- Modo puro (`Assist=0`) que juega únicamente con la distribución del modelo, con un nivel estimado de unos 1500 ELO.
+- No se documentan capacidades de tool calling, agentes, visión, audio ni razonamiento general fuera del dominio del ajedrez. Aunque el pipeline del Hub es text-generation, su vocabulario está restringido a tokens de jugada.
 
 ## Casos de uso
-
-- Motor de ajedrez en GUI: añadir `./plygpt.py` como motor UCI en CuteChess u otra GUI permite jugar contra el modelo o enfrentarlo a otros motores, aprovechando su nivel de ~1800 ELO con la configuración por defecto.
-- Análisis de partidas: dada una partida en SAN, el modelo puede generar continuaciones probables, útil para explorar líneas de forma estadística a partir de un modelo entrenado con partidas de alto nivel.
-- Entrenamiento y sparring para jugadores de club: su nivel intermedio (~1500-1800 ELO) lo hace adecuado como rival de práctica para jugadores en progresión, sin la complejidad de instalar un motor de búsqueda completo.
-- Investigación en modelos de dominio específico: sirve como caso de estudio de un SLM entrenado desde cero sobre un vocabulario cerrado y un dominio formal, útil para experimentos sobre tokenización por movimientos y modelado autorregresivo en juegos.
-- Benchmarking de motores ligeros: con 101 millones de parámetros y un repo de 0,4 GB, es un candidato manejable para comparar estrategias de búsqueda ligera (la opción `Assist`) frente a la predicción pura del modelo.
-- Docencia y divulgación: su formulación ("¿y si las jugadas fueran palabras?") y su tamaño reducido lo hacen apropiado para explicar transformers, tokenización y decodificación restringida en cursos y talleres.
-- Pruebas de integración UCI: útil para validar pipelines de comunicación con motores UCI en herramientas propias, dado que el motor habla el protocolo estándar.
+- Análisis de partidas en herramientas propias: el modelo puede ser utilizado como generador de alternativas en una GUI personalizada que llame al motor por UCI y compare la jugada del modelo con la jugada real, gracias a su máscara de legalidad y a su ventana de 704 movimientos para partidas largas.
+- Integración en GUIs de ajedrez: al implementar UCI, `plygpt.py` se registra como motor en CuteChess u otras interfaces y se puede usar como sparring de nivel intermedio sin depender de Stockfish.
+- Docencia y entrenamiento principiante: con el modo asistido activado, el motor evita mates inmediatos y pérdidas de material, lo que lo hace adecuado para prácticas guiadas con jugadores de nivel inicial-intermedio.
+- Estudio de arquitecturas SLM especializadas: su código y pesos completos permiten reproducir el entrenamiento desde cero sobre un dominio de reglas estrictas y comparar el impacto de la segunda fase de ajuste con partidas de alto ELO.
+- Benchmarking de agentes de ajedrez personalizados: su nivel medido (~1800 ELO con asistencia) y la incertidumbre reportada (±20 ELO) lo convierten en una referencia reproducible para evaluar otros modelos o motores ligeros con torneos CuteChess de 1000 partidas.
+- Generación de datos sintéticos de partidas: el modelo puede muestrear partidas completas por temperatura, filtrando por legalidad con `python-chess`, lo que resulta útil para aumentar datasets de ajedrez o validar herramientas de PGN.
+- Demostraciones educativas de tokenización no textual: como cada jugada es un token, sirve para explicar conceptos de modelado de lenguaje sobre secuencias simbólicas en cursos de machine learning.
 
 ## Benchmarks y rendimiento
-
-La model card no publica resultados en benchmarks estándar de lenguaje (MMLU, HumanEval, GSM8K u otros). El único dato de rendimiento disponible es la fuerza de juego medida mediante enfrentamientos:
-
-| Métrica | Valor |
-|---|---|
-| Nivel con configuración por defecto (temperatura 0, asistencia 1) | ~1800 ELO |
-| Nivel con el modelo solo (temperatura 0, asistencia 0) | ~1500 ELO |
-| Metodología | Partidas de 100 juegos en CuteChess contra Stockfish 19 limitado a un ELO cercano, profundidad fija de 8 |
-| Incertidumbre | ±63 ELO |
-
-No se han publicado resultados de benchmarks de lenguaje en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada por el autor es el nivel ELO estimado (~1800 ELO con `Assist` 1 y temperatura 0; ~1500 ELO con `Assist` 0 y temperatura 0) obtenido con 1000 partidas en CuteChess contra Stockfish 19 limitado a profundidad 8, con una incertidumbre aproximada de ±20 ELO.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 101 millones de parámetros en safetensors, los pesos ocupan aproximadamente 0,4 GB en precisión de 16 bits; en FP32 rondarían 0,8 GB. La memoria adicional para el contexto (704 tokens) es despreciable.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente; no requiere A100 ni H100. Una RTX 4090 o una A100 quedan muy sobredimensionadas para este modelo.
-- Cabe holgadamente en GPU de consumo, incluidas tarjetas de gama baja y antiguas, y también puede ejecutarse en CPU.
-- Opciones de despliegue: el repositorio oficial ofrece `./plygpt.py` como motor UCI, que es la vía prevista. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, y al usar un vocabulario propio de jugadas en lugar de un tokenizador de texto estándar, su portabilidad a esos frameworks no está soportada en la información disponible.
-- Latencia y throughput: no disponibles. La decodificación es de un token por jugada con máscara de legalidad y, opcionalmente, una búsqueda de 3 plies, lo que mantiene el coste por jugada bajo, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia en precisión completa: aproximadamente 1 GB para los pesos (101,3 millones de parámetros) más los buffers de KV cache para una ventana de hasta 704 tokens, que son pequeños por la dimensión oculta de 896.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también puede ejecutarse en CPU con latencias aceptables para el uso típico de un motor de ajedrez.
+- GPU consumer: cabe con holgura en RTX 4090, RTX 3090, modelos de 8-12 GB y tarjetas de gama baja como RTX 3060; en tarjetas integradas depende de la memoria compartida y el tiempo por jugada.
+- Opciones de despliegue: el repositorio de GitHub incluye `plygpt.py` con soporte UCI y un flujo de instalación (`make setup`, `./plygpt.py --getmodel`). No se documentan despliegues con vLLM, llama.cpp, Ollama o TGI, y no se distribuyen cuantizaciones GGUF.
+- Latencia y throughput: no disponibles de forma explícita; al ser un modelo de 101 millones de parámetros con vocabulario mínimo, cada generación de jugada implica un único paso corto de decodificación.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. Como referencia de categoría, los motores de ajedrez neuronales de código abierto como Leela Chess Zero (Lc0) emplean redes neuronales con búsqueda MCTS y superan ampliamente los 1800 ELO, pero sus arquitecturas, tamaños y requisitos de cómputo son de otra escala y no se detallan aquí. La comparación cuantitativa con alternativas queda como no disponible.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| PlyGPT | 101,3 M | 704 movimientos | SLM entrenado desde cero sobre partidas en SAN; motor UCI con asistencia opcional | Apache 2.0 | Hugging Face y GitHub de antoniopelusi |
+| Stockfish 19 | No disponible (motor clásico, no neuronal) | No aplica | Búsqueda alfa-beta con evaluación; referencia de nivel en las pruebas del autor | GPLv3 (según proyecto Stockfish) | Distribución binaria y código fuente del proyecto |
+| Modelos tipo Leela Chess Zero | No disponible en la información proporcionada | No aplica | Redes neuronales entrenadas por refuerzo | GPLv3 (según proyecto Lc0, no verificado en esta búsqueda) | Proyecto independiente |
+
+No se dispone en la información proporcionada de otros modelos de lenguaje del mismo tamaño y dominio (ajedrez en SAN) con los que comparar directamente. La comparativa con motores clásicos no es equivalente en metodología: PlyGPT predice jugadas como tokens y depende de una máscara de legalidad, mientras que Stockfish y Lc0 son motores de búsqueda.
 
 ## Limitaciones y advertencias
-
-- El modelo no es un generador de texto general: solo produce jugadas en notación algebraica estándar y no debe emplearse para otras tareas de lenguaje.
-- Sin la máscara de jugadas legales, el modelo podría emitir jugadas ilegales; la legalidad depende de la integración con `python-chess`, no del modelo en sí.
-- La fuerza de juego es modesta (~1500 ELO sin asistencia, ~1800 con ella), muy por debajo de motores de ajedrez convencionales y de redes neuronales con búsqueda.
-- La estimación de ELO tiene una incertidumbre de ±63 ELO y se midió con una metodología concreta (100 partidas, profundidad fija 8); el rendimiento puede variar con otros controles de tiempo o condiciones.
-- No se documentan sesgos, tasas de alucinación ni comportamiento fuera del dominio de ajedrez; cualquier uso fuera de ese dominio carece de garantías.
-- La model card no detalla la composición del dataset de entrenamiento ni posibles sesgos derivados de la selección de partidas (por ejemplo, predominio de partidas de alto ELO en la segunda etapa).
-- Licencia Apache 2.0: permite uso comercial y modificación con las obligaciones habituales de atribución y aviso de cambios; conviene revisar los términos exactos antes de redistribuir.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación por parte de la comunidad es muy limitada.
+- Sesgos conocidos: no se han documentado, aunque al entrenarse en dos fases con partidas de 2500+ ELO la distribución puede favorecer estilos y aperturas presentes en el dataset.
+- Riesgo de alucinación: el modelo puede predecir jugadas ilegales; por ello la máscara de `python-chess` es obligatoria para uso como motor. Su vocabulario está restringido a tokens de jugada, por lo que no produce texto libre.
+- Limitaciones de contexto: la ventana es de 704 movimientos; partidas más largas no pueden representarse completas. El modelo no tiene conocimiento general ni multilingüe más allá de UCI/SAN.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar los términos del dataset `antoniopelusi/plygpt-dataset` y de las dependencias del repositorio (como `python-chess`) antes de redistribuir.
+- Caveats de producción: el nivel ELO está medido con condiciones específicas (1000 partidas, Stockfish 19 limitado, profundidad 8) y no equivale a un ELO oficial FIDE; el rendimiento puede variar con la configuración de temperatura, la opción `Assist` y el estado inicial de la partida. El repositorio tiene un tamaño pequeño (0,4 GB) y descargas bajas en el momento de la consulta, sin garantía de mantenimiento continuo.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/antoniopelusi/plygpt
-- Dataset de entrenamiento: https://huggingface.co/datasets/antoniopelusi/plygpt-dataset
-- Repositorio GitHub (código de entrenamiento y log completo): https://github.com/antoniopelusi/plygpt
-- safetensors: https://github.com/huggingface/safetensors
+- Dataset: https://huggingface.co/datasets/antoniopelusi/plygpt-dataset
+- Repositorio de GitHub (código de entrenamiento y `training.log`): https://github.com/antoniopelusi/plygpt
+- Biblioteca safetensors: https://github.com/huggingface/safetensors
+- Referencia de `python-chess` (citada en la model card): no se proporciona URL directa en la información disponible.

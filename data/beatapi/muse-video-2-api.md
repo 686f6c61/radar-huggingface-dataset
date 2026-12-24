@@ -2,107 +2,111 @@
 
 ## Resumen
 
-Muse Video 2 es un modelo de generación de vídeo de pesos cerrados desarrollado por Meta, accesible a través de la API REST de BeatAPI y de un servidor MCP remoto alojado. El repositorio de Hugging Face `beatapi/Muse-Video-2-API` no contiene pesos ni artefactos de entrenamiento: es un paquete de integración con guías de REST, un subconjunto OpenAPI 3.1 y configuraciones de cliente MCP. El modelo cubre las modalidades text-to-video, image-to-video y video-to-video, con soporte de narración multi-escena de hasta 300 segundos y hasta 20 referencias multimodales combinadas.
+Muse Video 2 es un modelo generativo de video de Meta, de pesos cerrados y acceso comercial mediante API, orientado a generacion texto-a-video, imagen-a-video y video-a-video con soporte de multiples escenas y referencias multimodales. Este repositorio de Hugging Face no contiene pesos ni artefactos de entrenamiento: es una ficha de integracion mantenida por BeatAPI que documenta un endpoint REST y un servidor MCP remoto para consumir el modelo.
 
-La propuesta de valor del servicio es económica y operativa: 0,01 USD por segundo de vídeo generado y 0,00 USD por segundo de vídeo de referencia en tareas de edición y extensión, sin mínimo mensual y con validación previa a la facturación mediante HTTP 400. El modelo se posiciona en los primeros puestos de leaderboards independientes de vídeo generativo (Artificial Analysis y Arena.ai) en diciembre de 2026, lo que lo convierte en una opción relevante para pipelines de producción que necesitan generar vídeo de forma programática sin desplegar infraestructura propia de inferencia.
+La propuesta de valor del repositorio es economica y operativa: expone el modelo a traves de `POST https://api.beatapi.io/v1/videos/tasks` y de un MCP remoto, con un precio de 0,01 USD por segundo de video generado y facturacion nula por video de referencia de entrada, frente a una tarifa de 0,00 USD/s en el caso de referencias. Ademas permite encadenar entre 1 y 10 escenas de 4 a 30 segundos, cosidas automaticamente en un unico MP4 a 720p, lo que lleva la duracion maxima a 300 segundos sin coste adicional de montaje.
+
+Su relevancia actual deriva de los rankings ciegos publicados en diciembre de 2026: el modelo aparece en primera posicion en texto-a-video de Artificial Analysis con 1260 +/- 13 (6.090 votos) y en primera posicion de 52 en Arena.ai con 1595 Elo, lo que lo situa como referencia de calidad en generacion de video junto a PixVerse V7, HappyWan y Seedance 2.5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de pesos cerrados; no se publica la arquitectura interna) |
+| Arquitectura | no disponible (el modelo se sirve como API propietaria; no se publican detalles de arquitectura) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (duración máxima de vídeo por escena: 4-30 s; hasta 10 escenas encadenadas, 300 s totales) |
-| Tipos de cuantizacion | no disponible (servicio gestionado por API; no hay pesos descargables) |
-| Idiomas soportados | en, zh, ja, ko (aplicable a prompts y audio) |
-| Licencia | MIT (repositorio de integración; el modelo subyacente es comercial de pesos cerrados) |
-| Formato de pesos | no disponible (no se distribuyen pesos; el repositorio contiene OpenAPI 3.1 y configuración MCP) |
+| Longitud de contexto | no disponible (en terminos de video: hasta 300 s mediante 1-10 escenas de 4-30 s cada una) |
+| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
+| Idiomas soportados | en, zh, ja, ko |
+| Licencia | MIT (repositorio de integracion; el modelo subyacente es de pesos cerrados y se usa bajo los terminos comerciales del proveedor) |
+| Formato de pesos | no disponible; el repositorio solo incluye `openapi_muse_video_2.json` y `mcp_config.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna, el número de parámetros, los datos de entrenamiento ni las técnicas de alineación (RLHF, DPO u otras) de Muse Video 2. Meta lo distribuye como modelo comercial de pesos cerrados y no existen checkpoints públicos en formato `.safetensors` ni de otro tipo. El repositorio de Hugging Face actúa exclusivamente como capa de documentación e integración: incluye `openapi_muse_video_2.json`, `mcp_config.json` y guías de consumo del endpoint `POST https://api.beatapi.io/v1/videos/tasks`.
+No se ha publicado informacion sobre la arquitectura interna, el numero de parametros, la composicion del dataset de entrenamiento ni el proceso de alineacion del modelo en la informacion disponible. La model card indica explicitamente que Muse Video 2 es un modelo comercial de pesos cerrados de Meta, sin checkpoints publicos en `.safetensors`, y que este repositorio no contiene pesos ni artefactos de entrenamiento.
 
-Las capacidades técnicas documentadas a nivel de servicio incluyen: generación multi-escena con encadenado automático de 1 a 10 escenas de 4 a 30 segundos cada una, renderizado y montaje en un único MP4 a 720p sin coste de montaje; hasta 20 referencias multimodales combinadas (imágenes, vídeos y audios, con límite de 50 MB por archivo); keyframes de línea temporal; `audio_prompt`; conmutador `generate_audio`; y un parámetro `task_type` con valores `edit` y `extend` para edición y extensión de vídeo existente.
+Las innovaciones tecnicas documentadas pertenecen a la capa de integracion, no al modelo: soporte de hasta 20 referencias multimodales combinadas en un mismo trabajo (hasta 20 imagenes, 5 videos y 5 audios, con 50 MB maximos por archivo), referencias indexadas mediante `@Image1`, `@Video1` y `@Audio1`, uso de `keyframes` para control temporal, `audio_prompt` y conmutador `generate_audio` (incluye la opcion de desactivar la generacion de audio), y un campo `task_type` con los modos `edit` y `extend`. El endpoint aplica validacion previa a la facturacion con respuesta HTTP 400 sin coste y reembolso automatico en tareas fallidas.
 
 ## Capacidades
 
-- Generación de vídeo a partir de texto (text-to-video) con prompts en inglés, chino, japonés y coreano.
-- Generación de vídeo a partir de imagen (image-to-video) con hasta 20 referencias multimodales combinadas.
-- Edición y extensión de vídeo existente (video-to-video) mediante `task_type=edit` y `task_type=extend`, con facturación de vídeo de referencia a 0,00 USD/s.
-- Narración multi-escena: encadenado automático de 1 a 10 escenas de 4-30 s hasta un total de 300 s en un único MP4 a 720p.
-- Control de línea temporal mediante keyframes (`@Image1`, `@Video1`, `@Audio1`) para mantener coherencia de personajes, tipografía y composición entre planos.
-- Generación de audio asociada al vídeo, con `audio_prompt` y conmutador `generate_audio`.
-- Integración con agentes mediante servidor MCP remoto (`https://beatapi.io/mcp`) y skill de agente (`SKILL.md`).
-- Validación previa a la facturación: los payloads inválidos devuelven HTTP 400 sin coste, con reembolso automático del 100 % en tareas fallidas.
-- No disponible: tool calling genérico, razonamiento multi-paso fuera del flujo de generación de vídeo, visión de entrada más allá de las referencias de imagen admitidas.
+- Generacion de texto a video con resolucion de salida 720p y duracion configurable por escena de 4 a 30 segundos.
+- Generacion de imagen a video y video a video, incluidas tareas de edicion (`edit`) y extension (`extend`) sobre material existente.
+- Narracion multi-escena de hasta 300 segundos, con renderizado y cosido automatico de 1 a 10 escenas en un unico MP4.
+- Control mediante referencias multimodales: hasta 20 referencias combinadas entre imagenes, videos y audios, con sintaxis de referencia explicita en el prompt.
+- Control temporal mediante `keyframes` y control de audio mediante `audio_prompt` y `generate_audio`.
+- Integracion con agentes: servidor MCP remoto en `https://beatapi.io/mcp` y OpenAPI 3.1 en el repositorio, lo que permite uso como herramienta (`agent-tools`) desde agentes que hablen MCP o REST.
+- Soporte de facturacion por segundo de salida y validacion previa de peticiones invalidas sin cargo.
+- Idiomas: no se documenta la capacidad de seguimiento de instrucciones por idioma, solo la lista de idiomas en las etiquetas (en, zh, ja, ko).
 
 ## Casos de uso
 
-- Publicidad de producto a partir de una sola imagen: usando image-to-video con `@Image1` como referencia de producto y keyframes de línea temporal, el modelo mantiene la tipografía y el logotipo desde el plano inicial hasta la tarjeta de cierre, como se muestra en el ejemplo BRIGHTWATER del repositorio.
-- Vídeo explicativo multi-escena para formación o marketing: dividir el guion en 4-10 escenas de 4-30 s y dejar que el encadenado automático produzca un único MP4 de hasta 300 s evita tener que montar manualmente los cortes y mantiene la coherencia visual entre planos.
-- Locución y vídeo con audio sincronizado: el parámetro `audio_prompt` y `generate_audio` permiten generar piezas con narración o ambiente sin un pipeline de TTS separado, útil para vídeos cortos de redes sociales en inglés, chino, japonés o coreano.
-- Edición y extensión de material ya rodado: con `task_type=edit` o `extend` y vídeo de referencia facturado a 0,00 USD/s, se pueden alargar planos existentes o corregir contenido sin coste adicional por el material de entrada, lo que abarata iteraciones sobre piezas ya producidas.
-- Agentes autónomos de generación de vídeo: el servidor MCP remoto y el `SKILL.md` permiten que un agente LLM construya el payload, lance la tarea y recupere el MP4 sin intervención humana, con validación HTTP 400 previa que evita gasto en peticiones mal formadas.
-- Prototipado rápido de anuncios y loops ambientales: con coste de 0,01 USD/s y sin mínimo mensual, equipos pequeños pueden generar variantes de un mismo concepto (por ejemplo, loops de tienda o fondos animados) y comparar resultados antes de comprometerse con una producción mayor.
-- Generación de diagramas animados y explicadores técnicos: el ejemplo Moka vs Siphon del repositorio muestra animaciones de diagramas de 20 s en cuatro etapas con etiquetas bloqueadas, un caso habitual en documentación técnica y vídeos de producto.
+- Generacion de anuncios cortos en produccion: una sola llamada puede recorrer de 1 a 10 escenas y devolver un MP4 a 720p con tipografia de marca preservada, como muestran los ejemplos publicados (BRIGHTWATER Ad y Pip's Tea), lo que evita pipelines externos de montaje.
+- Edicion y extension de material existente: el modo `edit`/`extend` del campo `task_type`, con facturacion de 0,00 USD/s por video de referencia, permite reelaborar planos ya producidos o alargar clips sin pagar por el material de entrada.
+- Exploracion creativa guiada por referencias: el uso de `@Image1` a `@Image4` con composicion fija permite generar variaciones de una escena manteniendo personajes y atrezo, apropiado para animacion de continuidad y stop-motion.
+- Prototipado de storyboards para cine o videojuego: la combinacion de `keyframes` con escenas de 4-30 s permite validar ritmo y encuadre antes de rodar o renderizar en 3D, con un coste lineal de 0,01 USD por segundo.
+- Agentes autonomos de produccion de video: el servidor MCP remoto y el OpenAPI permiten que un agente planifique escenas, invoque el endpoint y maneje errores 400 de validacion sin coste antes de facturar.
+- Generacion de video a partir de audio: la entrada de hasta 5 videos de referencia y 5 audios con `@Audio1` y `audio_prompt` sirve para sincronizar montajes con locucion o musica ya producidas.
+- Contenido divulgativo y explicativos animados: los ejemplos publicados incluyen un explicativo a pantalla dividida de 20 s en cuatro etapas con etiquetas fijas, util para piezas didacticas cortas.
 
 ## Benchmarks y rendimiento
 
-| Leaderboard (instantánea) | Posición y puntuación de Muse Video 2 | Modelos cercanos |
+| Leaderboard (fecha de la instantanea) | Puesto y puntuacion de Muse Video 2 | Modelos proximos |
 |---|---|---|
-| Artificial Analysis Video Arena — Text-to-Video (2026-12-17) | #1 · 1260±13 (6.090 votos) | #2 PixVerse V7 (1209±13) · #3 HappyWan (1197±14) · #9 Seedance 2.5 (1151±11) |
-| Artificial Analysis Video Arena — Image-to-Video (2026-12-17) | #3 · 1185±13 (6.324 votos) | #1 HappyWan (1186±16) · #2 PixVerse V7 (1186±13) · #4 Seedance 2.5 (1158±12) |
-| Arena.ai Video Leaderboards (2026-12-16) | #1 / 52 · 1595 Elo | no disponible en la información proporcionada |
+| Artificial Analysis Video Arena - Text-to-Video (2026-12-17) | #1 con 1260 +/- 13 (6.090 votos) | #2 PixVerse V7 (1209 +/- 13), #3 HappyWan (1197 +/- 14), #9 Seedance 2.5 (1151 +/- 11) |
+| Artificial Analysis Video Arena - Image-to-Video (2026-12-17) | #3 con 1185 +/- 13 (6.324 votos) | #1 HappyWan (1186 +/- 16), #2 PixVerse V7 (1186 +/- 13), #4 Seedance 2.5 (1158 +/- 12) |
+| Arena.ai Video Leaderboards (2026-12-16) | #1 de 52 con 1595 Elo | no disponible |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que Muse Video 2 es un modelo de generación de vídeo y no de texto.
+No se han publicado resultados de benchmarks cuantitativos de tareas academicas (MMLU, HumanEval, GSM8K y similares) en la informacion disponible; las metricas anteriores proceden de evaluacion humana por comparacion ciega.
 
 ## Requisitos de hardware
 
-- No aplica despliegue local: Muse Video 2 es un modelo de pesos cerrados sin checkpoints públicos, por lo que no es posible ejecutarlo en GPU propia.
-- El consumo se realiza exclusivamente a través de la API REST de BeatAPI (`POST https://api.beatapi.io/v1/videos/tasks`) o del servidor MCP remoto (`https://beatapi.io/mcp`).
-- No se requiere VRAM, GPU ni infraestructura de inferencia en el lado del cliente; basta con conectividad HTTP y credenciales de la API.
-- Opciones de despliegue: cliente REST propio, cliente MCP compatible con agentes, o el espacio de Hugging Face `beatapi/Muse-Video-2-API-Studio` como constructor de payloads y validador HTTP 400.
-- Latencia y throughput: no disponibles en la información proporcionada. La facturación se expresa por segundo de vídeo generado (0,01 USD/s de salida, 0,00 USD/s de vídeo de referencia).
-- Límites operativos relevantes: 1-10 escenas de 4-30 s cada una, hasta 300 s totales, 20 referencias multimodales combinadas y 50 MB máximo por archivo de referencia.
+- VRAM estimada para inferencia: no disponible; el modelo se consume exclusivamente como API alojada, no se distribuyen pesos que puedan ejecutarse localmente.
+- GPU recomendadas: no aplica para el cliente. El cliente solo necesita conectividad HTTP o un cliente MCP; no se documentan requisitos de la infraestructura servidora.
+- Ejecucion en GPU de consumo: no es posible en本地, ya que no hay checkpoints publicos.
+- Opciones de despliegue: llamada REST a `POST https://api.beatapi.io/v1/videos/tasks` o cliente MCP contra `https://beatapi.io/mcp`; el repositorio entrega `openapi_muse_video_2.json` y `mcp_config.json` como contratos de integracion.
+- Latencia y throughput: no disponible en la informacion proporcionada.
+- Restricciones de la peticion: hasta 20 referencias combinadas (20 imagenes, 5 videos, 5 audios) con 50 MB maximos por archivo; cada escena entre 4 y 30 segundos, y un maximo de 10 escenas por trabajo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo de acceso | Posición en Artificial Analysis T2V (2026-12-17) | Posición en I2V (2026-12-17) | Licencia / disponibilidad |
-|---|---|---|---|---|
-| Muse Video 2 (Meta, vía BeatAPI) | API REST y MCP remoto; pesos cerrados | #1 · 1260±13 | #3 · 1185±13 | Servicio comercial; repositorio de integración MIT |
-| PixVerse V7 | no disponible | #2 · 1209±13 | #2 · 1186±13 | no disponible |
-| HappyWan | no disponible | #3 · 1197±14 | #1 · 1186±16 | no disponible |
-| Seedance 2.5 | no disponible | #9 · 1151±11 | #4 · 1158±12 | no disponible |
+| Modelo | Puesto en T2V (Artificial Analysis, 2026-12-17) | Puesto en I2V | Elo en Arena.ai | Precio de referencia | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Muse Video 2 | #1 (1260 +/- 13) | #3 (1185 +/- 13) | #1 de 52 (1595) | 0,01 USD/s de salida; 0,00 USD/s por video de referencia en BeatAPI | Repositorio MIT; modelo propietario | API REST y MCP; sin pesos |
+| PixVerse V7 | #2 (1209 +/- 13) | #2 (1186 +/- 13) | no disponible | no disponible en la informacion | no disponible | via API |
+| HappyWan | #3 (1197 +/- 14) | #1 (1186 +/- 16) | no disponible | no disponible en la informacion | no disponible | via API |
+| Seedance 2.5 | #9 (1151 +/- 11) | #4 (1158 +/- 12) | no disponible | no disponible en la informacion | no disponible | via API |
 
-La información disponible solo permite comparar posiciones y puntuaciones en los leaderboards de Artificial Analysis; no se detallan parámetros, contexto, licencia ni condiciones de acceso de los modelos competidores. El repositorio incluye comparativas propias con Seedance 2.6 y HappyWan en el blog de BeatAPI.
+La model card menciona comparativas propias frente a Seedance 2.6 y HappyWan en entradas de blog de BeatAPI, pero no se detallan sus cifras en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo de pesos cerrados: no se pueden inspeccionar pesos, reproducir el entrenamiento ni auditar sesgos a nivel de modelo; cualquier evaluación de sesgo depende de pruebas de caja negra sobre la API.
-- Riesgo de alucinación visual y de incoherencia entre escenas en generaciones largas (hasta 300 s), especialmente en coherencia de personajes y tipografía cuando se encadenan muchas escenas.
-- Cobertura de idiomas limitada a inglés, chino, japonés y coreano; no se documenta soporte para castellano en prompts ni en audio.
-- Dependencia total de un proveedor externo (BeatAPI): cambios de precio, cuotas o disponibilidad del endpoint afectan directamente a los pipelines de producción.
-- La licencia MIT del repositorio cubre únicamente los artefactos de integración (OpenAPI, configuración MCP, guías); no otorga derechos sobre el modelo subyacente de Meta, que es comercial y de pesos cerrados.
-- Los datos de benchmarks proceden de leaderboards de diciembre de 2026 con intervalos de confianza de ±11 a ±16 puntos; las diferencias entre los primeros puestos (por ejemplo, 1185 frente a 1186 en image-to-video) no son estadísticamente significativas.
-- No se documentan límites de tasa, SLA ni latencias de la API en la información disponible, lo que dificulta dimensionar cargas de producción.
-- Los ejemplos de showcase del repositorio son demos de Meta con licencia MIT; no constituyen una evaluación independiente del rendimiento en dominios concretos.
+- El repositorio no contiene pesos: no permite inferencia local, ajuste fino ni auditoria del modelo. Cualquier uso depende de un tercero (BeatAPI) como intermediario comercial.
+- Licencia: la etiqueta MIT cubre el contenido del repositorio de integracion (documentacion, OpenAPI y configuracion MCP), no los derechos de uso del modelo de Meta, que se rigen por los terminos comerciales del proveedor.
+- Los precios y comparativas de coste (8x y 16x de ahorro frente a Meta Model API, Runware y fal.ai) son afirmaciones del propio vendedor no verificables de forma independiente con la informacion disponible.
+- La puntuacion de Arena.ai aparece truncada en la model card: se conoce "#1 / 52 (1595 Elo)" y parte de "#1 / ..." sin completar; no debe asumirse el dato restante.
+- Riesgo de alucinacion y fidelidad de contenido: no hay informacion publicada sobre tasas de fallo en coherencia temporal, anatomia, texto en escena o fidelidad a referencias.
+- Idiomas: solo se declaran en, zh, ja, ko; no se documenta comportamiento en castellano. La calidad de seguimiento de prompts largos o en otros idiomas no esta verificada.
+- Dependencia de un unico proveedor: el endpoint, los limites de 20 referencias y 300 s, y las condiciones de reembolso son politicas de BeatAPI que pueden cambiar sin aviso.
+- Sesgos conocidos: no se han publicado analisis de sesgo para este modelo en la informacion disponible.
+- Validacion: los errores HTTP 400 se indican como no facturables, pero no se detalla la lista completa de reglas de validacion en la informacion proporcionada; el conjunto de datos de contratos se referencia aparte.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/beatapi/Muse-Video-2-API
-- Página de producto (inglés): https://beatapi.io/muse-video-2-api
-- Página de producto (chino): https://beatapi.io/zh/muse-video-2-api
-- Página de producto (japonés): https://beatapi.io/ja/muse-video-2-api
-- Página de producto (coreano): https://beatapi.io/ko/muse-video-2-api
-- Espacio interactivo de desarrollo: https://huggingface.co/spaces/beatapi/Muse-Video-2-API-Studio
-- Dataset de contratos y benchmarks: https://huggingface.co/datasets/beatapi/muse-video-2-api-benchmarks
-- Dataset de prompts y recetas: https://huggingface.co/datasets/karmen-beatapi/muse-video-2-prompts
-- Servidor Gradio MCP: https://huggingface.co/spaces/karmen-beatapi/muse-video-2-mcp
-- Documentación de la API REST: https://docs.beatapi.io/api-reference/video-api/muse-video-2
-- Guía de integración MCP: https://docs.beatapi.io/integrations/mcp
-- Skill de agente: https://beatapi.io/SKILL.md
-- Artículo "What Is Muse Video 2?": https://beatapi.io/blog/what-is-muse-video-2
-- Artículo sobre precios: https://beatapi.io/blog/muse-video-2-api-pricing
-- Comparativa con Seedance 2.6: https://beatapi.io/blog/muse-video-2-vs-seedance-2-6
-- Comparativa con HappyWan: https://beatapi.io/blog/muse-video-2-vs-happywan
+- Hugging Face: https://huggingface.co/beatapi/Muse-Video-2-API
+- Landing page (ingles): https://beatapi.io/muse-video-2-api
+- Landing page (chino): https://beatapi.io/zh/muse-video-2-api
+- Landing page (japones): https://beatapi.io/ja/muse-video-2-api
+- Landing page (coreano): https://beatapi.io/ko/muse-video-2-api
+- Space interactivo (constructor de payloads, validador HTTP 400 y calculadora de ahorro): https://huggingface.co/spaces/beatapi/Muse-Video-2-API-Studio
+- Dataset de contratos, reglas de validacion y benchmarks de precios: https://huggingface.co/datasets/beatapi/muse-video-2-api-benchmarks
+- Dataset de ejemplos y recetas: https://huggingface.co/datasets/karmen-beatapi/muse-video-2-prompts
+- Space Gradio MCP: https://huggingface.co/spaces/karmen-beatapi/muse-video-2-mcp
+- Documentacion de la API REST: https://beatapi.io/docs/api-reference/video-api/muse-video-2
+- Guia de integracion MCP: https://beatapi.io/docs/integrations/mcp
+- Agent Skill: https://beatapi.io/SKILL.md
+- Endpoint REST: https://api.beatapi.io/v1/videos/tasks
+- Servidor MCP remoto: https://beatapi.io/mcp
+- Blog: que es Muse Video 2: https://beatapi.io/blog/what-is-muse-video-2
+- Blog: precios de la API: https://beatapi.io/blog/muse-video-2-api-pricing
+- Blog: Muse Video 2 vs Seedance 2.6: https://beatapi.io/blog/muse-video-2-vs-seedance-2-6
+- Blog: Muse Video 2 vs HappyWan: https://beatapi.io/blog/muse-video-2-vs-happywan

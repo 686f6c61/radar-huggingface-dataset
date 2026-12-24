@@ -2,80 +2,97 @@
 
 ## Resumen
 
-Chopper 0.14B es un modelo de reordenación (reranking) y compresión de contexto desarrollado por el usuario wiiiktor, publicado bajo licencia MIT. Se trata de un cross-encoder construido sobre el modelo base jhu-clsp/mmBERT-small, un encoder multilingüe de pequeño tamaño. El modelo resuelve un problema concreto en pipelines de generación aumentada por recuperación (RAG): tras la fase de recuperación, los pasajes obtenidos suelen contener mucho texto irrelevante que consume ventana de contexto y degrada la precisión del generador.
+Chopper 0.14B es un modelo cross-encoder de 0,14 mil millones de parametros desarrollado por wiiiktor, disenado para actuar simultaneamente como reranker y compresor de contexto en pipelines de RAG. Su entrada es una pregunta junto con un conjunto de pasajes recuperados, y su salida combina una puntuacion de relevancia por pasaje (al estilo de un reranker clasico) con la extraccion literal de las frases exactas que responden a la pregunta, denominadas "chops", que suelen ocupar entre el 2 % y el 5 % del texto original.
 
-La innovación principal es que, en una sola pasada forward, el modelo realiza dos tareas simultáneamente: puntúa cada pasaje como un reranker convencional y extrae los "chops", es decir, las oraciones exactas que responden a la pregunta, sin reescribirlas. Según la model card, estos fragmentos suponen típicamente entre el 2 % y el 5 % del texto original, lo que permite una compresión agresiva del contexto manteniendo las citas literales.
+El modelo aborda el problema del "context rot", es decir, la degradacion del rendimiento de los LLM cuando se les entrega mucho contexto, incluso si ese contexto es irrelevante. Al comprimir la evidencia a unas pocas frases por pasaje, Chopper permite que el modelo generador trabaje con cientos de tokens en lugar de miles, lo que segun los datos del autor mejora la precision de respuesta. Esta construido sobre el modelo base jhu-clsp/mmBERT-small, con licencia MIT.
 
-Con 0,14 mil millones de parámetros y un tiempo de inferencia declarado de unos 36 ms por pregunta en una RTX 3090 (20 fragmentos, aproximadamente 2.400 tokens), el modelo está orientado a entornos de producción donde la latencia y el coste computacional importan. Su tamaño reducido lo hace desplegable en GPU de consumo, y su licencia MIT elimina restricciones para uso comercial.
+La relevancia actual radica en que el modelo resuelve dos tareas de RAG (reranking y seleccion de evidencia) en un unico forward pass, con una latencia reportada de aproximadamente 36 ms por consulta sobre una RTX 3090 con 20 pasajes (~2.400 tokens). Este repositorio empaqueta los mismos pesos que la carpeta `mmbert-small/` de wiiiktor/chopper_mmbert para que pueda listarse de forma independiente por tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en transformer (mmBERT-small) |
-| Parametros totales | 0,14B (140 millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | multilingüe (heredado de mmBERT-small; lista concreta no disponible) |
+| Arquitectura | Cross-encoder basado en jhu-clsp/mmBERT-small (transformer) |
+| Parametros totales | 0,14B (140 millones aproximados) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizacion no especificada) |
+| Idiomas soportados | Multilingue (etiqueta `multilingual`); idiomas concretos no disponibles |
 | Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder derivado de jhu-clsp/mmBERT-small, un encoder multilingüe de la familia mmBERT. A diferencia de los bi-encoders que generan embeddings independientes para pregunta y pasaje, un cross-encoder procesa conjuntamente la pregunta y cada pasaje, lo que permite capturar interacciones token a token y produce puntuaciones de relevancia más precisas a costa de mayor coste por par evaluado.
+Chopper 0.14B es un cross-encoder, es decir, un transformer que procesa conjuntamente la pregunta y cada pasaje para producir una representacion conjunta. Su base es jhu-clsp/mmBERT-small, un modelo multilingue del grupo JHU CLSP. El modelo realiza en un solo forward pass dos tareas: puntuacion de relevancia por pasaje (comportamiento de reranker) y extraccion de frases literales ("chops") que responden a la pregunta, sin reescritura alguna.
 
-La model card indica que el modelo realiza en una única pasada forward dos tareas: la puntuación de relevancia de cada pasaje (reranking) y la extracción de las oraciones exactas que responden a la pregunta (chops), sin reescritura del texto. El repositorio principal wiiiktor/chopper_mmbert contiene todas las variantes y los resultados completos, mientras que este repositorio empaqueta únicamente los pesos de la variante small para que las leaderboards puedan listarlo por tamaño. El conjunto de datos de demostración asociado es wiiiktor/chopper_demo. No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+No se ha detallado en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El dataset referenciado en las etiquetas es wiiiktor/chopper_demo, y el autor enlaza a github.com/wiiiktor/chopper_demo como contenedor de codigo, receta de entrenamiento y benchmarks. Entre las innovaciones destacables figura la compresion de contexto combinada con reranking en una sola pasada, y su variante multilingue multilingual. No se mencionan tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Reordenación de pasajes (reranking): puntúa cada pasaje recuperado frente a una pregunta y devuelve una lista ordenada de índices con puntuaciones.
-- Compresión de contexto: extrae las oraciones exactas ("chops") que responden a la pregunta, típicamente entre el 2 % y el 5 % del texto, sin reescribirlas.
-- Procesamiento conjunto de pregunta y pasajes en una sola pasada forward.
-- Soporte multilingüe heredado del modelo base mmBERT-small (lista concreta de idiomas no disponible).
-- Orientado a pipelines RAG y escenarios multi-hop según las etiquetas del repositorio.
-- No se ha documentado soporte de tool calling, function calling, agentes ni modos de razonamiento extendido.
+- Reranking de pasajes: asigna una puntuacion de relevancia a cada pasaje recuperado y los ordena de mejor a peor.
+- Compresion de contexto: extrae frases literales ("chops") que responden a la pregunta, sin parafrasear la evidencia.
+- Funcionamiento en una sola pasada: reranking y extraccion de evidencia en un unico forward pass.
+- Soporte multilingue segun las etiquetas del modelo (idiomas concretos no especificados).
+- Adecuado para escenarios multi-hop: el autor destaca la etiqueta `multi-hop` para preguntas que requieren combinar informacion de varios pasajes.
+- Produccion de evidencia verificable: las chops son citas exactas, lo que facilita la trazabilidad de la respuesta.
+- Integracion con RAG: interfaz de Python (`chopper-rag`) con metodos `run` y `rerank`.
 
 ## Casos de uso
 
-- Compresión de contexto en RAG: tras la recuperación de pasajes, el modelo reduce el texto a las oraciones relevantes (2–5 % del original), lo que permite introducir más documentos en la ventana del generador sin superar el límite de tokens.
-- Reordenación de resultados de búsqueda: el cross-encoder puntúa los pasajes recuperados por un retriever vectorial o léxico y reordena antes de pasarlos al LLM, mejorando la precisión del contexto final.
-- Sistemas de preguntas y respuestas con citas literales: al devolver fragmentos exactos sin reescribir, facilita la trazabilidad y la verificación de fuentes en aplicaciones documentales.
-- Atención al cliente sobre base de conocimiento: con latencias declaradas de unos 36 ms por pregunta en RTX 3090, es viable en servicios interactivos que necesitan recuperar y condensar información en tiempo real.
-- Búsqueda multi-hop: las etiquetas del modelo indican soporte para escenarios multi-hop, donde la respuesta requiere combinar información de varios pasajes; el modelo puede puntuar y extraer fragmentos de cada uno.
-- Despliegue en infraestructura de bajo coste: con 140 millones de parámetros y licencia MIT, puede ejecutarse en GPU de consumo o incluso en CPU para cargas moderadas, sin costes de licencia.
-- Filtrado previo en pipelines de generación aumentada: reducir el contexto antes de enviarlo a un LLM grande disminuye el coste por token de entrada y la latencia del generador.
+- Reranking de pasajes en pipelines RAG: tras la recuperacion inicial, Chopper puntua los pasajes y devuelve los mas relevantes, reduciendo el ruido antes de pasar el contexto al LLM generador.
+- Compresion de contexto antes de la generacion: en lugar de enviar todos los pasajes recuperados, se envian unicamente las chops (2-5 % del texto), mitigando el context rot y reduciendo el coste de tokens.
+- Asistentes de atencion al cliente con base de conocimiento: el modelo selecciona las frases exactas de la documentacion que responden a la consulta del usuario, manteniendo evidencia verificable.
+- Busqueda documental multi-hop: cuando la respuesta exige combinar evidencias de varios pasajes, Chopper puntua y extrae las frases relevantes de cada uno en una sola pasada.
+- Plataformas multilingues: gracias a su base mmBERT-small y la etiqueta multilingue, puede desplegarse en entornos con documentacion en varios idiomas (siempre que los idiomas concretos se validen con el propio modelo).
+- Sitemas de QA sobre normativa o documentacion tecnica: la extraccion literal de frases permite presentar citas exactas de la fuente, lo que es adecuado para dominios donde la fidelidad textual es critica.
+- Optimizacion de coste en produccion: al reducir el contexto enviado al LLM generador a cientos de tokens, se disminuye el coste de inferencia y la latencia del sistema completo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara un tiempo de inferencia de aproximadamente 36 ms por pregunta en una RTX 3090 con 20 fragmentos (~2.400 tokens), sin métricas de precisión como MMLU, HumanEval, GSM8K ni métricas específicas de reranking (NDCG, MRR).
+No se han publicado resultados de benchmarks en la informacion disponible para este modelo concreto. La model card incluye datos comparativos sobre una configuracion distinta (preguntas en polaco evaluadas con la variante `plmodernbert-base`, 0,15B, no con el modelo de esta ficha):
+
+| Configuracion | Aciertos | Tokens enviados al LLM |
+|---|---|---|
+| Chops de 16 pasajes | 87,3 % | 240 |
+| Chops de 32 pasajes | 86,4 % | 240-346 |
+| Chops de 48 pasajes | 87,0 % | 346 |
+| Mejor 8 de 48 pasajes (bge-reranker-v2-m3) | 86,9 % | 1.934 |
+| Todos los pasajes | 83,3 % | 11.382 |
+
+Respuestas generadas por Qwen3-14B y calificadas por gpt-5.6-luna, segun el autor. No constan resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar para este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 0,3 GB en safetensors; en fp16 serían aproximadamente 0,28 GB de pesos, más overhead de activaciones y del runtime. Cifra exacta de VRAM total no disponible.
-- GPU recomendadas: RTX 3090 (referencia declarada por el autor con 36 ms por pregunta), así como cualquier GPU con al menos unos pocos GB de VRAM.
-- Cabe en GPU de consumo: sí, por su tamaño de 140 millones de parámetros es desplegable en tarjetas consumer e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: el autor proporciona el paquete Python chopper-rag (`pip install chopper-rag`), con API `Chopper.from_pretrained` y métodos `run` y `rerank`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: aproximadamente 36 ms por pregunta en RTX 3090 con 20 fragmentos (~2.400 tokens). No se dispone de datos de throughput agregado.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 0,14B parametros en safetensors (~0,3 GB de repo) cabe con holgura en cualquier GPU consumer.
+- GPU recomendadas: la model card reporta aproximadamente 36 ms por consulta en una RTX 3090 con 20 pasajes (~2.400 tokens); con este tamano el modelo cabe en GPUs consumer como RTX 3060, RTX 4070, RTX 4090 o superiores.
+- Cabe en GPU consumer: si, por su tamano de 0,14B.
+- Opciones de despliegue: libreria `chopper-rag` (Python) segun la model card; el despliegue con vLLM, llama.cpp, Ollama o TGI no esta documentado para este modelo.
+- Latencia y throughput: ~36 ms por consulta en RTX 3090 con 20 pasajes (~2.400 tokens) segun el autor; throughput no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de benchmarks ni comparaciones con otros rerankers o cross-encoders (por ejemplo, de la familia BGE, Cohere Rerank o MiniLM), por lo que no es posible establecer una comparativa rigurosa de rendimiento, contexto o licencia.
+| Modelo | Parametros | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Chopper 0.14B | 0,14B | Reranker + compresion de contexto en una pasada | MIT | Hugging Face |
+| bge-reranker-v2-m3 | No disponible en la informacion | Reranker | No disponible | Referenciado en la model card |
+| jhu-clsp/mmBERT-small | No disponible (modelo base) | Encoder multilingue | No disponible | Hugging Face |
+
+Nota: la comparativa de rendimiento disponible en la model card corresponde a la variante en polaco (`plmodernbert-base`) y a bge-reranker-v2-m3 como referencia en el estudio del autor, no a una evaluacion directa de este repositorio.
 
 ## Limitaciones y advertencias
 
-- No se dispone de datos publicados de benchmarks de precisión, por lo que el rendimiento real en tareas de reranking y extracción no está verificado de forma independiente.
-- El modelo devuelve fragmentos literales del texto original; si el pasaje recuperado no contiene la respuesta, la compresión puede eliminar información relevante o devolver fragmentos vacíos o poco útiles.
-- La lista concreta de idiomas soportados no está disponible; el soporte multilingüe se infiere del modelo base mmBERT-small, pero no se ha documentado su cobertura real.
-- La longitud máxima de contexto no está especificada, lo que impide conocer el límite de tokens por pasaje o por lote de pasajes.
-- Riesgo de sesgos heredados del corpus de entrenamiento del modelo base y del dataset de ajuste, no documentados.
-- Aunque la licencia MIT permite uso comercial sin restricciones, el autor no documenta garantías ni soporte para producción.
-- El modelo está orientado exclusivamente a ranking y extracción; no genera texto libre, no soporta tool calling ni razonamiento multi-paso como un LLM generativo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: las chops son citas literales, lo que reduce el riesgo de reescritura, pero no constan evaluaciones formales de fidelidad para este repositorio.
+- Limitaciones de contexto o idioma: la longitud maxima de contexto no esta documentada; la etiqueta `multilingual` no especifica que idiomas han sido validados.
+- Restricciones de licencia: MIT permite uso comercial; se recomienda conservar el aviso de licencia original.
+- Caveats para produccion: los datos de rendimiento publicados corresponden a la variante en polaco y a otro tamano (0,15B), por lo que conviene validar el modelo en el idioma y dominio objetivo antes de desplegarlo; el proyecto tiene baja adopcion (50 descargas, 0 likes) y la actualizacion mas reciente es del 19 de diciembre de 2026.
+- La latencia reportada (36 ms) se midio con 20 pasajes y ~2.400 tokens en una RTX 3090; el comportamiento con conjuntos mayores no esta documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wiiiktor/chopper-small-0.14B
-- Repositorio principal con todas las variantes: https://huggingface.co/wiiiktor/chopper_mmbert
-- Código, receta de entrenamiento y benchmarks: https://github.com/wiiiktor/chopper_demo
-- Dataset de demostración: https://huggingface.co/datasets/wiiiktor/chopper_demo
+- Repositorio principal (todas las variantes): https://huggingface.co/wiiiktor/chopper_mmbert
+- Variante en polaco: https://huggingface.co/wiiiktor/chopper-pl
+- Codigo, receta de entrenamiento y benchmarks: https://github.com/wiiiktor/chopper_demo
+- Dataset de demo: referenciado como wiiiktor/chopper_demo en las etiquetas del modelo
 - Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small

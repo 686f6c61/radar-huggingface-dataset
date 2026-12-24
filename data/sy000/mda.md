@@ -2,86 +2,89 @@
 
 ## Resumen
 
-MDA (Modeling Depth Ambiguity) es un conjunto de checkpoints de investigación para estimación de profundidad multi-vista y reconstrucción geométrica 3D, desarrollado por Siyuan Bian, Congrong Xu y Jun Gao. Su aportación principal es una representación de profundidad basada en mezcla de densidades (mixture-density): en lugar de forzar una única profundidad por píxel, el modelo predice varias hipótesis de profundidad con sus probabilidades asociadas, lo que reduce drásticamente los artefactos de tipo *flying-point* en los bordes de los objetos, habituales en los estimadores de profundidad feed-forward.
+MDA (Modeling Depth Ambiguity) es un método de representación de profundidad basado en mezclas de densidades, desarrollado por Siyuan Bian, Congrong Xu y Jun Gao, y publicado en arXiv (2606.02552). En lugar de predecir una única profundidad por píxel, el modelo estima varias hipótesis de profundidad con sus probabilidades asociadas, lo que elimina en gran medida los artefactos conocidos como *flying points* (puntos flotantes) en los bordes de los objetos, habituales en estimadores de profundidad feed-forward.
 
-El repositorio incluye dos checkpoints entrenados con una cabeza de profundidad Mixture-of-Gaussians (MoG) y una función de pérdida `logl2`: uno sobre el backbone DA3 Giant (~1,36 B de parámetros) y otro sobre VGGT-1B (~1,16 B de parámetros). Ambos están orientados a la predicción de profundidad espacialmente consistente y pose de cámara a partir de un conjunto de imágenes de entrada.
+El repositorio `sy000/MDA` contiene dos checkpoints oficiales de investigación para predicción de geometría multi-vista (profundidad espacialmente consistente y pose de cámara a partir de un conjunto de imágenes). Ambos se construyen sobre backbones existentes (DA3 Giant y VGGT-1B) y se entrenan con una cabeza de profundidad Mixture-of-Gaussians (MoG) y una función de pérdida `logl2`. Cada checkpoint tiene aproximadamente 1,16-1,36 mil millones de parámetros y el repositorio ocupa 20,9 GB.
 
-Es relevante ahora porque aborda un problema abierto en pipelines de reconstrucción 3D feed-forward (artefactos en fronteras y ambigüedad de profundidad) y porque se apoya en backbones recientes de la familia Depth-Anything-3 y VGGT, muy utilizados en investigación de geometría multi-vista y Gaussian Splatting.
+La relevancia actual radica en que aborda un problema estructural de los estimadores de profundidad modernos (incluidos Depth Anything 3 y VGGT) sin necesidad de post-procesado heurístico, y lo hace con pesos abiertos bajo licencia Apache 2.0, lo que facilita su evaluación y reproducción en pipelines de reconstrucción 3D, gaussian splatting y estimación de pose.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone transformer de estimación de profundidad multi-vista (DA3 Giant o VGGT-1B) con cabeza Mixture-of-Gaussians (MoG) |
-| Parámetros totales | ~1,36 B (DA3_MOG_Sky_LogL2.ckpt) / ~1,16 B (VGGT_MOG_LogL2.ckpt) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de visión; depende del número de vistas de entrada) |
-| Tipos de cuantización | No disponible (checkpoints PyTorch en precisión de entrenamiento) |
-| Idiomas soportados | No disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Arquitectura | Backbones DA3 Giant y VGGT-1B con cabeza de profundidad Mixture-of-Gaussians (MoG); checkpoints PyTorch Lightning |
+| Parametros totales | ~1,36 B (`DA3_MOG_Sky_LogL2.ckpt`) y ~1,16 B (`VGGT_MOG_LogL2.ckpt`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoints PyTorch Lightning (`save_weights_only=True`, Lightning 2.5.6), claves con prefijo `net.net.*` |
+| Formato de pesos | Checkpoints PyTorch Lightning (`.ckpt`, `save_weights_only=True`, Lightning 2.5.6); claves con prefijo `net.net.*` |
 
 ## Arquitectura y entrenamiento
 
-MDA no es un modelo de lenguaje sino un modelo de visión para geometría multi-vista. Se construye sobre dos backbones distintos: DA3 Giant (familia Depth-Anything-3) y VGGT-1B. Sobre cada backbone se añade una cabeza de profundidad Mixture-of-Gaussians que, por píxel, predice un conjunto de hipótesis de profundidad con sus probabilidades, en lugar de una única estimación puntual. El entrenamiento emplea una función de pérdida `logl2` sobre esa representación de mezcla.
+MDA no es un backbone nuevo, sino una representación de profundidad y una cabeza de predicción. Los dos checkpoints incluidos envuelven dos backbones distintos: DA3 Giant (bajo `DA3Wrapper`, identificador `mda_mog_sky_l2` en `model_choice.py`, ~1,36 B de parámetros) y VGGT-1B (bajo `VGGTWrapper`, identificador `vggt_mog_l2`, ~1,16 B). Sobre cada backbone se añade una cabeza Mixture-of-Gaussians que, por cada píxel, predice varias hipótesis de profundidad junto con sus probabilidades, en lugar de una única estimación puntual.
 
-El objetivo declarado es eliminar los artefactos *flying-point* en los bordes de los objetos, que aparecen cuando un estimador feed-forward debe comprometerse con una sola profundidad en zonas ambiguas (fronteras entre objetos y fondo). Al modelar explícitamente la ambigüedad mediante una mezcla de densidades, el modelo puede representar varias profundidades plausibles y reducir esos artefactos. Los checkpoints son de investigación: no son cargables mediante la API estándar `DepthAnything3.from_pretrained` de Hugging Face, y las claves del state-dict llevan el prefijo `net.net.*` porque la red está envuelta en un módulo de Lightning (hay que eliminar el prefijo para cargarla en la red base).
+El entrenamiento utiliza un objetivo `logl2` sobre la mezcla de gaussianas. La model card no detalla el número de tokens, la composición del dataset ni si se empleó RLHF o DPO (en un modelo de visión pura estos mecanismos no son habituales). Los checkpoints son de investigación: las claves del estado están prefijadas con `net.net.*` porque la red está envuelta en un módulo Lightning, y deben quitarse antes de cargar en la red desnuda. No son cargables mediante la API estándar `DepthAnything3.from_pretrained`.
 
 ## Capacidades
 
-- Estimación de profundidad multi-vista espacialmente consistente a partir de un conjunto de imágenes.
-- Predicción de pose de cámara junto con la profundidad.
-- Representación de profundidad por mezcla de densidades: múltiples hipótesis de profundidad con probabilidades por píxel.
-- Reducción de artefactos *flying-point* en bordes de objetos.
-- Reconstrucción geométrica 3D feed-forward, compatible con pipelines de Gaussian Splatting.
-- Dos variantes de backbone intercambiables (DA3 Giant y VGGT-1B) mediante wrappers (`DA3Wrapper`, `VGGTWrapper`).
-- No dispone de generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo puramente visual.
+- Estimación de profundidad multi-vista con consistencia espacial entre imágenes.
+- Predicción de pose de cámara a partir de un conjunto de imágenes.
+- Representación de profundidad ambigua: múltiples hipótesis con probabilidades por píxel.
+- Reducción de artefactos *flying-point* en bordes de objetos, sin post-procesado heurístico.
+- Salida compatible con pipelines de reconstrucción 3D y gaussian splatting.
+- Generación de mapa de profundidad por imagen individual (pipeline `depth-estimation`).
+- Capacidades multilingües, tool calling, agentes, visión-lenguaje, audio y thinking mode: no disponibles o no aplicables (modelo puramente visual).
 
 ## Casos de uso
 
-- Reconstrucción 3D a partir de fotos: dado un conjunto de imágenes de una escena, el modelo predice profundidad consistente y poses de cámara, sirviendo como paso previo a la generación de nubes de puntos o mallas.
-- Inicialización para Gaussian Splatting: las profundidades multi-vista y las poses estimadas alimentan pipelines de entrenamiento de Gaussian Splatting, reduciendo artefactos en los bordes gracias a la representación MoG.
-- Escaneo de interiores con móvil: con varias capturas de una habitación, el modelo estima geometría y pose de cámara sin necesidad de calibración manual, útil en aplicaciones de realidad aumentada.
-- Robótica y navegación: percepción de profundidad multi-vista para planificación de movimiento y evitación de obstáculos, aprovechando la consistencia espacial entre vistas.
-- Efectos visuales y postproducción: extracción de profundidad y cámara para composición, rotoscopia asistida o inserción de elementos virtuales en vídeo.
-- Investigación en geometría multi-vista: banco de pruebas para comparar backbones (DA3 vs VGGT) y estudiar el efecto de la cabeza MoG frente a estimadores de profundidad puntual.
-- Evaluación de ambigüedad de profundidad: la salida probabilística por píxel permite analizar zonas ambiguas de una escena, útil en investigación sobre incertidumbre en visión.
+- Reconstrucción 3D multi-vista: combinando varias imágenes de una escena, el checkpoint predice profundidad consistente y pose de cámara, sirviendo de base para mallas o nubes de puntos sin pasos intermedios de SfM.
+- Alimentación de pipelines de gaussian splatting: la salida de profundidad y pose proporciona inicializaciones geométricas para entrenar representaciones 3D Gaussian Splatting con menos artefactos en los bordes.
+- Efectos de profundidad de campo y bokeh en post-producción de vídeo/imagen: la representación MoG reduce halos y contornos erróneos en bordes finos (pelo, ramas, rejillas), donde los estimadores puntuales fallan.
+- Segmentación asistida por profundidad: como la cabeza devuelve probabilidades por hipótesis, se puede usar la varianza como proxy de incertidumbre para separar objetos del fondo con mayor fiabilidad.
+- Investigación en geometría computacional: comparar DA3 Giant y VGGT-1B bajo la misma cabeza MoG permite estudiar el efecto de la representación independientemente del backbone.
+- Evaluación de modelos de profundidad sin flying points: benchmark interno para cuantificar la mejora sobre Depth Anything 3 y VGGT estándar en métricas de error a lo largo de los bordes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de geometría (AbsRel, δ1, RMSE) comparando con los backbones base o con otros estimadores de profundidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con ~1,16–1,36 B de parámetros en precisión de entrenamiento (FP32), el peso ronda los 4,6–5,4 GB, más activaciones que dependen del número de vistas y la resolución de entrada.
-- GPU recomendadas: no disponible; por tamaño, GPUs de gama alta con 24 GB o más (RTX 4090, A100, H100) son las candidatas razonables para inferencia multi-vista.
-- ¿Cabe en GPU de consumo? Probablemente sí en tarjetas con 16–24 GB para pocas vistas y resolución moderada, aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: carga manual en PyTorch (eliminando el prefijo `net.net.*` del state-dict); no es compatible con `DepthAnything3.from_pretrained`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible explícitamente; con ~1,16-1,36 B de parámetros en fp16/aproximado. Se estima entre 2,5 y 3,5 GB para los pesos en precisión semi, más el espacio de activaciones y del backbone multi-vista (potencialmente varios GB adicionales según el número de vistas de entrada). El dato es orientativo y no está en la información publicada.
+- GPU recomendadas: una GPU con al menos 16 GB de VRAM es razonable para una sola vista; para lotes multi-vista conviene una A100, H100 o similar con 40-80 GB.
+- GPU de consumo: es probable que quepa en una RTX 4090 (24 GB) o RTX 4080 (16 GB) en precisión reducida y número moderado de vistas; no está confirmado en la documentación.
+- Despliegue: el repositorio es de investigación; los checkpoints son `.ckpt` de PyTorch Lightning y no se cargan con `from_pretrained`. El despliegue típico sería mediante el código del proyecto (probablemente el repo `biansy000/mda-site` o el código de Depth Anything 3/VGGT) en un entorno PyTorch, no a través de vLLM, llama.cpp, Ollama o TGI (son servidores orientados a modelos de lenguaje, no aplicables).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entradas | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / vistas | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MDA (DA3 Giant) | ~1,36 B | Multi-vista (nº de vistas no especificado) | Profundidad + pose + geometría | Apache 2.0 | Checkpoints en HF (carga manual) |
-| MDA (VGGT-1B) | ~1,16 B | Multi-vista | Profundidad + pose + geometría | Apache 2.0 | Checkpoints en HF (carga manual) |
-| Depth-Anything-3 (backbone base) | No disponible | Imagen / multi-vista | Estimación de profundidad | No disponible | API `from_pretrained` en HF |
-| VGGT-1B (backbone base) | ~1 B | Multi-vista | Geometría multi-vista | No disponible | No disponible |
+| MDA (DA3 Giant) | ~1,36 B | multi-vista | Profundidad + pose, sin flying points | Apache 2.0 | HF `sy000/MDA` |
+| MDA (VGGT-1B) | ~1,16 B | multi-vista | Profundidad + pose, sin flying points | Apache 2.0 | HF `sy000/MDA` |
+| Depth Anything 3 | no disponible | single/multi-vista | Profundidad y pose | no disponible (depende del upstream) | HF / repo oficial |
+| VGGT-1B | ~1,2 B (VGGT) | multi-vista | Geometría multi-vista | no disponible | HF `facebook/VGGT-1B` (referencia típica) |
 
-No se dispone de datos de rendimiento comparativo entre MDA y sus backbones base en la información proporcionada.
+Nota: las comparativas upstream (Depth Anything 3, VGGT) se citan como referencia del backbone; sus cifras exactas de parámetros, contexto y licencia no están en la información proporcionada y no se confirman aquí.
 
 ## Limitaciones y advertencias
 
-- Son checkpoints de investigación: no son cargables mediante la API estándar `DepthAnything3.from_pretrained` y requieren manipular el state-dict (eliminar el prefijo `net.net.*`).
-- No hay benchmarks publicados en la información disponible, por lo que el rendimiento cuantitativo frente a alternativas no está verificado.
-- Modelo puramente visual: no procesa lenguaje, no tiene capacidades multilingües ni de texto.
-- El tamaño del repo (15,5 GB) y los parámetros (~1,16–1,36 B) implican requisitos de VRAM considerables para inferencia multi-vista.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de checkpoints de investigación conviene validar la estabilidad y el soporte antes de llevarlos a producción.
-- Riesgo de alucinación geométrica en escenas con superficies especulares, transparentes o texturas repetitivas, como es habitual en estimadores de profundidad feed-forward; la representación MoG mitiga la ambigüedad pero no la elimina.
-- No se documentan sesgos conocidos ni limitaciones específicas de idioma (no aplica).
+- Checkpoints de investigación: no son cargables mediante `DepthAnything3.from_pretrained`; requieren código del proyecto y quitar el prefijo `net.net.*` del state dict.
+- Formato `.ckpt` de PyTorch Lightning 2.5.6: puede no ser compatible con futuras versiones de Lightning si cambia el formato de serialización.
+- Sin datos publicados de sesgos, idiomas ni evaluación exhaustiva en la información disponible.
+- Riesgo de alucinación geométrica: como todo modelo predictivo, puede generar superficies plausibles donde no hay evidencia, especialmente en configuraciones multi-vista con poca superposición.
+- La representación MoG aumenta la salida (varias hipótesis por píxel), lo que implica mayor coste de memoria y post-procesado si se quiere una única profundidad.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad de validar la precisión geométrica en un caso de producción recae en el usuario.
+- No hay garantía de soporte, mantenimiento ni API estable; el repositorio tiene 0 descargas en el momento de la consulta.
+- No dispone de cuantizaciones publicadas (GGUF/ONNX/etc.), lo que complica el despliegue en entornos de baja VRAM.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sy000/MDA
-- arXiv (paper): https://arxiv.org/abs/2606.02552
-- Project page: https://biansy000.github.io/mda-site/
+- arXiv: https://arxiv.org/abs/2606.02552
+- Página del proyecto: https://biansy000.github.io/mda-site/
+- Bibliografía (BibTeX) en la model card del repositorio.

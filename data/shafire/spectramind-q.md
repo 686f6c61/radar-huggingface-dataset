@@ -1,112 +1,117 @@
 # shafire/SpectraMind-Q
 
 ## Resumen
-SpectraMind-Q es un ajuste fino (finetune) de SpectraMind-v2, publicado por el usuario shafire (Shafaet Brady Hussain), orientado a matemáticas cuánticas, preguntas de investigación científica y respuestas concisas. Se distribuye como un único archivo GGUF de 30,13 GB cuantizado en UD-IQ3_S, listo para ejecutarse en llama.cpp con soporte para la arquitectura que el autor denomina qwen4exp. El modelo hereda la estructura Qwen4 35B-A3B, un transformer MoE con aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura del autor.
+SpectraMind-Q es un ajuste fino (finetune) de SpectraMind-v2, publicado por shafire el 15 de diciembre de 2026, orientado a matematicas cuanticas, preguntas de investigacion y respuestas concisas en ingles. Se distribuye como un unico archivo GGUF de 30,13 GB (cuantizacion UD-IQ3_S) para llama.cpp, con soporte para la arquitectura Qwen4 MoE (35B-A3B) y tokenizador embebido.
 
-Su relevancia radica en que es un ejemplo de ajuste fino con LoRA sobre una base MoE de gran tamaño, empaquetado para inferencia local en hardware convencional mediante cuantización agresiva. El autor publica además un estudio controlado sobre cuánto de la mejora proviene de los pesos ajustados y cuánto de la plantilla de chat revisada, lo que aporta transparencia metodológica poco habitual en modelos comunitarios.
+El modelo esta pensado para inferencia local en hardware convencional, y el autor lo presenta como una alternativa para investigacion cientifica y computacion cuantica que puede ejecutarse sin GPU de datacenter. La licencia es Apache 2.0, lo que permite uso comercial, aunque el autor reserva los archivos de entrenamiento y desarrollo para colaboraciones de investigacion bajo peticion.
 
-La información disponible no detalla la longitud de contexto nativa, los idiomas completos ni los datos exactos de entrenamiento, por lo que varios apartados de esta ficha quedan marcados como no disponibles.
+La relevancia actual radica en que el autor publica una comparativa controlada frente al Qwen4 35B-A3B original y frente a SpectraMind-v2, midiendo cuanto de la mejora proviene del entrenamiento y cuanto de la plantilla de chat (template swap). Los resultados son modestos y de muestra pequena, por lo que deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Qwen4 (denominada qwen4exp por el autor) |
-| Parametros totales | 35B (según nomenclatura 35B-A3B del autor; recuento no verificado) |
-| Parametros activos | 3B (según nomenclatura A3B del autor; no verificado) |
+| Arquitectura | Transformer MoE (etiqueta qwen4_moe, base Qwen4 35B-A3B) |
+| Parametros totales | 35B (segun nomenclatura 35B-A3B; no verificado en la ficha) |
+| Parametros activos | 3B (segun nomenclatura 35B-A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF UD-IQ3_S (única publicada, 30,13 GB); etiqueta imatrix |
-| Idiomas soportados | inglés (en); resto no disponible |
+| Tipos de cuantizacion | UD-IQ3_S (GGUF); el autor menciona un test con 128 tokens de limite, pero no especifica la ventana nativa |
+| Idiomas soportados | Ingles (segun metadatos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); incluye tokenizer y plantilla de chat embebidos |
+| Formato de pesos | GGUF (llama.cpp), con tokenizador embebido |
 
 ## Arquitectura y entrenamiento
-El modelo es un ajuste fino de SpectraMind-v2 mediante LoRA, según las etiquetas del repositorio (lora, base_model_relation: finetune). La arquitectura subyacente es un transformer con mezcla de expertos de la familia Qwen4, con 35.000 millones de parámetros totales y 3.000 millones activos por token, lo que permite un coste de inferencia por token propio de un modelo de 3B pese al tamaño total. El autor indica que el archivo GGUF contiene los pesos entrenados y el tokenizer, y que requiere una build de llama.cpp con soporte qwen4exp y la plantilla de chat embebida activada.
+SpectraMind-Q es un finetune de SpectraMind-v2, que a su vez parte de Qwen4 35B-A3B, una arquitectura de mezcla de expertos (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token. La distribucion es exclusivamente en GGUF cuantizado a UD-IQ3_S, lo que implica perdida de precision respecto a los pesos originales en bf16/fp16. El autor indica que el archivo incluye pesos entrenados y tokenizador, y que se debe mantener la plantilla de chat embebida.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El autor menciona que los archivos de entrenamiento y desarrollo curados se mantienen separados y solo se ceden bajo solicitud de colaboración de investigación. La contribución metodológica destacada es el estudio de intercambio de plantillas (template swap), que compara cuatro combinaciones de pesos y plantillas de chat para separar el efecto del ajuste del efecto de las instrucciones.
+El entrenamiento consistio en continuar el ajuste de v2 con notas de referencia revisadas y un conjunto de preguntas nuevas orientadas a matematicas cuanticas y computacion cientifica. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El autor menciona un uso de LoRA en las etiquetas, pero no detalla el rango, la estrategia de fusion ni los hiperparametros. La model card referencia un preprint de 8 paginas (CC BY 4.0) que evalua el efecto de cambiar la plantilla de chat entre Q y v2, con cuatro combinaciones.
 
 ## Capacidades
-- Generación de texto orientada a matemáticas cuánticas y computación científica.
-- Resolución de problemas matemáticos de respuesta corta, con énfasis en el cumplimiento de formato (el test de 64 preguntas penaliza texto extra o respuestas truncadas).
-- Modo profundo (deep mode) mencionado en el retest de 16 preguntas tipo cuaderno, donde el autor reporta acierto completo.
-- Conversación multi-turno con plantilla de chat embebida (etiqueta conversational).
-- Extracción de información estructurada (24/24 en la prueba de extracción reportada).
-- Razonamiento científico y respuesta a preguntas de investigación.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponible; el pipeline es text-generation.
-- Capacidades multilingües: limitadas al inglés según el campo language de la model card.
+- Generacion de texto en ingles con respuestas concisas.
+- Razonamiento matematico y resolucion de problemas tipo GSM8K (muestra de 24 items).
+- Preguntas de computacion cuantica y matematicas cuanticas (foco declarado del modelo).
+- Extraccion de informacion estructurada (test de extraccion 24/24).
+- Modo "deep" mencionado en la model card para un retest de 16 preguntas tipo notebook.
+- Conversacion multi-turno con plantilla de chat embebida.
+- No se documenta soporte explicito de tool calling, function calling ni capacidades de agente.
+- No se documenta vision, audio ni otros modalidades.
+- Capacidades multilingues limitadas al ingles segun los metadatos.
 
 ## Casos de uso
-- Asistencia en cálculo cuántico simbólico: el modelo está ajustado específicamente en matemáticas cuánticas y puede resolver problemas de álgebra de operadores o notación de Dirac en entornos de investigación local, ejecutándose en un único GGUF sin depender de la nube.
-- Evaluación de modelos en investigación reproducible: el autor publica protocolo, artefactos y PDF del estudio de intercambio de plantillas, lo que permite usar SpectraMind-Q como caso de estudio para medir cuánto de una mejora proviene de los pesos y cuánto de la plantilla de chat.
-- Generación de respuestas concisas para cuestionarios científicos: el entrenamiento prioriza respuestas cortas y conformes al formato, adecuado para pipelines de evaluación automática donde se compara la respuesta exacta con un límite de 128 tokens.
-- Extracción estructurada de datos de notas de investigación: la prueba de extracción reportada (24/24) sugiere uso en tareas de parseo de referencias o resultados numéricos desde texto científico.
-- Inferencia local en estaciones de trabajo con GPU de consumo: al ser un MoE con 3B activos y cuantización IQ3_S, puede desplegarse en llama.cpp en máquinas con VRAM moderada, útil para investigadores que no pueden enviar datos a servicios externos.
-- Prototipado de asistentes de cálculo científico: la combinación de plantilla de chat embebida y modo profundo permite construir asistentes conversacionales para dominios de física y matemáticas aplicadas.
-- Benchmarking comunitario de ajustes LoRA sobre MoE: el modelo sirve como referencia para estudiar el impacto de LoRA en modelos Qwen4 MoE y la sensibilidad a la plantilla de instrucciones.
+- Asistencia en investigacion de computacion cuantica: el modelo puede responder preguntas tecnicas sobre circuitos, operadores y notacion matematica cuantica gracias a su ajuste especifico en ese dominio, siempre con revision humana.
+- Resolucion de ejercicios de matematicas de nivel universitario: util como borrador de soluciones en entornos de estudio, con la salvedad de que las respuestas exactas dependen del formato y del limite de tokens.
+- Extraccion de datos de notas de investigacion: el test de extraccion 24/24 sugiere que el modelo puede convertir texto cientifico en campos estructurados en pipelines de preprocesado.
+- Generacion de resumenes concisos de articulos tecnicos: la orientacion a respuestas breves reduce el coste de postprocesado en flujos de revision bibliografica.
+- Evaluacion comparativa de modelos en local: al publicarse con benchmarks reproducibles y scripts en GitHub, sirve como caso de estudio para metodologias de evaluacion con plantillas de chat.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: el GGUF UD-IQ3_S de 30,13 GB permite ejecucion en un unico equipo con llama.cpp, util para prototipos y demos internas.
+- Docencia y formacion en modelos MoE: el modelo y su documentacion permiten ilustrar el impacto de la cuantizacion y de la plantilla de chat en el rendimiento.
 
 ## Benchmarks y rendimiento
-El autor publica comparativas locales propias, no benchmarks estándar de la literatura (MMLU, HumanEval, GSM8K completo). Los resultados disponibles son:
+
+Los unicos datos disponibles son pruebas locales ejecutadas por el autor, con muestras pequenas y en un unico PC. No son comparables con benchmarks estandar como MMLU o HumanEval.
 
 | Prueba local | SpectraMind v2 | v2 con plantilla Q | Q con plantilla v2 | SpectraMind Q |
 |---|---:|---:|---:|---:|
 | Preguntas nuevas (48) | 23/48 | 28/48 | 26/48 | 29/48 |
 | Retest de transferencia (39) | 30/39 | 34/39 | 33/39 | 33/39 |
-| Extracción (24) | 24/24 | 24/24 | 24/24 | 24/24 |
+| Extraccion (24) | 24/24 | 24/24 | 24/24 | 24/24 |
 | Muestra GSM8K (24) | 8/24 | 8/24 | 8/24 | 10/24 |
-| Retest inicial (41) | 40/41 | 38/41 | 38/41 | 40/41 |
 
-Comparativa adicional frente a Qwen4 35B-A3B stock (test de 64 preguntas de respuesta corta, 16 de diciembre de 2026, ejecutado por el autor en un solo PC):
+Comparativa adicional frente a Qwen4 35B-A3B original (test de 64 preguntas de respuesta corta, 16 de diciembre de 2026):
 
-| Configuración | SpectraMind Q | Qwen4 35B-A3B stock |
-|---|---:|---:|
-| Instrucciones propias de cada modelo | 32/64 | 18/64 |
-| Instrucciones stock en ambos | 28/64 | 18/64 |
-| Instrucciones de Q en ambos | 32/64 | 24/64 |
-| Chequeo exploratorio de valor (fracciones equivalentes) | 35/64 | 32/64 |
+| Configuracion | Aciertos |
+|---|---:|
+| SpectraMind Q con sus instrucciones | 32/64 |
+| Qwen4 35B-A3B UD-IQ3_S con sus instrucciones | 18/64 |
+| Ambos con instrucciones stock | Q 28, stock 18 |
+| Ambos con instrucciones de Q | Q 32, stock 24 |
+| Chequeo exploratorio de valor (fracciones equivalentes) | Q 35/64, stock 32/64 |
 
-El propio autor advierte de que la muestra es pequeña para establecer una clasificación general y que parte de la diferencia en respuesta exacta se debe al cumplimiento de formato. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K completo) en la información disponible.
+El autor advierte que la muestra es demasiado pequena para un ranking general y que parte de la diferencia se debe al cumplimiento de formato.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo GGUF pesa 30,13 GB en cuantización UD-IQ3_S; se necesita al menos esa cantidad de VRAM o memoria unificada para cargarlo completo, más overhead de contexto KV.
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño de archivo, encaja en GPU con 32 GB o más (por ejemplo A100 40 GB, H100, RTX A6000) o en configuraciones con descarga parcial a RAM.
-- GPU de consumo: no cabe completo en RTX 4090 (24 GB) ni en RTX 3090 (24 GB) en IQ3_S; requeriría offload parcial a memoria del sistema, con la penalización de latencia correspondiente.
-- Opciones de despliegue: llama.cpp con soporte qwen4exp (requisito explícito del autor); el repositorio incluye torrent y magnet para descarga. vLLM, Ollama y TGI no están confirmados en la información disponible.
-- Latencia y throughput: no disponibles. El autor indica que las pruebas se ejecutaron en un solo PC, sin publicar cifras de tokens por segundo.
+- VRAM estimada para inferencia: el archivo GGUF pesa 30,13 GB; con overhead de contexto y KV cache se recomienda al menos 32 GB de VRAM o memoria unificada para carga completa en GPU, o descarga parcial en CPU.
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, encajan A100 40GB/80GB, H100 y RTX 6000 Ada; en consumer, RTX 4090 (24 GB) requeriria descarga parcial o cuantizacion inferior no publicada.
+- Cabe en consumer GPU: no de forma completa en 24 GB; si con descarga parcial en llama.cpp o con cuantizaciones mas agresivas no publicadas en este repo.
+- Opciones de despliegue: llama.cpp (requiere build con soporte qwen4exp segun el autor); no se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles. El autor menciona un limite de 128 tokens en sus pruebas, sin cifras de velocidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en la prueba del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SpectraMind-Q | 35B totales / 3B activos (según autor) | no disponible | 29/48 en preguntas nuevas; 32/64 frente a stock en test propio | Apache 2.0 | GGUF en Hugging Face |
-| SpectraMind-v2 | no disponible (base del ajuste) | no disponible | 23/48 en preguntas nuevas; 8/24 en muestra GSM8K | no disponible | Hugging Face (shafire/SpectraMind-v2) |
-| Qwen4 35B-A3B stock | 35B totales / 3B activos (según nomenclatura) | no disponible | 18/64 en el test del autor frente a 32/64 de Q | no disponible | build UD-IQ3_S citada por el autor |
+| SpectraMind-Q | 35B totales / 3B activos (nomenclatura 35B-A3B) | no disponible | 32/64 en test de 64 preguntas | Apache 2.0 | GGUF publico en HF |
+| SpectraMind-v2 | no disponible | no disponible | 23/48 y 30/39 en pruebas del autor | no disponible | HF (modelo base) |
+| Qwen4 35B-A3B (stock) | 35B totales / 3B activos | no disponible | 18/64 en test de 64 preguntas | no disponible en la informacion | build UD-IQ3_S referenciado por el autor |
 
-La comparativa se limita a los tres modelos mencionados en la información proporcionada; no hay datos de benchmarks estándar que permitan comparar con alternativas de la literatura.
+No se dispone de datos suficientes para comparar con otros modelos de la misma categoria fuera del ecosistema Qwen4.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no evaluado de forma independiente; el autor reconoce que parte de la diferencia en respuesta exacta depende del cumplimiento de formato y que la muestra de 64 preguntas es pequeña.
-- Limitaciones de contexto: la longitud de contexto no está documentada; el test del autor fija un límite de 128 tokens por respuesta, lo que sugiere respuestas cortas y posible truncamiento en tareas largas.
-- Idioma: la model card declara únicamente inglés; el rendimiento en castellano no está evaluado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4 y SpectraMind-v2 tienen licencias no detalladas en la información disponible, lo que conviene verificar antes de producción.
-- Requisito técnico: necesita una build de llama.cpp con soporte qwen4exp y la plantilla de chat embebida activada; sin ella el modelo puede degradarse.
-- Los archivos de entrenamiento curados no son públicos; solo se ceden bajo solicitud de colaboración de investigación.
-- El recuento de parámetros no está verificado por la plataforma; no deben inferirse tamaños de pesos ni requisitos de VRAM a partir de él.
-- Los benchmarks son ejecuciones del propio autor en un único equipo, sin revisión independiente ni protocolo estándar.
+- Muestras de evaluacion muy pequenas (48, 64 y 39 preguntas) ejecutadas por el autor en un unico equipo; no permiten conclusiones generales.
+- Parte de la mejora frente al modelo stock se atribuye a la plantilla de chat y al cumplimiento de formato, no a los pesos.
+- El modelo esta cuantizado a UD-IQ3_S (3 bits aproximadamente), lo que introduce perdida de precision frente a los pesos originales.
+- Solo se declara soporte de ingles; no hay datos de rendimiento en castellano ni en otros idiomas.
+- No se documenta la longitud de contexto nativa; las pruebas limitan la salida a 128 tokens, insuficiente para tareas de contexto largo.
+- No se documentan capacidades de tool calling, agentes ni vision.
+- El autor no publica los datos de entrenamiento; los archivos de entrenamiento y desarrollo son privados y requieren solicitud para investigacion.
+- El modelo depende de una build de llama.cpp con soporte qwen4exp, lo que puede limitar la portabilidad a otras herramientas.
+- Riesgo de alucinacion en preguntas cientificas: no hay evaluacion de fidelidad factual mas alla de las pruebas de respuesta exacta.
+- La etiqueta de licencia Apache 2.0 figura en los metadatos, pero conviene verificar la procedencia de los pesos base Qwen4 antes de uso comercial.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/shafire/SpectraMind-Q
-- Modelo base SpectraMind-v2: https://huggingface.co/shafire/SpectraMind-v2
+- Hugging Face: https://huggingface.co/shafire/SpectraMind-Q
+- Modelo base: https://huggingface.co/shafire/SpectraMind-v2
 - Descarga directa GGUF: https://huggingface.co/shafire/SpectraMind-Q/resolve/main/SpectraMind-Q-UD-IQ3_S.gguf?download=true
 - Torrent: https://huggingface.co/shafire/SpectraMind-Q/resolve/main/SpectraMind-Q-UD-IQ3_S.gguf.torrent?download=true
 - Magnet URI: https://huggingface.co/shafire/SpectraMind-Q/raw/main/SpectraMind-Q-UD-IQ3_S.magnet.txt
-- Verificación SHA-256: https://huggingface.co/shafire/SpectraMind-Q/blob/main/SHA256SUMS
-- Artículo de investigación (PDF): https://huggingface.co/shafire/SpectraMind-Q/resolve/main/spectramind-q-template-swap.pdf
+- SHA-256: https://huggingface.co/shafire/SpectraMind-Q/blob/main/SHA256SUMS
+- Academic Torrents: https://academictorrents.com/details/e7875a94a0488a88c3364edddf3c3d42f44eabfe
+- Demo interactivo: https://talktoai.org/spectramind-q/
+- Test ciego: https://talktoai.org/spectramind-q/blind/
+- Informe PDF: https://talktoai.org/spectramind-q/spectramind-q-stock-benchmark.pdf
+- Repositorio de artefactos: https://github.com/ResearchForumOnline/research/tree/main/artifacts/spectramind-q-stock-2026-12-16
+- Preprint (template swap): https://huggingface.co/shafire/SpectraMind-Q/resolve/main/spectramind-q-template-swap.pdf
 - Zenodo: https://doi.org/10.5281/zenodo.25257241
-- Repositorio de artefactos: https://github.com/ResearchForumOnline/research
-- Demo interactiva: https://talktoai.org/spectramind-q/
-- Evaluación ciega: https://talktoai.org/spectramind-q/blind/
-- Informe de comparativa frente a stock (PDF): https://talktoai.org/spectramind-q/spectramind-q-stock-benchmark.pdf
+- Repositorio de reproduccion: https://github.com/ResearchForumOnline/research/tree/main/artifacts/spectramind-q-template-swap-1.0
+- Discusiones: https://huggingface.co/shafire/SpectraMind-Q/discussions/new
 - ORCID del autor: https://orcid.org/0009-0003-3420-7544
+- GitHub del autor: https://github.com/ResearchForumOnline/research

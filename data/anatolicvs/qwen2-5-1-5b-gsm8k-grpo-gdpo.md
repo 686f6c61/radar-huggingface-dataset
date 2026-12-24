@@ -2,103 +2,104 @@
 
 ## Resumen
 
-El repositorio `anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo` contiene dos modelos derivados de `Qwen/Qwen2.5-1.5B-Instruct`, entrenados con aprendizaje por refuerzo sobre el conjunto de datos GSM8K para resolver problemas aritmeticos de varios pasos. El autor, `anatolicvs`, reproduce el ejemplo de GSM8K del proyecto NVlabs/GDPO (paper arXiv 2601.05242) comparando dos algoritmos de optimizacion de politica: GRPO y GDPO. Ambos modelos parten del mismo checkpoint base y usan los mismos datos, cambiando unicamente la forma de combinar tres recompensas binarias (respuesta correcta, respuesta entera y formato de salida).
+`qwen2.5-1.5b-gsm8k-grpo-gdpo` es un repositorio publicado por `anatolicvs` que contiene dos ajustes por refuerzo del modelo base `Qwen/Qwen2.5-1.5B-Instruct` sobre el conjunto de datos `openai/gsm8k`: uno entrenado con GRPO y otro con GDPO (Grouped Difference Policy Optimization). Ambos parten del mismo punto de inicio, usan los mismos datos y difieren únicamente en cómo combinan tres recompensas binarias (respuesta correcta, presencia de entero y formato con etiquetas think y de respuesta) a la hora de calcular la ventaja.
 
-El repositorio expone dos subcarpetas (`grpo/` y `gdpo/`), cada una con su propio modelo. El modelo base Qwen2.5-1.5B-Instruct es un transformer decoder-only de 1.500 millones de parametros con ventana de contexto de 32.768 tokens, licencia Apache-2.0 y soporte de chat. El interes de esta publicacion es metodologico: sirve como referencia reproducible para evaluar como GDPO (normalizacion por recompensa antes de agregar) se compara con GRPO (suma de recompensas y normalizacion posterior) en un escenario de recompensas multiples.
+El objetivo no es superar el estado del arte, sino reproducir de forma aislada el ejemplo de GSM8K de NVlabs/GDPO (arXiv 2601.05242) y comprobar si la agregación de recompensas porormalización individual (GDPO) ofrece ventajas frente a la suma normalizada de GRPO. Los resultados publicados por el autor muestran que, en esta tarea concreta y con una sola ejecución por método, ambos enfoques son estadísticamente indistinguibles.
 
-El resultado principal es que, con tres recompensas binarias y una sola ejecucion por metodo, las diferencias en precision entre GRPO y GDPO no son estadisticamente significativas (0,725 frente a 0,723 en correccion, p = 0,89 por McNemar exacto). La mejora respecto al modelo base si es grande: de 0,567 a ~0,724 en correccion y de 0,202 a ~0,99 en adherencia al formato.
+Es relevante ahora porque ofrece un caso reproducible y de bajo coste (2 h 14 min por método en 4 x NVIDIA L40S) para estudiar entrenamiento por refuerzo con múltiples recompensas sin infraestructura de gran escala, con scripts, tests y notebook asociados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (1,5B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (heredada del modelo base Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | Ingles (`en` segun la model card) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-1.5B-Instruct) con ajuste por refuerzo |
+| Parametros totales | 1.5B (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen2.5-1.5B-Instruct) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun model card) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (subcarpetas `grpo/` y `gdpo/`), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base Qwen2.5-1.5B-Instruct: un transformer decoder-only denso de 1,5B parametros con atencion por ventana deslizante, RoPE y mecanismos estandar de Qwen2.5. No se introduce ninguna modificacion estructural; el entrenamiento es un ajuste fino por refuerzo (RLHF-style) sobre el checkpoint instruct.
+Se trata de un ajuste por refuerzo sobre `Qwen/Qwen2.5-1.5B-Instruct` con dos variantes que comparten base, datos, hiperparámetros y semilla (42). El código es un fork de TRL 0.18 (`trl-GDPO`) con las recetas `grpo_gsm8k` y `gdpo_gsm8k`, que solo se diferencian en `apply_gdpo: True`. Los datos son `openai/gsm8k` config `main`, revision `740312a`, 7.473 preguntas de entrenamiento, 1 época. Configuración: 16 respuestas por pregunta, learning rate 5e-6 con scheduler coseno, máximo de 1024 tokens nuevos y hardware de 4 x NVIDIA L40S (233 pasos de optimización, 2 h 14 min por método).
 
-El entrenamiento usa el fork `trl-GDPO` de TRL 0.18 y las recetas `grpo_gsm8k` y `gdpo_gsm8k` sin cambios, diferenciandose solo en `apply_gdpo: True`. Los datos son `openai/gsm8k` (config `main`, revision `740312a`), 7.473 preguntas de entrenamiento durante 1 epoch. Se generan 16 respuestas por pregunta, con tasa de aprendizaje 5e-6 con decaimiento coseno, hasta 1024 tokens nuevos por respuesta y semilla 42. El hardware fueron 4 GPU NVIDIA L40S, con 2 h 14 min por metodo y 233 pasos de optimizador.
-
-Las tres recompensas son binarias: acierto de la respuesta, que la respuesta sea un entero y que el formato sea correcto con etiquetas think y etiquetas answer. GRPO suma las tres recompensas y normaliza la suma dentro de cada grupo de 16 respuestas. GDPO normaliza cada recompensa dentro del grupo, las suma y despues normaliza sobre el lote completo. El `generation_config.json` del repositorio incluye dos tokens de fin (`<|im_end|>` y `<|endoftext|>`) porque el script de entrenamiento solo guardo `<|im_end|>` y el modelo GDPO termina el 68 % de sus respuestas greedy con `<|endoftext|>`.
+Las tres recompensas son binarias: respuesta correcta, entero extraído correctamente y formato con etiquetas think y de respuesta. La diferencia clave es cómo se agregan: GRPO suma las recompensas y normaliza dentro de cada grupo de 16 respuestas; GDPO normaliza cada recompensa dentro del grupo, las suma y después normaliza en el batch. El autor documenta además que la configuración de generación incluye dos tokens de fin (`<|im_end|>` y `<|endoftext|>`); sin el segundo, GDPO que en un 68 % de las respuestas greedy termina con `<|endoftext|>` continuaría generando hasta agotar el límite de tokens.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato de chat (heredado de Qwen2.5-1.5B-Instruct).
-- Razonamiento aritmetico de varios pasos orientado a problemas tipo GSM8K.
-- Produccion de respuestas con estructura explicita: etiquetas think para el razonamiento interno y etiquetas answer para la respuesta final.
-- Formato de respuesta verificado: 99,2 % (GRPO) y 99,5 % (GDPO) de adherencia al formato en el conjunto de test.
-- Capacidad de respuesta entera: 97,4 % (GRPO) y 98,1 % (GDPO) de respuestas con un entero identificable.
-- No se documenta soporte de tool calling ni function calling en la model card.
-- No se documenta soporte de agentes ni razonamiento multi-paso fuera del dominio aritmetico.
-- Capacidades multilingues: solo ingles declarado.
-- No se documenta vision, audio ni otras modalidades.
+- Generación de texto en inglés y razonamiento matemático elemental (GSM8K).
+- Resolución de problemas aritméticos de varios pasos con descomposición en texto y respuesta final.
+- Cumplimiento de formato estructurado: salida en etiquetas think y bloque de respuesta, con un 99,2 % (GRPO) y 99,5 % (GDPO) de cumplimiento en test.
+- Extracción fiable de un entero final como respuesta (97,4 % GRPO, 98,1 % GDPO).
+- Soporta decodificación greedy o muestreo; con `do_sample=False` da resultados deterministas.
+- No se documenta soporte de tool calling, agentes, visión, audio ni capacidades multilingües más allá del inglés.
+- Hereda del base el formato de chat con `apply_chat_template`.
 
 ## Casos de uso
 
-- Evaluacion comparativa de algoritmos de RL: el repositorio sirve como banco de pruebas reproducible para comparar GRPO y GDPO bajo condiciones identicas (mismo base, mismos datos, misma semilla), util para investigadores que quieran replicar o extender el experimento.
-- Generacion de soluciones aritmeticas con formato estructurado: el modelo produce respuestas con etiquetas think y answer, lo que facilita el parseo automatico en pipelines de evaluacion de matematicas.
-- Educacion y tutoria de matematicas basicas: para problemas de aritmetica de varios pasos en ingles, el modelo muestra un razonamiento intermedio parseable y una respuesta final aislada.
-- Generacion de datos sinteticos de razonamiento: las salidas con etiquetas think y answer son utiles para construir datasets de entrenamiento o para destilar razonamiento en modelos mas pequenos.
-- Clasificacion y extraccion de respuestas numericas: el 97-98 % de respuestas enteras permite usar el modelo como extractor fiable de resultados numericos en tareas de evaluacion.
-- Estudio de recompensas multiples: el codigo y las recetas permiten cambiar el numero o tipo de recompensas para investigar su efecto en la politica resultante.
-- Demostracion tecnica de GDPO: el notebook interactivo del autor explica ambos metodos, lo que lo hace adecuado como material docente o de formacion.
+- Investigación replicable de RLHF/GRPO/GDPO: permite reproducir el experimento de GSM8K con scripts y notebook proporcionados, sin gran infraestructura, para validar diferencias entre métodos de agregación de recompensas.
+- Aulas y cursos de entrenamiento por refuerzo: los dos modelos permiten a alumnos comparar las dos variantes partiendo del mismo punto, con una diferencia única y documentada en el código.
+- Evaluación de robustez de formato: usar la métrica de cumplimiento de etiquetas think y de bloque de respuesta para estudiar cómo evolucionan restricciones estructurales con RL.
+- Análisis de tokens de terminación: reproducción del caso en que GDPO termina con `<|endoftext|>` y estudio del impacto de incluir o no ese token en `generation_config.json`.
+- Decisiones de receta para modelos pequeños: como muestra que con 1.5B y tres recompensas binarias GRPO y GDPO resultan equivalentes, sirve como referencia a la hora de elegir método sobre presupuestos limitados.
+- Base de prototipado en sistemas educativos de matemáticas: aunque el modelo no está entrenado para producción general, puede integrarse en demos locales de resolución de problemas aritméticos en inglés, con expectativa storms de exactitud ~72 % en GSM8K.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto de test de GSM8K (1.319 preguntas), decodificacion greedy, con ambos tokens de fin. Intervalos normales al 95 %.
+Resultados publicados por el autor sobre el conjunto de test de GSM8K (1.319 preguntas), decodificación greedy, ambos tokens de fin e intervalos de confianza del 95 %:
 
-| Modelo | Correccion | Entero | Formato |
+| Modelo | Precisión | Entero | Formato |
 |---|---|---|---|
-| Base (Qwen2.5-1.5B-Instruct) | 0,567 [0,540; 0,594] | 0,789 [0,766; 0,811] | 0,202 [0,181; 0,224] |
-| GRPO | 0,725 [0,701; 0,749] | 0,974 [0,965; 0,982] | 0,992 [0,987; 0,997] |
-| GDPO | 0,723 [0,698; 0,747] | 0,981 [0,974; 0,988] | 0,995 [0,991; 0,999] |
+| Base (Qwen2.5-1.5B-Instruct) | 0.567 [0.540, 0.594] | 0.789 [0.766, 0.811] | 0.202 [0.181, 0.224] |
+| GRPO | 0.725 [0.701, 0.749] | 0.974 [0.965, 0.982] | 0.992 [0.987, 0.997] |
+| GDPO | 0.723 [0.698, 0.747] | 0.981 [0.974, 0.988] | 0.995 [0.991, 0.999] |
 
-Diferencia pareada GDPO menos GRPO en correccion: -0,002 [-0,024; +0,019], McNemar exacto p = 0,89. Segun el autor, con tres recompensas binarias en esta tarea los dos metodos no difieren; se trata de una unica ejecucion por metodo.
+Diferencia emparejada GDPO menos GRPO en precisión: -0.002 [-0.024, +0.019], McNemar exacto p = 0.89. El propio autor concluye que, en esta tarea con tres recompensas binarias, ambos métodos no difieren, y advierte de que solo hay una ejecución por método.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia, un modelo de 1,5B parametros en precision completa (fp16/bf16) ocupa aproximadamente 3 GB de pesos, y las cuantizaciones de 8 y 4 bits lo reducen por debajo de 2 GB.
-- GPU recomendadas: no se especifican en la model card. El entrenamiento se realizo en 4 x NVIDIA L40S, pero para inferencia no se indica hardware concreto.
-- Cabe en GPU de consumo: si, por el tamano del modelo (1,5B), aunque no se documentan mediciones concretas.
-- Opciones de despliegue: `transformers` (con `AutoModelForCausalLM` y `AutoTokenizer`, indicando el subdirectorio `grpo` o `gdpo`) y `vLLM`. Para vLLM, el autor advierte que no lee subcarpetas: hay que descargar primero con `hf download ... --include "gdpo/*"` y servir `m/gdpo`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia con pesos en bf16/fp16: en torno a 3–4 GB para 1.5B, más memoria de caché KV para contexto largo; alguna optimización (4-bit, 8-bit) reduciría a ~1–2 GB.
+- GPU recomendadas: cualquier GPU con al menos 4–6 GB de VRAM para bf16; A100, H100, L40S sobran para el modelo en inferencia.
+- Cabe en GPU de consumo: sí, en RTX 3060/4060 Ti (12 GB), RTX 3090, RTX 4090 y similares con holgura; en GPUs de 8 GB es probable que funcione en bf16 con contextos cortos.
+- Opciones de despliegue: transformers; vLLM, descargando antes la subcarpeta (`hf download ... --include "gdpo/*" --local-dir m` y luego `vllm serve m/gdpo`), el resto de framework (llama.cpp, Ollama, TGI) no está documentado en la model card.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Para entrenamiento: el autor usó 4 x NVIDIA L40S, 2 h 14 min por método y 233 pasos de optimización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | GSM8K (correccion) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | GSM8K estricto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-1.5B-Instruct (base) | 1,5B | 32.768 | 0,567 | Apache-2.0 | Hugging Face |
-| qwen2.5-1.5b-gsm8k-grpo (GRPO) | 1,5B | 32.768 | 0,725 | Apache-2.0 | Hugging Face (subcarpeta `grpo/`) |
-| qwen2.5-1.5b-gsm8k-gdpo (GDPO) | 1,5B | 32.768 | 0,723 | Apache-2.0 | Hugging Face (subcarpeta `gdpo/`) |
+| Este repo (GRPO / GDPO sobre Qwen2.5-1.5B-Instruct) | 1.5B | No disponible (heredado) | 0.725 / 0.723 (test, greedy) | Apache-2.0 | Hugging Face + Kaggle |
+| Qwen/Qwen2.5-1.5B-Instruct (base) | 1.5B | No disponible | 0.567 (test, greedy) | Apache-2.0 | Hugging Face |
+| anatolicvs/so101-nemotron-vla-grpo | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| anatolicvs/qwen2.5-gsm8k-grpo-verl | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
-No se han publicado en la informacion disponible comparaciones con otros modelos de la misma categoria (por ejemplo, otros 1,5B ajustados en GSM8K). Las cifras de la tabla provienen del propio autor y estan medidas en el mismo entorno.
+No se publican resultados de otros modelos comparables en la model card; los dos repositorios de `anatolicvs` enlazados como comparación aparecen sin resultados en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar de Qwen2.5-1.5B-Instruct hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no se cuantifica, pero el modelo esta ajustado especificamente para GSM8K; fuera de ese dominio no hay garantia de calidad.
-- Limitacion de idioma: solo ingles declarado; el comportamiento en castellano no esta evaluado.
-- Limitacion de dominio: el ajuste por refuerzo se limita a problemas aritmeticos de GSM8K; la correccion cae a ~0,72 en ese dominio y no hay datos en otros.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, con las obligaciones habituales de atribucion y aviso de cambios. Los datos de entrenamiento (GSM8K) tienen licencia MIT.
-- Caveat de produccion: el `generation_config.json` debe incluir los dos tokens de fin (`<|im_end|>` y `<|endoftext|>`); con solo `<|im_end|>`, el modelo GDPO puede seguir generando hasta el limite de tokens en el 68 % de las respuestas greedy.
-- Caveat de despliegue: vLLM no lee subcarpetas del repositorio; hay que descargar el subdirectorio correspondiente antes de servir.
-- Caveat estadistico: la comparacion GRPO frente a GDPO se basa en una unica ejecucion por metodo y no muestra diferencias significativas; no debe interpretarse como superioridad de uno sobre otro.
-- No se documenta soporte de tool calling, agentes ni multimodalidad.
+- Los resultados se basan en una única ejecución por método; no hay barrido de semillas ni estudios de varianza que confirmen equivalencia más allá de este caso.
+- Precisión de ~72 % en GSM8K test: errores de razonamiento y de cálculo son frecuentes; el modelo no es apto para uso matemático crítico sin verificación.
+- Riesgo de alucinación típico de modelos de 1.5B; no se han realizado evaluaciones de seguridad ni de sesgos.
+- El modelo está entrenado solo en inglés (idioma declarado: `en`); la model card no documenta capacidades multilingües.
+- El cambio de formato de salida (etiquetas think y de respuesta) puede romper aplicaciones que esperen texto plano; conviene un post-procesado del bloque `answer`.
+- La configuración de generación requiere ambos tokens de fin (`<|im_end|>` y `<|endoftext|>`); sin el segundo, GDPO tiende a seguir generando hasta el límite de tokens.
+- vLLM no lee subcarpetas del repositorio; hay que descargar `gdpo/*` o `grpo/*` a un directorio local antes de servir.
+- Licencia Apache-2.0; datos GSM8K con licencia MIT. No se indican restricciones adicionales para uso comercial, pero el modelo se publica con fines de experimentación, no de producción general.
+- No se documentan cuantizaciones oficiales; cualquier cuantización sería responsabilidad del usuario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo
+- Hugging Face: https://huggingface.co/anatolicvs/qwen2.5-1.5b-gsm8k-grpo-gdpo
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Paper GDPO (arXiv 2601.05242): https://arxiv.org/abs/2601.05242
+- Dataset: https://huggingface.co/datasets/openai/gsm8k
+- Dataset (revision usada): openai/gsm8k, config `main`, revision `740312a`
+- Paper GDPO: https://arxiv.org/abs/2601.05242
 - Repositorio NVlabs/GDPO: https://github.com/NVlabs/GDPO/tree/4ad86b4fbfc5db594f3a2750ff9c39fdc8ee6115
-- Repositorio del autor con scripts y tests: https://github.com/anatolicvs/intelligentmachinevision (carpeta `reinforcement_learning/gdpo/`)
-- Notebook interactivo explicativo: `interactive_math/post_training/09_gdpo_multi_reward.py` (en el repositorio del autor)
+- Lección y código: https://github.com/anatolicvs/intelligentmachinevision/tree/main/reinforcement_learning/gdpo
+- Mismos archivos en Kaggle: https://www.kaggle.com/models/aytacozkan/qwen2-5-1-5b-gsm8k-grpo-gdpo
+- Notebook interactivo: `interactive_math/post_training/09_gdpo_multi_reward.py` (en el repositorio anterior)
+- Repositorio comparativo (action heads con GRPO): https://huggingface.co/anatolicvs/so101-nemotron-vla-grpo
+- Repositorio comparativo (matemáticas con verl): https://huggingface.co/anatolicvs/qwen2.5-gsm8k-grpo-verl

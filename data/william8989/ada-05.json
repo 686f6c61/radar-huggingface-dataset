@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "william8989/ada-05",
+  "slug": "william8989-ada-05",
+  "author": "william8989",
+  "url": "https://huggingface.co/william8989/ada-05",
+  "created_at": "2026-12-24T13:57:55.000Z",
+  "updated_at": "2026-12-24T13:58:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "cogitamus_ada05",
+    "audio",
+    "speech-reconstruction",
+    "go",
+    "webassembly",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 804,
+  "parameters_human": "804",
+  "storage_bytes": 487436,
+  "storage_human": "487436 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

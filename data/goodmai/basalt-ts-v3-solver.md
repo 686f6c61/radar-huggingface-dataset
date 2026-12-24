@@ -2,94 +2,110 @@
 
 ## Resumen
 
-`goodmai/basalt-ts-v3-solver` es un modelo de tipo world model y solver de planificación desarrollado por el usuario goodmai, publicado en Hugging Face bajo licencia Apache 2.0. Implementa la arquitectura TS-LAJEPA-MoE v3, un modelo de mezcla de expertos (MoE) con 50.162.835 parámetros base y adaptadores DoRA de rango 64 por dominio, orientado a la resolución de problemas de búsqueda y planificación en dominios estructurados: cubos de Rubik de 2x2 a 7x7, damas (draughts100), ajedrez y ajedrez960.
+`goodmai/basalt-ts-v3-solver` es un solver unificado de dominio especifico construido sobre la arquitectura TS-LAJEPA-MoE v3 y entrenado por el autor goodmai. No es un modelo de lenguaje generalista: es un world model que resuelve tareas de planificacion y busqueda sobre dominios combinatorios concretos, principalmente cubos de Rubik de 2x2 a 7x7, damas (draughts100) y ajedrez (incluida la variante Chess960). El repositorio se publica como checkpoint `ckpt-98-ts20` (identificador interno `v20_ts20_rubik_100`), acompanado de adaptadores DoRA de rango 64 por dominio.
 
-El modelo combina búsqueda A* ponderada en GPU con paralelismo por eje canónico y equivalencia SO(3), búsqueda neural por haz de anchura progresiva y búsqueda PUCT estilo Gumbel MuZero para juegos de tablero. Su relevancia radica en que alcanza una tasa de resolución neural pura del 98,61% en el benchmark de 9 buckets (355/360 episodios) y del 100% en los seis buckets de cubo de Rubik (2x2–7x7), con una tasa de resolución completa del 100% cuando se combina con reducción verificada por etapas.
+El modelo combina un backbone MoE con modulos de condicionamiento (`D=512`, `op=128`, `cond_layers=6`, `goal_layers=3`, `experts=6+4`) con tecnicas de busqueda neural: Weighted A* batcheado en GPU con simetria SO(3) para ejes paralelos canonicos, beam search neural de ancho progresivo, busqueda PUCT de tipo Gumbel MuZero para juegos de tablero y una reduccion por etapas verificada para el cubo de Rubik en siete buckets canonicos. La relevancia practica esta en que demuestra un solver de planificacion con tasa de exito cercana al 100% en dominios de alta profundidad combinatoria con solo unos 50 millones de parametros base, lo que lo hace desplegable incluso en hardware modesto o en Apple Silicon via MLX.
 
-El repositorio ocupa 13,0 GB en formato safetensors, se ejecuta con la librería `basalt` y está optimizado para inferencia en FP16 en una NVIDIA L4. No es un modelo de lenguaje generalista: no dispone de pipeline estándar de Hugging Face ni de idiomas declarados, y su ámbito es exclusivamente la resolución de problemas de planificación y juegos.
+La model card reporta tasas de resolucion del 98,21% (275/280) en el benchmark retenido de 7 buckets y del 98,61% (355/360) en el de 9 buckets, con un 100,00% neural-only en todos los buckets de Rubik (2x2 a 7x7, 240/240 episodios). En ajedrez contra Stockfish (UCI Elo 1500) el resultado es claramente desfavorable (0W-2D-14L), lo que acota su utilidad real a la resolucion de puzzles y planificacion de Rubik/damas mas que al juego competitivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TS-LAJEPA-MoE v3 (D=512, op=128, cond_layers=6, goal_layers=3, experts=6+4) |
-| Parametros totales | 50.162.835 (parámetros base); adaptadores DoRA de rango 64 por dominio adicionales |
-| Parametros activos | no disponible (MoE con 6+4 expertos; no se detalla el reparto activo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (inferencia en FP16 documentada) |
-| Idiomas soportados | no disponible (modelo no lingüístico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería `basalt`, PyTorch) |
+| Arquitectura | TS-LAJEPA-MoE v3 (MoE; `D=512`, `op=128`, `cond_layers=6`, `goal_layers=3`, `experts=6+4`) |
+| Parametros totales | 50.162.835 (base; los adaptadores DoRA por dominio son adicionales) |
+| Parametros activos | no disponible (la card separa `experts=6+4` sin indicar routing) |
+| Longitud de contexto | no disponible (dominio de busqueda, no ventana de lenguaje) |
+| Tipos de cuantizacion | no disponible (inferencia reportada en FP16) |
+| Idiomas soportados | no disponible (modelo no orientado a texto libre) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (PyTorch / MLX para Apple Silicon) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura TS-LAJEPA-MoE v3 es un modelo de mezcla de expertos con dimensión D=512, 6 capas de condicionamiento y 3 capas de objetivo, con 6+4 expertos y adaptadores DoRA de rango 64 con rsLoRA y LoRA+ por dominio. El modelo integra tres mecanismos de búsqueda: A* ponderada en GPU con paralelismo por eje canónico y equivalencia SO(3), búsqueda neural por haz de anchura progresiva, y búsqueda PUCT estilo Gumbel MuZero para juegos de tablero. El checkpoint publicado es `ckpt-98-ts20` (identificador `v20_ts20_rubik_100`).
+La arquitectura es un MoE denominada TS-LAJEPA-MoE v3 con dimension latente `D=512`, un `op=128`, seis capas de condicionamiento (`cond_layers=6`) y tres capas orientadas a objetivo (`goal_layers=3`). El backbone se complementa con adaptadores DoRA de rango 64 por dominio, con rsLoRA y LoRA+, lo que permite especializar el modelo en cada bucket (`rubik_2x2` a `rubik_7x7`, `draughts100`, `chess`, `chess960`) sin reentrenar el backbone completo. La card indica `Identity Bypass Adapters: []`, es decir, ningun adaptador marcado como bypass de identidad en el checkpoint publicado.
 
-No se dispone de información sobre el número de tokens o episodios de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. La model card documenta una escalera de hitos de checkpoints (de `ckpt-50` a `ckpt-98-ts20`) que muestra una progresión de la tasa de resolución del 55,71% al 98,21% en el benchmark de 7 buckets, lo que indica un entrenamiento iterativo por checkpoints. El modelo está optimizado para inferencia en FP16 en NVIDIA L4.
+Sobre el backbone se apoya un motor de busqueda neural: Weighted A* batcheado en GPU con eje paralelo canonico y equivarianza SO(3), beam search neural de ancho progresivo, y busqueda PUCT estilo Gumbel MuZero para tableros. Para el cubo de Rubik, el solver aplica una reduccion por etapas verificada sobre siete buckets canonicos (mas dos extendidos, 6x6 y 7x7), lo que asegura completitud al precio de mas pasos (mediana de 49,5 y p95 de 236 pasos en scrambles arbitrarios de profundidad 30-60). No se detallan en la informacion disponible el volumen exacto de tokens o episodios de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO; la inferencia reportada es en precision FP16 sobre NVIDIA L4.
 
 ## Capacidades
 
-- Resolución de cubos de Rubik de 2x2 a 7x7 mediante búsqueda neural y reducción verificada por etapas en 7 buckets canónicos.
-- Resolución de damas (draughts100) y ajedrez (chess y chess960) mediante búsqueda PUCT estilo Gumbel MuZero.
-- Búsqueda A* ponderada en GPU con paralelismo por eje canónico y equivalencia SO(3).
-- Búsqueda neural por haz de anchura progresiva.
-- Planificación multi-paso y razonamiento de búsqueda en dominios estructurados.
-- Adaptadores DoRA de rango 64 específicos por dominio.
-- No dispone de generación de texto, visión, audio, tool calling, function calling ni capacidades multilingües documentadas.
+- Resolucion de scrambles de cubo de Rubik de 2x2 a 7x7 en modo neural-only y en modo completo con reduccion por etapas verificada.
+- Busqueda de soluciones en damas (draughts100) y ajedrez, incluyendo Chess960.
+- Planificacion de secuencias de acciones en dominios combinatorios de alta profundidad (hasta 60 movimientos de scramble probados).
+- Busqueda neural con Weighted A* batcheado en GPU, beam search de ancho progresivo y PUCT (Gumbel MuZero) para juegos de tablero.
+- Specializacion por dominio mediante adaptadores DoRA de rango 64 intercambiables sin cambiar el backbone.
+- Exposicion como servicio local compatible con las APIs de OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP mediante el runtime Basalt.
+- Capacidades de lenguaje natural, vision, audio, matematica general o tool calling: no disponibles en la informacion proporcionada (modelo orientado a planificacion, no a texto libre).
 
 ## Casos de uso
 
-- Resolución automática de cubos de Rubik de 2x2 a 7x7: el modelo logra el 100% de resolución neural pura en los seis buckets de cubo (240/240 episodios) y el 100% de resolución completa con reducción verificada por etapas, lo que lo hace adecuado para sistemas de verificación de soluciones y generación de secuencias de movimientos.
-- Benchmarking de algoritmos de búsqueda y planificación: la escalera de checkpoints y los benchmarks por bucket permiten evaluar el impacto de mejoras en búsqueda A* y búsqueda neural por haz en un entorno reproducible.
-- Investigación en world models y planificación con MoE: la arquitectura TS-LAJEPA-MoE v3 con adaptadores DoRA por dominio sirve como base para experimentos de planificación multi-dominio.
-- Motores de juego para damas y ajedrez: el modelo resuelve el 100% de los episodios de draughts100 y el 95% de chess en el benchmark de 9 buckets, con búsqueda PUCT estilo Gumbel MuZero.
-- Evaluación de robustez ante scrambles arbitrarios: en el stress benchmark de 80 cubos con profundidad 30–60, el modelo alcanza el 100% de resolución completa (80/80) con una mediana de 49,5 pasos, útil para validar robustez en condiciones no controladas.
-- Integración en pipelines de verificación de soluciones: la combinación de búsqueda neural y reducción verificada por etapas permite generar y validar soluciones de forma determinista en dominios de planificación.
+- Resolucion offline de cubos de Rubik hasta 7x7: el modelo resuelve scrambles arbitrarios con reduccion por etapas verificada (100% en 80/80 cubos de profundidad 30-60), por lo que puede integrarse en apps de cubos o entrenadores de speedcubing.
+- Benchmark de algoritmos de busqueda neural: sirve como referencia reproducible al publicar checkpoints escalonados (`ckpt-50` a `ckpt-98-ts20`) y benchs retenidos de 280/360 episodios con metricas de distancia MAE y optimalidad de ruta.
+- Investigacion en world models combinatorios: la combinacion de MoE, adaptadores DoRA por dominio y busqueda PUCT permite estudiar generalizacion entre dominios y transferencia entre buckets.
+- Generacion de datasets sinteticos de soluciones: en modo neural-only con 100% de exito en Rubik, el modelo puede generar rutas de referencia o datos de anotacion para entrenar otros solvers.
+- Asistente de planificacion en juegos de tablero: en damas (draughts100) el modelo alcanza 100% neural-only sobre el bench retenido y 0,944 de ratio de optimalidad, por lo que es util como generador de candidatos de movimiento en un motor de analisis.
+- Prototipado local en Apple Silicon: la distribucion Basalt expone el modelo via MLX con una sola orden (`basalt serve --model goodmai/basalt-ts-v3-solver --rest`) y una API compatible con clientes OpenAI/Anthropic/MCP.
+- Verificacion en pipelines de investigacion: la combinacion de inferencia neural con reduccion verificada sirve como capa de comprobacion en pipelines de resolucion de puzzles, con las etapas de reduccion auditables.
 
 ## Benchmarks y rendimiento
 
-| Bucket | ckpt-95 Neural-Only % | ckpt-98-ts20 Neural-Only % | Episodios | Distance MAE | Route Opt. | Avg ms/ep |
-|---|---:|---:|---:|---:|---:|---:|
-| rubik_2x2 | 100,0% | 100,0% (40/40) | 40 | 1,429 | 1,000 | 130,3 |
-| rubik_3x3 | 90,0% | 100,0% (40/40) | 40 | 0,950 | 0,991 | 1203,9 |
-| rubik_4x4 | 90,0% | 100,0% (40/40) | 40 | 0,963 | 0,997 | 2108,2 |
-| rubik_5x5 | 92,5% | 100,0% (40/40) | 40 | 0,888 | 1,000 | 8444,0 |
-| draughts100 | 100,0% | 100,0% (40/40) | 40 | 1,801 | 0,944 | 1029,6 |
-| chess | 95,0% | 95,0% (38/40) | 40 | 0,676 | 0,942 | 1914,7 |
-| chess960 | 97,5% | 92,5% (37/40) | 40 | 0,759 | 0,966 | 2125,0 |
-| rubik_6x6 (ext) | 80,0% | 100,0% (40/40) | 40 | 0,573 | 0,991 | 5085,1 |
-| rubik_7x7 (ext) | 85,0% | 100,0% (40/40) | 40 | 0,657 | 0,994 | 12553,6 |
+Resultados publicados en la model card para el conjunto retenido fijo de 40 episodios por bucket (280 episodios en 7 buckets, 360 en 9 buckets):
 
-Resumen agregado: tasa de resolución neural pura del 98,21% en el benchmark de 7 buckets (275/280) y del 98,61% en el de 9 buckets (355/360). Los seis buckets de cubo de Rubik (2x2–7x7) alcanzan el 100,00% neural puro (240/240) y el 100,00% de resolución completa con reducción verificada por etapas.
+| Bucket | Neural-only (`ckpt-98-ts20`) | Episodios | Distancia MAE | Optimalidad de ruta | ms/ep |
+|---|---:|---:|---:|---:|---:|
+| `rubik_2x2` | 100,0% (40/40) | 40 | 1,429 | 1,000 | 130,3 |
+| `rubik_3x3` | 100,0% (40/40) | 40 | 0,950 | 0,991 | 1.203,9 |
+| `rubik_4x4` | 100,0% (40/40) | 40 | 0,963 | 0,997 | 2.108,2 |
+| `rubik_5x5` | 100,0% (40/40) | 40 | 0,888 | 1,000 | 8.444,0 |
+| `draughts100` | 100,0% (40/40) | 40 | 1,801 | 0,944 | 1.029,6 |
+| `chess` | 95,0% (38/40) | 40 | 0,676 | 0,942 | 1.914,7 |
+| `chess960` | 92,5% (37/40) | 40 | 0,759 | 0,966 | 2.125,0 |
+| `rubik_6x6` (ext) | 100,0% (40/40) | 40 | 0,573 | 0,991 | 5.085,1 |
+| `rubik_7x7` (ext) | 100,0% (40/40) | 40 | 0,657 | 0,994 | 12.553,6 |
 
-Stress benchmark de scrambles arbitrarios (80 cubos, profundidad 30–60, seed=20261208): resolución completa del 100,0% (80/80, mediana de 49,5 pasos, p95 de 236,0 pasos); resolución neural pura del 25,00% (20/80), 6,67 veces superior a ckpt-95 (3,75%, 3/80). El bucket rubik_2x2 alcanza el 100,0% neural puro (20/20) frente al 15,0% de ckpt-95; rubik_3x3, rubik_4x4 y rubik_5x5 alcanzan el 100,0% de resolución completa (20/20 cada uno).
+Agregados reportados: 98,21% (275/280) en 7 buckets, 98,61% (355/360) en 9 buckets, 100,00% (240/240) neural-only en Rubik 2x2-7x7, y 100,00% completo con reduccion verificada.
 
-Verificación externa de ajedrez frente a Stockfish UCI (Elo=1500): 0 victorias, 2 tablas, 14 derrotas en 16 partidas; ACPL de 178,6; SPRT Elo Delta de -470,4.
+Stress benchmark de scrambles arbitrarios (80 cubos, profundidad 30-60, `seed=20261208`): 100,0% de resolucion completa (80/80), mediana de 49,5 pasos y p95 de 236 pasos; neural-only 25,00% (20/80), con 100% neural-only en `rubik_2x2` (20/20).
+
+Verificacion externa de ajedrez contra Stockfish UCI Elo 1500: 16 partidas, 0W-2D-14L, ACPL 178,6 y delta Elo SPRT de -470,4.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 13,0 GB en safetensors y la model card indica inferencia en FP16 en NVIDIA L4.
-- GPU recomendadas: NVIDIA L4 documentada como acelerador de referencia; no se especifican otras GPU.
-- ¿Cabe en GPU de consumo? No disponible; el tamaño del repositorio (13,0 GB) sugiere que requiere GPU de gama alta o profesional, pero no se confirma.
-- Opciones de despliegue: librería `basalt` (PyTorch) con pesos en safetensors; no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: tiempos medios por episodio documentados en el benchmark, desde 130,3 ms/ep en rubik_2x2 hasta 12553,6 ms/ep en rubik_7x7.
+- Inferencia de referencia: NVIDIA L4 en FP16 (paridad FP16 segun la card).
+- VRAM estimada: la informacion proporcionada no la indica. Los parametros base son 50,16 M, pero el repositorio pesa 13,0 GB (adaptadores DoRA por dominio y artefactos del checkpoint incluidos), por lo que el tamaño real de pesos cargados no se puede inferir de la card.
+- GPU recomendadas: no especificadas por el autor. Por tamaño del repo y compatibilidad con MLX, el despliegue cubre desde GPUs de datacenter (L4 reportada, A100/H100 razonables) hasta Apple Silicon via Basalt/MLX; RTX 4090 u otras consumer no han sido verificadas por el autor.
+- Opciones de despliegue: runtime Basalt v0.23.0 (Apple Silicon, Swift 6.4 / MLX), con `basalt serve --model goodmai/basalt-ts-v3-solver --rest` y soporte MCP via `basalt serve --mcp`. Cycroz vLLM, llama.cpp, Ollama o TGI no estan soportados en la informacion disponible (formatos GGUF no listados).
+- Latencia y throughput: latencias por episodio reportadas entre 130,3 ms (`rubik_2x2`) y 12.553,6 ms (`rubik_7x7`) por episodio; throughput no indicado.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la información proporcionada. El modelo pertenece a una categoría específica (world models y solvers de planificación con MoE) para la que no se han facilitado alternativas con parámetros, contexto, rendimiento, licencia y disponibilidad comparables.
+No hay comparativas publicadas por el autor contra modelos de la misma categoria. La tabla siguiente confronta los checkpoints de la propia familia (datos extraidos de la model card):
+
+| Modelo | Parametros | Rubik 2x2-7x7 neural-only | 7-Bucket resolve % | 9-Bucket resolve % |
+|---|---:|---:|---:|---:|
+| `ckpt-95` | no disponible | 89,58% (215/240) | 95,00% | 92,22% |
+| `ckpt-90` | no disponible | no disponible | 91,43% | no disponible |
+| `ckpt-80` | no disponible | no disponible | 83,57% | no disponible |
+| `ckpt-50` | no disponible | no disponible | 55,71% | no disponible |
+| **`ckpt-98-ts20` (publicado)** | 50.162.835 (base) | **100,00% (240/240)** | **98,21%** | **98,61%** |
+
+Frente a solvers clasicos como Kociemba (IDDFS de dos fases) o solvers especificos de Rubik 4x4-7x7, o frente a motores de ajedrez como Stockfish, la informacion disponible no incluye una comparacion directa mas alla del resultado 0W-2D-14L contra Stockfish Elo 1500; se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Modelo no lingüístico: no soporta generación de texto, visión, audio ni capacidades multilingües; su ámbito se limita a planificación y juegos estructurados.
-- Rendimiento débil en ajedrez frente a motores externos: 0W-2D-14L frente a Stockfish Elo=1500, con ACPL de 178,6 y SPRT Elo Delta de -470,4.
-- Resolución neural pura limitada en scrambles arbitrarios de profundidad 30–60: solo el 25,00% (20/80) se resuelve sin reducción verificada por etapas.
-- Ligera regresión en chess960 respecto a ckpt-95 (92,5% frente a 97,5%) y en chess sin mejora (95,0% en ambos).
-- Tiempos de inferencia elevados en cubos grandes: 8444,0 ms/ep en rubik_5x5 y 12553,6 ms/ep en rubik_7x7.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales ni condiciones de atribución específicas.
-- No se dispone de información sobre sesgos, riesgo de alucinación en el sentido lingüístico, ni limitaciones de contexto o idioma, al no ser un modelo de lenguaje.
-- El recuento de parámetros no está verificado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- El benchmark de ajedrez contra Stockfish Elo 1500 (0W-2D-14L, ACPL 178,6, delta Elo SPRT -470,4) muestra un nivel de juego bajo en partidas completas; el modelo es util en resolucion de puzzles y planificacion, no en juego competitivo.
+- La tasa neural-only cae al 25% (20/80) en scrambles arbitrarios de profundidad 30-60; la resolucion completa al 100% depende de la reduccion por etapas verificada, no del modelo por si solo.
+- Sesgos conocidos: no se documentan sesgos de datos; al ser un solver de dominio especifico no aplican sesgos de lenguaje, pero si sesgos de distribucion (los buckets de entrenamiento y los rangos de profundidad de scramble probados).
+- Riesgo de alucinacion en el sentido de rutas no validas: la card solo garantiza tasas altas sobre los conjuntos retenidos y el stress benchmark descrito; fuera de esos dominios o profundidades el comportamiento no esta verificado.
+- Idiomas y contexto: no disponibles; el modelo no genera texto libre ni dispone de ventana de contexto conversacional.
+- Licencia Apache-2.0, sin restricciones de uso comercial conocidas; la card advierte de que cada repositorio de modelo lleva su propia licencia de pesos.
+- Caveat de produccion: el autor no documenta soporte de vLLM, llama.cpp u otros motores comunes; el despliegue se ciñe al runtime Basalt (MLX en Apple Silicon). La latencia por episodio llega a ~12,6 s en `rubik_7x7`, lo que puede ser limitante para casos interactivos.
+- Numero de descargas cero y creado recientemente (2026-12-03): conviene tratar el checkpoint con cautela ante ausencia de validacion por terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/goodmai/basalt-ts-v3-solver
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio Basalt (release v0.23.0): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Basalt Agent Index (`llms.txt`): https://bas-alt.vercel.app/llms.txt
+- Basalt ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- Lanzador 1-Click: https://goodmai-run-with-basalt.static.hf.space/

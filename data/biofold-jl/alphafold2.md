@@ -2,83 +2,86 @@
 
 ## Resumen
 
-AlphaFold2 es un sistema de inteligencia artificial desarrollado por Google DeepMind que predice la estructura tridimensional de proteínas a partir de su secuencia de aminoácidos con una precisión comparable a la experimental. Este repositorio concreto, `biofold-jl/alphafold2`, contiene los pesos originales entrenados por DeepMind convertidos al formato `.safetensor`, lo que facilita su uso en entornos modernos de inferencia y fine-tuning. El modelo resuelve un problema fundamental en biología estructural: determinar la conformación nativa de una proteína, algo que históricamente requería técnicas experimentales costosas y lentas como la cristalografía de rayos X o la criomicroscopía electrónica.
+Repositorio de pesos de AlphaFold2 en formato `safetensors`, convertidos desde los parámetros oficiales de Google DeepMind (`alphafold_params_2022-12-06.tar`) para su uso con BioFold.jl (`LuxAlphaFold2`). AlphaFold2 es un sistema de predicción de estructura tridimensional de proteínas basado en redes neuronales profundas que predice coordenadas atómicas a partir de la secuencia de aminoácidos y un alineamiento múltiple de secuencias (MSA).
 
-La relevancia actual de AlphaFold2 es indiscutible: desde su publicación en 2021, ha transformado la investigación biomédica, permitiendo el estudio de proteomas completos y acelerando el diseño de fármacos y la ingeniería de proteínas. La arquitectura se basa en un transformer con atención por pares y un módulo de estructura que refina las coordenadas atómicas de forma iterativa. Aunque el repositorio no especifica el tamaño exacto de los parámetros ni la longitud de contexto, se sabe que el modelo original tiene alrededor de 93 millones de parámetros y procesa secuencias de hasta 2.048 residuos. La licencia CC-BY-4.0 permite uso comercial con atribución, lo que lo hace atractivo para aplicaciones industriales.
+El repositorio incluye los 15 modelos publicados por DeepMind: los 5 modelos monómero originales de CASP14, los 5 modelos monómero con cabezas pTM y PAE, y los 5 modelos de AlphaFold-Multimer v3 para predicción de complejos proteicos con cabezas pTM e ipTM integradas. La conversión es puramente estructural: los arrays `.npz` originales se han reorganizado (reshape, transpose y stack) al layout del modelo Lux.jl, sin modificar ningún valor de peso.
 
-## Especificaciones tecnicas
+Es relevante porque ofrece los pesos de referencia de AlphaFold2 en un formato limpio, verificable mediante SHA-256 y reutilizable fuera del stack oficial de Python/JAX. El tamaño del repositorio es de 5,6 GB y la licencia es CC BY 4.0.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención por pares y módulo de estructura (Evoformer + Structure Module) |
-| Parametros totales | Aproximadamente 93 millones (no confirmado en el repositorio) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | Hasta 2.048 residuos de aminoácidos (según la publicación original) |
-| Tipos de cuantizacion | No disponible (los pesos están en safetensors, sin cuantización publicada) |
-| Idiomas soportados | No aplica (modelo de biología, no de lenguaje) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Evoformer + módulo estructural (red de predicción de estructura tridimensional de proteínas, tipo transformer) |
+| Parámetros totales | No disponible (los ficheros se distribuyen por modelo individual; el repo completo ocupa 5,6 GB) |
+| Parámetros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible (la entrada es secuencia de aminoácidos + MSA + plantillas, no texto) |
+| Tipos de cuantización | No disponible (pesos en `safetensors` sin cuantización declarada) |
+| Idiomas soportados | No disponible (dominio biológico, no lingüístico) |
+| Licencia | CC BY 4.0 |
+| Formato de pesos | `safetensors` |
 
 ## Arquitectura y entrenamiento
 
-AlphaFold2 emplea una arquitectura basada en dos componentes principales: el Evoformer, un bloque de transformer que procesa la secuencia y las alineaciones múltiples de secuencias (MSA) mediante atención por pares, y el módulo de estructura, que genera las coordenadas 3D de los átomos de forma iterativa mediante un algoritmo de refinamiento. El modelo fue entrenado con datos de la base de datos de proteínas (PDB) y utiliza un enfoque de aprendizaje supervisado con pérdidas que combinan la precisión de los ángulos diédricos y la distancia entre átomos. No se ha publicado información sobre el uso de RLHF o DPO, ya que no es un modelo de lenguaje. La innovación clave reside en la representación de pares de residuos y el uso de un ciclo de refinamiento que mejora la predicción de forma progresiva.
+AlphaFold2 combina un bloque principal de procesamiento de representaciones (Evoformer) con un módulo estructural que produce coordenadas 3D iterativamente. La entrada es la secuencia de la proteína, un MSA multisecuencia y, en los modelos con plantillas, estructuras homólogas conocidas. Los modelos publicados por DeepMind se distribuyen en tres familias: los 5 modelos CASP14 monómero originales (`model_1` a `model_5`, donde los modelos 3, 4 y 5 son MSA-only con `use_templates = false`), los 5 modelos monómero con cabezas pTM y PAE (`model_1_ptm` a `model_5_ptm`, también con modelos MSA-only), y los 5 modelos AlphaFold-Multimer v3 (`model_1_multimer_v3` a `model_5_multimer_v3`) orientados a complejos proteicos con cabezas pTM e ipTM integradas.
 
-El entrenamiento original de DeepMind utilizó alrededor de 170.000 estructuras proteicas del PDB, con aumentación de datos mediante perturbaciones y enmascaramiento de MSA. El modelo se optimizó con una función de pérdida que incluye términos de distancia, ángulos y torsiones, así como una pérdida de confianza. No se han publicado detalles adicionales sobre el dataset de entrenamiento en este repositorio, pero la información está disponible en el artículo de Nature de 2021.
+Los detalles de datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están documentados en la información disponible. La innovación técnica principal es el uso del Evoformer para razonar sobre relaciones entre residuos y la predicción directa de coordenadas todo-átomo (salvo hidrógenos). Este repositorio no entrena ni modifica el modelo: únicamente reempaqueta los pesos originales al layout de Lux.jl, con verificación mediante el script `scripts/convert_weights.jl` de BioFold.jl.
 
 ## Capacidades
 
-- Predicción de estructura 3D de proteínas a partir de secuencia de aminoácidos, con precisión atómica comparable a la experimental.
-- Manejo de alineamientos múltiples de secuencias (MSA) para mejorar la precisión en proteínas con homólogos conocidos.
-- Generación de mapas de confianza (pLDDT) y errores de alineación previstos (PAE) para evaluar la fiabilidad de las predicciones.
-- Soporte para predicción de complejos proteicos multiméricos (en la versión original, aunque no se confirma en este repositorio).
-- Capacidad de procesar secuencias de hasta 2.048 residuos, lo que cubre la mayoría de proteínas conocidas.
-- No es un modelo de lenguaje, por lo que no tiene capacidades de generación de texto, tool calling ni agentes.
+- Predicción de estructura 3D de proteínas monoméricas a partir de secuencia.
+- Predicción de complejos proteicos (multímeros) mediante AlphaFold-Multimer v3 con cabezas pTM e ipTM.
+- Estimación de confianza por residuo (pLDDT), por interfaz (ipTM) y de alineamiento de error predicho (PAE) en los modelos que incluyen esas cabezas.
+- Uso opcional de plantillas estructurales (`use_templates = true`) o modo MSA-only en los modelos 3, 4 y 5.
+- Integración con BioFold.jl / Lux.jl para ejecución en Julia.
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un modelo de dominio específico de biología estructural.
 
 ## Casos de uso
 
-- Descubrimiento de fármacos: AlphaFold2 permite predecir estructuras de proteínas diana para el diseño racional de inhibidores o moduladores, reduciendo el tiempo y coste de los ensayos experimentales iniciales.
-- Ingeniería de proteínas: los investigadores pueden mutar secuencias y predecir el efecto en la estructura para diseñar enzimas con mayor estabilidad o actividad catalítica, por ejemplo para aplicaciones industriales.
-- Anotación funcional de genomas: al predecir estructuras de proteínas hipotéticas, se pueden inferir funciones biológicas y relaciones evolutivas, especialmente en organismos poco estudiados.
-- Estudio de enfermedades genéticas: la predicción de estructuras de variantes patogénicas ayuda a comprender el mecanismo molecular de enfermedades hereditarias y a proponer terapias dirigidas.
-- Biología estructural de membrana: AlphaFold2 puede predecir estructuras de proteínas de membrana, difíciles de obtener experimentalmente, facilitando el estudio de canales iónicos y receptores.
-- Desarrollo de vacunas: la predicción de estructuras de antígenos virales permite identificar epítopos y diseñar inmunógenos más eficaces, como se ha hecho con el SARS-CoV-2.
+- Predicción de estructura de proteínas en pipelines de investigación estructural: se ejecuta uno de los modelos monómero (`model_1_ptm` o similar) sobre secuencias de interés para obtener estructuras iniciales antes de validación experimental.
+- Predicción de complejos proteína-proteína: los modelos `multimer_v3` permiten modelar interacciones entre cadenas y obtener puntuaciones ipTM para priorizar candidatos de docking.
+- Anotación de genomas y proteomas: generar modelos estructurales masivos para proteínas hipotéticas y filtrar por pLDDT para distinguir regiones ordenadas de regiones intrínsecamente desordenadas.
+- Integración en flujos de diseño de fármacos: usar las estructuras predichas como punto de partida para docking y cribado virtual de ligandos.
+- Reproducibilidad y validación de métodos: el repositorio permite verificar pesos originales de DeepMind con SHA-256, útil para trabajos que comparan implementaciones.
+- Desarrollo de herramientas en Julia: cualquier proyecto que use Lux.jl para biología estructural puede cargar estos pesos sin depender del stack JAX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye métricas de rendimiento, y la búsqueda web no proporciona datos numéricos específicos para esta conversión concreta. Sin embargo, el modelo original de AlphaFold2 fue evaluado en el CASP14 (Critical Assessment of Protein Structure Prediction) con una puntuación GDT de 92.4 sobre 100, superando a todos los demás métodos. Para comparaciones detalladas, se recomienda consultar el artículo de Nature de 2021.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para inferencia con secuencias de hasta 2.048 residuos, se recomienda al menos 16 GB de VRAM en GPU. Con cuantización FP16, el modelo ocupa aproximadamente 186 MB (93M parámetros × 2 bytes), pero el uso de memoria real es mayor debido a las activaciones y al procesamiento de MSA.
-- GPU recomendadas: NVIDIA A100 (40 GB) o H100 para procesamiento de proteomas completos; una RTX 4090 (24 GB) es suficiente para la mayoría de casos individuales.
-- En consumer GPU: sí, cabe en tarjetas con 16 GB o más, como la RTX 4080 o RTX 3090, siempre que se limite el tamaño de la MSA.
-- Opciones de despliegue: el código oficial de DeepMind está disponible en GitHub y se puede ejecutar con TensorFlow o JAX. Para integración en pipelines modernos, se puede usar el contenedor de NVIDIA NIM o implementaciones en PyTorch como OpenFold.
-- Latencia y throughput: no se han publicado datos específicos para esta conversión. En una A100, la predicción de una proteína de 500 residuos tarda aproximadamente 1-2 minutos, según la implementación original.
+- VRAM estimada: no disponible numéricamente; los pesos totales del repositorio ocupan 5,6 GB para los 15 modelos, por lo que cada modelo individual es sustancialmente menor y en `safetensors` sin cuantización ocupa el tamaño de sus parámetros en punto flotante.
+- GPU recomendadas: no disponible en la información proporcionada. AlphaFold2 original se ha ejecutado históricamente en GPUs NVIDIA de gama alta (A100/H100 para inferencia de alto rendimiento, RTX 3090/4090 para uso individual), pero el repo no documenta requisitos.
+- ¿Cabe en consumer GPU? No confirmado en la documentación disponible; depende del modelo individual cargado y de la longitud de la secuencia.
+- Opciones de despliegue: BioFold.jl (`LuxAlphaFold2`) es el destino previsto según la model card. No se mencionan vLLM, llama.cpp, Ollama ni TGI (son herramientas para modelos de lenguaje, no aplicables).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (CASP14) | Licencia | Disponibilidad |
+| Modelo | Tipo | Licencia | Formato | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| AlphaFold2 (este repo) | ~93M | 2.048 residuos | GDT 92.4 | CC-BY-4.0 | safetensors |
-| OpenFold | ~93M | 2.048 residuos | Reimplementación de AF2 | Apache-2.0 | PyTorch |
-| ESMFold | ~650M | 1.024 residuos | GDT ~80 (CASP15) | MIT | Hugging Face |
-| RoseTTAFold | ~140M | 400 residuos | GDT ~85 (CASP14) | MIT | GitHub |
-
-Nota: los datos de rendimiento de OpenFold y RoseTTAFold son aproximados y provienen de publicaciones generales; no se han verificado en este repositorio.
+| AlphaFold2 (este repositorio, `biofold-jl/alphafold2`) | Predicción de estructura 3D de proteínas | CC BY 4.0 | safetensors (Lux.jl) | Hugging Face (0 descargas, 1 like) | 15 checkpoints, verificación SHA-256, orientado a Julia |
+| AlphaFold2 oficial (DeepMind) | Predicción de estructura 3D de proteínas | CC BY 4.0 | `.npz` / tar oficial | storage.googleapis.com, GitHub DeepMind | Pesos originales `alphafold_params_2022-12-06.tar`, stack Python/JAX |
+| AlphaFold-Multimer v3 oficial | Predicción de complejos | CC BY 4.0 | `.npz` | Google DeepMind / AlphaFold GitHub | Incluido también en este repo como checkpoints `multimer_v3` |
+| Otros predictores de estructura (p. ej. ESMFold) | Predicción de estructura 3D de proteínas | no disponible en esta información | no disponible | no disponible | No comparado aquí por falta de datos |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: AlphaFold2 fue entrenado principalmente con estructuras del PDB, que están sesgadas hacia proteínas bien estudiadas (por ejemplo, humanas y de organismos modelo). Las predicciones para proteínas de organismos poco representados pueden ser menos fiables.
-- Riesgo de alucinación: aunque el modelo es robusto, puede producir estructuras plausibles pero incorrectas, especialmente en regiones desordenadas o con baja cobertura de MSA. Se recomienda usar los mapas de confianza (pLDDT) para filtrar resultados.
-- Limitaciones de contexto: la longitud máxima de 2.048 residuos excluye proteínas muy grandes o complejos multiméricos extensos, que requieren estrategias de fragmentación.
-- Restricciones de licencia: la licencia CC-BY-4.0 permite uso comercial, pero exige atribución al autor original (Google DeepMind). No hay restricciones adicionales conocidas.
-- Caveat para producción: este repositorio solo contiene los pesos en safetensors; no incluye el código de inferencia ni los scripts de preprocesamiento de MSA. Es necesario integrarlo con una implementación como OpenFold o el código oficial de DeepMind para uso práctico.
+- El repositorio no incluye documentación sobre sesgos del modelo ni sobre su comportamiento fuera de la distribución de entrenamiento.
+- Riesgo de alucinación estructural: AlphaFold2 puede generar modelos de baja confianza en proteínas sin homólogos conocidos; es imprescindible revisar pLDDT/PAE/ipTM antes de usar las estructuras.
+- Los modelos 3, 4 y 5 son MSA-only (`use_templates = false`), lo que limita su uso cuando se dispone de plantillas estructurales relevantes.
+- La licencia CC BY 4.0 exige atribución a Google DeepMind y citación de los artículos de Jumper et al. (2021) y Evans et al. (2021, Multimer) al usar los pesos.
+- No apto para uso clínico, diagnóstico ni terapéutico sin validación experimental adicional; la licencia no añade garantías de idoneidad.
+- No se documentan requisitos de hardware, ni compatibilidad con GPUs concretas, ni rendimiento esperado. Cualquier planificación de producción debe medirse empíricamente sobre el hardware objetivo.
+- El uso está orientado al ecosistema Julia (BioFold.jl, Lux.jl); la carga desde otros frameworks requiere mapear los nombres de los parámetros aplanados con puntos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/biofold-jl/alphafold2
-- Código oficial de AlphaFold2 (GitHub): https://github.com/google-deepmind/alphafold
-- Base de datos de estructuras AlphaFold: https://alphafold.com/
-- Artículo de Nature sobre AlphaFold2: https://www.nature.com/articles/s41392-023-01381-z
-- Revisión en Springer sobre aplicaciones de AlphaFold2: https://link.springer.com/article/10.1186/s12943-024-02140-6
-- Model card de NVIDIA NIM para AlphaFold2: https://build.nvidia.com/deepmind/alphafold2/modelcard
+- Hugging Face: https://huggingface.co/biofold-jl/alphafold2
+- AlphaFold2 en GitHub (DeepMind): https://github.com/google-deepmind/alphafold#model-parameters
+- BioFold.jl: https://github.com/Janssena/BioFold.jl
+- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- Jumper, J. et al., *Nature* 596, 583–589 (2021): https://doi.org/10.1038/s41586-021-03819-2
+- Evans, R. et al., AlphaFold-Multimer, *bioRxiv* (2021): https://doi.org/10.1101/2021.10.04.463034
+- Parámetros originales: https://storage.googleapis.com/alphafold/alphafold_params_2022-12-06.tar

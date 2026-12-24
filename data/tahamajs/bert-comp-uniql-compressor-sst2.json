@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/bert-comp-uniql-compressor-sst2",
   "created_at": "2026-11-10T21:50:25.000Z",
-  "updated_at": "2026-11-11T09:56:33.000Z",
+  "updated_at": "2026-12-19T23:27:11.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 45,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,21 +58,5 @@
       "value": 75.8
     }
   ],
-  "sources": [
-    {
-      "title": "Best DEXs 2026: 30 Decentralized & Cross-Chain Exchanges",
-      "url": "https://flexe.io/blog/decentralized-exchanges-list/",
-      "snippet": "Apr 22, 2025 · Best decentralized exchanges checked 2 December 2026: top 30 spot and cross-chain DEXs compared by volume, …"
-    },
-    {
-      "title": "Best DEX Aggregators in 2026 - Slashdot",
-      "url": "https://slashdot.org/software/dex-aggregators/",
-      "snippet": "View a comparison of the best DEX Aggregators software in 2026. Compare DEX Aggregators software user reviews, pricing, …"
-    },
-    {
-      "title": "Timechain one of the First Licensed DEX Aggregator brings",
-      "url": "https://hackernoon.com/timechain-one-of-the-first-licensed-dex-aggregator-brings-compliance-to-fantom-bsc-and-ethereu",
-      "snippet": "Jan 24, 2022 · Timechain, a decentralized exchange aggregator and permissionless lending and borrowing protocol introduced …"
-    }
-  ]
+  "sources": []
 }

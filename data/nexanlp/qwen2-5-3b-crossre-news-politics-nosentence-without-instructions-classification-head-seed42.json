@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "NexaNLP/qwen2.5-3b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "slug": "nexanlp-qwen2-5-3b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "author": "NexaNLP",
+  "url": "https://huggingface.co/NexaNLP/qwen2.5-3b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "created_at": "2026-12-24T19:39:11.000Z",
+  "updated_at": "2026-12-24T19:39:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "dataset:fahmidiqbal/crossre_without_instructions_news-politics",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-3B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3085948928,
+  "parameters_human": "3.09B",
+  "storage_bytes": 6183369572,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Clean Your Dirty Smartphone (Without Breaking Something)",
+      "url": "https://www.howtogeek.com/66827/how-to-clean-your-smartphone/",
+      "snippet": "Jun 27, 2011 · We have already shown you how to clean your keyboard without breaking it, but did you know your smartphone can …Read more"
+    }
+  ]
+}

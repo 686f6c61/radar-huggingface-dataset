@@ -5,7 +5,7 @@
   "author": "rickieschaefer",
   "url": "https://huggingface.co/rickieschaefer/quiet-bert-large-uncased",
   "created_at": "2026-12-23T20:45:23.000Z",
-  "updated_at": "2026-12-23T21:04:35.000Z",
+  "updated_at": "2026-12-23T22:26:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 336226108,
   "parameters_human": "336.2M",

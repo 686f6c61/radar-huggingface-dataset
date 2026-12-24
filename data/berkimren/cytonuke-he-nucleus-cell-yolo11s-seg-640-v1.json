@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/cytonuke-he-nucleus-cell-yolo11s-seg-640-v1",
+  "slug": "berkimren-cytonuke-he-nucleus-cell-yolo11s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/cytonuke-he-nucleus-cell-yolo11s-seg-640-v1",
+  "created_at": "2026-12-24T13:03:45.000Z",
+  "updated_at": "2026-12-24T13:04:06.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo11",
+    "instance-segmentation",
+    "medical",
+    "histology",
+    "cell-segmentation",
+    "image-segmentation",
+    "dataset:berkimren/cytonuke-he-nucleus-cell-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20524381,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Nucleus and whole-cell segmentation in H&E head and neck cancer sections (CytoNuke, 2 classes)",
+      "metric": "box mAP@50",
+      "value": 0.71191
+    },
+    {
+      "task": null,
+      "dataset": "Nucleus and whole-cell segmentation in H&E head and neck cancer sections (CytoNuke, 2 classes)",
+      "metric": "box mAP@50-95",
+      "value": 0.37603
+    }
+  ],
+  "sources": []
+}

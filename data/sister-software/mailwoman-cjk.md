@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Mailwoman CJK es un modelo de etiquetado de secuencias (token classification) especializado en el análisis sintáctico de direcciones postales en japones, coreano y chino. Lo desarrolla sister-software como parte de la familia Mailwoman, un conjunto de herramientas de geocodificación y parseo de direcciones, y constituye la variante "character-path" de esa familia: en lugar de usar un tokenizador tipo SentencePiece, trabaja directamente sobre puntos de código Unicode con una ventana de contexto de ±3 caracteres.
+Mailwoman CJK es un modelo neuronal de etiquetado de secuencias (token classification) especializado en el análisis y descomposición de direcciones postales en japonés, coreano y chino. Lo desarrolla sister-software como parte de la familia Mailwoman, un conjunto de herramientas open source para análisis de direcciones y geocodificación, y en esta variante cubre el denominado "character-path" del proyecto: un único grafo ONNX con vocabulario sellado de 4.451 caracteres y una cabeza BIO de 49 etiquetas.
 
-El modelo resuelve un problema concreto y bien delimitado: extraer la estructura jerarquica de una dirección (prefectura, municipio, distrito, bloque, numero de portal, unidad) a partir de texto libre, devolviendo etiquetas BIO sobre cada carácter. Con 7.551.857 parámetros y un grafo ONNX de 29,8 MiB en fp32, está disenado para ejecutarse tanto en Node.js como en el navegador mediante ONNX Runtime Web, lo que lo hace adecuado para aplicaciones de geocodificación del lado del cliente sin dependencia de servidores.
+El problema que resuelve es la extracción estructurada de componentes de dirección (prefectura, municipio, distrito, bloque, número de edificio, etc.) a partir de texto libre no normalizado, algo especialmente complejo en escrituras CJK donde no existen delimitadores como espacios. El modelo devuelve campos jerárquicos como `prefecture`, `municipality`, `district`, `block` y `house_number`, lo que facilita tareas de geocodificación, validación de envíos y normalización de registros.
 
-Su relevancia actual radica en la cobertura de tres mercados asiáticos con sistemas de direccionamiento muy distintos (japones basado en bloques, coreano basado en nombres de vía, chino con escalera organizativa), todo ello con una licencia dual AGPL-3.0 o comercial y un formato de despliegue ligero que evita infraestructura de GPU.
+Con 7,5 millones de parámetros, 96 unidades máximas de entrada y una arquitectura Transformer encoder compacta, está pensado para ejecutarse en Node.js vía `onnxruntime-node` (paquete npm `@mailwoman/neural-weights-cjk`) o en entornos ligeros. Su relevancia actual radica en ofrecer un parser de direcciones CJK ligero, sin tokenizador SentencePiece y con Inferencia en ONNX opset 18, integrable en pipelines de logística, comercio electrónico o geocodificación a escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (`h=384`, 4 capas, 6 cabezas, `ffn=1536`), embedding de caracteres de 64 dimensiones |
+| Arquitectura | Transformer encoder (h=384, 4 capas, 6 cabezas, ffn=1536, embedding de caracteres de 64 dimensiones) |
 | Parametros totales | 7.551.857 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 96 unidades (caracteres); ventana de contexto de ±3 caracteres por unidad |
-| Tipos de cuantizacion | No disponible (solo se publica fp32) |
-| Idiomas soportados | Japones (ja), coreano (ko), chino (zh), taiwanes |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 96 unidades máximas (cada unidad es un punto de código Unicode con ventana de contexto de ±3 caracteres) |
+| Tipos de cuantizacion | No disponible (pesos en fp32: 29,8 MiB) |
+| Idiomas soportados | Japonés (ja), coreano (ko), chino (zh) |
 | Licencia | AGPL-3.0-only OR LicenseRef-Commercial |
-| Formato de pesos | ONNX (opset 18), fp32, 31.201.690 bytes (29,8 MiB) |
+| Formato de pesos | ONNX (opset 18), grafo `v0.0.3` (`v8-cjk-regs`, step 8.000) |
+
+Otros datos técnicos relevantes: vocabulario de 4.451 caracteres (`char-vocab.json`, con `<pad>`=0 y `<unk>`=1), salida de logits `batch × sequence × 49` (etiquetas BIO `stage3-cjk`), precisión fp32, MD5 del modelo `a876d99a1ce90faf1b3be5ab17ada97b`, MD5 del vocabulario `0fa613bcf93677f129e08f993bdf02c2`, semilla 42.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder de 4 capas con dimension oculta 384, 6 cabezas de atencion y FFN de 1536, precedido por un embedding de caracteres de 64 dimensiones. No emplea tokenizador subword: el encoder emite una unidad por cada punto de código Unicode, con una ventana de contexto de ±3 caracteres sobre un vocabulario sellado de 4.451 caracteres (`char-vocab.json`). Las entradas del grafo son `char_ids` (`int64`, `batch × sequence × 7`) y `attention_mask` (`int64`, `batch × sequence`), y la salida es `logits` (`batch × sequence × 49`). La cabeza de clasificación produce 49 etiquetas BIO (1 `O` + 24 tags × 2) del conjunto `stage3-cjk`, que extiende las etiquetas latinas con niveles japoneses (prefecture, municipality, district, block, sub_block, building_number, building_name) y la escalera organizativa china (`locality_unit`).
+El modelo es un Transformer encoder pequeño (4 capas, 384 dimensiones de oculto, 6 cabezas de atención, FFN de 1.536) que trabaja a nivel de carácter: el encoder emite una unidad por cada punto de código Unicode y construye una ventana de contexto de ±3 caracteres sobre `char-vocab.json`. Las entradas del grafo son `char_ids` (`int64`, `batch × sequence × 7`) y `attention_mask` (`int64`, `batch × sequence`), y la salida es `logits` (`batch × sequence × 49`). No emplea tokenizador SentencePiece ni subword, lo que simplifica el despliegue.
 
-El entrenamiento se realizó desde cero (configuración `v8-cjk-regs`, semilla 42, 8.000 pasos, batch 256, bf16, scheduler coseno) sobre aproximadamente 7,8 millones de filas: 2.000.000 de filas japonesas renderizadas desde direcciones de Overture Maps en cinco registros (forma postal, chōme arábigo, número compacto plegado, forma con designador y lectura kana del municipio), 2.000.000 de filas coreanas del registro nacional de direcciones por nombre de vía (주소DB) en siete registros, 2.000.000 de filas taiwanesas de Overture Maps en cinco registros, 1.666.000 direcciones de negocios tipadas de tres registros gubernamentales y 126 filas de unidades organizativas chinas. Las direcciones coreanas y taiwanesas reutilizan las etiquetas BIO existentes: 시/도 y 縣市 se mapean a `region`, 시군구 y 鄉鎮市區 a `subregion`, 읍면동/리 y 村里 a `dependent_locality`, nombres de vía a `street`, números de portal a `house_number` y plantas o subnúmeros a `unit`.
+El entrenamiento se realizó desde cero (`v8-cjk-regs`, semilla 42, 8.000 pasos, batch 256, bf16, schedule coseno) sobre datos sintéticos rendidos de registros reales:
+
+- 2.000.000 filas japonesas de Overture Maps en cinco registros (forma postal, chōme arábigo, número compacto plegado, forma con designador y lectura kana del municipio).
+- 2.000.000 filas coreanas del registro nacional de direcciones por nombre de vía (주소DB) en siete registros (oficial, con nombre de edificio, sin 동, código postal primero, región corta, sin espacios y forma de número de lote).
+- 2.000.000 filas taiwanesas de Overture Maps en cinco registros (oficial, sin 村里, espaciado, sin 縣市 y con unidad de piso).
+- 1.666.000 direcciones comerciales tipadas de tres registros gubernamentales (permisos coreanos, empresas taiwanesas, números corporativos japoneses), alineadas contra cada registro antes del entrenamiento.
+- 126 filas chinas de unidades organizativas.
+
+El conjunto de etiquetas amplía las etiquetas latinas `stage3` con niveles japoneses (`prefecture`, `municipality`, `district`, `block`, `sub_block`, `building_number`, `building_name`) y la escalera organizativa china (`locality_unit`). Las direcciones coreanas y taiwanesas reutilizan las etiquetas BIO existentes: 시/도 y 縣市 map a `region`, 시군구 y 鄉鎮市區 a `subregion`, 읍면동/리 y 村里 a `dependent_locality`, nombres de calle a `street`, números de edificio a `house_number` y pisos/subnúmeros a `unit`.
 
 ## Capacidades
 
-- Análisis sintáctico de direcciones japonesas, coreanas, taiwanesas y chinas en texto libre, devolviendo estructura jerarquica etiquetada por carácter.
-- Etiquetado de secuencias BIO con 49 etiquetas que cubren niveles administrativos, vías, números de portal y unidades.
-- Manejo de múltiples registros de escritura por idioma: forma postal, números arábigos, formas compactas, lecturas kana, formas sin espacios, formato de número de lote, etc.
-- Ejecución en Node.js y en navegador mediante ONNX Runtime Web, sin necesidad de backend.
-- Procesamiento por carácter con ventana de contexto, lo que evita dependencias de tokenizadores subword.
-- Capacidades multilingües limitadas a ja, ko, zh y taiwanes; no cubre latin ni otras escrituras (existe un modelo companero `mailwoman-en-us`).
-- Integración con el ecosistema Mailwoman (`@mailwoman/neural`, `@mailwoman/core/decoder`, `@mailwoman/neural-weights-cjk` en npm).
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; es un modelo de extracción de entidades puro.
+- Análisis y descomposición de direcciones postales en japonés, coreano y chino (y direcciones taiwanesas) en campos estructurados.
+- Etiquetado de secuencias BIO con 49 etiquetas que cubren desde nivel de prefectura/región hasta número de edificio y unidad.
+- Manejo de múltiples "registros" o variantes de escritura: dirección oficial, sin espacios, con nombre de edificio, código postal primero, forma kana, número de lote, etc.
+- Extracción de `locality_unit` para unidades organizativas en direcciones chinas.
+- Inferencia en ONNX Runtime sin dependencia de tokenizador SentencePiece.
+- Ejecución ligera en Node.js mediante `onnxruntime-node`, pensada para integrarse en servicios backend.
+- No incorpora generación de texto, razonamiento general ni capacidades multimodales; es un clasificador de secuencias.
+- No hay tool calling ni soporte de agentes en la model card.
 
 ## Casos de uso
 
-- **Geocodificación del lado del cliente**: una aplicación web puede cargar el modelo ONNX (29,8 MiB) desde Hugging Face o desde un CDN y parsear direcciones introducidas por el usuario directamente en el navegador, sin enviar datos personales a un servidor.
-- **Normalización de direcciones en pipelines de logística**: integrado en Node.js, el modelo convierte direcciones heterogéneas de pedidos japoneses, coreanos o chinos en campos estructurados (prefectura, municipio, distrito, portal) para su validación y enrutamiento.
-- **Enriquecimiento de bases de datos de clientes**: procesamiento por lotes de registros con direcciones en texto libre para extraer componentes y cruzarlos con bases de datos postales o de geocodificación.
-- **Formularios de checkout con autocompletado**: el modelo permite descomponer una dirección introducida como una sola línea en campos separados, mejorando la experiencia en comercio electrónico para mercados asiáticos.
-- **Validación de direcciones en registros gubernamentales o de seguros**: verificación de que una dirección contiene los niveles administrativos esperados (por ejemplo, prefectura y municipio en Japón) antes de aceptarla.
-- **Aplicaciones de mapas y navegación**: parseo de direcciones para alimentar un geocodificador o un motor de rutas, como en el geocodificador completo de earth.mailwoman.post.
-- **Extracción de direcciones en documentos**: procesamiento de texto OCR o correos para aislar direcciones y sus componentes en entornos multilingües asiáticos.
+- Validación y normalización de direcciones en plataformas de comercio electrónico: el parser devuelve prefecture/municipality/district/block/house_number de una dirección japonesa o taiwanesa escrita por el usuario, permitiendo completar formularios y detectar campos faltantes antes de generar una etiqueta de envío.
+- Geocodificación previa a la consulta a un geocodificador: separar la dirección en componentes jerárquicos reduce ambigüedad cuando se busca la coordenada en una API de mapas, como se integra en el geocodificador completo en `earth.mailwoman.post`.
+- Integración en carteras logísticas coreanas basadas en 주소DB: el modelo reconoce formas con nombre de edificio, sin 동, con código postal primero y con número de lote, lo que permite unificar direcciones heterogéneas de distintos operadores.
+- Servicio backend en Node.js sin stack Python: el paquete npm `@mailwoman/neural-weights-cjk` + `@mailwoman/neural` permite añadir análisis de direcciones a una aplicación Express/Next sin levantar un servidor de inferencia separado.
+- Limpieza de datasets de direcciones procedentes de Overture Maps o registros gubernamentales: aplicar el modelo a columnas de texto para separar campos o medir la calidad de los datos antes de ingestarlos en una base geoespacial.
+- Verificación de identidad y formularios de registro de empresas: el set de etiquetas incluye `building_name` y `locality_unit`, útil para extraer la dirección de registros mercantiles japoneses, taiwaneses y coreanos en pipelines documentales.
+- Demo interactiva en navegador: el espacio de Hugging Face ofrece una demo de solo parseo para probar direcciones CJK antes de decidir la integración en producción.
 
 ## Benchmarks y rendimiento
 
-| Tablero de evaluación | Resultado |
-|---|---|
-| Tablero japones (20.000 filas, 82 municipios reservados): aceptabilidad en registro nativo a 15 km | 0,9954 |
-| Japones, coincidencia exacta por etiqueta: prefecture / municipality / district / house_number | 1,000 / 0,997 / 0,989 / 0,990 |
-| Tablero coreano (20.000 filas, 26 시군구 reservados): region / subregion / dependent_locality exacto | 1,000 / 0,998 / 0,998 |
-| Tablero coreano: street / house_number / postcode exacto | 0,999 / 1,000 / 1,000 |
-| Tablero taiwanes (20.000 filas, 28 鄉鎮市區 reservados): region / subregion / street / house | No disponible (dato truncado en la model card) |
-
-No se han publicado resultados comparativos frente a otros modelos de parseo de direcciones en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una métrica `accuracy` en los metadatos y un "evaluation board", pero la información disponible se interrumpe antes de ofrecer cifras concretas, por lo que no se reproducen valores numéricos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 30 MiB en fp32 (el grafo pesa 29,8 MiB); no se publican versiones cuantizadas.
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es sobredimensionada para este modelo.
-- Cabe en cualquier GPU consumer e incluso en entornos sin GPU (navegador, Node.js, dispositivos móviles).
-- Opciones de despliegue: ONNX Runtime (Node.js), ONNX Runtime Web (navegador), integración vía paquetes npm `@mailwoman/neural` y `@mailwoman/neural-weights-cjk`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI, dado que no es un modelo generativo.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un encoder de 4 capas y 7,5 M de parámetros, la inferencia es de baja latencia, pero no se publican cifras.
+- Modelo muy pequeño (7,55 M de parámetros, 29,8 MiB en fp32): la inferencia puede realizarse en CPU sin GPU dedicada con latencia baja por dirección, al operar sobre secuencias de hasta 96 unidades.
+- VRAM estimada para GPU: inferior a 1 GB considerando pesos y activaciones de batch pequeño; no se publican mediciones exactas.
+- Cabe holgadamente en cualquier GPU de consumo (GTX 10xx, RTX 20xx/30xx/40xx, incluso iGPUs con soporte ONNX), aunque no es necesario un acelerador para el rendimiento habitual.
+- Despliegue previsto: Node.js con `onnxruntime-node` a través de `@mailwoman/neural`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, dado que no es un modelo generativo.
+- Latencia y throughput: no disponibles. Al ser un encoder de 4 capas sobre 96 unidades, se espera una latencia de milisegundos por petición en CPU moderna, pero no se aportan medidas oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mailwoman CJK (este modelo) | 7,55 M | 96 caracteres | ja, ko, zh, taiwanes | AGPL-3.0 o comercial | ONNX |
-| Mailwoman en-US (`sister-software/mailwoman-en-us`) | No disponible | No disponible | Latin / global | No disponible | No disponible |
-| Otros modelos de parseo de direcciones | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Mailwoman CJK (`sister-software/mailwoman-cjk`) | 7,55 M | 96 unidades | ja, ko, zh | AGPL-3.0-only o comercial | Hugging Face + npm |
+| Mailwoman global (`sister-software/mailwoman-en-us`) | No disponible | No disponible | Latin, cirílico, árabe, indic, CJK (unificado) | AGPL-3.0-only o comercial | Hugging Face |
+| Otros parsers NER de direcciones (p. ej. libpostal, taggers CRF) | No disponible | No disponible | Multilingüe | Varía (libpostal MIT/GPL según versión) | GitHub/npm |
 
-No se dispone de información sobre modelos comparables de la misma categoría (parseo de direcciones CJK) en la documentación proporcionada. El único comparable identificado es el modelo companero de la misma familia para latin y global, cuyas especificaciones no se detallan en la información disponible.
+La alternativa más directa es el modelo global `mailwoman-en-us` con `model.mwn1`, orientado a inferencia en navegador con `WebNeuralWASMRunner` que cubre varios alfabetos en un solo modelo. Mailwoman CJK se especializa en escrituras CJK y en despliegue Node.js, con un vocabulario sellado de 4.451 caracteres y un conjunto de etiquetas jerárquico específico para direcciones japonesas, coreanas y chinas. No se dispone de datos comparativos de rendimiento entre ambos en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Cobertura lingüística restringida**: solo cubre japones, coreano, chino y taiwanes; no procesa direcciones en latin ni en otras escrituras, para lo cual existe el modelo companero `mailwoman-en-us`.
-- **Longitud máxima de 96 caracteres**: las direcciones que excedan esa longitud se truncan o requieren segmentación previa.
-- **Vocabulario sellado de 4.451 caracteres**: los caracteres fuera de ese vocabulario se mapean a `<unk>`, lo que puede degradar el rendimiento en direcciones con caracteres poco frecuentes.
-- **Riesgo de alucinación estructural**: al ser un modelo de etiquetado, puede asignar etiquetas incorrectas a fragmentos ambiguos o a texto que no sea una dirección, produciendo una estructura plausible pero errónea.
-- **Sesgos de los datos de entrenamiento**: entrenado sobre Overture Maps y registros gubernamentales de Japón, Corea y Taiwán, por lo que puede reflejar sesgos de cobertura geográfica y de formato de esas fuentes.
-- **Licencia AGPL-3.0**: el uso en servicios en red puede obligar a liberar el código fuente bajo AGPL; para uso comercial propietario es necesaria la licencia comercial (`LicenseRef-Commercial`).
-- **Sin benchmarks comparativos**: no se han publicado comparaciones frente a alternativas, lo que dificulta evaluar su rendimiento relativo.
-- **Modelo no generativo**: no soporta tool calling, agentes ni razonamiento; su uso en producción debe limitarse a la extracción de entidades de direcciones.
-- **Precisión fp32 únicamente**: no se ofrecen versiones cuantizadas, lo que limita optimizaciones de tamano o velocidad.
+- Licencia AGPL-3.0-only o comercial (`LicenseRef-Commercial`): el uso en productos cerrados o SaaS requiere gestionar la opción comercial; la AGPL impone obligaciones de liberación de código si se ofrece como servicio en red.
+- Vocabulario sellado de 4.451 caracteres: los caracteres fuera del vocabulario se mapean a `<unk>`, lo que puede degradar el parseo de direcciones con caracteres raros, nombres propios poco frecuentes o variantes ortográficas no cubiertas.
+- Contexto máximo de 96 unidades: direcciones muy largas o textos con metadatos extra (notas de envío, destinatarios, referencias) deberán recortarse o segmentarse antes de la inferencia.
+- Entrenamiento sintético: los 6 millones de filas de direcciones se generan a partir de Overture Maps y registros gubernamentales; la cobertura de formatos puede sesgarse hacia los patrones presentes en esos conjuntos.
+- Datos desbalanceados: apenas 126 filas de unidades organizativas chinas frente a millones de filas japonesas, coreanas y taiwanesas, lo que puede limitar el rendimiento del modelo en direcciones corporativas chinas.
+- No es un modelo generativo: no produce texto explicativo ni resuelve consultas abiertas; solo etiqueta secuencias.
+- Riesgo de alucinación de etiquetas: al ser un tagger BIO, puede asignar campos erróneos en direcciones mal formadas o fuera de dominio; conviene validación con el geocodificador y una capa de reglas.
+- Sin datos públicos de precisión: no se han publicado cifras de accuracy o F1 verificables, por lo que las decisiones de producción deberían basarse en evaluación propia sobre los idiomas objetivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sister-software/mailwoman-cjk
-- Modelo companero latin/global: https://huggingface.co/sister-software/mailwoman-en-us
+- Hugging Face: https://huggingface.co/sister-software/mailwoman-cjk
 - Demo en navegador (solo parseo): https://huggingface.co/spaces/sister-software/mailwoman
 - Geocodificador y mapa completo: https://earth.mailwoman.post
 - Documentación: https://mailwoman.post/docs
 - Código fuente: https://github.com/sister-software/mailwoman
+- Modelo compañero global (latino y multialfabeto): https://huggingface.co/sister-software/mailwoman-en-us

@@ -1,102 +1,99 @@
 # rainiew511/context-lab-qwen3-0.6b-base
 
 ## Resumen
+Este repositorio contiene una exportación a ONNX de Qwen3-0.6B-Base, un modelo de lenguaje de 0,6 mil millones de parámetros desarrollado originalmente por Alibaba/Qwen. La exportación la mantiene el usuario rainiew511 y no modifica los pesos entrenados: los convierte de bfloat16 a float16, los integra en un grafo ONNX y añade mecanismos de conmutación (interruptores por cabeza de atención, por capa de atención y por capa feed-forward) y una lectura de logit lens capa a capa.
 
-`rainiew511/context-lab-qwen3-0.6b-base` es una exportación a ONNX del modelo Qwen3-0.6B-Base de Alibaba Qwen, publicada por el desarrollador independiente rainiew511 como artefacto auxiliar de Context Lab, una aplicación web que ejecuta el modelo en el navegador para visualizar cómo el contexto modifica las predicciones y los pesos de atención. No es un modelo entrenado desde cero ni un ajuste fino: los pesos son los originales de Qwen3-0.6B-Base (commit `da87bfb`), únicamente convertidos de bfloat16 a float16 y exportados a formato ONNX.
+El propósito no es la inferencia generativa convencional, sino la interpretabilidad y la docencia: el fichero está pensado para Context Lab, una aplicación web que ejecuta el modelo en el navegador (ONNX Runtime Web sobre WebGPU o WebAssembly) y muestra cómo el contexto altera predicciones, pesos de atención y estados ocultos. La relevancia actual reside en que demuestra que se puede ejecutar un transformer de 0,6B íntegro en un navegador con precisión float32 efectiva y exponer todas las activaciones intermedias sin reentrenar.
 
-El interés del artefacto es de interpretabilidad y despliegue en cliente, no de rendimiento bruto. El grafo expone no solo los logits sino también las matrices de atención de las 28 capas (`attn.0` a `attn.27`) y los estados ocultos de cada capa (`hidden.0` a `hidden.28`), lo que permite inspeccionar el flujo interno de información sin instrumentación adicional. El modelo se ejecuta en un único pase hacia delante sin caché KV, con entrada limitada a secuencias de 2 a 1024 tokens.
-
-La relevancia actual reside en dos frentes: por un lado, demuestra una ruta viable para servir modelos transformer pequeños en WebGPU mediante ONNX Runtime Web; por otro, ofrece a investigadores y docentes un instrumento listo para observar atención y representaciones internas en el navegador. La licencia Apache 2.0 heredada del modelo base facilita su reutilización.
+El modelo conserva la ventana de contexto original de Qwen3-0.6B-Base, aunque el grafo exportado limita la longitud de entrada a entre 2 y 1.024 tokens en una única pasada sin caché KV, lo que lo hace adecuado para experimentos de análisis y no para generación interactiva de larga duración.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen3), exportado a ONNX con atención eager |
-| Parámetros totales | 0,6 mil millones (modelo base Qwen3-0.6B-Base; no se detalla el desglose exacto) |
-| Parámetros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 1024 tokens en esta exportación (entrada T de 2 a 1024); el contexto nativo de Qwen3-0.6B-Base no se especifica en la información disponible |
-| Tipos de cuantización | Pesos almacenados en float16; todos los cálculos en float32; no se documentan otras cuantizaciones (INT8, INT4, GGUF) |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen3, sin listado explícito) |
+| Arquitectura | Transformer decoder-only (Qwen3) exportado a ONNX; 28 capas, 16 cabezas de atención |
+| Parámetros totales | 0,6 mil millones (modelo base Qwen3-0.6B-Base); fichero `model.onnx` de 1.192.524.798 bytes |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | T de 2 a 1.024 tokens en una única pasada sin caché KV (límite del grafo exportado) |
+| Tipos de cuantización | No disponible; pesos almacenados en float16, cálculo en float32 mediante Cast interno |
+| Idiomas soportados | No disponibles en la información del repositorio (heredados del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (`model.onnx`, 1.192.490.800 bytes); tokenizador en `tokenizer.json` y `tokenizer_config.json` |
+| Formato de pesos | ONNX (`model.onnx`), más `tokenizer.json` y `tokenizer_config.json` |
+| Vocabulario | 151.936 tokens (dimensión de la salida `lens_logits` [29, 151.936]) |
+| Tamaño del repositorio | 4,8 GB |
 
 ## Arquitectura y entrenamiento
+El modelo subyacente es Qwen3-0.6B-Base, un transformer decoder-only de 28 capas con 16 cabezas de atención por capa. La exportación no reentrena ni ajusta los pesos: únicamente convierte bfloat16 a float16, los pasa a un grafo ONNX y fuerza que cada peso pase por un Cast a float32 dentro del grafo, de modo que toda la aritmética se ejecuta en float32. Se cargó en modo de atención eager para poder devolver las matrices de atención de cada capa. El autor indica que con aritmética float16 en ONNX Runtime Web 1.31.1 sobre WebGPU las probabilidades del siguiente token se desviaban hasta 0,045 respecto a PyTorch float32, motivo por el que se eligió el cálculo en float32.
 
-La arquitectura subyacente es la de Qwen3-0.6B-Base, un transformer decoder-only de 0,6 mil millones de parámetros con 28 capas y 16 cabezas de atención (deducido de las formas `attn.0` a `attn.27` con dimensión `[1, 16, T, T]`). Esta exportación no introduce cambios en los pesos ni en el entrenamiento: el autor indica explícitamente que "nothing was retrained". Los pesos originales en bfloat16 se convierten a float16 para reducir el tamaño del archivo a la mitad y, dentro del grafo ONNX, cada peso pasa por un `Cast` a float32 antes de operar, de modo que todos los cálculos se ejecutan en float32.
-
-La decisión de forzar float32 en cómputo responde a una medición concreta: con aritmética float16, ONNX Runtime Web 1.31.1 sobre WebGPU en un Apple M5 Pro (2 de diciembre) producía probabilidades de siguiente token con desviaciones de hasta 0,045 respecto a PyTorch float32. La exportación usa atención eager (no fusionada) precisamente para poder devolver los pesos de atención de cada capa y los estados ocultos. El modelo se generó con `tools/export.py` y se validó con `tools/check.py` usando PyTorch 2.15.0, transformers 5.24.1 y ONNX Runtime 1.32.0. No hay datos sobre composición del dataset de entrenamiento, número de tokens, RLHF o DPO en la información disponible.
+La innovación técnica de esta exportación son los mecanismos de ablación y lectura. Los `head_switches` [28, 16] multiplican la salida de cada cabeza antes de la proyección de salida de su capa (0 equivale a ablación a cero). Los `attention_switches` [28] y `feed_forward_switches` [28] multiplican lo que esas subcapas añaden al flujo residual, de modo que una capa con ambos a 0 devuelve su entrada sin cambios. La salida `lens_logits` [29, 151.936] implementa un logit lens: lee el estado oculto en `lens_position` tras los embeddings (fila 0) y tras cada capa (fila r tras la capa r-1, hasta la fila 28), lo pasa por la normalización final y el unembedding y devuelve las predicciones intermedias. Las salidas restantes son `logits`, `attn.0` a `attn.27` con forma [1, 16, T, T] y `hidden.0` a `hidden.28`.
 
 ## Capacidades
-
-- Generación de texto autorregresiva: produce logits de siguiente token sobre secuencias de 2 a 1024 tokens en un único pase sin caché.
-- Razonamiento y conocimiento general: heredados de Qwen3-0.6B-Base, sin evaluación específica publicada en esta ficha.
-- Interpretabilidad de atención: expone las matrices de atención de las 28 capas con forma `[1, 16, T, T]`, aptas para visualización y análisis.
-- Inspección de representaciones internas: devuelve los estados ocultos de la capa de embeddings y de cada una de las 28 capas (`hidden.0` a `hidden.28`).
-- Ejecución en navegador: compatible con ONNX Runtime Web sobre WebGPU y WebAssembly.
-- Tool calling / function calling: no documentado en esta exportación.
-- Soporte de agentes y razonamiento multi-paso: no documentado; la ausencia de caché KV limita el uso conversacional.
-- Capacidades multilingües: no disponibles de forma explícita; dependen del modelo base.
-- Capacidades especiales: no se documentan modo thinking, visión ni audio en esta exportación.
+- Inferencia de un único pase hacia delante sobre secuencias de 2 a 1.024 tokens, sin caché KV.
+- Exposición de los pesos de atención de las 28 capas (forma [1, 16, T, T]).
+- Exposición de los estados ocultos por capa, desde los embeddings hasta la salida de la capa 27.
+- Ablación selectiva por cabeza de atención, por subcapa de atención y por subcapa feed-forward.
+- Lectura de logit lens en una posición arbitraria del contexto (`lens_position`).
+- Predicción del siguiente token mediante `logits` (modelo base, sin ajuste de instrucciones).
+- Ejecución en navegador con ONNX Runtime Web (WebGPU o WebAssembly) mediante la configuración `optimization.disable_specified_optimizers` = `ConstantFolding;FuseFp16InitializerToFp32NodeTransformer`.
+- Capacidades de generación de texto, razonamiento o código heredadas del modelo base: el repositorio no documenta evaluación de estas tareas.
 
 ## Casos de uso
-
-- Visualización educativa de atención: Context Lab carga el modelo en el navegador y muestra cómo cada capa pondera los tokens del contexto; las matrices `attn.0`–`attn.27` se renderizan directamente sin instrumentación adicional.
-- Investigación en interpretabilidad: los estados ocultos `hidden.0`–`hidden.28` permiten estudiar la evolución de representaciones capa a capa y entrenar sondas lineales sobre activaciones sin necesidad de infraestructura GPU.
-- Demostraciones docentes de mecanismos transformer: al ejecutarse íntegramente en el cliente, un aula puede abrir la aplicación y observar en tiempo real cómo cambia la predicción al modificar el prompt, sin depender de servidores ni cuentas.
-- Prototipado de aplicaciones web sin backend: el archivo ONNX de 1,19 GB puede servirse estáticamente y ejecutarse con ONNX Runtime Web, útil para validar ideas de producto antes de invertir en infraestructura de inferencia.
-- Auditoría de sesgos y comportamiento: al exponer atención y estados ocultos, facilita el análisis de qué tokens influyen en predicciones sensibles en un modelo pequeño y controlable.
-- Verificación de exportaciones ONNX: sirve como referencia reproducible (con `check.json` y script de validación) para equipos que necesiten comparar sus propias exportaciones contra PyTorch float32 con tolerancias documentadas (1,3e-5 en atención, 9,2e-6 en probabilidades).
-- Enseñanza de cuantización y precisión numérica: el contraste documentado entre float16 y float32 en WebGPU (hasta 0,045 de desviación) es un caso práctico para explicar el impacto de la precisión en la inferencia.
+- Docencia de mecanismos de atención: cargar el fichero en un entorno con ONNX Runtime y visualizar las matrices `attn.0` a `attn.27` para mostrar cómo cambia la distribución de atención con el contexto; el rango T de hasta 1.024 tokens permite comparar secuencias largas de forma reproducible.
+- Ablación sistemática de cabezas: usar los `head_switches` para desactivar cabezas concretas y medir el cambio en `logits` o en `lens_logits`, identificando cabezas relevantes para una tarea o un token dado sin modificar pesos.
+- Estudio del logit lens: comparar las 29 filas de `lens_logits` en distintas posiciones del contexto para observar en qué capa cristaliza la predicción de un token, con la advertencia de que las capas intermedias nunca se entrenaron para producir respuestas.
+- Análisis de circuito por subcapas: con `attention_switches` y `feed_forward_switches`, anular la contribución de una capa entera al flujo residual y comprobar el efecto sobre la salida posterior, útil para construir experimentos de análisis de circuitos y de superposición.
+- Demo interactiva en navegador: integrar el ONNX en Context Lab o en una aplicación similar para mostrar a la audiencia cómo cambia la predicción al editar el prompt, sin servidor ni GPU dedicada.
+- Verificación de fidelidad de exportaciones ONNX: usar `check.json` y el autodiagnóstico de carga para comparar la salida del grafo con PyTorch float32 como referencia en pipelines de validación de conversiones.
+- Investigación de metodologías de interpretabilidad: reutilizar el patrón de interruptores y logit lens en otros modelos exportados para construir una infraestructura común de análisis.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. El repositorio solo documenta métricas de fidelidad de la exportación:
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad numérica frente a PyTorch float32:
-
-| Métrica | Valor |
+| Comprobación | Resultado |
 |---|---|
-| Diferencia máxima en pesos de atención (ONNX Runtime CPU, 64 y 256 tokens aleatorios, 16 prompts) | 1,3e-5 |
-| Diferencia máxima en probabilidad de siguiente token (mismas condiciones) | 9,2e-6 |
-| Coincidencia del top-10 de siguientes tokens | 18 de 18 entradas |
-| Desviación con float16 en WebGPU (ONNX Runtime Web 1.31.1, Apple M5 Pro) | hasta 0,045 en probabilidad de siguiente token |
+| Diferencia máxima en pesos de atención (ONNX Runtime CPU frente a PyTorch float32, todos los interruptores a 1, 64 y 256 tokens aleatorios y 16 prompts) | 1,3e-5 |
+| Diferencia máxima en probabilidades del siguiente token (mismo experimento) | 9,2e-6 |
+| Diferencia máxima con partes desactivadas (referencia PyTorch equivalente) | 1,3e-5 en atención y 1,5e-5 en probabilidades |
+| Coincidencia del top 10 de siguientes tokens | Coincide en todos los casos |
+| Diferencia máxima del logit lens (primero, medio y último token de 64 y 256 tokens aleatorios y de un prompt de comprobación, todos los interruptores a 1 y con cuatro cabezas desactivadas) | 1,9e-5 |
+| Consistencia interna de los interruptores a 1 frente a la versión anterior sin interruptores (commit `aa2ddc2`) | Salidas idénticas en 64, 128 y 256 tokens aleatorios |
+| Desviación con aritmética float16 en ONNX Runtime Web 1.31.1 sobre WebGPU frente a PyTorch float32 (Apple M5 Pro, 2 de diciembre) | Hasta 0,045 en probabilidades del siguiente token |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el archivo ONNX ocupa 1,19 GB en float16; al ejecutarse en float32 internamente, la memoria de trabajo efectiva es mayor. En WebAssembly se necesita configurar el límite por encima de 4 GiB de memoria, según advierte el autor.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para ejecución en navegador; en servidor, GPU con soporte de ONNX Runtime (por ejemplo, A100, H100, RTX 4090) aunque el modelo es sobredimensionado para ellas en términos de capacidad.
-- GPU de consumo: cabe en GPUs de consumo modernas por tamaño de pesos; el autor valida en un Apple M5 Pro. No se especifican requisitos mínimos de VRAM para WebGPU.
-- Opciones de despliegue: ONNX Runtime Web (WebGPU o WebAssembly) es el destino principal; ONNX Runtime nativo en servidor también es viable. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, dado el formato ONNX y la ausencia de caché KV.
-- Latencia y throughput: no disponibles. La ausencia de caché KV implica recalcular toda la secuencia en cada paso, lo que limita el uso a análisis de pases únicos y no a generación interactiva larga.
-- Configuración obligatoria en ONNX Runtime Web: establecer `optimization.disable_specified_optimizers` a `ConstantFolding;FuseFp16InitializerToFp32NodeTransformer`; de lo contrario, los optimizadores sustituyen los casts por copias float32 de los pesos y se superan los 4 GiB de memoria WebAssembly.
+- VRAM o memoria para inferencia: el fichero ONNX ocupa 1.192.524.798 bytes; con los pesos convertidos a float32 en tiempo de carga (tamaño efectivo rondando los 2,4 GB si no se fusionan) se debe prever ese margen, más los tensores intermedios de atención de forma [1, 16, T, T] por cada una de las 28 capas devueltas simultáneamente.
+- Memoria en navegador: el autor advierte que, si no se desactivan los optimizadores `ConstantFolding` y `FuseFp16InitializerToFp32NodeTransformer`, ONNX Runtime Web necesita más de 4 GiB de memoria WebAssembly durante la carga.
+- GPU recomendadas: no disponibles en la información del repositorio; por tamaño, el modelo es ejecutable en CPU y en GPU de gama consumer, aunque el repositorio no publica mediciones.
+- Opciones de despliegue: ONNX Runtime (CPU, y WebGPU/WebAssembly a través de ONNX Runtime Web 1.31.1 o posterior). El repositorio no menciona vLLM, llama.cpp, Ollama ni TGI, y el grafo carece de caché KV, por lo que no encaja en servidores de generación estándar.
+- Latencia y throughput estimados: no disponibles. No se publican tiempos de inferencia en la información suministrada.
+- Versiones verificadas por el autor: PyTorch 2.15.0, transformers 5.24.1 y ONNX Runtime 1.32.0.
 
 ## Comparativa con modelos similares
+Los datos de rendimiento de los modelos comparables no están en la información proporcionada, por lo que la comparación se limita a parámetros, contexto, licencia y disponibilidad.
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto en el artefacto | Formato principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| rainiew511/context-lab-qwen3-0.6b-base | 0,6 B | 1024 tokens (exportación) | ONNX | Apache 2.0 | Interpretabilidad en navegador, atención y estados ocultos expuestos |
-| Qwen/Qwen3-0.6B-Base | 0,6 B | no disponible en la información | safetensors (original) | Apache 2.0 | Modelo base de propósito general |
-| Exportaciones ONNX genéricas de transformers pequeños | variable | variable | ONNX | según original | Despliegue en producción, normalmente sin exponer atención |
-
-La comparación con alternativas de la misma categoría (exportaciones ONNX de modelos pequeños) no está disponible en la información proporcionada. La diferencia principal frente al modelo base es la exposición de tensores internos y la orientación a ejecución en cliente, no una mejora de capacidades.
+| rainiew511/context-lab-qwen3-0.6b-base (este) | 0,6B | T de 2 a 1.024 en una pasada sin caché KV | ONNX con interruptores y logit lens | Apache 2.0 | Hugging Face, 0 descargas y 0 likes en el momento de la consulta |
+| Qwen/Qwen3-0.6B-Base (modelo base) | 0,6B | Contexto nativo del modelo base (no detallado en la información) | safetensors bfloat16 | Apache 2.0 | Hugging Face, referencia oficial del autor original |
+| Versión previa sin interruptores (commit `aa2ddc2`) | 0,6B | Igual que este artefacto | ONNX float16 con cálculo float32 | Apache 2.0 | Repositorio del autor en GitHub |
+| Otras exportaciones ONNX de Qwen3-0.6B | 0,6B | No disponible | ONNX | No disponible | No disponible en la información |
 
 ## Limitaciones y advertencias
-
-- No es un modelo afinado: las capacidades de generación son exactamente las de Qwen3-0.6B-Base, un modelo de 0,6 B con conocimiento y razonamiento limitados en comparación con modelos mayores.
-- Sin caché KV: cada paso recalcula la secuencia completa, por lo que no es adecuado para generación interactiva multi-turno ni para agentes.
-- Límite de contexto de 1024 tokens en esta exportación, inferior al contexto nativo del modelo base.
-- Precisión numérica: aunque los cálculos son float32, los pesos se almacenan en float16, lo que introduce una pérdida de precisión respecto al original bfloat16; el autor solo documenta la desviación frente a PyTorch float32, no frente al modelo original.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no se han publicado evaluaciones específicas.
-- Sesgos: no documentados; se heredan del corpus de entrenamiento de Qwen3, no disponible en esta información.
-- Idiomas: no se especifica la cobertura lingüística de esta exportación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-0.6-Base, ya que esta exportación las hereda.
-- Configuración frágil en WebGPU: requiere desactivar optimizadores específicos de ONNX Runtime Web; sin ello, la carga falla por límite de memoria.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso en producción ni de mantenimiento continuado.
-- El tokenizador se incluye sin cambios, pero no se documenta el preprocesado esperado (chat template, tokens especiales) para tareas de generación.
+- No es un modelo ajustado por instrucciones: Qwen3-0.6B-Base genera continuaciones de texto, no respuestas conversacionales, y no se documenta soporte de tool calling, agentes ni thinking mode.
+- Ventana de entrada limitada por el grafo: T debe estar entre 2 y 1.024 tokens; no se admite caché KV, por lo que chaque nueva extensión exige recalcular toda la secuencia.
+- Riesgo de alucinación: el repositorio no evalúa calidad de generación; con 0,6B de parámetros el modelo base presenta las limitaciones típicas de modelos pequeños en razonamiento y en conocimiento factual.
+- Los estados intermedios del logit lens no son predicciones entrenadas: el propio autor advierte que las capas intermedias nunca se entrenaron para dar respuestas y que su lectura es funcional para análisis, no para producción.
+- Idiomas y sesgos: el repositorio no documenta los idiomas soportados ni los datos de entrenamiento, por lo que no se puede evaluar sesgo ni cobertura lingüística más allá de los atributos heredados del modelo base.
+- Licencia Apache 2.0 permite uso comercial, pero se mantiene la obligación de atribución de la licencia original y se recomienda verificar la licencia del modelo base.
+- Rendimiento en navegador fuertemente dependiente de la configuración: sin aplicar `optimization.disable_specified_optimizers`, la carga puede exceder los 4 GiB de memoria WebAssembly y fallar.
+- Repositorio sin tracción pública: 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de soporte de la comunidad y de pruebas independientes.
+- Fidelidad numérica sensible al backend: las diferencias documentadas son pequeñas en ONNX Runtime CPU, pero en WebGPU con float16 el autor midió desviaciones de hasta 0,045 en probabilidades; conviene fijar el cálculo en float32 en cualquier análisis reproducible.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/rainiew511/context-lab-qwen3-0.6b-base
-- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
-- Repositorio Context Lab: https://github.com/rainiew511/context-lab
-- Script de exportación: https://github.com/rainiew511/context-lab/blob/f04018c/tools/export.py
-- Script de verificación: https://github.com/rainiew511/context-lab/blob/f04018c/tools/check.py
+- Repositorio en Hugging Face: https://huggingface.co/rainiew511/context-lab-qwen3-0.6b-base
+- Modelo base Qwen3-0.6B-Base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Aplicación Context Lab: https://github.com/rainiew511/context-lab
+- Script de exportación: https://github.com/rainiew511/context-lab/blob/6feb608/tools/export.py
+- Script de verificación: https://github.com/rainiew511/context-lab/blob/6feb608/tools/check.py
+- Commit del modelo base citado: `da87bfb`
+- Commit de la versión previa sin interruptores: `aa2ddc2`
+- SHA-256 de `model.onnx`: `d240948519a25ec44fad804644a71bd542ba5fd1e8edd1e046e32ab8b5f6201a`

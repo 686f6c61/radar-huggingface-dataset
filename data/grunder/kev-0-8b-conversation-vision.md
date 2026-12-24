@@ -2,120 +2,95 @@
 
 ## Resumen
 
-Kev-0.8B Conversation + Vision es un adaptador de decisión, no un modelo generativo, publicado por Grunder Labs (perfil de Hugging Face Grunder) para el proyecto ZoE / Grunder y mantenido por StealthySalamander47. Parte de jaredpalmer/kev-0.8b y de Qwen/Qwen3.5-0.8B-Base: recibe un documento de estado más un conjunto de preguntas tipadas y devuelve, en una única pasada, una distribución de probabilidad por pregunta. La versión aquí descrita añade dos etapas de ajuste LoRA y cabezas pointer para control de conversación en inglés y alemán, y reconecta el codificador de visión original de Qwen3.5 al mismo backbone de lenguaje.
+Kev-0.8B Conversation + Vision es una adaptación multimodal publicada por Grunder Labs (mantenida por StealthySalamander47) sobre el modelo base Qwen/Qwen3.5-0.8B-Base y el checkpoint comunitario jaredpalmer/kev-0.8b. Su propósito no es generar texto libre, sino tomar decisiones de conversación en local: clasificar intención conversacional (responder, redirigir, continuar, escuchar, callar, ausentarse, inacabado, reanudar), respetar el turno de palabra mediante un adaptador específico de pausa y clasificar contenido visual cuando se le suministra una imagen junto a un estado y una pregunta.
 
-El modelo resuelve un problema muy concreto dentro de pipelines de voz y de agentes: decidir el turno conversacional (responder, redirigir, continuar, escuchar, callar, ausentarse, turno inacabado, retomar), respetar el suelo conversacional mediante un adaptador de pausa independiente y clasificar contenido visual cuando se le aporta una imagen, un estado y una pregunta con opciones.
+Técnicamente es un modelo de 0,8B parámetros con backbone de lenguaje congelado al que se le acoplan tres adaptadores LoRA pequeños (rango 16, alfa 32) más una cabeza de lectura tipo pointer y temperaturas calibradas por ruta. La ruta visual reconecta el codificador de visión original de Qwen3.5 y su merger/proyector al mismo backbone de texto, sin entrenamiento adicional de visión. El repositorio ocupa 0,2 GB y requiere descargar aparte el base Qwen (~1,75 GB) con verificación de hashes.
 
-La relevancia actual está en su tamaño: un backbone denso de 0,8B parámetros con 10.822.656 parámetros LoRA entrenables y tres rutas de adaptador residentes con temperaturas calibradas, lo que permite ejecutarlo en GPU de consumo y usarlo como componente de decisión local y offline. No genera texto, no transcribe audio, no sintetiza voz ni constituye por sí mismo una aplicación de llamada completa; es una pieza de enrutado y clasificación.
+Es relevante porque cubre un nicho poco habitual: control de diálogo en tiempo real con salida probabilística calibrada y verificación de integridad de checkpoints, pensado para asistentes de voz locales. No es un modelo generativo ni un asistente completo: no produce las respuestas habladas, no transcribe audio ni sintetiza voz.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5-0.8B-Base congelado) con adaptadores LoRA y cabeza pointer de lectura; rama de visión Qwen3.5 congelada (encoder + merger/proyector) |
-| Parámetros totales | 0,8B en el backbone base (Qwen/Qwen3.5-0.8B-Base) |
-| Parámetros activos | No aplica (modelo denso, no es MoE) |
-| Parámetros entrenables | 10.822.656 parámetros LoRA actualizados en esta release (el adaptador upstream declara r=16 y 11,3M parámetros entrenables) |
+| Arquitectura | Transformer decoder-only (Qwen3.5) con backbone congelado, tres adaptadores LoRA + cabeza pointer y temperaturas por ruta; ruta visual con codificador Qwen y merger/proyector |
+| Parametros totales | No disponible (base Qwen3.5-0.8B de ~0,8B; 10.822.656 parámetros LoRA entrenados localmente más la cabeza pointer) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible (no se publican pesos cuantizados en la información proporcionada) |
+| Tipos de cuantizacion | No disponible (el runtime documentado usa PyTorch en CUDA; no se mencionan GGUF ni otras) |
 | Idiomas soportados | Inglés (en) y alemán (de) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | PyTorch y safetensors (adaptadores LoRA y cabezas); el backbone base se descarga aparte desde el repositorio fijado de Qwen. Tamaño del repositorio: 0,2 GB |
-| Rutas de adaptador | Tres checkpoints: `models/kev-0.8b-conversation-candidate` (temperatura 4,4139146805), `models/kev-0.8b-conversation-local` (temperatura 4,3553471565), `models/kev-0.8b` (temperatura 2,3510958126) |
-| Entorno de ejecución | Python 3.12, PyTorch 2.8.0 (CUDA 12.8), NVIDIA CUDA; no hay fallback a CPU |
-| Visión | Hasta cuatro imágenes locales en PNG, JPEG, WebP o BMP por petición; sin entrenamiento de visión adicional en esta release |
-| Fecha de publicación | 2026-10-08 (versión 1.0.0) |
+| Formato de pesos | safetensors (librería pytorch; requiere custom-code, no carga con un loader PEFT genérico) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura mantiene un único backbone de lenguaje Qwen3.5 de 0,8B parámetros, congelado, compartido por tres rutas de inferencia. Sobre él se montan adaptadores LoRA y una cabeza pointer que produce distribuciones de probabilidad sobre las opciones suministradas en cada pregunta. Cada ruta lleva asociada una temperatura ajustada, de modo que la selección de adaptador depende del contrato exacto de la pregunta: el contrato de conversación, el contrato de pausa/suelo conversacional y el resto de preguntas (incluida la clasificación visual general). A los pesos se les aplica una calibración de clasificación declarada por el autor.
+El backbone de lenguaje Qwen3.5-0.8B permanece congelado. Sobre él conviven tres adaptadores LoRA con cabeza pointer y temperatura ajustada, enrutados según el tipo de pregunta: contrato exacto de pregunta conversacional (`models/kev-0.8b-conversation-candidate`, temperatura 4,4139146805), contrato exacto de pausa/turno (`models/kev-0.8b-conversation-local`, temperatura 4,3553471565) y el adaptador original sin modificar para el resto de preguntas, incluida la clasificación visual general (`models/kev-0.8b`, temperatura 2,3510958126). La salida son opciones seleccionadas entre las suministradas y distribuciones de probabilidad calibradas.
 
-La rama visual reutiliza el encoder, el merger y el proyector originales de Qwen3.5, congelados, alimentando el mismo backbone de texto; la torre de visión se carga en la primera petición explícita con imagen. El entrenamiento local actualizó 10.822.656 parámetros LoRA más la cabeza pointer, sin datos publicados sobre número de tokens, composición del dataset ni uso de RLHF o DPO: esa información no está disponible en la documentación proporcionada. Tampoco se detalla el régimen de entrenamiento de la rama de pausa más allá de que se selecciona con un adaptador y una cabeza independientes.
+El entrenamiento local tuvo dos fases: adaptación conversacional con 872 registros de entrenamiento y 184 de calibración, 2 épocas, LR 2e-5, 1.927,94 s; y adaptación de pausa/turno con replay conversacional, 888 registros y 232 de calibración, 1 época, LR 1e-5, 516,59 s. Ajustes comunes: LoRA rango 16, alfa 32, dropout 0,05, AdamW. No se entrenó el head de salida del LM, ni el codificador de imágenes, ni el proyector; la ruta visual solo se reconecta, sin entrenamiento de visión adicional.
 
 ## Capacidades
 
-- Clasificación de intención conversacional entre opciones suministradas: responder, redirigir, continuar, escuchar, callar, ausentarse, turno inacabado y retomar.
-- Salida de distribuciones de probabilidad por pregunta, con temperatura ajustada para calibración, en una sola pasada hacia delante.
-- Gestión del suelo conversacional mediante un adaptador y una cabeza de pausa seleccionados por separado del adaptador de conversación.
-- Clasificación visual: dado un estado textual, una imagen y una pregunta con opciones, devuelve la distribución sobre las opciones (por ejemplo, sujeto principal de una fotografía).
-- Razonamiento condicionado por imagen dentro de la conversación: la intención textual se decide primero y la evidencia visual se usa para condiciones visuales explícitas.
-- Multilingüe limitado a inglés y alemán, tanto en texto como en los escenarios de conversación evaluados.
-- No soporta tool calling ni function calling: no es un modelo generativo y no emite texto ni llamadas a herramientas.
-- No soporta agentes multi-step por sí mismo; puede actuar como componente de decisión dentro de un agente mayor.
-- No transcribe audio (no es ASR), no sintetiza voz (no es TTS) y no genera las respuestas habladas del asistente.
-- No implementa modo thinking ni cadena de pensamiento explícita.
+- Clasificación de intención conversacional entre opciones suministradas: responder, redirigir, continuar, escuchar, callar, ausentarse, inacabado y reanudar, con distribución de probabilidad.
+- Detección de interrupciones y respeto del turno de palabra mediante un adaptador de pausa separado.
+- Clasificación visual a partir de hasta cuatro imágenes locales (PNG, JPEG, WebP, BMP) junto a estado textual y pregunta explícita.
+- Decisiones condicionadas por imagen en contexto conversacional: primero intención textual, después evidencia visual para condiciones explícitas.
+- Soporte multilingüe limitado a inglés y alemán.
+- Salida calibrada (temperatura ajustada por ruta) apta para umbrales de decisión.
+- Verificación de integridad SHA-256 de checkpoints (`validate_installation`).
 
 ## Casos de uso
 
-- Control de turnos en agentes de voz: integrado como componente local que decide si el asistente debe responder, seguir escuchando o callar ante una intervención del usuario. Es adecuado porque devuelve una distribución calibrada sobre ocho intenciones en una sola pasada de un modelo de 0,8B.
-- Detección de interrupciones en asistentes telefónicos: el adaptador de pausa permite decidir si el usuario ha terminado su turno o si se mantiene el suelo conversacional, con 64/64 escenarios de retención de pausa reportados por el autor. Se usaría como semáforo previo a la generación de la respuesta.
-- Pre-filtro de diálogo antes de invocar un LLM generativo: el modelo decide la intención y el pipeline solo llama al modelo grande cuando la intención es "responder". Reduce coste y latencia al evitar generaciones innecesarias.
-- Enrutado multilingüe inglés/alemán: en despliegues con usuarios de ambos idiomas, el mismo runtime clasifica la intención sin necesidad de dos modelos separados, según los escenarios de conversación evaluados en los dos idiomas.
-- Verificación visual rápida con opciones cerradas: clasificar el sujeto principal de una imagen (por ejemplo, gato, perro, coche, otro) junto a un estado textual, útil para triaje de imágenes en moderación o etiquetado asistido. El modelo acepta hasta cuatro imágenes locales por petición.
-- Decisión condicionada por imagen en flujos de atención: cuando una condición visual explícita forma parte de la conversación (por ejemplo, comprobar si la imagen mostrada contiene un objeto concreto), el modelo combina evidencia visual con el estado textual antes de seleccionar una opción.
-- Estado de disponibilidad de un agente: las categorías ausentarse, callar y escuchar permiten alimentar un indicador de presencia del asistente en aplicaciones de soporte, evitando respuestas fuera de contexto.
-- Investigación en interacción conversacional: sirve como banco de pruebas reproducible de modelos de decisión con LoRA y cabezas pointer sobre Qwen3.5, con soak de integración documentado y checkpoints de evaluación publicados por el autor.
-- Despliegue en hardware modesto: al ser un backbone de 0,8B con adaptadores de 0,2 GB, puede alojarse en una GPU de consumo y mantener un cliente residente para operación continua, en lugar de arrancar un worker por turno.
+- Control de turnos en asistentes de voz local: el modelo decide si el asistente debe responder, continuar escuchando o callar ante una interrupción, con salida probabilística para aplicar umbrales en tiempo real.
+- Detección de barge-in en pipelines de audio: al recibir el estado "speaking" y la transcripción parcial del usuario, clasifica si es una interrupción real o ruido de fondo, permitiendo barge-in selectivo.
+- Enrutado de conversaciones multi-intención: clasificar si el usuario quiere redirigir el tema, reanudar una tarea previa o abandonar la sesión, sin invocar un LLM generativo.
+- Clasificación visual de apoyo en atención al cliente: ante una foto del usuario (por ejemplo, un producto), el modelo elige entre opciones predefinidas si la imagen cumple una condición explícita.
+- Moderación o triaje de contenido visual: con un conjunto cerrado de etiquetas (por ejemplo, "cat/dog/car/other"), decidir la categoría principal de una imagen local sin enviar datos a la nube.
+- Filtro previo en agentes por voz: mantener un `KevClient` residente en un host de larga duración y consultar al modelo en cada turno antes de invocar el modelo generador de respuestas, reduciendo coste y latencia.
+- Evaluación offline de diseño conversacional: usar las distribuciones calibradas para medir cuándo un flujo de voz viola el turno de palabra o produce falsas interrupciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K ni similares) en la información disponible. El autor publica únicamente mediciones locales y específicas de tarea, recogidas en `BENCHMARKS.md`:
+Métricas locales declaradas por el autor (no son benchmarks generales):
 
-| Evaluación | Resultado | Alcance declarado |
-|---|---|---|
-| Intención conversacional | 97/120 escenarios retenidos | Contrato de conversación, casos no vistos en entrenamiento |
-| Respeto del suelo conversacional (pausa) | 64/64 escenarios de retención de pausa | Escenarios de pausa redactados por el autor |
-| Decisiones visuales sobre formas y colores | 12/12 | Conjunto sintético |
-| Preguntas sobre cinco fotografías | 13/13 | Conjunto reducido de imágenes |
-| Condiciones visuales explícitas | 14/14 | Repetición final de integración |
-| Soak de integración solo texto | 996/1.028 comprobaciones superadas (7.500 segundos, 806 entradas) | Operación sostenida con llamadas al modelo de respuestas |
+| Evaluación | Resultado |
+|---|---|
+| Escenarios conversacionales held-out | 97/120 |
+| Escenarios authored de retención de pausa | 64/64 |
+| Decisiones visuales sintéticas (color/forma) | 12/12 |
+| Preguntas sobre cinco fotografías | 13/13 |
+| Condiciones visuales explícitas en replay final | 14/14 |
+| Soak de integración histórica (texto) | 7.500 s, 806 entradas, 996/1.028 comprobaciones |
 
-El propio autor advierte de que son mediciones locales y específicas de tarea, no una afirmación de comprensión visual general ni de precisión en producción, que los conjuntos de integración visual se revisaron durante el desarrollo, y que quedan fallos conocidos en el holdout de conversación y en la prueba sostenida (32 comprobaciones no superadas de 1.028).
+No se han publicado resultados de benchmarks en la información disponible para MMLU, HumanEval, GSM8K u otros estándares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimación a partir del tamaño declarado, no verificada por el autor): en bf16/fp16 el backbone de 0,8B ocupa aproximadamente 1,6 GB de pesos; la model card indica que el shard principal del base pesa unos 1,75 GB, extremo coherente con esa cifra. Con adaptadores, cabezas y activaciones, un presupuesto práctico de 2 a 3 GB de VRAM en bf16 para peticiones individuales es una estimación razonable.
-- Requisito obligatorio de CUDA: el worker suministrado exige NVIDIA CUDA y no implementa fallback a CPU, por lo que no puede ejecutarse en macOS Metal ni solo con CPU.
-- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA y al menos 4 GB de VRAM debería ser suficiente según el tamaño del modelo; se espera funcionamiento en RTX 3050 (6/8 GB), RTX 4060, RTX 4090 y en GPUs de datacenter como A100 o H100, aunque el autor no publica una lista oficial de compatibilidad.
-- Cabe en GPU de consumo: sí, según el tamaño de pesos estimado; la validación del autor no especifica modelos concretos.
-- Opciones de despliegue: runtime propio del autor (`KevClient` y `examples/classify.py`, con `prepare-base.py` para descargar y verificar hashes del base Qwen fijado). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el uso de código personalizado (`custom-code`) más la necesidad de los tres directorios de adaptador hacen improbable el uso con servidores de inferencia genéricos.
-- Latencia y throughput: no disponibles.
-- Modo de operación recomendado: mantener un único `KevClient` vivo y reutilizarlo; `examples/classify.py` es una demostración de línea de comandos que arranca y cierra su propio worker y no debe invocarse repetidamente en cada turno de una aplicación en tiempo real.
+- El runtime documentado exige CUDA (NVIDIA); no se ha implementado fallback a CPU en esta versión.
+- Memoria requerida no indicada; con un backbone de 0,8B en precisión PyTorch estándar se espera que quepa en GPUs consumer recientes, aunque el dato exacto es no disponible.
+- Se requiere descargar el base Qwen3.5-0.8B (~1,75 GB) con `Scripts/prepare-base.py` y verificar sus hashes; el repositorio del adaptador ocupa 0,2 GB.
+- Stack probado: Python 3.12, torch 2.8.0 con índice cu128.
+- Sin soporte documentado para vLLM, llama.cpp, Ollama o TGI; la integración se hace vía `KevClient` y `examples/classify.py`.
+- Latencia y throughput no disponibles. El autor advierte de que no debe reiniciarse el worker en cada turno: conviene mantener un `KevClient` vivo.
+- El vision tower se carga en la primera petición con imagen explícita.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Grunder/kev-0.8b-conversation-vision | Modelo de decisión con LoRA + cabeza pointer, con rama de visión reconectada | 0,8B de backbone, 10.822.656 parámetros LoRA | No disponible | en, de | Apache-2.0 | Hugging Face, release 1.0.0, 0 descargas y 0 likes en el momento de la consulta |
-| jaredpalmer/kev-0.8b | Modelo de decisión (LoRA r=16 más cabeza pointer), sin generación de texto; sirve el contrato `/v1/systemone` | 0,8B de backbone, 11,3M parámetros entrenables | No disponible | No disponible | No disponible en la información proporcionada | Hugging Face y repositorio GitHub jaredpalmer/kev |
-| mlboydaisuke/Kev-0.8B-CoreAI | Port del modelo de decisión al ecosistema Swift/CoreAI, con paquete Kev y scripts de puerta en coreai-model-zoo | 0,8B de backbone | No disponible | No disponible | No disponible | Hugging Face |
-| Qwen/Qwen3.5-0.8B-Base | Modelo de lenguaje base generativo | 0,8B | No disponible | No disponible | No disponible | Hugging Face (usado como base congelada y como origen del encoder de visión) |
-
-La diferencia principal frente a los tres alternativos es que esta release añade dos etapas de ajuste LoRA orientadas a conversación en inglés y alemán, una cabeza de pausa independiente y la reconexión de la ruta visual de Qwen3.5, manteniendo el backbone congelado.
+No disponibles datos de modelos comparables en la información proporcionada. Las alternativas naturales serían el propio base Qwen/Qwen3.5-0.8B-Base (generativo, sin cabezas de decisión) o jaredpalmer/kev-0.8b (sin adaptadores de conversación/pausa ni ruta visual reconectada), pero no hay cifras públicas de rendimiento para confrontar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: nunca produce texto, llamadas a herramientas ni respuestas habladas; solo selecciona entre opciones suministradas y devuelve distribuciones.
-- No realiza reconocimiento de voz ni síntesis de voz, y no constituye por sí mismo una aplicación completa de llamada; el autor lo indica de forma explícita.
-- Muestras de evaluación muy pequeñas y autorreportadas: 120 escenarios de conversación, 64 de pausa, 12 imágenes sintéticas, 13 preguntas sobre cinco fotografías y 14 condiciones visuales. No permiten extrapolar precisión general.
-- El propio autor reconoce que los conjuntos de integración visual se revisaron durante el desarrollo y que persisten fallos conocidos en el holdout de conversación y en el soak de integración (32 de 1.028 comprobaciones no superadas).
-- Cobertura lingüística limitada a inglés y alemán; no hay datos de rendimiento en otros idiomas.
-- Requiere CUDA y no ofrece fallback a CPU, lo que restringe el despliegue en hardware no NVIDIA.
-- Riesgo de clasificación errónea y de calibración imperfecta en lugar del riesgo clásico de alucinación textual: la temperatura ajustada es específica de cada contrato de pregunta, por lo que cambiar la redacción del contrato altera qué adaptador se selecciona.
-- Es obligatorio conservar los tres directorios de adaptador; cargar solo el adaptador de la última etapa con un cargador PEFT genérico no reproduce el comportamiento compuesto evaluado. Los nombres históricos de directorio se mantienen a propósito.
-- El estado del modelo no incorpora nombres de archivo ni rutas de las imágenes suministradas, según la documentación.
-- Licencia Apache-2.0 para esta release, lo que permite uso comercial de los adaptadores; conviene verificar aparte la licencia del backbone base Qwen3.5 y del adaptador upstream jaredpalmer/kev-0.8b antes de un despliegue en producción.
-- Tracción nula en el momento de la consulta (0 descargas, 0 likes) y publicación muy reciente, sin validación independiente de terceros.
-- Sin resultados de benchmarks estándar publicados, por lo que la comparación de calidad frente a otras alternativas no puede establecerse con datos.
+- El modelo no genera las respuestas habladas, no transcribe audio, no sintetiza voz ni constituye por sí solo una aplicación completa de llamada de voz.
+- La ruta visual no ha recibido entrenamiento adicional: la evidencia visual se limita a clasificación entre opciones suministradas y condiciones explícitas; no es comprensión visual general.
+- Los conjuntos de evaluación visual se revisaron durante el desarrollo y las pruebas held-out de conversación y el soak conservan fallos conocidos; no deben interpretarse como precisión de producción.
+- Se requiere cargar el runtime completo: hay que mantener los tres directorios de checkpoint y `vendor/kev/`; cargar solo el último adaptador con un loader PEFT genérico no reproduce el comportamiento.
+- Dependencia estricta de CUDA y de la versión de torch documentada; sin fallback a CPU.
+- Idiomas soportados solo inglés y alemán.
+- Riesgo de alucinación bajo en decisiones de selección entre opciones, pero las distribuciones calibradas pueden estar mal calibradas fuera de la distribución de entrenamiento.
+- Uso comercial permitido por licencia Apache-2.0; conviene revisar también la licencia del base Qwen y los avisos del modelo original de jaredpalmer/kev-0.8b antes de producción.
+- Repositorio con código personalizado (`custom-code`), lo que incrementa la superficie de auditoría para despliegues en producción.
+- Descargas y likes del repositorio en el momento de la consulta: 0, lo que sugiere validación externa limitada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Grunder/kev-0.8b-conversation-vision
-- Modelo base upstream: https://huggingface.co/jaredpalmer/kev-0.8b
-- README del modelo base upstream: https://huggingface.co/jaredpalmer/kev-0.8b/blob/main/README.md
-- Repositorio GitHub de la familia Kev: https://github.com/jaredpalmer/kev
-- Backbone base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- Port a Swift/CoreAI: https://huggingface.co/mlboydaisuke/Kev-0.8B-CoreAI
-- Ficha técnica de Kev 0.8B en gradually.ai: https://www.gradually.ai/en/ai-models/kev-0.8b/
-- Análisis de VRAM y hardware en madebyagents.com: https://www.madebyagents.com/models/kev-0-8b
-- Documentación incluida en el repositorio: `BENCHMARKS.md`, `VISION.md`, `examples/classify.py`, `examples/request.json`, `Scripts/prepare-base.py` (rutas relativas dentro del repositorio del modelo)
+- Hugging Face: https://huggingface.co/Grunder/kev-0.8b-conversation-vision
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- Modelo base comunitario Kev: https://huggingface.co/jaredpalmer/kev-0.8b

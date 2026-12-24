@@ -2,95 +2,92 @@
 
 ## Resumen
 
-RK182X-CNN-YOLO26s-Pose es un modelo de visión por computador de tipo CNN, concretamente una variante de estimación de pose (pose estimation) derivada de YOLO26s del repositorio Ultralytics, convertida al formato RKNN para su ejecución sobre las NPU de los chips Rockchip RK1820 y RK1828. Lo publica el usuario UGREENDEV en Hugging Face bajo el identificador `UGREENDEV/RK182X-CNN-YOLO26s-Pose`.
+`UGREENDEV/RK182X-CNN-YOLO26s-Pose` es una conversión a formato RKNN del modelo de estimación de pose YOLO26s-Pose (variante T20) procedente de `ultralytics/ultralytics`, publicada por UGREENDEV para su ejecución en las NPU Rockchip RK1820 y RK1828. El modelo es una red convolucional (CNN) de detección de puntos clave sobre imágenes de 640x640 píxeles, cuantizada en 8 bits para pesos y activaciones (w8a8) y destinada a un único núcleo NPU.
 
-No se trata de un modelo de lenguaje ni de un modelo generativo: es un artefacto de despliegue compilado para inferencia en hardware embebido. El repositorio no contiene pesos en formato estándar (safetensors, GGUF, ONNX) sino un paquete RKNN cuantizado a w8a8 con resolución de entrada fija de 640x640 y un solo núcleo NPU, junto con los ficheros de configuración, sumas de verificación SHA-256 y avisos de licencia.
+Su relevancia es estrictamente de despliegue en borde: no se trata de un modelo de lenguaje ni de un checkpoint entrenable, sino de un artefacto binario listo para ejecutarse con RKNN Runtime v1.1.0 sobre hardware Rockchip concreto. El repositorio tiene 0 descargas, 0 «likes» y un tamaño declarado de 0,0 GB, por lo que la información disponible se limita a los metadatos de la model card.
 
-Su relevancia es acotada pero concreta: permite ejecutar detección de puntos clave del cuerpo humano (keypoints) sobre plataformas Rockchip RK182X sin necesidad de recompilar el modelo desde Ultralytics, siempre que se disponga del runtime RKNN v1.1.0 y del driver correspondiente. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño declarado de 0.0 GB.
+La ficha se centra, por tanto, en las características verificables del artefacto: resolución, cuantización, chips soportados, runtime requerido y licencia heredada del modelo fuente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (YOLO26s-Pose de Ultralytics, convertida a RKNN) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
-| Tipos de cuantizacion | w8a8 (pesos y activaciones a 8 bits) |
-| Idiomas soportados | no disponible (no es un modelo lingüístico) |
-| Licencia | other (modelo fuente bajo GNU Affero General Public License v3.0; se aplican además las licencias de RKNN Toolkit y RKNN Runtime) |
-| Formato de pesos | RKNN (runtime v1.1.0), con `config.json` y `SHA256SUMS` por configuración |
-| Resolucion de entrada | 640x640 |
-| Nucleos NPU | 1 |
+| Arquitectura | CNN (red convolucional, variante YOLO26s-Pose de Ultralytics) |
+| Parametros totales | no disponible (la model card no indica recuento de parámetros) |
+| Longitud de contexto | no disponible (modelo de visión, no de secuencia) |
+| Resolución de entrada | 640x640 píxeles |
+| Tipos de cuantizacion | w8a8 (8 bits en pesos y activaciones) |
+| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
+| Licencia | other, heredada del modelo fuente: GNU Affero General Public License v3.0 |
+| Formato de pesos | RKNN (runtime v1.1.0) |
+| Núcleos NPU | 1 |
 | Chips soportados | RK1820, RK1828 |
-| Version de runtime RKNN | v1.1.0 |
-| Modelo fuente | ultralytics/ultralytics |
-| Tarea | Estimación de pose (keypoints) |
+| Etiqueta de chip | RK182X |
+| Directorio de configuración | `YOLO26s-Pose-640x640-w8a8-1` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es YOLO26s-Pose, una CNN de detección y estimación de pose de la familia Ultralytics YOLO26 en su variante "s" (small). El autor no documenta en la model card ni el número de parámetros, ni el dataset de entrenamiento, ni el número de tokens o imágenes, ni si hubo ajuste fino adicional. La model card se limita a indicar que el modelo es una conversión del modelo fuente de Ultralytics y a describir el proceso de empaquetado para RKNN.
+El artefacto es una conversión a RKNN de un modelo YOLO26s-Pose de Ultralytics, es decir, una red convolucional de una etapa orientada a detección de puntos clave (pose estimation). La model card no documenta el número de capas, el backbone ni el número de puntos clave de la variante «s»; únicamente confirma el tipo de modelo (CNN), la resolución nominal (640x640) y que el directorio de configuración corresponde a un único núcleo NPU.
 
-La innovación técnica relevante no está en el entrenamiento sino en la conversión: el modelo se compila con RKNN Toolkit para ejecutarse sobre la NPU de los SoC Rockchip RK1820 y RK1828, con cuantización w8a8 y resolución fija de 640x640. El paquete incluye `config.json` con el manifiesto de ficheros y `SHA256SUMS` para verificar la integridad de la descarga antes del despliegue. No se documentan técnicas como decodificación especulativa, atención lineal ni mecanismos equivalentes, por no ser aplicables a este tipo de modelo.
+No se proporciona información sobre datos de entrenamiento, número de tokens o imágenes, composición del dataset ni sobre técnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones técnicas del proceso de conversión más allá del esquema de cuantización w8a8 y la fijación de la versión de RKNN Runtime (v1.1.0), que debe coincidir con la del dispositivo. El autor enlaza la licencia y el fichero NOTICE con la atribución y los detalles de la conversión.
 
 ## Capacidades
 
-- Estimación de pose humana: detección de keypoints sobre imágenes de entrada de 640x640.
-- Inferencia sobre NPU Rockchip RK1820 y RK1828 mediante runtime RKNN v1.1.0.
-- Ejecución cuantizada w8a8 con un solo núcleo NPU.
-- Verificación de integridad de los ficheros mediante SHA-256.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de capacidades multilingües ni de generación de texto.
-- No incluye modo "thinking", visión general, audio ni otras capacidades multimodales más allá de la propia tarea de pose.
+- Estimación de pose: detección de puntos clave sobre personas u objetos según el esquema de YOLO26s-Pose de Ultralytics.
+- Inferencia sobre entrada de imagen fija a 640x640 píxeles.
+- Ejecución en NPU por hardware: un único núcleo NPU, cuantización w8a8.
+- Compatibilidad restringida a los chips RK1820 y RK1828 con RKNN Runtime v1.1.0 y driver correspondiente.
+- No dispone de generación de texto, tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al ser un modelo de visión puro.
 
 ## Casos de uso
 
-- Análisis de postura en aplicaciones de fitness: el modelo detecta keypoints corporales sobre fotogramas de 640x640, lo que permite calcular ángulos articulares y corregir la técnica de ejercicio en dispositivos con SoC RK1820/RK1828.
-- Control de gestos en interfaces embebidas: al ejecutarse sobre NPU de bajo consumo, puede integrarse en paneles interactivos o kioscos que respondan a la posición del cuerpo del usuario sin enviar vídeo a la nube.
-- Monitorización de ergonomía en puestos de trabajo: procesamiento local de imágenes de cámara para estimar la postura del trabajador y alertar de posiciones de riesgo, aprovechando la inferencia w8a8 para reducir el consumo energético.
-- Robótica y seguimiento de personas: el modelo puede alimentar bucles de control que necesiten la posición de articulaciones a partir de la cámara del robot, con la ventaja de ejecutarse en el propio SoC Rockchip.
-- Análisis deportivo en dispositivos de borde: extracción de esqueletos por fotograma para reconstruir el movimiento de un atleta en grabaciones locales, sin depender de conectividad.
-- Prototipado de visión en hardware Rockchip: sirve como bloque de referencia para validar pipelines de conversión RKNN y medir latencia real en RK1820/RK1828 antes de entrenar un modelo propio.
-- Aplicaciones de realidad aumentada en dispositivos empotrados: superposición de elementos gráficos anclados a keypoints corporales, con la resolución fija de 640x640 como restricción de diseño.
+- Análisis de postura en aplicaciones industriales: el modelo puede ejecutarse en un RK1820 o RK1828 para detectar puntos clave de operarios con entrada fija de 640x640, adecuado porque la cuantización w8a8 reduce el consumo y la NPU dedicada evita depender de una GPU.
+- Videovigilancia y seguridad en entornos domésticos o de edificios: al ejecutarse íntegramente en el chip RK182X, permite procesar flujos de cámara en el propio dispositivo sin enviar imágenes a la nube.
+- Monitorización ergonómica en puestos de trabajo: el modelo analiza las poses de forma local y continua, y al soportar un solo núcleo NPU cabe en dispositivos de borde con presupuesto térmico reducido.
+- Sistemas de control de calidad basados en pose: en líneas de montaje, la detección de puntos clave permite comprobar la postura de un operario o un brazo robótico; la entrada de 640x640 fija facilita la integración con cámaras calibradas.
+- Prototipado de aplicaciones de deportes y rehabilitación: con `YOLO26s-Pose-640x640-w8a8-1`, el desarrollador obtiene un binario RKNN listo para validar en hardware RK182X antes de plantear un modelo propio.
+- Equipos de bajo consumo en robótica o domótica: al no necesitar GPU externa, el modelo se integra en placas Rockchip y se gestiona mediante el runtime RKNN v1.1.0 y la comprobación previa con `rknn-smi -v`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión (mAP, OKS), latencia ni throughput para el modelo convertido.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión (mAP, PCK), latencia ni throughput, ni datos del modelo fuente YOLO26s-Pose que permitan comparaciones.
 
 ## Requisitos de hardware
 
-- Hardware de destino: SoC Rockchip RK1820 o RK1828 con NPU integrada; no está pensado para GPU de escritorio.
-- Runtime: RKNN Runtime v1.1.0 y driver compatible. El autor recomienda comprobar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM estimada para inferencia: no disponible (no aplica; se ejecuta sobre NPU, no sobre GPU).
-- GPU recomendadas: no aplica; el modelo no está empaquetado para CUDA ni para GPUs de consumo como RTX 4090, A100 o H100.
-- Despliegue: exclusivamente mediante RKNN Runtime sobre los chips indicados; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que además no son herramientas aplicables a este tipo de modelo.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/uso de memoria: no disponible; la inferencia se ejecuta en NPU (RK1820 o RK1828), no en memoria de GPU.
+- Hardware obligatorio: chips Rockchip RK1820 o RK1828, con un núcleo NPU asignado.
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; comprobación previa con `rknn-smi -v`.
+- No es ejecutable en GPUs consumer (RTX, A100, H100) de forma nativa con este formato RKNN.
+- Opciones de despliegue: solo runtime RKNN; vLLM, llama.cpp, Ollama y TGI no aplican a este formato.
+- Latencia y throughput: no disponibles.
+- Descarga recomendada: `hf download UGREENDEV/CNN-YOLO26s-Pose-T20 --revision v1.1.0 --local-dir ./CNN-YOLO26s-Pose-T20`, o descarga selectiva con `snapshot_download` y `allow_patterns`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion | Cuantizacion | Hardware destino | Licencia |
-|---|---|---|---|---|---|
-| RK182X-CNN-YOLO26s-Pose (este) | CNN pose (YOLO26s) | 640x640 | w8a8 | RK1820, RK1828 | other (fuente AGPL-3.0) |
-| YOLO26s-Pose de Ultralytics (fuente) | CNN pose | configurable | sin cuantizar (PyTorch) | GPU/CPU genéricos | AGPL-3.0 |
-| Otras conversiones RKNN de YOLO pose | CNN pose | variable | variable | Rockchip | variable |
+No se dispone de información sobre otros modelos RKNN comparables dentro del material proporcionado. La única referencia directa es el modelo fuente `ultralytics/ultralytics`.
 
-No se dispone de datos de rendimiento del modelo convertido que permitan una comparación cuantitativa con alternativas. La comparación se limita a características de despliegue y licencia.
+| Modelo | Formato | Cuantización | Resolución | Hardware | Licencia |
+|---|---|---|---|---|---|
+| `UGREENDEV/RK182X-CNN-YOLO26s-Pose` | RKNN v1.1.0 | w8a8 | 640x640 | RK1820, RK1828 | AGPL-3.0 (hereda del origen) |
+| `ultralytics/ultralytics` (YOLO26s-Pose) | pesos PyTorch, no disponible en detalle | no disponible | no disponible | GPU/CPU general | AGPL-3.0 |
 
 ## Limitaciones y advertencias
 
-- El modelo solo funciona en RK1820 y RK1828 con RKNN Runtime v1.1.0 y driver compatible; no es portable a otras plataformas sin reconversión.
-- La resolución de entrada está fijada a 640x640; imágenes de otra resolución requieren preprocesado previo.
-- La cuantización w8a8 puede degradar la precisión de los keypoints respecto al modelo en punto flotante; no se publican métricas que cuantifiquen esa pérdida.
-- No se documentan sesgos del dataset de entrenamiento ni evaluación de robustez; al tratarse de un modelo de pose, puede fallar en oclusiones, poses atípicas o condiciones de iluminación adversas.
-- La licencia del modelo fuente es AGPL-3.0, lo que impone obligaciones de copyleft sobre el software que lo integre en red; el campo `license: other` del repositorio remite al fichero `LICENSE` y `NOTICE` para los detalles. Es imprescindible revisar ambos antes de un uso comercial.
-- Se aplican adicionalmente las licencias de RKNN Toolkit y RKNN Runtime, que pueden restringir la redistribución.
-- El repositorio declara 0 descargas y 0 likes, y un tamaño de 0.0 GB; conviene verificar la integridad con `sha256sum -c SHA256SUMS` antes de desplegar.
-- No hay información sobre mantenimiento, versiones futuras ni soporte del autor.
+- El modelo está ligado a chips RK1820 y RK1828; no se puede ejecutar en otro hardware sin reconversión.
+- Requiere RKNN Runtime v1.1.0 y el driver correspondiente; versiones desalineadas pueden impedir la ejecución.
+- Licencia AGPL-3.0 heredada del modelo fuente: impone obligaciones de copyleft, de apertura de código derivado y de atribución; es relevante revisar `LICENSE` y `NOTICE` antes de un uso en producción o comercial.
+- La cuantización w8a8 puede introducir pérdida de precisión frente al modelo original en puntos clave, algo no cuantificado en la model card.
+- La model card no especifica número de puntos clave, esqueleto soportado ni dataset de entrenamiento; hay que verificarlo antes de integrar.
+- Riesgo de alucinación inaplicable en el sentido de modelos de lenguaje, pero sí existe riesgo de falsos positivos en detección de pose con imágenes de baja calidad; no se publican métricas.
+- El repositorio tiene 0 descargas y 0 «likes», sin señales de validación de la comunidad; la última actualización es del 17 de diciembre de 2026.
+- El tamaño del repositorio se muestra como 0,0 GB, por lo que conviene verificar los ficheros y sus sumas SHA-256 (`sha256sum -c SHA256SUMS`) antes de desplegar.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose
-- Modelo fuente (Ultralytics): https://github.com/ultralytics/ultralytics
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-CNN-YOLO26s-Pose --revision master --local_dir ./RK182X-CNN-YOLO26s-Pose`
-- Descarga vía Hugging Face CLI: `hf download UGREENDEV/RK182X-CNN-YOLO26s-Pose --revision v1.1.0 --local-dir ./RK182X-CNN-YOLO26s-Pose`
-- Documentación de configuración incluida en el repo: `YOLO26s-Pose-640x640-w8a8-1/README.md` y `README_CN.md`
+- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose
+- Repositorio fuente (Ultralytics): https://github.com/ultralytics/ultralytics
+- Directorio de configuración: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose/tree/main/YOLO26s-Pose-640x640-w8a8-1
+- README en inglés: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose/blob/main/README.md
+- README en chino: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose/blob/main/README_CN.md
+- Licencia (modelo fuente): https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose/blob/main/LICENSE
+- Atribución y condiciones de conversión: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO26s-Pose/blob/main/NOTICE

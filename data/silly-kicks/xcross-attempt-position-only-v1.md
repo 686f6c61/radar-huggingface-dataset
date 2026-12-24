@@ -2,106 +2,114 @@
 
 ## Resumen
 
-`xCrossAttemptModel` (variante `sc_extended_position_only`, v1) es un modelo tabular de clasificación binaria desarrollado por el usuario `silly-kicks` dentro del ecosistema de la librería homónima de analítica deportiva. Estima la probabilidad de que el equipo en posesión realice un centro (cross) en una ventana de aproximadamente un segundo tras un frame de tracking de fútbol, empleando exclusivamente características de posición de jugadores. No es un modelo de lenguaje: es un booster XGBoost serializado que se sirve como artefacto de inferencia causal para datos de tracking.
+`xcross-attempt-position-only-v1` es un modelo tabular de clasificación binaria publicado por el usuario `silly-kicks` en Hugging Face que estima la probabilidad de que el equipo en posesión intente un centro (cross) en aproximadamente un segundo alrededor de un fotograma de tracking de fútbol. Lo relevante es que está entrenado únicamente con características de posición: las variables derivadas de velocidad se han eliminado del contrato de entrada, no imputado, de modo que puede puntuar fotogramas sin velocidad por jugador, como los freeze-frames de StatsBomb-360.
 
-Su relevancia radica en que cubre un hueco operativo concreto: los frames sin velocidad por jugador, como los freeze-frames de StatsBomb-360, que no pueden alimentar la variante completa (con velocidad) del mismo modelo. Para ello elimina las features derivadas de velocidad en lugar de imputarlas con NaN, manteniendo el contrato de 15 características posicionales en coordenadas relativas a portería. La variante se distribuye únicamente a través de Hugging Face por restricciones de licencia del corpus de entrenamiento (owner-tier de SkillCorner), no por motivos de calidad.
+Forma parte del ecosistema de la librería `silly-kicks` como variante `position_only` (identificador en el Hub `sc_extended_position_only`) del modelo `XCrossAttemptModel`, y se apoya en el marco de propensión a centros anclado en estado de Cao et al. (arXiv:2505.11841), junto con el bloque aislable de confusión por posición del portero. Se entrenó con 115 partidos (7 de IDSSE y 108 de SkillCorner), de los cuales 98 no son redistribuibles, por lo que solo se publican los parámetros aprendidos y no es posible reentrenarlo con datos públicos.
 
-El modelo se apoya en el marco de propensión a centros anclado en estado de Cao et al. (arXiv:2505.11841) e incorpora un bloque aislable de confounder de posición del portero. Su indicador `tf19_ready` es verdadero, siendo la única de las cuatro re-especificaciones xShot/xCross que supera las dos condiciones de la puerta congelada TF-19.
+Su interés actual es acotado pero técnico: cubre el caso de uso de analítica deportiva con fuentes de tracking limitadas, con métricas de validación cruzada publicadas, aunque con advertencias explícitas del autor sobre reproducibilidad, sesgo de club y una sonda de sustitución de portero que no supera el umbral.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | XGBoost (gradient boosted trees) sobre features tabulares; booster serializado en JSON |
-| Parametros totales | no disponible (número de árboles y profundidad no publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo tabular; ventana de predicción ~1 s tras el frame) |
-| Tipos de cuantizacion | no disponible (no aplica cuantización de pesos neuronales) |
-| Idiomas soportados | en (metadatos y documentación) |
+| Arquitectura | Modelo tabular de clasificación binaria (árboles potenciados tipo xgboost, según la serialización referenciada en la model card); 15 características con coordenadas relativas a portería |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (clasificación tabular por fotograma; ventana temporal de ~1 s alrededor del fotograma) |
+| Tipos de cuantizacion | No disponible (no es un modelo neuronal con pesos cuantizables) |
+| Idiomas soportados | inglés (metadatos y documentación; el modelo no procesa texto) |
 | Licencia | MIT |
-| Formato de pesos | `model.json` (booster XGBoost sin pickle), `metadata.json` (features, hiperparámetros, huella de quiralidad, procedencia) |
+| Formato de pesos | Parámetros aprendidos del modelo junto con `metrics.json` (SHA256SUMS y huella de quiralidad verificadas en carga); no se especifica formato de serialización concreto |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador tabular basado en XGBoost, no una red neuronal transformer ni un modelo de secuencia. Trabaja sobre 15 features exclusivamente posicionales (`position_only`), calculadas con el helper compartido `_geometry` en coordenadas relativas a portería (esquema `goal-relative-2`). El filtro de dominio aplica a balón vivo y área amplia, con una tasa base del 5,0 % de positivos. Incorpora el encuadre de propensión a centro anclado en estado de Cao et al. y un bloque aislable de confounder de posición del portero; la ablación de dicho bloque reduce el PR-AUC out-of-fold en 0,0023.
+El modelo es un clasificador tabular binario que estima P(el equipo en posesión intenta un centro en ~1 s desde un fotograma de tracking). Se basa en el marco de propensión a centros anclado en estado de Cao et al. (arXiv:2505.11841), incorpora el bloque de confusión por posición del portero y omite por completo los términos de velocidad. El contrato de características `position_only` utiliza 15 variables calculadas mediante un ayudante geométrico compartido que produce coordenadas relativas a la portería.
 
-El entrenamiento se realizó sobre el corpus owner-tier (IDSSE más SkillCorner, incluyendo 98 partidos owner-tier de SkillCorner), con `training_commit` `4095251`. La validación es de 5 folds con predicciones out-of-fold, no un test reservado del ajuste publicado. El modelo se carga con `load()` en modo fail-closed: verifica SHA256SUMS, la huella de quiralidad (ADR-040) y una guarda de `base_score` para la serialización de xgboost 3.x. El contrato de features posicionales lanza una excepción si aparece una feature de velocidad no finita, ya que espera que esas columnas estén ausentes, no imputadas.
+El filtro de dominio es balón vivo y área amplia, con una tasa base de 4,4 % de positivos. El entrenamiento se hizo sobre 115 partidos (7 de IDSSE y 108 de SkillCorner), de los que 98 no son redistribuibles; solo se publican los parámetros aprendidos y ningún dato bruto de proveedor. La model card indica que las etiquetas de los partidos DFL cambiaron desde la versión 4.160.0 (la hora de una acción DFL proviene ahora del tracking y no del reloj de eventos) y que también cambiaron los fotogramas, por lo que los resultados de versiones anteriores no son directamente comparables.
 
 ## Capacidades
 
-- Clasificación binaria tabular: estima P(el equipo en posesión centra en ~1 s desde el frame) a partir de posiciones de jugadores.
-- Funcionamiento sobre frames sin velocidad: puntúa snapshots velocity-less (por ejemplo, freeze-frames de StatsBomb-360) al eliminar las features derivadas de velocidad.
-- Selección de variante mediante API: accesible solo vía `from_variant("sc_extended_position_only")`; la clave `sc_extended` devuelve el modelo fiel con velocidad (ADR-070).
-- Auto-selección de variante por velocidad en la librería (ADR-067), que enruta al modelo posicional cuando no hay velocidad disponible.
-- Análisis de confounder de portero: bloque aislable de posición de portero evaluado con la sonda congelada de sustitución de portero.
-- Verificación de integridad en carga: SHA256SUMS, huella de quiralidad y guardas de serialización.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni generación de texto: es un estimador estadístico de un único evento.
+- Clasificación binaria por fotograma: estimación de la propensión a intentar un centro por parte del equipo en posesión.
+- Funcionamiento con entradas sin velocidad: acepta fotogramas con solo posiciones por jugador (por ejemplo, freeze-frames de StatsBomb-360) y rechaza entradas con características de velocidad rellenas con NaN.
+- Integración con la librería `silly-kicks` (versión mínima 4.160.0) mediante `XCrossAttemptModel.from_variant("position_only")` o carga desde el Hub con `from_variant("sc_extended_position_only")`.
+- Selección automática de variante: la librería elige esta variante para fotogramas sin velocidad.
+- Uso offline cuando se emplea la variante empaquetada en el wheel.
+- No es un modelo de generación de texto, de visión general, de código ni de razonamiento conversacional; no tiene soporte de tool calling ni de agentes.
+- Multi-idioma: no aplica, al no procesar lenguaje natural.
 
 ## Casos de uso
 
-- Scouting y análisis de estilo sin datos de velocidad: permite calcular propensión a centros en ligas o proveedores que solo publican posiciones por frame, sin necesidad de reconstruir velocidades.
-- Enriquecimiento de freeze-frames de StatsBomb-360: asignar a cada frame una probabilidad de centro inminente para segmentar secuencias de ataque y priorizar revisiones de vídeo.
-- Métricas de creación de ocasiones vía centros: agregar probabilidades por equipo y partido para construir indicadores de volumen esperado de centros a partir de datos posicionales.
-- Evaluación de la contribución del portero en la decisión de centrar: usar el bloque de confounder y la sonda de sustitución de portero para analizar cómo la posición del guardameta modula la propensión al centro.
-- Investigación causal en analítica deportiva: replicar o extender el marco de Cao et al. sobre preguntas causales de centros con un estimador de propensión listo para producción.
-- Filtrado previo en pipelines de vídeo: reducir el número de clips a revisar manualmente seleccionando solo frames con probabilidad alta de centro inminente.
-- Comparación de corpus público frente a owner-tier: cuantificar la mejora de usar el corpus extendido (PR-AUC 0,1328 frente a la variante empaquetada, cuyo valor no se publica en la información disponible).
+- Scouting con proveedores sin velocidad: al usar fuentes de tracking que solo publican posiciones por jugador, el modelo puntúa la probabilidad de centro sin necesidad de estimar velocidades mediante derivadas ruidosas.
+- Análisis de freeze-frames de StatsBomb-360: permite calcular la propensión a centro sobre fotogramas congelados de eventos concretos sin disponer de series de velocidad continuas.
+- Filtrado previo de clips de vídeo: servir como puntuador barato para priorizar los fotogramas candidatos a contener un centro y reducir la carga de etiquetado manual.
+- Evaluación de decisiones ofensivas: agregar probabilidades por posesión o por jugador para comparar cambios de estilo entre equipos o entre posiciones en el área ancha.
+- Investigación metodológica sobre confusión por posición del portero: el bloque de posición del portero permite medir el efecto de la colocación del guardameta en el sesgo del modelo, con la reserva de que la sonda TF-19 no supera el umbral.
+- Estudio de reproducibilidad en analítica deportiva: útil como caso documentado de modelo cuyo corpus de entrenamiento no puede redistribuirse, con métricas de reproducibilidad marcadas como restringidas.
+- Integración en pipelines de análisis táctico por centro: la salida por fotograma puede agregarse por partido para construir métricas derivadas de propensión a centro en informes automáticos.
 
 ## Benchmarks y rendimiento
 
-Validación cruzada de 5 folds, predicciones out-of-fold (estimaciones de CV, no del ajuste publicado):
+Validación cruzada fuera de bolsa de 5 pliegues (se advierte que son estimaciones de CV, no del ajuste empaquetado):
 
 | Metrica | Valor | Referencia |
 |---|---|---|
-| PR-AUC | 0,1328 (± 0,0106) | tasa base 0,0500 |
-| Brier | 0,0454 | Brier de tasa base 0,0475 |
-| Log loss | 0,1768 | no disponible |
-| PR-AUC del modelo fiel con velocidad (`sc_extended`) | 0,189 | — |
-| Ablación del bloque de portero (caída de PR-AUC) | 0,0023 | — |
+| PR-AUC | 0,1256 (± 0,0137) | tasa base 0,0440 |
+| Brier | 0,0403 | Brier de tasa base 0,0421 |
+| Log loss | 0,1606 | 0,1805 (tasa de los pliegues de entrenamiento) |
 
-Sonda congelada de sustitución de portero (TF-19, 200 frames):
+Otras cifras publicadas:
 
-| Metrica | Valor | Umbral |
-|---|---|---|
-| `gk_median_abs_delta` | 0,01639 | suelo absoluto ≥ 0,01 (cumple) |
-| `nearest_def_median_abs_delta` | 0,00664 | — |
-| ratio portero / control | 2,47× | ≥ 2,0 (cumple) |
-| `tf19_ready` | true | ambas condiciones |
+| Metrica | Valor |
+|---|---|
+| Habilidad de Brier en SkillCorner | +0,043 |
+| Habilidad de Brier en IDSSE (7 partidos) | +0,045 |
+| Coste de eliminar la velocidad (PR-AUC) | 0,133 → 0,126 |
+| Brier medio en los 17 partidos públicos | 0,0387 (variante mayor); 0,0389 (posición sola) |
+| Filas positivas en SkillCorner | 15.357 (sin cambios) |
+| Etiquetas DFL positivas tras el cambio | 2.561 de 44.055 filas (antes 1.680) |
 
-Las cuatro puertas de aceptación superan el criterio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que no aplican a este tipo de modelo.
+Sonda TF-19 de sustitución de portero (200 fotogramas):
+
+| Metrica | Valor |
+|---|---|
+| `gk_median_abs_delta` | 0,00189 |
+| `nearest_def_median_abs_delta` | 0,00226 |
+| Ratio GK / control | 0,84× (necesita ≥ 2,0) |
+| Umbral absoluto | 0,00189 < 0,01 |
+| `tf19_ready` | false |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; es un booster XGBoost tabular que se ejecuta en CPU con huella de memoria del orden de megabytes (tamaño exacto no disponible).
-- GPU recomendadas: no necesarias; la inferencia es viable en CPU. No se documenta soporte GPU específico.
-- Cabe en cualquier equipo consumer: sí, sin requisitos de GPU dedicada.
-- Opciones de despliegue: librería `silly-kicks` (requiere `pip install silly-kicks[xcross]` y versión >= 4.94.0, con suelo de geometría >= 4.74.0); carga vía `XCrossAttemptModel.from_variant("sc_extended_position_only")`. No se documenta integración con vLLM, llama.cpp, Ollama ni TGI, que no aplican.
-- Latencia y throughput estimados: no disponibles. `from_hub()` aún no acepta argumento `revision`, por lo que la versión de la librería actúa como pin.
+- Al ser un modelo tabular de clasificación, la inferencia es de CPU y no requiere VRAM.
+- GPU: no se especifica ninguna recomendación; el entrenamiento no es reproducible por la restricción de datos de origen.
+- Compatibilidad con GPU de consumo: innecesaria.
+- Despliegue: a través de la librería `silly-kicks`, instalando `pip install silly-kicks[xcross]` y con versión >= 4.160.0; la carga verifica SHA256SUMS, la huella de quiralidad y una comprobación de `base_score` para la serialización de xgboost 3.x.
+- Latencia y rendimiento: no disponibles. Las comprobaciones de integridad al cargar pueden añadir coste puntual, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Corpus | Features | PR-AUC (CV) | Distribucion | Licencia |
-|---|---|---|---|---|---|
-| `sc_extended_position_only` (este) | IDSSE + SkillCorner con 98 partidos owner-tier | 15 posicionales | 0,1328 | Solo Hugging Face | MIT |
-| `position_only` (empaquetado) | Corpus público | Posicionales | no disponible | Incluido en el wheel | MIT |
-| `sc_extended` (fiel, con velocidad) | Owner-tier | Posicionales + velocidad | 0,189 | Hugging Face (`silly-kicks/xcross-attempt-v1`) | MIT |
+| Modelo | Caracteristicas | Corpus | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `sc_extended_position_only` (este repositorio) | 15, solo posición | 115 partidos (7 IDSSE, 108 SkillCorner) | No aplica | PR-AUC 0,1256; Brier 0,0403 | MIT | Hub + wheel |
+| `sc_extended` (`xcross-attempt-v1`) | Incluye velocidad | Mismos 115 partidos | No aplica | PR-AUC 0,133 (con velocidad) | MIT | Hub + wheel |
+| Versión anterior del ajuste (4.159.0) | Con velocidad | Mismos partidos | No aplica | PR-AUC 0,121, no comparable por cambio de etiquetas | MIT | Wheel de la versión |
 
-No se dispone de comparación con modelos de terceros para esta tarea en la información proporcionada.
+No se han publicado comparaciones con modelos externos de la misma tarea en la información disponible.
 
 ## Limitaciones y advertencias
 
-- No es el modelo empaquetado: se entrena sobre un corpus restringido y su redistribución está limitada por licencia, no por rendimiento.
-- Es más débil que el modelo fiel con velocidad por construcción (PR-AUC 0,130 frente a 0,189); solo debe usarse cuando los frames carezcan genuinamente de velocidad.
-- `tf19_ready = true` es una señal de enrutamiento, no una afirmación de validez de constructo; conviene validar antes de construir un consumidor principal de TF-19.
-- El corpus owner-tier está fuertemente concentrado en un solo club; el confounding por club y estilo es real y no está cuantificado.
-- Las métricas son de validación cruzada, no de un test reservado del ajuste publicado.
-- La licencia del modelo es MIT, pero los datos de entrenamiento subyacentes son owner-tier y no redistribuibles; solo se publican parámetros aprendidos, sin datos de tracking crudos del proveedor.
-- Idioma y documentación únicamente en inglés.
-- No apto para tareas de generación de texto, razonamiento general, código o visión; cualquier uso fuera de la estimación de propensión a centros carece de soporte.
+- Reproducibilidad restringida: 98 de los 115 partidos de entrenamiento no son redistribuibles; no se puede reajustar el modelo solo con datos públicos y `metrics.json` marca `reproducibilidad: restricted`.
+- No se ejecutó la prueba que un modelo mayor debería superar antes de sustituir al público (ADR-038, ADR-132); la comparación de Brier en los 17 partidos públicos usa pliegues distintos y describe, no contrasta.
+- Por construcción es más débil que la variante fiel `sc_extended`, al eliminar la velocidad: debe usarse solo cuando los fotogramas carezcan de velocidad.
+- La sonda TF-19 de sustitución de portero no pasa el umbral (`tf19_ready = false`); no se recomienda construir consumidores de TF-19 sobre esta superficie.
+- Corpus de entrenamiento de nivel propietario y fuertemente concentrado en un club; la confusión por club y estilo es real y no está cuantificada.
+- Las estímaciones publicadas son de validación cruzada, no del ajuste final empaquetado.
+- Los resultados con ajustes anteriores no son comparables por el cambio de etiquetado DFL desde la versión 4.160.0 (823 filas positivas extra y distinto número de centros sin fila positiva).
+- Riesgo de alucinación: no aplica como modelo generativo, pero sí existe riesgo de sobreinterpretar probabilidades con una tasa base de 4,4 % y PR-AUC de 0,1256.
+- Además, la variante `position_only` no imputa velocidad: introduce NaN en esa columna dispara una excepción de contrato.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/silly-kicks/xcross-attempt-position-only-v1
-- Variante fiel con velocidad: https://huggingface.co/silly-kicks/xcross-attempt-v1
-- Paper de referencia: Cao et al., "Framing Causal Questions in Sports Analytics: A Case Study of Crossing in Soccer", arXiv:2505.11841 (2025) — https://arxiv.org/abs/2505.11841
-- Repositorio de la librería y fichero NOTICE con citas bibliográficas: no disponible (URL no incluida en la información proporcionada)
+- Repositorio de la variante con velocidad: https://huggingface.co/silly-kicks/xcross-attempt-v1
+- Artículo de referencia: https://arxiv.org/abs/2505.11841

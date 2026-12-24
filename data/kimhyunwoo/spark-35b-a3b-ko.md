@@ -2,52 +2,49 @@
 
 ## Resumen
 
-Spark-35B-A3B-Ko es una cuantizacion GGUF en formato llama.cpp de un modelo de mezcla de expertos (MoE) derivado de Qwen4-35B-A3B, pasando por una version intermedia sin censura de AtomicChat. El autor de la ficha es el usuario kimhyunwoo y el modelo esta orientado a conversacion y tool calling en coreano e ingles, con enfasis declarado en el dominio de vehiculos segun los tags del repositorio.
+Spark-35B-A3B-Ko es una cuantizacion GGUF del modelo Qwen4-35B-A3B en su variante sin censura (AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF), adaptada por el usuario kimhyunwoo con un enfasis declarado en coreano y en el dominio de vehiculos. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que lo situa en la categoria de modelos dispersos de alta eficiencia de inferencia.
 
-El modelo declara 56.376.690.560 parametros totales en los metadatos del Hub (etiquetado comercialmente como 35B-A3B, es decir, aproximadamente 35.000 millones de parametros totales y 3.000 millones activos por token en la nomenclatura del modelo base). Se distribuye unicamente en formato GGUF con cuantizacion generada mediante imatrix, lo que permite ejecucion en llama.cpp y en endpoints compatibles con la API de OpenAI. La licencia es Apache 2.0 y el acceso esta restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de la descarga.
+El modelo esta orientado a conversacion multi-turno y a tool calling, con soporte de los idiomas coreano e ingles. Su publicacion es reciente (diciembre de 2026) y cuenta con un historial de adopcion nulo en el momento de la consulta (0 descargas, 0 likes), por lo que debe considerarse una variante experimental de la comunidad mas que un modelo validado en produccion.
 
-Su relevancia radica en combinar una arquitectura MoE de bajo coste de inferencia con soporte de tool calling y un ajuste orientado al idioma coreano, un nicho con menos oferta de modelos abiertos que el ingles o el chino. No obstante, el repositorio no publica model card detallada ni resultados de evaluacion, por lo que gran parte de las especificaciones deben tratarse como no disponibles.
+Su relevancia radica en el formato de publicacion: pesos GGUF con cuantizacion imatrix, compatibles con llama.cpp, lo que permite ejecutar un MoE de 35B en hardware de consumo con cuantizaciones agresivas. No obstante, el acceso esta restringido mediante gating y el repositorio ocupa 324,7 GB, lo que indica la inclusion de multiples variantes de cuantizacion en un mismo repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, derivada de Qwen4-35B-A3B |
-| Parametros totales | 56.376.690.560 (segun metadatos del Hub) |
-| Parametros activos | No disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar en la ficha) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix (niveles concretos no disponibles) |
+| Arquitectura | Mixture of Experts (MoE), tipo transformer (no se detalla la configuracion interna) |
+| Parametros totales | 35.000 millones (56.376.690.560 parametros segun metadatos del Hub) |
+| Parametros activos | 3.000 millones (indicado por el sufijo A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF con imatrix (variantes concretas no detalladas) |
 | Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 38,8 GB |
-| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo sigue una arquitectura de mezcla de expertos (MoE) heredada de Qwen4-35B-A3B, con 56.376.690.560 parametros totales registrados en los metadatos del Hub. El repositorio se presenta como una cuantizacion GGUF del modelo base AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF, que a su vez deriva de Qwen/Qwen4-35B-A3B. La cuantizacion se ha realizado con la tecnica imatrix de llama.cpp, que calibra los factores de cuantizacion con datos de activacion para reducir la perdida de calidad en modelos MoE.
+Spark-35B-A3B-Ko es una derivacion cuantizada de Qwen4-35B-A3B, un modelo MoE con 35.000 millones de parametros totales y 3.000 millones activos por token. La arquitectura MoE permite que cada token active solo una fraccion de los expertos, reduciendo el coste computacional de inferencia respecto a un modelo denso del mismo tamano. Los metadatos del Hub reportan 56.376.690.560 parametros de pesos completos, cifra que no coincide exactamente con la denominacion comercial de 35B; no se proporciona explicacion de la discrepancia.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas del modelo base. El ajuste declarado en los tags se orienta a conversacion y tool calling en coreano e ingles, con una especializacion indicada en el dominio de vehiculos, pero no se documenta el procedimiento de ajuste ni los datos empleados.
+El proceso de entrenamiento original del modelo base Qwen4-35B-A3B no se detalla en la informacion disponible: no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La variante AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF indica una modificacion orientada a eliminar mecanismos de rechazo, pero no se documenta la metodologia empleada (abliteracion, fine-tuning, etc.). La capa de cuantizacion de kimhyunwoo utiliza imatrix, una tecnica de cuantizacion guiada por matriz de importancia que reduce el error en cuantizaciones de baja precision, aunque no se detallan los niveles de bits disponibles.
 
 ## Capacidades
 
 - Generacion de texto conversacional en coreano e ingles.
-- Soporte de tool calling y function calling, segun los tags del repositorio.
-- Capacidad de razonamiento multi-paso y uso en agentes, inferida del soporte de tool calling, sin documentacion adicional.
-- Ejecucion en llama.cpp y en endpoints compatibles con la API de OpenAI (tag endpoints_compatible).
-- Especializacion declarada en el dominio de vehiculos (tag vehicle), sin detalle sobre el alcance de dicha especializacion.
-- Capacidades multilingues limitadas a coreano e ingles; no se declaran otros idiomas.
-- No se declaran capacidades de vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Tool calling y function calling, segun los tags del repositorio.
+- Razonamiento multi-turno en contexto de conversacion.
+- Soporte de agentes y razonamiento multi-paso (declarado por el tag tool-calling y el uso previsto de endpoints compatibles).
+- Capacidad especializada en dominio de vehiculos (tag vehicle), aunque no se documenta el alcance exacto.
+- Variante sin censura del modelo base, orientada a reducir rechazos en consultas.
+- No se declaran capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano: el modelo puede gestionar conversaciones multi-turno en coreano e ingles con soporte de tool calling, lo que permite conectarlo a sistemas de consulta de pedidos o incidencias. La ventana de contexto no esta documentada, por lo que habria que validarla antes de desplegarlo en produccion.
-- Asistente de dominio automovilistico: el tag vehicle sugiere un ajuste para consultas sobre vehiculos; podria emplearse en concesionarios o talleres para responder dudas tecnicas y consultar fichas de producto mediante function calling.
-- Integracion en pipelines de agentes: al ser compatible con endpoints de la API de OpenAI, puede sustituir a modelos propietarios en orquestadores de agentes que ya usen ese formato, con la ventaja de ejecucion local en llama.cpp.
-- Despliegue en infraestructura propia: el formato GGUF y la cuantizacion imatrix permiten servir el modelo en servidores sin GPU de gama alta, reduciendo costes frente a APIs externas.
-- Prototipado de asistentes bilingues coreano-ingles: util para equipos que necesitan un modelo abierto con licencia Apache 2.0 para experimentar en entornos de investigacion o desarrollo interno.
-- Generacion de respuestas en entornos con requisitos de privacidad: al ejecutarse localmente, los datos no salen de la infraestructura, lo que encaja en casos con datos sensibles de clientes o vehiculos.
-- Evaluacion comparativa de cuantizaciones MoE: el uso de imatrix lo convierte en un candidato para estudiar la degradacion de calidad de cuantizaciones GGUF en arquitecturas MoE, siempre que se disponga de un conjunto de evaluacion propio.
+- Asistente conversacional en coreano: el modelo puede gestionar dialogos multi-turno en coreano con un modelo MoE que activa solo 3B de parametros por token, lo que reduce el coste por consulta en despliegues self-hosted.
+- Integracion de tool calling en aplicaciones de soporte: los tags de tool-calling indican que el modelo puede invocar funciones externas, adecuado para automatizar consultas a bases de datos o APIs en flujos de atencion al cliente.
+- Dominio de vehiculos: el tag vehicle sugiere uso en consultas tecnicas sobre automocion (diagnostico, mantenimiento, especificaciones), aunque no se documenta el dataset de especializacion.
+- Despliegue en CPU o GPU de consumo: el formato GGUF con imatrix permite ejecutar el modelo en llama.cpp sobre hardware modesto, util para prototipado y entornos sin acceso a GPU de datacenter.
+- Evaluacion de modelos sin censura: investigadores que necesitan comparar el comportamiento de una variante abliterada frente al modelo base pueden usar esta publicacion como referencia reproducible.
+- Generacion de codigo y scripts con soporte de herramientas: el modelo puede integrarse en pipelines que requieran llamadas a funciones estructuradas, aunque no hay benchmarks que validen su rendimiento en codigo.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 38,8 GB en disco, por lo que la cuantizacion completa requiere al menos ~40 GB de VRAM o memoria unificada para cargar todos los pesos; con cuantizaciones mas agresivas (no documentadas) el requisito podria reducirse.
-- GPU recomendadas: A100 80 GB, H100 80 GB o dos GPU de 24 GB en configuracion multi-GPU para la cuantizacion publicada. En GPU de consumo, una RTX 4090 de 24 GB no puede cargar el repositorio completo tal cual, aunque podria ejecutar variantes mas cuantizadas si el autor las publica.
-- Cabe en GPU de consumo: no con la cuantizacion publicada de 38,8 GB; si con cuantizaciones de menor precision no disponibles en la ficha.
-- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con la API de OpenAI (tag endpoints_compatible), Ollama si se importa el GGUF, y vLLM o TGI solo si se dispone de pesos en safetensors, que no se ofrecen en este repositorio.
-- Latencia y throughput estimados: no disponibles. Al tratarse de una arquitectura MoE con aproximadamente 3B de parametros activos segun la nomenclatura, el throughput por token deberia ser superior al de un modelo denso de 35B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no se proporcionan cifras concretas. Para un MoE de 35B totales y 3B activos, las cuantizaciones GGUF de 4 bits requeririan aproximadamente 18-20 GB de VRAM, y las de 8 bits alrededor de 35-40 GB; estas cifras son estimaciones basadas en el tamano de parametros, no datos publicados por el autor.
+- GPU recomendadas: no disponibles. Por tamano, un despliegue en cuantizacion 4 bits encajaria en RTX 4090 (24 GB) o A6000 (48 GB); las variantes de mayor precision requeririan A100 80 GB o H100.
+- Cabe en GPU de consumo: previsiblemente si, en cuantizaciones de 4 bits o inferiores en GPUs con 24 GB o mas, aunque no se confirma en la documentacion.
+- Opciones de despliegue: llama.cpp (formato GGUF), Ollama, y servidores compatibles con endpoints (tag endpoints_compatible). No se menciona soporte de vLLM ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Spark-35B-A3B-Ko | 56,4B totales (MoE, ~3B activos segun nomenclatura) | No disponible | Apache 2.0 | GGUF | Ajuste coreano-ingles, tool calling, acceso gated |
-| Qwen4-35B-A3B (base) | ~35B totales (MoE) | No disponible | No disponible en la ficha | No disponible | Modelo original del que deriva |
-| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | ~35B totales (MoE) | No disponible | No disponible en la ficha | GGUF | Version intermedia sin censura |
-| Alternativas MoE abiertas de tamano similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificados en la informacion proporcionada |
+| Spark-35B-A3B-Ko | 35B (56,4B reportados) | 3B | no disponible | Apache 2.0 | Gated en Hugging Face |
+| Qwen4-35B-A3B | 35B | 3B | no disponible | no disponible | no disponible |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF | 35B | 3B | no disponible | no disponible | no disponible |
+
+No se dispone de datos de rendimiento, contexto ni benchmarks del modelo base Qwen4-35B-A3B ni de la variante Uncensored en la informacion proporcionada, por lo que la comparativa se limita a parametros y licencia.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar el modelo, lo que puede bloquear automatizaciones y pipelines de CI.
-- Procedencia sin censura: el modelo deriva de una version "Uncensored", lo que implica que las salvaguardas de contenido del modelo original pueden estar reducidas o eliminadas; no es apto para aplicaciones orientadas al publico sin filtros adicionales.
-- Sin model card detallada: no hay documentacion sobre datos de entrenamiento, sesgos, evaluaciones ni procedimiento de ajuste, lo que dificulta la auditoria.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; al ser un ajuste conversacional sin benchmarks, el riesgo debe considerarse no cuantificado.
-- Cobertura linguistica limitada: solo coreano e ingles; el rendimiento en castellano no esta documentado ni es un objetivo declarado.
-- Longitud de contexto desconocida: no se puede garantizar el comportamiento en conversaciones largas ni en tareas de recuperacion sobre documentos extensos.
-- Requisitos de memoria elevados: 38,8 GB de pesos en disco limitan el despliegue a servidores con GPU de 40 GB o superiores, o a configuraciones multi-GPU.
-- Licencia Apache 2.0: permite uso comercial, pero la licencia del modelo base Qwen4-35B-A3B no se detalla en la ficha y conviene verificarla antes de un despliegue comercial.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion externa.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks que cuantifiquen el riesgo; al ser una variante sin censura, la probabilidad de generar contenido inapropiado o inventado puede ser mayor.
+- Sesgos conocidos: no disponibles. No hay documentacion sobre sesgos de genero, etnia o dominio.
+- Limitaciones de contexto e idioma: solo se declaran coreano e ingles; el contexto maximo no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion, pero la variante Uncensored del modelo base no documenta si mantiene la misma licencia; conviene verificar los terminos del modelo base antes de uso comercial.
+- Acceso restringido: el repositorio esta gated y requiere aceptar condiciones en Hugging Face, lo que limita la distribucion automatica en pipelines.
+- Tamano del repositorio: 324,7 GB, lo que implica coste de almacenamiento y descarga considerable.
+- Historial de adopcion nulo (0 descargas, 0 likes) y ausencia de benchmarks: no recomendable para produccion sin validacion propia.
+- La discrepancia entre la denominacion 35B y los 56,4B de parametros reportados en metadatos no esta explicada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kimhyunwoo/Spark-35B-A3B-Ko
-- Modelo base intermedio: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base (Uncensored GGUF): https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
 - Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B

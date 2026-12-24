@@ -2,50 +2,48 @@
 
 ## Resumen
 
-LittleHeart es un modelo de lenguaje de aproximadamente 0,2 B de parametros desarrollado por el usuario OMyFish, orientado a reproducir el registro y el "caracter" de la internet china en lugar de maximizar el rendimiento en tareas genericas. El autor lo entrena sobre un corpus compuesto por datasets publicos de foros y redes sociales chinas: COIG-CQIA, posts de Baidu Tieba, respuestas de Zhihu, notas de Xiaohongshu y comentarios de Bilibili, entre otros. El objetivo declarado es obtener un modelo con una personalidad marcada y un estilo conversacional mas cercano al habla coloquial de esas comunidades.
+LittleHeart es un modelo de lenguaje de pequeno tamano (en torno a 200 millones de parametros, segun la model card) desarrollado por el usuario OMyFish y publicado en Hugging Face. Su objetivo declarado es entrenar un modelo con una "personalidad" mas marcada utilizando corpus procedentes de la internet china: foros como Baidu Tieba, respuestas de Zhihu, notas de Xiaohongshu, comentarios de Bilibili, el dataset COIG-CQIA y el subconjunto ruozhiba. Es, por tanto, un experimento de ajuste de estilo y tono sobre datos conversacionales informales, mas que un modelo de proposito general orientado a razonamiento o codigo.
 
-El modelo se presenta como un proyecto educativo: la construccion sigue el enfoque del libro *Build a Large Language Model (From Scratch)* de Sebastian Raschka, y el autor documenta el proceso de montaje en una publicacion de Bilibili. No hay informacion publicada sobre arquitectura exacta, numero de tokens de entrenamiento, tokenizador ni resultados de evaluacion.
+El repositorio ocupa 0,8 GB y se actualizo por ultima vez el 20 de diciembre de 2026. La model card no detalla la arquitectura, la longitud de contexto, los tipos de cuantizacion ni los idiomas soportados de forma explicita, y no se han publicado resultados de benchmarks. La relevancia de esta ficha es principalmente documental: permite evaluar si el modelo encaja en un experimento de generacion conversacional en chino antes de invertir tiempo en descargarlo o probarlo.
 
-Por su tamano (0,2 B) y su licencia MIT, LittleHeart es relevante como banco de pruebas de bajo coste para estudiar el efecto del corpus en el estilo de un modelo pequeno, no como alternativa a modelos de proposito general. El repo ocupa 0,8 GB y no registra descargas ni interacciones en el momento de la consulta.
+La construccion del modelo se inspira en el libro *Build a Large Language Model (From Scratch)* de Sebastian Raschka, lo que sugiere una arquitectura transformer decoder-only implementada desde cero con fines formativos. La licencia es "mitnc-1.0", referenciada a un repositorio externo de GitHub en lugar de a una licencia estandar de codigo abierto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el autor indica inspiracion en *Build a Large Language Model (From Scratch)*, sin detallar la variante) |
-| Parametros totales | aproximadamente 0,2 B (dato del autor) |
-| Parametros activos | no aplica (no se describe como MoE) |
+| Arquitectura | Transformer decoder-only (implied por la referencia a *Build a Large Language Model (From Scratch)*; no detallada en la model card) |
+| Parametros totales | ~0,2 B (200 millones, aproximado segun la model card) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el corpus de entrenamiento es integramente en chino) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (repo de 0,8 GB; no se confirma safetensors ni GGUF) |
+| Idiomas soportados | no disponible (los corpus de entrenamiento son en chino) |
+| Licencia | mitnc-1.0 (license_name: mitnc-1.0, license_link en GitHub del proyecto the-shop) |
+| Formato de pesos | no disponible (el repositorio ocupa 0,8 GB, compatible con pesos en safetensors o binarios, sin confirmar) |
 
 ## Arquitectura y entrenamiento
 
-La model card no especifica la arquitectura mas alla de la referencia al libro de Raschka, que en su version de referencia implementa un transformer decoder-only con atencion causal, normalizacion y capas feed-forward convencionales. No se confirma si LittleHeart sigue exactamente ese diseno, ni se indican numero de capas, dimension oculta, cabezas de atencion ni tamano de vocabulario. Tampoco se documenta el tokenizador empleado, un dato critico en modelos entrenados sobre texto chino coloquial con abundante jerga de foro.
+La model card indica que la construccion del modelo se basa en el enfoque de *Build a Large Language Model (From Scratch)* de Sebastian Raschka, lo que implica un transformer decoder-only implementado manualmente, con normalizacion tipo LayerNorm/RMSNorm, atencion causal y feed-forward, aunque los hiperparametros concretos (numero de capas, dimension de embeddings, cabezas de atencion) no se publican. El tamano aproximado de 200 millones de parametros situa al modelo en la categora de modelos pequenos, disenados para ejecutarse en hardware modesto.
 
-El entrenamiento se realizo sobre una mezcla de datasets publicos de Hugging Face con predominio de contenido conversacional chino: COIG-CQIA (instrucciones curadas), Baidu Tieba (dos conjuntos de posts), ruozhiba-raw (preguntas y respuestas de tono humoristico), Tieba-SomeInterestin, notas de Xiaohongshu, comentarios de Bilibili (dos conjuntos) y respuestas de alta votacion de Zhihu. No se indica el numero total de tokens, la mezcla de proporciones, si hubo fases de preentrenamiento y ajuste supervisado, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas de inferencia.
+El entrenamiento utiliza principalmente corpus conversacionales e informales en chino. Entre los datasets listados figuran COIG-CQIA (instrucciones de calidad), varias colecciones de Baidu Tieba (incluidas SunXiaochuan y KangYaBeiGuo), ruozhiba-raw, Tieba-SomeInterestin, notas de Xiaohongshu (rednote), dos conjuntos de comentarios de Bilibili (bilibili_comments_sharegpt y biliccomment) y respuestas destacadas de Zhihu (Zhihu-KOL). No se especifica el numero total de tokens, el numero de epocas, la mezcla exacta de proporciones, ni si hubo etapas de RLHF, DPO o instruccion supervisada. Tampoco se describe ninguna innovacion tecnica adicional como decodificacion especulativa, atencion lineal o tecnicas de eficiencia.
 
 ## Capacidades
 
-- Generacion de texto en chino con registro coloquial, orientada a reproducir el estilo de foros y redes sociales chinas.
-- Conversacion de tono informal: el corpus de Tieba, Bilibili y ruozhiba favorece respuestas con jerga y humor propios de esas comunidades.
-- Respuesta a instrucciones en formato pregunta-respuesta, presumiblemente por la inclusion de COIG-CQIA, aunque no se detalla el formato de prompt.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el tamano de 0,2 B limita severamente estas capacidades.
-- Capacidades multilingues: no documentadas; el entrenamiento es exclusivamente en chino.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto conversacional en chino, con especial enfasis en estilos informales propios de foros, comentarios y respuestas de redes sociales.
+- Ajuste de "personalidad" o tono, que es el objetivo declarado del proyecto (modelo "mas personal").
+- No se documenta soporte de tool calling o function calling.
+- No se documenta soporte para agentes ni razonamiento multi-paso.
+- No se documenta capacidad multilingue mas alla del chino.
+- No se documenta vision, audio, modo thinking ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Experimentacion educativa: reproducir el pipeline de entrenamiento descrito por Raschka sobre un corpus chino real y comparar el efecto de distintas mezclas de datos en el estilo de salida de un modelo de 0,2 B.
-- Generacion de dialogos sinteticos con registro de foro: producir respuestas con jerga de Tieba o Bilibili para aumentar datasets de conversacion informal china, revisando siempre la calidad antes de reutilizarlas.
-- Prototipado de chatbots de comunidad: desplegar un asistente de tono desenfadado en un foro o servidor de Discord chino, con la ventaja de que 0,2 B permite ejecucion en CPU o GPU de gama baja.
-- Investigacion sobre sesgos de corpus: analizar como un corpus de redes sociales chinas moldea el tono, los topicos y los sesgos de un modelo pequeno, en comparacion con modelos entrenados en corpus curados.
-- Generacion de textos estilo Xiaohongshu: producir borradores de notas con el registro caracteristico de esa plataforma para tareas de aumento de datos o estudios de estilo.
-- Pruebas de despliegue de bajo coste: validar pipelines de inferencia (llama.cpp, servidores ligeros) con un checkpoint de 0,8 GB antes de escalar a modelos mayores.
-- Docencia y divulgacion: usar el modelo como ejemplo practico en talleres sobre entrenamiento de LLM desde cero, dado que el autor publica el proceso completo.
+- Generacion de respuestas estilo foro chino: el modelo puede producir replicas con tono informal y jerga propia de Baidu Tieba o ruozhiba, ya que esos corpus formaron parte del entrenamiento, lo que lo hace util para prototipos de chatbots con estilo marcadamente coloquial.
+- Simulacion de comentarios en redes sociales: para generar comentarios de Bilibili o notas de Xiaohongshu en tareas de aumento de datos o prototipado de productos editoriales.
+- Investigacion sobre estilizacion por fine-tuning: al ser un modelo pequeno entrenado desde cero sobre corpus especificos, sirve como caso de estudio para entender como el corpus selecciona el tono del output.
+- Experimentos docentes: al seguir la metodologia de *Build a Large Language Model (From Scratch)*, es un ejemplo practico para cursos de formacion en LLM sobre entrenamiento de modelos pequenos.
+- Generacion de respuestas de estilo "KOL" en Zhihu: puede emplearse en demos que imiten el registro de respuestas extensas y argumentadas de la plataforma.
+- Prototipado rapido en local: con alrededor de 200 millones de parametros y un repositorio de 0,8 GB, cabe en GPUs de consumo y permite iterar sin infraestructura en la nube, siempre que la tarea sea generacion conversacional en chino.
 
 ## Benchmarks y rendimiento
 
@@ -53,35 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 0,2 B de parametros, en fp16 el peso ocupa aproximadamente 0,4 GB; en int8, unos 0,2 GB; en int4, alrededor de 0,1 GB. La VRAM total dependera del contexto y del runtime, pero en la practica cabria en cualquier GPU consumer con 2 GB o mas.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobredimensionada; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: no se confirma el formato de pesos, por lo que no se puede asegurar compatibilidad con llama.cpp, Ollama, vLLM o TGI. Si los pesos estan en safetensors, seria desplegable con transformers y, tras conversion, con llama.cpp u Ollama.
-- Latencia y throughput estimados: no disponibles; por el tamano, se espera baja latencia en hardware consumer, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: no disponible de forma explicita; con ~0,2 B de parametros, en fp16 rondaria los 0,4-0,5 GB de pesos, y en cuantizacion int8/int4 seria inferior, aunque no se confirma el formato ni los tipos de cuantizacion soportados.
+- GPU recomendadas: no disponible; al tratarse de un modelo de ~200 M de parametros cabe previsiblemente en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.) e incluso en CPU, pero no hay datos oficiales.
+- Cabe en consumer GPU: si, previsiblemente por tamano, aunque no esta confirmado en la model card.
+- Opciones de despliegue: no disponible; no se publican instrucciones para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| LittleHeart (OMyFish) | ~0,2 B | no disponible | MIT | Hugging Face, repo de 0,8 GB |
-| SmolLM2-135M (Hugging Face) | 0,135 B | 8.192 tokens (segun model card publica) | Apache 2.0 | Hugging Face, ampliamente desplegado |
-| Qwen2.5-0.5B (Alibaba) | 0,49 B | 32.768 tokens (segun model card publica) | Apache 2.0 | Hugging Face, ecosistema amplio |
-| TinyLlama-1.1B | 1,1 B | 2.048 tokens (segun model card publica) | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OMyFish/LittleHeart | ~0,2 B (aprox.) | no disponible | no disponible | mitnc-1.0 | Hugging Face, 0 descargas, 0 likes en el momento de la consulta |
+| Modelos comparables de ~200 M en chino | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion se limita a tamano, contexto y licencia: no existen datos de rendimiento publicados de LittleHeart que permitan contrastar benchmarks con estos modelos. Los datos de contexto de los modelos alternativos provienen de sus model cards publicas y no de la informacion proporcionada para LittleHeart.
+No se dispone de informacion suficiente en la consulta para establecer una comparativa cuantitativa con alternativas concretas; se recomienda contrastar con modelos chinos de tamano similar publicados en Hugging Face antes de adoptar este.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluacion: no hay benchmarks, ni evaluacion de calidad, ni pruebas de seguridad publicadas.
-- Riesgo elevado de alucinacion y de respuestas incoherentes por el tamano (0,2 B) y por un corpus dominado por texto informal de foros, con poca representacion de texto enciclopedico o tecnico.
-- Sesgos de corpus: los datasets de Tieba, Bilibili, Zhihu y Xiaohongshu arrastran jerga, opiniones y posibles contenidos toxicos o estereotipados de esas comunidades; no se documenta ningun filtrado ni mitigacion.
-- Limitacion idiomatica: el entrenamiento es exclusivamente en chino; no hay evidencia de competencia en castellano ni en otras lenguas.
-- Contexto y tokenizador no documentados: imposible planificar aplicaciones que dependan de ventanas largas o de un vocabulario concreto.
-- Formato de pesos no confirmado: la integracion en runtimes de produccion requiere verificacion previa del repo.
-- Licencia MIT: permite uso comercial y modificacion, pero el autor no ofrece garantias ni soporte; el contenido generado puede reproducir material de los corpus de origen con las implicaciones legales que ello conlleva.
-- Proyecto sin traccion: cero descargas y cero likes en el momento de la consulta, sin mantenimiento demostrado; no recomendable como dependencia en produccion.
+- Sesgos conocidos: el entrenamiento se basa en corpus de foros y redes sociales, por lo que es esperable que el modelo reproduzca sesgos, jerga ofensiva o contenidos de baja calidad presentes en esos datasets; no se documenta ningun filtrado.
+- Riesgo de alucinacion: alto, propio de un modelo de ~200 M de parametros entrenado sobre datos conversacionales; no apto para tareas que requieran fiabilidad factual.
+- Limitaciones de contexto o idioma: no se publica la longitud de contexto; el soporte de idiomas no esta declarado, aunque los datos son mayoritariamente en chino.
+- Restricciones de licencia: la licencia "mitnc-1.0" se referencia a un repositorio de GitHub externo, por lo que conviene revisar sus terminos antes de un uso comercial; no es una licencia MIT estandar.
+- Produccion: no hay benchmarks, no hay documentacion de cuantizacion, pipeline ni formato de pesos, y el repositorio no registra descargas ni likes, por lo que no se recomienda su uso en produccion sin una evaluacion propia.
+- La model card esta redactada en chino y no traduce los detalles tecnicos a otros idiomas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OMyFish/LittleHeart
-- Publicacion del autor sobre el proceso de construccion: https://www.bilibili.com/opus/1272318962683609113
+- Hugging Face: https://huggingface.co/OMyFish/LittleHeart
+- Licencia (referenciada en la model card): https://github.com/the-shop/mitnc/blob/main/LICENSE
+- Proceso de construccion (articulo de Bilibili): https://www.bilibili.com/opus/1272318962683609113

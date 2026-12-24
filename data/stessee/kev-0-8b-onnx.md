@@ -2,94 +2,104 @@
 
 ## Resumen
 
-kev-0.8b-ONNX es una exportación no oficial a ONNX del modelo Kev-0.8B v1.0, un modelo de decisión desarrollado originalmente por Jared Palmer. A diferencia de un modelo generativo convencional, kev no produce texto: recibe un documento junto con preguntas tipadas (`choice`, `noul`, `score`) y devuelve probabilidades calibradas sobre las opciones de cada pregunta. Esta exportación, publicada por el usuario stessee, empaqueta el backbone en formato ONNX con cuantización int8 para su ejecución en CPU.
+`stessee/kev-0.8b-ONNX` es una exportación no oficial a ONNX (int8, weight-only) del modelo de decisión Kev-0.8B v1.0, desarrollado por Jared Palmer. Kev no genera texto: recibe un documento junto con preguntas tipadas (`choice`, `noul`, `score`) y devuelve probabilidades calibradas sobre las opciones de cada pregunta. La exportación la publica el usuario de Hugging Face `stessee` y está pensada para su uso desde PromptForge.
 
-El modelo se construye a partir de un adaptador LoRA de kev fusionado sobre el backbone Qwen3.5-0.8B-Base, que emplea una arquitectura híbrida Gated DeltaNet con 1024 dimensiones ocultas. La exportación excluye el `lm_head` y el cabezal MTP, y en su lugar entrega como salida el `last_hidden_state`, que se combina con un cabezal de puntero (`PointerHead`) distribuido por separado en `head.bin` y `head.json`.
+La arquitectura subyacente es el backbone Qwen3.5-0.8B-Base con un adaptador LoRA de Kev fusionado, lo que da un modelo de aproximadamente 0,8 mil millones de parámetros basado en la arquitectura híbrida Gated DeltaNet de Qwen3.5. Sobre ese backbone se añade una cabeza de tipo pointer (`PointerHead`) que puntúa cada opción mediante un producto escalar normalizado y softmax con temperatura.
 
-La relevancia de esta ficha radica en que ofrece una vía práctica para desplegar un modelo de decisión estructurado en entornos sin GPU, usando onnxruntime y cuantización int8. Está pensado para integrarse en herramientas como PromptForge y para escenarios donde se necesita clasificar o puntuar opciones sobre documentos con una latencia aceptable en CPU.
+Su relevancia práctica reside en que permite ejecutar tareas de decisión calibrada (clasificación binaria, elección entre múltiples opciones y puntuación por niveles) sobre CPU mediante `onnxruntime`, sin necesidad de generar texto y con cuantización int8 de solo 0,93 GB. Es un caso de uso distinto al de un LLM generador: se emplea como componente de decisión dentro de pipelines deterministas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Gated DeltaNet (Qwen3.5) con adaptador LoRA fusionado y cabezal de puntero |
-| Parametros totales | no disponible (repo de 0.9 GB; backbone ONNX de 0.93 GB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 weight-only (MatMulNBits, 8 bits); embeddings en fp32; cabezal en float32 |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer híbrido Qwen3.5 (Gated DeltaNet) con cabeza pointer adicional (Kev `PointerHead`) |
+| Parametros totales | ~0,8 mil millones (modelo base Qwen3.5-0.8B + LoRA fusionado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (depende del backbone Qwen3.5-0.8B-Base) |
+| Tipos de cuantizacion | int8 weight-only (MatMulNBits 8 bits, embeddings en fp32); cabeza pointer en float32 |
+| Idiomas soportados | No disponibles (el modelo no genera texto; la tokenización corre a cargo del tokenizer de Qwen3.5) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`onnx/model.onnx` + `onnx/model.onnx.data`), más `head.bin` (float32 little-endian) y `head.json` |
+| Formato de pesos | ONNX (`onnx/model.onnx` + `onnx/model.onnx.data`) más `head.bin` y `head.json` en float32 |
 
 ## Arquitectura y entrenamiento
 
-El backbone es la arquitectura híbrida Gated DeltaNet de Qwen3.5, sobre la que se fusiona el adaptador LoRA de kev-0.8b (commit `bf75a6a8`) partiendo de Qwen/Qwen3.5-0.8B-Base en el commit `dc7cdfe2`. La exportación se realizó con el model builder de onnxruntime-genai 0.20.0, generando un grafo con operadores contrib de onnxruntime (LinearAttention, CausalConvWithState, GroupQueryAttention, MatMulNBits). Los pesos están alineados a 64 KiB para permitir el memory-mapping por parte de onnxruntime.
+El modelo combina dos piezas. Por un lado, el backbone Qwen3.5-0.8B-Base (commit `dc7cdfe2` de `Qwen/Qwen3.5-0.8B-Base`), construido con la arquitectura híbrida Gated DeltaNet de Qwen3.5, al que se fusiona el adaptador LoRA de Kev-0.8B v1.0 (commit `bf75a6a8` de `jaredpalmer/kev-0.8b`). Por otro, la cabeza `PointerHead` original de Kev, que se distribuye por separado en `head.bin` (float32 little-endian: `q.weight` [256, 1024], `q.bias` [256], `k.weight` [256, 1024], `k.bias` [256]) y `head.json`, con `head_dim` 256, `hidden_size` 1024 y `temperature` 2.3510958125672174.
 
-El modelo no genera texto: puntúa cada pregunta como una fila causal independiente con la estructura `[<state> state… <q> instructions… (<opt> option… </opt>)×K <decide>]`. La salida del grafo es `last_hidden_state` con forma `[batch, seq, 1024]`. El cabezal de puntero aplica una atención de producto escalar entre la representación en `<decide>` y las representaciones en cada `</opt>`, escalada por `1/sqrt(256)` y una temperatura de 2.3510958125672174, seguida de softmax para obtener probabilidades. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La exportación se realizó con el model builder de `onnxruntime-genai` 0.20.0 como int8 weight-only (MatMulNBits, 8 bits), manteniendo los embeddings en fp32 y con pesos alineados a 64 KiB para permitir memory-mapping. Se excluyen `lm_head` y la cabeza MTP; la salida del grafo es `last_hidden_state` con forma `[batch, seq, 1024]`. El grafo usa operadores contrib de onnxruntime (`LinearAttention`, `CausalConvWithState`, `GroupQueryAttention`, `MatMulNBits`) y funciona sobre onnxruntime 1.32 en Python y onnxruntime-node 1.30.0.
+
+Kev puntúa cada pregunta como una fila causal propia con el formato `[<state> state… <q> instructions… (<opt> option… </opt>)×K <decide>]`, usando delimitadores especiales con IDs concretos (`<|fim_prefix|>`=248060 para state, `<|fim_middle|>`=248061 para q, `<|box_start|>`=248049 para opt, `<|box_end|>`=248050 para /opt, `<|fim_suffix|>`=248062 para decide). La puntuación se calcula con `q = Wq·h_d + bq`, `k_j = Wk·h_j + bk`, `z_j = (k_j·q) / sqrt(256) / temperature` y softmax sobre `z`, donde `h_d` es el estado oculto en `<decide>` y `h_j` el estado oculto en cada `</opt>`. Para `noul` las opciones son `["no", "yes"]` (respuesta = p(yes)); para `score` se asigna un nivel por opción (respuesta = Σ i·p_i); para `choice` se usa `"name: description"`.
+
+No se documentan datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Clasificación de opciones múltiples (`choice`): devuelve una distribución de probabilidad sobre las opciones presentadas con formato `"name: description"`.
-- Preguntas de sí/no (`noul`): las opciones se convierten en `["no", "yes"]` y la respuesta es la probabilidad de `yes`.
-- Puntuación ordinal (`score`): asigna una opción por nivel y la respuesta es la suma ponderada `Σ i·p_i`.
-- Lectura de documentos con preguntas tipadas: procesa el estado del documento y las instrucciones en una misma secuencia causal.
-- No genera texto libre: la salida es exclusivamente probabilidades calibradas.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-step.
-- No se documenta soporte multilingüe ni capacidades de visión o audio.
-- Ejecutable en CPU mediante onnxruntime (Python 1.32) y onnxruntime-node (1.30.0).
+- Decisión calibrada sobre opciones tipadas: `choice` (elegir entre varias alternativas etiquetadas), `noul` (decisión binaria sí/no con p(yes)) y `score` (puntuación por niveles ordenados con esperanza Σ i·p_i).
+- Lectura de un documento más preguntas estructuradas; salida exclusivamente de probabilidades, sin generación de texto.
+- Función de puntuación basada en producto escalar (pointer head) con temperatura calibrada, lo que permite obtener distribución completa sobre opciones.
+- No soporta tool calling, function calling ni comportamiento de agente: no es un modelo generador.
+- Capacidades multilingües: no documentadas; depende del tokenizer de Qwen3.5 y de los datos de entrenamiento de Kev, no detallados.
+- Ejecución en CPU mediante onnxruntime y onnxruntime-node, con int8 weight-only y memory-mapping de pesos.
+- Cabeza pointer exportada por separado (`head.bin` + `head.json`) para integrarla manualmente en el pipeline.
 
 ## Casos de uso
 
-- Clasificación documental automatizada: dado un contrato o informe, formular preguntas `choice` para asignar categorías (tipo de cláusula, severidad, departamento) y usar la opción de mayor probabilidad como etiqueta.
-- Moderación y filtrado de contenido: usar preguntas `noul` para decidir si un texto cumple una política concreta, aprovechando la probabilidad de `yes` como umbral configurable.
-- Puntuación de calidad o riesgo: emplear preguntas `score` para asignar niveles ordinales (por ejemplo, 1 a 5) sobre reseñas, tickets o respuestas, y usar la esperanza `Σ i·p_i` como métrica continua.
-- Enrutamiento de tickets de soporte: combinar varias preguntas `choice` sobre un mismo ticket para derivarlo al equipo adecuado sin necesidad de un LLM generativo.
-- Extracción de señales en pipelines de datos: procesar lotes de documentos en CPU con onnxruntime para etiquetar grandes volúmenes donde no hay GPU disponible.
-- Integración en herramientas de prompting: como en PromptForge, usar el modelo para evaluar y seleccionar entre variantes de prompts o respuestas candidatas mediante preguntas tipadas.
-- Validación de formularios o encuestas: puntuar respuestas abiertas con preguntas `score` para detectar incoherencias o completitud antes de su procesamiento posterior.
+- Enrutamiento de documentos internos: para cada documento, puntuar con `choice` la categoría entre un conjunto de etiquetas (factura, contrato, incidencia, etc.) y añadir una pregunta `noul` de confirmación (p. ej. "¿requiere revisión humana?"). El formato de salida de probabilidades encaja en lógicas de umbral.
+- Filtrado y cribado en pipeline de documentos: usar `noul` sobre preguntas como "¿contiene datos personales?", "¿menciona una fecha de vencimiento?" o "¿es una reclamación formal?", aprovechando la salida p(yes) para aplicar umbrales configurables.
+- Clasificación con multietiqueta mediante preguntas independientes: plantear varias preguntas `noul` cortas sobre la misma página y agregar resultados con puntuación por umbral, sin necesidad de un LLM generador ni de llamadas a la API.
+- Puntuación de riesgos o calidad: usar `score` con niveles ordenados (por ejemplo, severidad 0-4) y obtener la esperanza Σ i·p_i como valor continuo para ordenar o enrutar expedientes.
+- Validación de formularios y extracción asistida: combinar una pregunta `noul` ("¿la tabla de importes está completa?") con una `choice` sobre el tipo de formulario para derivar al validador adecuado antes de ejecutar extracción con otro modelo.
+- Ejecución embebida en entornos sin GPU: al ser int8 ONNX y correr en CPU (medido en 6–8,5 s por petición en 2 hilos de CPU en un portátil pequeño), es adecuado para añadir decisiones calibradas en herramientas de escritorio, backends Node y servicios internos.
+- Componente de decisión en PromptForge: el modelo está exportado para y usado por PromptForge (`promptforge.codeuctivity.cloud`), por lo que encaja en pipelines que ya formateen la petición como `state`, `instructions` y opciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente una verificación de humo sobre 3 peticiones cortas (una de cada tipo: `choice`, `noul`, `score`) frente al código PyTorch de Kev (`kev @ 2074cc4`, bf16 en CPU; fp32 no cabía en la máquina de prueba de 3 GB):
 
-La model card incluye únicamente una verificación de humo frente al código PyTorch de kev (commit `2074cc4`, bf16 en CPU) sobre 3 peticiones cortas (una `choice`, una `noul` y una `score`): diferencia máxima absoluta de probabilidad de 0.0045, misma respuesta top en 3/3 casos. onnxruntime-node coincide con onnxruntime de Python dentro de 1e-6. La latencia es de aproximadamente 6–8.5 s por petición en 2 hilos de CPU de un portátil pequeño. No es una repetición de las suites de evaluación de kev.
+| Comprobacion | Resultado |
+|---|---|
+| Diferencia absoluta maxima de probabilidad vs. referencia PyTorch (bf16) | 0,0045 |
+| Coincidencia en la respuesta top | 3/3 |
+| Concordanica onnxruntime-node vs. onnxruntime Python | < 1e-6 |
+| Latencia | 6–8,5 s por petición en 2 hilos de CPU (portátil pequeño) |
+
+La propia model card indica que se trata de un smoke test y no de una re-ejecución de las suites de evaluación de Kev.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; la exportación está pensada para el execution provider de CPU.
-- GPU recomendadas: no disponible (no se documenta ejecución en GPU).
-- ¿Cabe en GPU consumer? No se documenta; el diseño apunta a CPU.
-- Tamaño en disco: backbone de 0.93 GB (`model.onnx` + `model.onnx.data`) más el cabezal (`head.bin`, `head.json`) y el tokenizador; el repo completo ocupa 0.9 GB.
-- Opciones de despliegue: onnxruntime 1.32 (Python) y onnxruntime-node 1.30.0; requiere operadores contrib (LinearAttention, CausalConvWithState, GroupQueryAttention, MatMulNBits).
-- Latencia estimada: 6–8.5 s por petición en 2 hilos de CPU de un portátil pequeño (medición de la verificación de humo).
-- Throughput: no disponible.
+- VRAM/almacenamiento: el repositorio ocupa 0,9 GB; el backbone ONNX (`model.onnx` + `model.onnx.data`) pesa 0,93 GB en int8 weight-only con embeddings fp32.
+- Ejecución prevista en CPU (execution provider de CPU). Los pesos están alineados a 64 KiB para habilitar memory-mapping en onnxruntime.
+- No requiere GPU; no se han documentado requisitos de VRAM ni resultados con GPU en la información disponible.
+- Opciones de despliegue: `onnxruntime` 1.32 (Python) y `onnxruntime-node` 1.30.0. El grafo depende de operadores contrib (`LinearAttention`, `CausalConvWithState`, `GroupQueryAttention`, `MatMulNBits`), por lo que no es portable a otros runtimes sin conversión.
+- Latencia observada: 6–8,5 s por petición en 2 hilos de CPU en un portátil pequeño. Throughput no disponible.
+- La cabeza pointer se ejecuta aparte en float32 en el entorno del usuario a partir de `head.bin` y `head.json`; requiere también el preprocesado de delimitadores y el tokenizer de Qwen3.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Capacidad | Licencia | Formato / disponibilidad |
 |---|---|---|---|---|---|
-| kev-0.8b-ONNX (esta ficha) | no disponible (backbone 0.93 GB int8) | no disponible | ONNX int8 + cabezal separado | Apache-2.0 | Exportación no oficial, solo CPU, salida de probabilidades |
-| jaredpalmer/kev-0.8b | no disponible | no disponible | PyTorch (modelo original) | Apache-2.0 | Modelo de decisión original; referencia de verificación |
-| Qwen/Qwen3.5-0.8B-Base | no disponible | no disponible | safetensors (base) | Apache-2.0 | Backbone base sobre el que se fusiona el LoRA; modelo generativo |
+| stessee/kev-0.8b-ONNX | ~0,8 B | No disponible | Decision calibrada sobre opciones, sin texto | Apache-2.0 | ONNX int8 + head.bin/head.json |
+| jaredpalmer/kev-0.8b | ~0,8 B | No disponible | Igual que el anterior (modelo original) | Apache-2.0 | Pesos originales de Kev (no detallado en la informacion proporcionada) |
+| Qwen/Qwen3.5-0.8B-Base | ~0,8 B | No disponible | Generacion de texto base | Apache-2.0 | Pesos del backbone Qwen3.5 |
 
-No se dispone de datos de benchmarks ni de otros modelos de decisión comparables en la información proporcionada.
+Al comparar con un LLM generador del mismo tamaño (Qwen3.5-0.8B-Base) hay que tener en cuenta que Kev-ONNX no produce texto: solo devuelve probabilidades sobre opciones, lo que implica un pipeline de preprocesado más rígido (delimitadores especiales y formato de prompt formal) a cambio de salidas calibradas y deterministas.
 
 ## Limitaciones y advertencias
 
-- Exportación no oficial: no está publicada por el autor original de kev ni por el equipo de Qwen; el mantenimiento y la validez dependen de stessee.
-- La verificación es un smoke test de 3 peticiones, no una evaluación completa; el rendimiento real en producción puede diferir.
-- No genera texto: cualquier caso de uso que requiera generación libre queda fuera de su alcance.
-- El `lm_head` y el cabezal MTP están excluidos; el cabezal de puntero debe gestionarse por separado (`head.bin` + `head.json`).
-- Dependencia de operadores contrib de onnxruntime y de versiones concretas (1.32 en Python, 1.30.0 en Node); cambios de versión pueden romper la compatibilidad.
-- Latencia alta en CPU (6–8.5 s por petición en 2 hilos), lo que limita su uso en escenarios interactivos o de alto volumen.
-- No se documentan sesgos, idiomas soportados ni riesgo de alucinación específico; al ser un modelo de clasificación, el riesgo se traslada a la calibración de probabilidades y a la formulación de las preguntas.
-- Licencia Apache-2.0 permite uso comercial, pero debe verificarse la cadena de licencias del modelo base y del adaptador original.
-- El proceso de tokenización requiere reescribir `<|name|>` a `<¦name¦>` y usar los identificadores de delimitador documentados; un error en este paso invalida las puntuaciones.
+- No es un modelo generador: no se le pueden hacer preguntas abiertas, ni generar texto, ni usar tool calling o comportamiento de agente.
+- La exportación es no oficial y la verifica el autor de la misma (`stessee`), no los autores originales de Kev ni de Qwen. La verificación se limita a 3 peticiones de humo; no hay evaluación completa de calidad ni de calibración sobre las suites de Kev.
+- Los pesos int8 introducen cuantización (MatMulNBits 8 bits) y la referencia usada para la verificación fue bf16, no fp32, porque fp32 no cabía en la máquina de prueba de 3 GB; parte de la diferencia de 0,0045 puede deberse a redondeos de bf16.
+- El grafo usa operadores contrib y versiones concretas de onnxruntime (1.32 en Python, 1.30.0 en Node): actualizaciones de versión pueden romper la ejecución.
+- Requiere replicar manualmente el formato exacto de prompt (delimitadores con IDs fijos, reescritura de `<|name|>` a `⟨¦name¦⟩`, `position_ids` [3, 1, L], caches iniciales con formas y ceros concretas) y la cabeza pointer en float32 desde `head.bin`. Cualquier desviación produce probabilidades no válidas.
+- La tokenización depende del tokenizer de Qwen3.5; los idiomas realmente soportados por Kev-0.8B no se documentan en la información disponible.
+- Sesgos conocidos y riesgo de alucinación: el modelo no genera texto, pero sus probabilidades pueden ser poco fiables en dominios fuera de los datos de entrenamiento de Kev; no se documentan análisis de sesgo.
+- No se ha confirmado soporte en GPU, ni throughput, ni comportamiento con documentos largos; la longitud de contexto del backbone no aparece en la información proporcionada.
+- Licencia Apache-2.0 (hereda del modelo original y del backbone), por lo que permite uso comercial sin restricciones adicionales conocidas; no obstante, conviene verificar la licencia de Kev y de Qwen3.5-0.8B-Base por separado en sus repositorios originales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/stessee/kev-0.8b-ONNX
-- Modelo base de kev: https://huggingface.co/jaredpalmer/kev-0.8b
-- Repositorio de kev: https://github.com/jaredpalmer/kev
-- Modelo base de Qwen: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
-- PromptForge (herramienta que lo usa): https://github.com/Codeuctivity/PromptForge
+- Modelo original de Kev: https://huggingface.co/jaredpalmer/kev-0.8b
+- Repositorio de Kev: https://github.com/jaredpalmer/kev
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B-Base
+- PromptForge (consumidor de la exportación): https://promptforge.codeuctivity.cloud/
+- Archivos incluidos en el repo: `onnx/model.onnx`, `onnx/model.onnx.data`, `tokenizer.json`, `tokenizer_config.json`, `head.bin`, `head.json`, `REPRODUCE_scripts.txt`, `requirements.txt` (disponibles en el repositorio de Hugging Face).

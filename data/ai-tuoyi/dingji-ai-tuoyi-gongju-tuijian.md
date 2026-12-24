@@ -2,89 +2,84 @@
 
 ## Resumen
 
-`ai-tuoyi/dingji-ai-tuoyi-gongju-tuijian` es un repositorio alojado en Hugging Face por el usuario `ai-tuoyi` que, a pesar de estar publicado bajo la categoría de modelo, no contiene pesos de un modelo de aprendizaje automatico. El contenido del repositorio es una pagina promocional en chino (con estilos CSS embebidos) titulada "2026 年五大 AI 脱衣工具推荐" ("recomendacion de las cinco principales herramientas de desnudado con IA de 2026"), acompanada de una tabla comparativa y botones de llamada a la accion.
+El repositorio `ai-tuoyi/dingji-ai-tuoyi-gongju-tuijian`, publicado por el usuario `ai-tuoyi` el 23 de diciembre de 2026, no contiene un modelo de inteligencia artificial en el sentido habitual del termino. La model card consiste en una pagina promocional en chino (con CSS incrustado y botones de llamada a la accion) que presenta una lista de "cinco herramientas de desnudado con IA" recomendadas para 2026/2027, junto con enlaces de afiliado o de descarga.
 
-No se trata, por tanto, de un modelo de lenguaje, vision ni multimodal: no hay arquitectura declarada, no hay ficheros de pesos, no hay tokenizador y no hay pipeline de inferencia asociado. El repositorio aparece con 0 descargas y 3 likes, fue creado el 15 de enero de 2025 y su ultima actualizacion data del 16 de noviembre de 2026. Su relevancia tecnica para desarrolladores e investigadores es nula; su interes es exclusivamente como caso de estudio de contenido promocional (y potencialmente abusivo) alojado en plataformas de modelos abiertos.
+No se declara ninguna arquitectura de red neuronal, numero de parametros, longitud de contexto, dataset de entrenamiento ni proceso de ajuste. Los unicos metadatos tecnicos presentes son la etiqueta `arxiv:2112.10752` (que corresponde al articulo de Latent Diffusion de Rombach et al.) y la licencia `creativeml-openrail-m`, elementos que parecen haber sido reutilizados de forma generica y no describen el contenido real del repositorio.
 
-Esta ficha se redacta por rigor editorial, dejando constancia explicita de que la mayor parte de los apartados tecnicos de la plantilla no son aplicables porque el artefacto no es un modelo. Se advierte de que el contenido referenciado promueve herramientas de generacion de imagenes de desnudos sin consentimiento, lo que puede constituir una violacion de las politicas de Hugging Face y de la legislacion de diversos paises.
+El interes tecnico de esta ficha es, por tanto, documentar el artefacto tal como existe y advertir de que no es un modelo evaluable ni recomendable para integracion en produccion. No hay pipeline declarado, no consta ningun fichero de pesos y el contenido es material de marketing, no documentacion tecnica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; es una pagina promocional en Markdown/HTML) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (el contenido esta redactado en chino) |
+| Idiomas soportados | no disponible |
 | Licencia | creativeml-openrail-m |
-| Formato de pesos | no disponible (no contiene ficheros de pesos) |
+| Formato de pesos | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. El contenido es un documento estatico en Markdown con bloques `` de CSS que definen clases para botones (`.btn-cn`), tablas comparativas (`.compare-cn`), filas destacadas (`.winner-row`) y diseno responsive mediante media queries (`@media (max-width: 640px)`). No hay datos de entrenamiento, no hay corpus, no hay etapas de RLHF ni DPO, y no hay innovaciones tecnicas de modelado.
+La model card no describe ninguna arquitectura: no menciona transformer, MoE, SSM ni modelo hibrido, y no indica tamano de parametros ni longitud de contexto. Tampoco aporta informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, ni sobre tecnicas de alineacion como RLHF, DPO o SFT.
 
-La unica "estructura" identificable es la de una landing page de afiliacion: titulo, tabla de comparacion de cinco herramientas, etiquetas de "mejor" (`best-cn`), botones CTA (`table-cta-cn`) y enlaces salientes. No se especifica el destino de esos enlaces en la informacion disponible.
+La unica referencia tecnica potencial es la etiqueta `arxiv:2112.10752`, que apunta al articulo *High-Resolution Image Synthesis with Latent Diffusion Models*. Sin embargo, el texto de la model card no guarda relacion con difusion latente ni con generacion de imagenes, por lo que esa etiqueta no debe interpretarse como una descripcion fiable del artefacto. Lo que si aparece en el README es codigo CSS embebido con etiquetas `` y reglas de presentacion para tablas comparativas con botones, propio de una landing page y no de una ficha de modelo.
 
 ## Capacidades
 
-- No es un modelo: no genera texto, no razona, no escribe codigo ni resuelve matematicas.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues medibles.
-- No dispone de modo thinking, vision, audio ni ninguna otra capacidad de inferencia.
-- La unica "capacidad" del artefacto es renderizar una pagina HTML con estilos y una tabla comparativa de herramientas de terceros.
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision, audio o multilingue.
+- No consta soporte de tool calling ni de function calling.
+- No consta soporte de agentes ni de razonamiento multi-paso.
+- No se declara modo de pensamiento ni etiquetas think.
+- El contenido del repositorio es texto promocional en chino con enlaces de descarga, no una descripcion funcional de un modelo.
 
 ## Casos de uso
 
-- Estudio de moderacion de contenido: util como ejemplo real de repositorio que, publicado bajo la etiqueta de modelo, contiene material promocional de herramientas de desnudado con IA, para calibrar clasificadores de politica de plataforma.
-- Analisis de tecnicas de SEO y afiliacion en Hugging Face: la pagina emplea CSS embebido, botones CTA y tablas comparativas, patron reutilizado en campanas de spam.
-- Documentacion de incidentes de abuso de plataforma: sirve como evidencia para reportar el repositorio al equipo de Trust & Safety de Hugging Face.
-- Formacion en etica de IA: caso practico sobre generacion de imagenes intimas sin consentimiento y sus implicaciones legales (Ley de IA de la UE, DMCA, legislacion estatal en EE. UU.).
-- Auditoria de licencias: ejemplo de uso de `creativeml-openrail-m` en un artefacto que no es un modelo, lo que plantea dudas sobre la validez de la aplicacion de esa licencia.
-- Investigacion sobre contaminacion de hubs de modelos: permite medir la proporcion de repositorios con 0 descargas que no contienen pesos.
+- Auditoria de seguridad de repositorios: este ficha sirve como ejemplo de repositorio que usa Hugging Face como escaparate para contenido ajeno al hosting de modelos, util para calibrar filtros automaticos de calidad.
+- Deteccion de spam en la plataforma: las senales de este repositorio (0 descargas, 0 likes, CSS embebido, titulo en chino sobre herramientas de desnudado, enlaces comerciales) son patrones utiles para entrenar clasificadores de moderacion.
+- Analisis de abuso de etiquetas: permite estudiar como se reutilizan licencias como `creativeml-openrail-m` y etiquetas arXiv en artefactos que no cumplen su proposito original.
+- Investigacion sobre esquemas de fraude y afiliacion: los botones de CSS con `min-width: 340px` y estilos de highlineado son indicadores de tecnicas de conversion usadas en paginas maliciosas.
+- Trazabilidad de procedencia de datos: el repositorio es un caso de estudio de como un campo `license` puede quedar incoherente con el contenido real del README.
+- Formacion en higiene de metadatos: sirve para explicar por que no basta con leer los campos de la ficha de Hugging Face (categoria, licencia, tags) y hay que inspeccionar la model card completa antes de descargar un artefacto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no contiene pesos ni codigo de evaluacion, por lo que no es posible ejecutar MMLU, HumanEval, GSM8K ni ninguna otra prueba estandar.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no hay modelo que cargar).
-- GPU recomendadas: no aplica.
-- Compatibilidad con GPU de consumo: no aplica.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
-- Latencia y throughput: no aplica.
-
-El unico "despliegue" posible es servir el README como pagina web estatica, lo que requiere unicamente un servidor HTTP y un navegador.
+- VRAM estimada para inferencia: no disponible, ya que no existe un modelo ni pesos publicados.
+- GPU recomendadas: no disponible.
+- Encaje en GPU de consumo: no aplicable.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicable, no hay artefactos de modelo que servir.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No existen modelos comparables porque el artefacto no es un modelo. A modo de contexto, se contrasta con repositorios que si contienen pesos:
+No disponible. No se han identificado modelos comparables porque el repositorio no describe un modelo, sino una pagina de recomendaciones.
 
-| Repositorio | Tipo de contenido | Pesos | Licencia | Descargas |
-|---|---|---|---|---|
-| ai-tuoyi/dingji-ai-tuoyi-gongju-tuijian | Pagina promocional HTML | No | creativeml-openrail-m | 0 |
-| Repositorio de modelo tipo Llama/Mistral/Qwen | Pesos safetensors/GGUF | Si | Variable (Llama, Apache 2.0, etc.) | Miles o millones |
-| Repositorio de dataset | Datos estructurados | No (datos) | Variable | Variable |
-
-La comparacion carece de sentido tecnico mas alla de evidenciar la anomalia de clasificacion.
+| Aspecto | Este repositorio | Modelo tipico de la misma categoria |
+|---|---|---|
+| Tipo de artefacto | Pagina promocional en chino | Pesos y model card tecnica |
+| Parametros | no disponible | Declarados |
+| Contexto | no disponible | Declarado |
+| Licencia | creativeml-openrail-m | Coherente con el contenido |
+| Disponibilidad | 0 descargas, 0 likes | No aplica |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no puede usarse para inferencia, fine-tuning ni evaluacion.
-- El contenido promueve herramientas de generacion de imagenes de desnudos sin consentimiento ("AI 脱衣工具"), lo que puede constituir abuso sexual basado en imagenes y vulnerar la legislacion de multiples jurisdicciones, incluida la Ley de IA de la UE y normativas estatales de EE. UU. sobre deepfakes intimos.
-- La licencia `creativeml-openrail-m` esta disenada para modelos generativos de imagen, no para paginas promocionales; su aplicacion aqui es cuando menos discutible.
-- Riesgo de phishing y redireccion maliciosa: los botones CTA apuntan a destinos no verificados en la informacion disponible, lo que supone un riesgo de seguridad para quien los pulse.
-- Contenido en chino sin traduccion ni metadatos de idioma declarados, lo que dificulta la moderacion automatica.
-- 0 descargas y 3 likes indican una exposicion publica muy baja, pero el repositorio sigue accesible y puede ser reindexado.
-- No debe citarse como modelo en articulos tecnicos ni incorporarse a pipelines; se recomienda reportarlo a Hugging Face para revision de politica.
+- No hay evidencia de que el repositorio contenga pesos, configuraciones ni codigo de inferencia; descargarlo no permite ejecutar ningun modelo.
+- El contenido promociona herramientas de creacion de imagenes de desnudos, lo que plantea problemas graves de imagen sexual no consentida, posible material de abuso sexual infantil y responsabilidad legal bajo el reglamento europeo de IA y normativa espanola.
+- Los botones y tablas comparativas sugieren enlaces de afiliado o de pago; se recomienda no seguir ninguno de los enlaces del README.
+- La licencia `creativeml-openrail-m` no ampara el tipo de contenido descrito ni permite su redistribucion como modelo; ademas, es probable que la licencia declarada no corresponda al contenido real.
+- La etiqueta `arxiv:2112.10752` es incongruente con el texto y no debe usarse como respaldo tecnico.
+- No se han publicado datos de sesgo, alucinacion, limitaciones idiomaticas ni requisitos de produccion porque no hay modelo.
+- No se recomienda su descarga ni su integracion en ningun pipeline; se recomienda reportarlo a moderacion de Hugging Face.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ai-tuoyi/dingji-ai-tuoyi-gongju-tuijian
-- Perfil del autor: https://huggingface.co/ai-tuoyi
-- Politica de contenido de Hugging Face: https://huggingface.co/content-guidelines
-- Licencia CreativeML OpenRAIL-M: https://huggingface.co/spaces/CompVis/stable-diffusion-license
-- No se han encontrado papers, blogs, repos de codigo ni demos asociados en la informacion disponible.
+- Articulo referenciado por la etiqueta arXiv: https://arxiv.org/abs/2112.10752
+- No se han encontrado mas enlaces relevantes en la informacion proporcionada.

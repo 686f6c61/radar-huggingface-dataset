@@ -5,7 +5,7 @@
   "author": "rusting-studio",
   "url": "https://huggingface.co/rusting-studio/KazeT-10m-A7.6M",
   "created_at": "2026-12-21T01:21:33.000Z",
-  "updated_at": "2026-12-22T15:41:35.000Z",
+  "updated_at": "2026-12-23T14:11:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,13 +29,13 @@
     "region:us",
     "conversational"
   ],
-  "likes": 5,
-  "downloads_30d": 677,
+  "likes": 6,
+  "downloads_30d": 784,
   "trending_score": 0,
   "parameters": 25991608,
   "parameters_human": "26.0M",
-  "storage_bytes": 1326630949,
-  "storage_human": "1.3 GB",
+  "storage_bytes": 1498714806,
+  "storage_human": "1.5 GB",
   "context_length": 32768,
   "base_model": null,
   "formats": [
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "rusting-studio/Kaze-T1-10M-A7M",
-  "renamed_at": "2026-12-22T12:23:51.912Z",
+  "renamed_to": "rusting-studio/SparkV1-10M-A7M",
+  "renamed_at": "2026-12-24T13:20:25.531Z",
   "benchmarks": [],
   "sources": []
 }

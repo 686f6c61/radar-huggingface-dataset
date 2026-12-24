@@ -1,101 +1,87 @@
 # Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model
 
 ## Resumen
-Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model es un paquete de pesos derivado de Qwen/Qwen3.5-9B, el modelo hibrido de 9.000 millones de parametros del equipo Qwen (Alibaba Cloud). Lo publica Lottolabs como checkpoint nativo para hardware Tenstorrent Blackhole p150, con las proyecciones re-almacenadas en formato mixto BFP4/BFP8 y las embeddings, parametros no lineales y los 15 tensores del cabezal MTP conservados sin perdida. No es una publicacion oficial de Qwen ni de Tenstorrent: es un empaquetado comunitario orientado a servir el modelo en aceleradores Tenstorrent mediante un runtime propio de tt-metal y un plugin de vLLM.
+Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model es un checkpoint derivado de Qwen/Qwen3.5-9B (revision c202236) reformateado para ejecutarse nativamente en hardware Tenstorrent Blackhole P150. Lottolabs re-empaqueta los pesos en un formato mixto BFP4/BFP8 preservando embeddings, parametros no lineales y los 15 tensores MTP en precision sin perdida, y lo sirve mediante un runtime tt-metal junto a un plugin de vLLM que expone una API compatible con OpenAI en el puerto 20000.
 
-El modelo base combina atencion lineal Gated DeltaNet con atencion completa con compuertas en 32 capas, e incorpora un cabezal MTP (multi-token prediction) de una capa que permite decodificacion especulativa MTP-1. Este paquete expone el modelo a traves de la API compatible con OpenAI de vLLM, con contexto maximo de 8.192 tokens y un unico perfil de concurrencia (un usuario). Su relevancia actual es que demuestra la viabilidad de servir un modelo de 9B con cuantizacion agresiva de 4 y 8 bits en silicio no-GPU, con throughput de decodificacion medido de 50,6 tok/s por usuario frente a 36,6 tok/s sin especulacion.
+El modelo base es un híbrido de 9.000 millones de parametros con atencion lineal Gated DeltaNet y atencion completa con compuertas, 32 capas y una cabeza MTP (multi-token prediction) de una capa. Esta orientado a chat de texto, razonamiento y tool calling con un unico usuario y una ventana maxima de 8.192 tokens en una sola tarjeta P150. Es relevante ahora porque demuestra la viabilidad de servir un LLM de 9B en aceleradores no-GPU con decodificacion especulativa MTP-1 y decodificacion trazada, aunque con limitaciones claras de concurrencia (max_num_seqs = 1).
 
-El repositorio ocupa 2,3 GB, coherente con un checkpoint empaquetado en BFP4/BFP8, y se distribuye bajo licencia Apache 2.0.
+El paquete incluye un hipervisor de perfiles (mtp por defecto y no-mtp) y una correccion importante frente a la release anterior: el sesgo de redondeo BF16 en la suma de tiles y el truncado de decay en la actualizacion recurrente del estado Gated DeltaNet, que provocaban deriva en decodificaciones largas. Tras el cambio, KL(decode || prefill) se mantiene en 0,006-0,011 hasta 8.192 tokens, con un coste de aproximadamente 1,1-1,5 % en tiempo por ciclo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: Gated DeltaNet (atencion lineal) + atencion completa con compuertas, 32 capas, cabezal MTP de 1 capa |
-| Parametros totales | 9.000 millones (aproximado, segun denominacion del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + atencion completa con compuertas; 32 capas; cabeza MTP de 1 capa |
+| Parametros totales | ~9B (modelo base Qwen/Qwen3.5-9B; parametros exactos no disponibles) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | Mixta BFP4/BFP8 en proyecciones; embeddings, parametros no lineales y tensores MTP sin perdida |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint nativo Tenstorrent (TT-native), no safetensors ni GGUF; consumido por tt-metal y plugin de vLLM |
+| Tipos de cuantizacion | Pesos en BFP4/BFP8 mixto (proyecciones); embeddings, parametros no lineales y 15 tensores MTP en precision sin perdida |
+| Idiomas soportados | No disponible (el paquete no declara idiomas; el modelo base Qwen3.5 no los especifica en esta informacion) |
+| Licencia | apache-2.0 |
+| Formato de pesos | Checkpoint nativo Tenstorrent (tt-model container); ~9,7 GB en cache HF para el directorio checkpoint/ |
 
 ## Arquitectura y entrenamiento
-El modelo base Qwen3.5-9B emplea una arquitectura hibrida que alterna capas de atencion lineal Gated DeltaNet con capas de atencion completa con compuertas, sobre 32 capas. Incluye un cabezal MTP de una capa que predice varios tokens por paso y habilita decodificacion especulativa. Este paquete no reentrena el modelo: re-almacena los pesos del checkpoint original (revision c202236) en un formato nativo de Tenstorrent con proyecciones empaquetadas en BFP4/BFP8, e incorpora kernels fusionados de Gated DeltaNet y SwiGLU, decodificacion trazada y decodificacion especulativa MTP-1. El runtime se apoya en tt-metal con un plugin de vLLM para exponer la API de OpenAI.
+El modelo combina capas de atencion lineal Gated DeltaNet con capas de atencion completa con compuertas, lo que reduce el coste de decodificacion a contexto largo respecto a un transformer puramente atencional. Se anade una cabeza MTP (multi-token prediction) de una capa, utilizada para decodificacion especulativa MTP-1: se predice y verifica un token extra por paso de decodificacion, con resistencias reportadas de 0,661 (aceptacion) frente a 0,670 en la version previa.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF/DPO) del modelo base en la informacion proporcionada. El paquete se construyo con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) y referencia la release prefill-mtp-20260907 (commit a19cf94).
+En la release actual se corrigio el kernel recurrente Gated DeltaNet (recurrent_gated_delta_rule.cpp) para eliminar un sesgo de redondeo al sumar tiles BF16 y un truncado de decay (exp(g) > 0,99805 se convertia en 1,0), problemas que causaban deriva entre prefill y decode a partir de longitudes medias. Tras la correccion, la desviacion KL se mantiene plana en 0,006-0,011 hasta 8.192 tokens y la coincidencia de top-1 es del 94,9-98,4 %. El coste en rendimiento es de +1,5 % en ciclo con MTP (32,18 ms/ciclo, 51,6 tokens/s) y +1,1 % sin MTP (27,84 ms/paso, 35,9 tokens/s). Se re-midio la carga bit-exacta en ambos modos (31.784.960 bytes exactos entre procesos nuevos), aunque las pruebas de equivalencia incluidas en el checkpoint no cubren el kernel C++ modificado. No hay informacion sobre tokens de entrenamiento, composicion del dataset ni si se uso RLHF/DPO; esta copia es un paquete comunitario, no un entrenamiento nuevo.
 
 ## Capacidades
-- Generacion de texto y razonamiento con modo de pensamiento activado por defecto, desactivable por peticion mediante `chat_template_kwargs.enable_thinking`.
-- Separacion del texto de razonamiento en el campo `reasoning` (o `reasoning_content` en vLLM anterior a 0.11.1), independiente de `content`.
-- Tool calling / function calling mediante el parser `qwen3_coder`, con devolucion de `tool_calls` y `finish_reason: tool_calls`.
-- Servicio a traves de la API compatible con OpenAI: chat completions, completions y `/v1/models` en el puerto 20000.
-- Decodificacion especulativa MTP-1 con el cabezal MTP del propio checkpoint en el perfil `mtp` (por defecto).
-- Perfil `no-mtp` como linea base sin especulacion.
-- Capacidades multimodales no disponibles en este paquete: las imagenes y el video se rechazan (`--limit-mm-per-prompt` 0).
-- Soporte multilingue: no disponible en la informacion proporcionada.
+- Generacion de texto libre single-turn y multi-turno con contexto de hasta 8.192 tokens.
+- Razonamiento con modo thinking activado por defecto (salida separada en el campo `reasoning`); se desactiva por peticion con `chat_template_kwargs.enable_thinking = false`.
+- Tool calling / function calling con el parser `qwen3_coder`; devuelve `tool_calls` y `finish_reason: tool_calls`.
+- Decodificacion especulativa MTP-1 nativa en el perfil por defecto.
+- Compatibilidad completa con la API OpenAI de vLLM: chat completions, completions y /v1/models.
+- Capacidades multimodales desactivadas explicitamente (`--limit-mm-per-prompt 0`); imagenes y video se rechazan.
+- Concurrencia limitada: un unico usuario simultaneo por instancia (max_num_seqs = 1).
 
 ## Casos de uso
-- Chat de texto monousuario en un solo P150: el modelo gestiona conversaciones multi-turno con hasta 8.192 tokens de contexto, adecuado para asistentes internos o demos sobre silicio Tenstorrent sin GPU.
-- Razonamiento con traza separada: al devolver el pensamiento en `reasoning`, permite auditar la cadena de razonamiento en aplicaciones de analisis o depuracion de respuestas.
-- Agentes con tool calling: la integracion del parser `qwen3_coder` permite encadenar llamadas a funciones en flujos de automatizacion con la API de OpenAI como interfaz.
-- Evaluacion de hardware Tenstorrent: sirve como banco de pruebas para medir TTFT y throughput de prefill/decode en Blackhole p150 con cargas reales (por ejemplo, prefill de 7.936 tokens a 2.552 tok/s).
-- Prototipado de asistentes de codigo: el soporte de tool calling y el modo de razonamiento permiten construir asistentes que consultan herramientas externas en pipelines de desarrollo.
-- Despliegue de bajo consumo energetico en entornos edge o de laboratorio donde no se dispone de GPUs NVIDIA, aprovechando el formato BFP4/BFP8 para reducir huella de memoria.
-- Comparacion de decodificacion especulativa: el par de perfiles `mtp` y `no-mtp` permite medir la ganancia de la especulacion (50,6 frente a 36,6 tok/s) en el mismo hardware y pesos.
+- Asistente de codigo con tool calling: el modelo puede ejecutar llamadas a herramientas desde el IDE o un agente de CI, separando pensamiento y respuesta final, gracias al parser `qwen3_coder` y al campo `reasoning`.
+- Atencion al cliente automatizada de alcance medio: una ventana de 8.192 tokens permite gestionar conversaciones multi-turno con historial de soporte, aunque solo con un usuario activo por tarjeta P150.
+- Agentes de razonamiento multi-paso: la cabeza MTP y el campo de razonamiento facilitan cadenas que combinan planificacion y llamadas a herramientas, con latencia de aproximadamente 51,6 tokens/s en MTP.
+- Despliegue en entornos sin GPU NVIDIA: uso en servidores con Tenstorrent Blackhole donde no se quiere depender de CUDA, mediante `tt serve` y contenedor Docker.
+- Evaluacion comparativa de precisión mixta BFP4/BFP8: util como referencia experimental sobre el impacto de cuantizaciones de bajo bit en la calidad de un modelo 9B en produccion.
+- Generacion de texto batch de un solo flujo en investigacion: entornos donde se prueban cadenas largas de razonamiento (hasta 8.192 tokens) con el perfil `no-mtp` para medir el efecto de la decodificacion especulativa frente a la convencional.
 
 ## Benchmarks y rendimiento
-Rendimiento medido por la release (prefill-mtp-20260907) a traves del servidor de OpenAI, chat greedy con thinking desactivado, mediana de 3 peticiones tras warmup, concurrencia 1:
-
-| Perfil | ISL | OSL | TTFT (ms) | Prefill tok/s/u | Decode tok/s/u | E2EL (s) |
-|---|---|---|---|---|---|---|
-| mtp (por defecto) | 55 | 128 | 135 | — | 50,6 | 2,65 |
-| no-mtp | 55 | 128 | 126 | — | 36,6 | 3,60 |
-| mtp | 128 | 1 | 123 | 1.042 | — | 0,12 |
-| mtp | 2.048 | 1 | 761 | 2.690 | — | 0,76 |
-| mtp | 7.936 | 1 | 3.109 | 2.552 | — | 3,11 |
-| no-mtp | 7.936 | 1 | 3.104 | 2.557 | — | 3,10 |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible; la model card menciona notas de calidad de la release (GSM8K) pero el texto aparece truncado.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento reportados son de inferencia: latencia de 32,18 ms/ciclo y 51,6 tokens/s con MTP frente a 27,84 ms/paso y 35,9 tokens/s sin MTP, con una tasa de aceptacion de 0,661 sobre un ejemplo de 3 prompts y 2.048 tokens en modo greedy.
 
 ## Requisitos de hardware
-- Hardware obligatorio: una tarjeta Tenstorrent Blackhole p150; no se soportan GPUs convencionales con este checkpoint.
-- Almacenamiento: aproximadamente 9,7 GB en la cache de Hugging Face para el `checkpoint/`, mas espacio para las caches de kernels y tensores de dispositivo generadas en el primer arranque.
-- Primer arranque: compila kernels y convierte el checkpoint, lo que tarda varios minutos; los arranques posteriores reutilizan las caches.
-- Despliegue: mediante el CLI `tt` (`tt serve ...`) o `tt-model serve ...`, con Docker como dependencia; el servidor escucha en el puerto 20000 o el siguiente libre.
-- Perfiles de servicio: `mtp` (por defecto, MTP-1 especulativo) y `no-mtp` (sin especulacion), ambos con `max_num_seqs` 1 y `max_model_len` 8192.
-- VRAM en GPU: no aplica; no se proporcionan estimaciones para GPUs NVIDIA u otras.
-- Latencia y throughput: ver tabla de benchmarks (TTFT de 123 a 3.109 ms segun longitud de entrada; decode de 50,6 tok/s con MTP).
+- Exclusivo para Tenstorrent Blackhole P150; no se ha validado ni descrito ejecucion en GPU NVIDIA o AMD.
+- Memoria: aproximadamente 9,7 GB en cache HF para el checkpoint, mas espacio para caches de kernel y tensores del dispositivo generadas en el primer arranque.
+- Unidad: una tarjeta P150 por instancia, con malla P150 y un unico usuario (`max_num_seqs = 1`).
+- Despliegue: `tt serve Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model` o directamente `tt-model serve`; requiere Docker y Tenstorrent CLI (o tt-model). El servidor OpenAI-compatible escucha en el puerto 20000 o el siguiente disponible.
+- Primer arranque: varios minutos de compilacion de kernels y conversion del checkpoint; los arranques posteriores reutilizan caches.
+- Rendimiento: 51,6 tokens/s con MTP y 35,9 tokens/s sin MTP, sobre un unico flujo.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks de calidad ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia cualitativa, el paquete comparte pesos con Qwen/Qwen3.5-9B (misma arquitectura, contexto y licencia Apache 2.0) y se diferencia de este en el formato nativo Tenstorrent y en la cuantizacion mixta BFP4/BFP8, ademas de estar limitado a hardware p150 y a un unico usuario concurrente.
 
-| Modelo | Parametros | Contexto | Licencia | Hardware | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Formato |
 |---|---|---|---|---|---|
-| Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model | 9B | 8.192 | Apache 2.0 | Tenstorrent p150 | Hugging Face |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible en la informacion | Apache 2.0 | GPU convencional | Hugging Face |
-| Alternativas de mismo tamano | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Qwen/Qwen3.5-9B (base) | ~9B | No disponible en el paquete | apache-2.0 | GPU (no especificado) | Pesos originales |
+| Lottolabs Qwen3.5-9B TT-Mixed BFP4/BFP8 P150 (este) | ~9B | 8.192 tokens | apache-2.0 | Tenstorrent Blackhole P150 | Checkpoint TT nativo |
+| Lottolabs Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150 (release previa) | ~9B | 8.192 tokens | apache-2.0 | Tenstorrent Blackhole P150 | Checkpoint TT nativo |
+
+El modelo base comparte arquitectura y tamaño pero no incluye las optimizaciones TT ni la cuantizacion mixta; la release previa de Lottolabs uso los mismos pesos cuantizados pero con el kernel Gated DeltaNet sin corregir, por lo que presentaba deriva en decodificaciones largas. No se han encontrado comparativas con otros modelos 9B de caracteristicas equivalentes en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Concurrencia limitada a un unico usuario (`max_num_seqs` 1); no apto para cargas multiusuario sin cambios en el runtime.
-- Contexto maximo de 8.192 tokens, inferior al de muchas alternativas actuales.
-- El logit bias se rechaza con HTTP 400 bajo el perfil `mtp`.
-- No soporta entrada de imagenes ni video (`--limit-mm-per-prompt` 0).
-- El nombre del modelo en las peticiones debe ser el identificador de los pesos (`Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150`), no el de este paquete.
-- Dependencia estricta de hardware Tenstorrent p150, Docker y el CLI `tt`; el primer arranque requiere varios minutos de compilacion de kernels.
-- Paquete comunitario no oficial: no cuenta con el respaldo de Qwen ni de Tenstorrent, lo que implica menor garantia de soporte y mantenimiento.
-- Riesgo de alucinacion y sesgos del modelo base: no se documentan en la informacion proporcionada.
-- Idiomas soportados no documentados; no se garantiza cobertura multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue efectivo exige hardware propietario de Tenstorrent.
-- No se han publicado mediciones de calidad (benchmarks) para este paquete concreto.
+- Paquete comunitario no oficial: no es una release de Qwen ni de Tenstorrent, lo que implica soporte y garantias limitadas.
+- Una sola tarjeta P150 por instancia y un unico usuario (max_num_seqs = 1): no apto para servicios concurrentes sin escalado horizontal.
+- Ventana de contexto fija de 8.192 tokens: insuficiente para documentos largos, RAG con muchos fragmentos o agentes que acumulen grandes historiales.
+- Modalidades restringidas a texto: imagenes y video se rechazan explicitamente.
+- Cambio de comportamiento en esta release: el kernel Gated DeltaNet modificado altera las salidas, incluso en modo greedy con temperature = 0, respecto a la version anterior.
+- Pruebas de equivalencia limitadas: el script `native_checkpoint.py` no cubre el kernel C++ modificado, aunque la carga bit-exacta se verifico de forma independiente.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks ni evaluaciones de seguridad publicadas.
+- Idiomas y sesgos no documentados: el paquete no declara idiomas soportados ni analisis de sesgo.
+- Licencia apache-2.0 para el receptor, pero el autor del modelo no proporciona avisos de uso comercial mas alla de la licencia base.
+- Primer arranque lento (varios minutos de compilacion) e infra que exige Docker y hardware P150; no es portable a entornos CUDA sin reempaquetado.
 
 ## Enlaces
-- Hugging Face (este paquete): https://huggingface.co/Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model
-- Pesos de la release: https://huggingface.co/Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150
+- Hugging Face del paquete: https://huggingface.co/Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150-tt-model
+- Checkpoint de la release: https://huggingface.co/Lottolabs/Qwen3.5-9B-TT-Mixed-BFP4-BFP8-P150
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Manifiesto de bundles: https://github.com/LottoLottoLotto/tt-model-bundles
-- Fork de tt-metal: https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.5-9b-mixed-p150
-- Fork de vLLM: https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.5-9b-mixed-p150
-- Plugins de modelo: https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.5-9b-mixed-p150
+- tt-metal (rama): https://github.com/LottoLottoLotto/tt-metal/tree/lottolabs/qwen3.5-9b-mixed-p150
+- vllm (rama): https://github.com/LottoLottoLotto/vllm/tree/lottolabs/qwen3.5-9b-mixed-p150
+- tt-model-plugins (rama): https://github.com/LottoLottoLotto/tt-model-plugins/tree/lottolabs/qwen3.5-9b-mixed-p150
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Prerrequisitos del CLI de Tenstorrent: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Prerequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

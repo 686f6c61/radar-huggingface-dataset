@@ -2,92 +2,99 @@
 
 ## Resumen
 
-`mohameddalii/ocr-mt-asr-5090` no es un modelo de pesos, sino un kit de despliegue que orquesta tres modelos de IA en una única GPU RTX 5090: Qwen3-4B-Instruct-2507 para traducción automática, PaddleOCR-VL para reconocimiento óptico de caracteres (OCR) y Cohere Transcribe Arabic para transcripción de audio. El repositorio incluye scripts de arranque, configuración de vLLM y un gateway FastAPI con interfaz Swagger que expone endpoints REST unificados para los tres servicios.
+`mohameddalii/ocr-mt-asr-5090` no es un modelo con pesos propios, sino un kit de despliegue (scripts de servicio, motores y un gateway FastAPI con Swagger) que orquesta tres procesos vLLM colocados simultáneamente en una misma GPU RTX 5090 de 32 GB en precisión bf16 y sin cuantización. Los modelos subyacentes que vLLM descarga son tres repositorios oficiales: `Qwen/Qwen3-4B-Instruct-2507` (traducción automática, 2048 tokens de contexto, 8 secuencias paralelas), PaddleOCR-VL (OCR de página completa con recortes de layout, 8192 tokens, 8 secuencias) y Cohere Transcribe Arabic (reconocimiento de voz en árabe, 128 tokens de contexto, 128 secuencias).
 
-El problema que resuelve es la integración de un pipeline multimodal (imagen, texto y audio) en un solo equipo de consumo, sin necesidad de un clúster. Al colocar los tres motores en la misma GPU mediante fracciones de memoria (0.36, 0.38 y 0.16), se aprovechan los 32 GB de la RTX 5090 sin saturarla. La relevancia actual radica en la creciente demanda de soluciones de traducción y extracción de información en entornos con recursos limitados, y este kit demuestra una configuración viable y reproducible.
+El problema que resuelve es la operación conjunta de OCR, traducción y ASR en un único acelerador de consumo: reparte la memoria con fracciones de utilización de GPU (0,36 para MT, 0,38 para OCR y 0,16 para ASR, que suman 0,90) e impone un orden de arranque (MT, después OCR, después ASR) para evitar OOM. Sobre esos tres motores expone un contrato HTTP de backend con endpoints de ingesta de ficheros, traducción, OCR, transcripción, detección de idioma, reescritura de documentos manteniendo el layout y devolución de segmentos alineados.
 
-La arquitectura se basa en vLLM como motor de inferencia para los tres modelos, con un gateway FastAPI que actúa como capa de abstracción. El repositorio está pensado para uso en servidores genéricos con RTX 5090 o en instancias de Vast.ai, y se distribuye bajo licencia Apache 2.0.
+Es relevante para desarrolladores que necesitan un pipeline multimodal de documentos y audio de bajo coste en una sola tarjeta (el autor documenta la puesta en marcha en una instancia Vast.ai con RTX 5090), ya que evita gestionar tres servicios de inferencia por separado y ofrece una interfaz uniforme con salida en Word, Excel y PowerPoint. El tamaño del repositorio es de 0,0 GB porque solo contiene scripts y motores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-La siguiente tabla resume las características del kit. Al tratarse de un orquestador de varios modelos, algunos parámetros se refieren al conjunto o a los modelos subyacentes.
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Orquestacion de tres modelos vLLM + gateway FastAPI |
-| Parametros totales | No disponible (kit, no modelo unico; Qwen3-4B ~4B, PaddleOCR-VL y Cohere ASR no especificados) |
-| Parametros activos | No aplicable (no es un modelo MoE) |
+| Arquitectura | No disponible (kit de orquestación de tres procesos vLLM; los motores subyacentes son Qwen3-4B-Instruct-2507, PaddleOCR-VL y Cohere Transcribe Arabic) |
+| Parámetros totales | No disponible (el kit no publica pesos; el modelo de MT referenciado es de 4B) |
+| Parámetros activos | No disponible |
 | Longitud de contexto | 2048 (Qwen3-MT), 8192 (PaddleOCR-VL), 128 (Cohere ASR) |
-| Tipos de cuantizacion | bf16 (sin cuantizacion, recomendado por el autor) |
-| Idiomas soportados | Traduccion hacia arabe, ingles, frances (ISO 639-1: ar, en, fr); ASR solo arabe; OCR multilingue (no especificado) |
-| Licencia | apache-2.0 |
-| Formato de pesos | No aplica (no contiene pesos; los modelos se descargan de sus repos oficiales) |
+| Tipos de cuantización | bf16 sin cuantización (el autor desaconseja explícitamente cambiar a 4 bits) |
+| Idiomas soportados | No disponible como listado; el ASR está orientado a árabe, el gateway maneja árabe (Noto Naskh + HarfBuzz) e inglés (`ar`/`en`), y la traducción usa códigos ISO 639-1 (`ar`, `en`, `fr`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No aplica al repositorio (scripts + motores); vLLM descarga los repositorios oficiales de los modelos |
+| Pipeline declarado | translation |
+| Librería | vllm |
+| Puertos internos | 8091 (MT), 8092 (OCR), 8093 (ASR), 18000 (gateway) |
+| Reparto de GPU | 0,36 (~11,4 GB) MT; 0,38 (~12,2 GB) OCR; 0,16 (~5,5 GB) ASR |
 
 ## Arquitectura y entrenamiento
 
-El kit no entrena ningún modelo; se limita a coordinar tres modelos preentrenados mediante vLLM. Cada modelo se ejecuta como un proceso independiente con una fracción de GPU asignada mediante variables de entorno (`MT_GPU_UTIL=0.36`, `OCR_GPU_UTIL=0.38`, `ASR_GPU_UTIL=0.16`). La comunicación entre procesos se realiza a través de puertos locales (8091, 8092, 8093) y el gateway FastAPI (puerto 18000) actúa como intermediario.
+El repositorio no entrena ni distribuye pesos: es un kit operativo. Su arquitectura lógica son tres servidores vLLM independientes, cada uno con su propia fracción de memoria y su propia ventana de contexto, más un gateway FastAPI que normaliza las peticiones. El reparto de memoria está parametrizado por variables de entorno (`MT_GPU_UTIL`, `OCR_GPU_UTIL`, `ASR_GPU_UTIL`) con valores por defecto que suman 0,90, de modo que queda margen en la GPU de 32 GB para overhead de CUDA y caché de prefix. El orden de arranque es obligatorio: primero Qwen3-MT, luego PaddleOCR-VL y por último Cohere ASR.
 
-Los modelos subyacentes son:
-- **Qwen3-4B-Instruct-2507**: un modelo de lenguaje de 4.000 millones de parámetros, optimizado para instrucciones y traducción, con soporte de contexto de 2048 tokens en esta configuración.
-- **PaddleOCR-VL**: un modelo de visión-lenguaje especializado en OCR, capaz de procesar imágenes completas y recortes de diseño.
-- **Cohere Transcribe Arabic**: un modelo de reconocimiento de voz automático (ASR) especializado en árabe, con contexto de 128 tokens.
-
-No hay datos de entrenamiento disponibles para el kit en sí, ya que no constituye un modelo entrenado. La innovación técnica reside en la orquestación eficiente de tres cargas de trabajo en una sola GPU, con ajuste fino de las fracciones de memoria para evitar OOM (out-of-memory).
+A nivel de motores, el de traducción es `Qwen/Qwen3-4B-Instruct-2507` con cache de prefijo y alias (`Qwen3-4B` / `Qwen/Qwen3-4B`); el de OCR es PaddleOCR-VL, invocado con el prompt `OCR:` y trabajo sobre recortes de layout; el de ASR es Cohere Transcribe Arabic, expuesto en `/v1/audio/transcriptions`. El gateway añade lógica propia: troceado de textos largos para encajar en los 2048 tokens de Qwen, filtrado de CJK en OCR salvo que la página sea realmente china, conversión con ffmpeg a WAV de 16 kHz mono y fragmentación en bloques de 30 segundos para el ASR, además de exportación de documentos con reemplazo in situ del texto original por la traducción. No se documentan datos de entrenamiento, composición del dataset ni etapas de RLHF/DPO, al no tratarse de un modelo entrenado por el autor.
 
 ## Capacidades
 
-- **Traducción automática**: el endpoint `/translate` acepta contenido de texto y un idioma destino (`ar`, `en`, `fr`) y devuelve la traducción generada por Qwen3-4B-Instruct.
-- **Reconocimiento óptico de caracteres (OCR)**: el endpoint `/ocr` procesa imágenes (multipart) y extrae el texto mediante PaddleOCR-VL, con soporte para recortes de diseño.
-- **Transcripción de audio (ASR)**: el endpoint `/transcribe` acepta archivos de audio (mp3, mp4, wav, etc.) y devuelve la transcripción en árabe usando Cohere Transcribe Arabic.
-- **Detección de idioma**: el endpoint `/detect` identifica el idioma de un archivo de texto o audio.
-- **Extracción de texto de archivos**: `/file2text` convierte PDF, DOCX, XLSX o TXT a texto y, opcionalmente, lo traduce al idioma destino.
-- **Interfaz Swagger**: el gateway expone documentación interactiva en `/docs` para probar los endpoints.
-- **Healthcheck**: `/health` devuelve el estado del servicio.
-- **Soporte de agentes y tool calling**: no aplicable directamente, aunque el gateway actúa como una herramienta unificada para consumidores externos.
+- Traducción automática entre idiomas identificados con códigos ISO 639-1 (`ar`, `en`, `fr`) mediante Qwen3-4B-Instruct-2507, con troceado automático de textos largos.
+- OCR de página completa con PaddleOCR-VL, con recortes de layout y filtrado de caracteres CJK cuando la página no es china.
+- Reconocimiento de voz (ASR) orientado a árabe con Cohere Transcribe Arabic, con detección automática de silencio y eliminación del marcador de vacío.
+- Detección de idioma de un fichero subido (`POST /detect`).
+- Ingesta genérica de ficheros de cualquier tipo (`POST /ingest`), que devuelve texto, idioma, tipo y método empleado.
+- Traducción de documentos conservando el layout original en Word (`.docx`), Excel (`.xlsx`) y PowerPoint (`.pptx`), escribiendo la traducción en las celdas y formas originales.
+- Exportación de segmentos alineados (`POST /segments/file`): pares `{index, align, original, translated}` alineados por título, línea y frase, solo en JSON.
+- Soporte de árabe con tipografía Noto Naskh y HarfBuzz para el renderizado correcto en documentos.
+- Gateway con Swagger en `/docs`, servicios de salud (`/health`) y estado de los tres modelos (`/status`), además de un PDF con el contrato de backend.
+- Transcripción de audio con conversión previa por ffmpeg (mp3, mp4, wav y otros formatos).
 
 ## Casos de uso
 
-- **Digitalización de facturas y recibos**: el pipeline OCR extrae el texto de imágenes o PDFs escaneados y el endpoint `/file2text` lo convierte a texto plano, permitiendo su integración en sistemas de contabilidad. La combinación de OCR y traducción facilita el procesamiento de documentos en varios idiomas.
-- **Traducción de documentos multilingües**: un usuario sube un PDF en inglés y recibe la versión traducida al francés o árabe mediante `/file2text` con `target_lang`. La baja latencia de Qwen3-4B en una RTX 5090 permite procesar documentos de varias páginas en segundos.
-- **Transcripción de reuniones en árabe**: el endpoint `/transcribe` convierte grabaciones de audio a texto, útil para actas de reuniones, entrevistas o contenido audiovisual. El modelo Cohere está especializado en árabe, lo que garantiza una transcripción precisa.
-- **Asistente de atención al cliente**: una aplicación puede recibir consultas de voz en árabe, transcribirlas con ASR, traducirlas al inglés para un agente y devolver la respuesta traducida al árabe. El gateway unifica estos pasos en una sola API.
-- **Extracción de información de imágenes médicas o técnicas**: el OCR de PaddleOCR-VL permite digitalizar informes, etiquetas o diagramas, y el texto resultante puede traducirse o procesarse automáticamente.
-- **Pipeline de automatización de contenido**: un bot puede ingerir archivos (imágenes, audio, PDFs), extraer texto, traducirlo y almacenarlo en una base de datos, todo mediante llamadas REST al gateway.
+- Digitalización de facturas y albarranes: `POST /ingest` sobre un PDF extrae texto, idioma y tipo de fichero, y `/translate` o `/file2text` devuelven la versión en otro idioma; el OCR de PaddleOCR-VL con 8192 tokens de contexto permite procesar páginas densas en una sola pasada.
+- Traducción de contratos y documentación corporativa manteniendo el formato: `/file2text` reemplaza el texto original por la traducción en Word o PowerPoint conservando tamaños de página, fondo y posiciones de los bloques, algo que un pipeline de traducción puramente textual no consigue.
+- Localización de presentaciones y hojas de cálculo: Excel y PowerPoint permanecen como `.xlsx` y `.pptx` y la traducción se escribe en las celdas y formas originales, lo que permite entregar el fichero al equipo comercial sin reconstruirlo.
+- Transcripción de llamadas o notas de voz en árabe: `/transcribe` convierte a WAV de 16 kHz mono, fragmenta en bloques de 30 s y saltea los tramos en silencio, con 128 secuencias paralelas para lotes grandes de audio.
+- Sistemas de memoria de traducción y control de calidad: `/segments/file` devuelve pares original/traducción alineados por título, línea y frase en JSON, directamente utilizable para revisión lingüística o para alimentar una base terminológica.
+- Enrutado de contenido multilingüe por idioma: `/detect` identifica el idioma antes de decidir el idioma destino o el modelo, evitando pasar por MT contenido que ya está en el idioma objetivo.
+- Punto de entrada único para una aplicación web: el gateway incluye Swagger y un archivo PDF con el contrato de backend, de modo que el equipo frontend puede integrar `/ingest`, `/translate`, `/ocr` y `/transcribe` sin conocer los tres servicios vLLM subyacentes.
+- Reparto de recursos en una sola tarjeta: permite levantar un servicio multiusuario de OCR + MT + ASR en una RTX 5090 de 32 GB con una ocupación de memoria controlada (0,90 de la GPU) y sin cuantizar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica que el kit fue probado en una RTX 5090 con bf16 y sin cuantización, con una utilización total de GPU de 0.90 (los tres procesos suman 0.36 + 0.38 + 0.16). No se proporcionan métricas de latencia, throughput ni precisión de los modelos individuales.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: 32 GB en total (la RTX 5090 tiene 32 GB). Los tres procesos utilizan aproximadamente 11.4 GB (Qwen3-MT), 12.2 GB (PaddleOCR-VL) y 5.5 GB (Cohere ASR), sumando unos 29 GB.
-- **GPU recomendada**: RTX 5090 (Blackwell) con 32 GB. No se recomienda usar GPUs con menos memoria ni activar cuantización de 4 bits.
-- **Compatibilidad con GPUs de consumo**: sí, la RTX 5090 es una GPU de consumo, pero el kit requiere al menos 32 GB de VRAM. No funcionará en GPUs de 16 GB o inferiores sin modificar las fracciones y probablemente sin OOM.
-- **Opciones de despliegue**: vLLM para los tres motores, FastAPI para el gateway. El autor proporciona scripts para Vast.ai y para servidores Linux genéricos. También se incluye un túnel Cloudflare para acceso público.
-- **Latencia y throughput**: no se han publicado datos específicos. La configuración con `parallel_seqs=8` para MT y OCR, y `128` para ASR, sugiere un throughput moderado para uso concurrente.
+- GPU objetivo: una única NVIDIA RTX 5090 de 32 GB, en bf16 y sin cuantización (el autor indica explícitamente que no se cambie a 4 bits).
+- Reparto de memoria documentado: Qwen3-MT 0,36 (~11,4 GB), PaddleOCR-VL 0,38 (~12,2 GB), Cohere Transcribe Arabic 0,16 (~5,5 GB). La suma de 0,90 deja margen para el runtime de CUDA.
+- No cabe en GPU de consumo con menos de 32 GB (p. ej. RTX 4090 de 24 GB) manteniendo los tres servicios simultáneos con este reparto; no se documentan configuraciones alternativas.
+- Instalación en una caja Linux genérica: entorno virtual con `venv`, dependencias con `uv pip install -r requirements.txt`, y reinstalación de PyTorch desde el índice `cu128` en Blackwell si fallan los tensores CUDA. Se requieren además `librosa` y `soundfile` para el audio de Cohere.
+- Despliegue en Vast.ai: la instancia necesita tres puertos normales libres (por defecto 10100, 10200 y 3000) más el puerto 8000 de la imagen para el gateway; el script `vast/install_vast.sh` copia los wrappers de supervisor, arranca los tres servicios en orden y crea un túnel Cloudflare (`*.trycloudflare.com`) delante del gateway.
+- Opciones de despliegue: el kit usa vLLM como motor de inferencia para los tres modelos; el gateway es FastAPI. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. Los únicos parámetros de concurrencia publicados son 8 secuencias paralelas para MT y OCR, y 128 para el ASR.
 
 ## Comparativa con modelos similares
 
-No existe una comparativa directa disponible, ya que este repositorio es un kit de orquestación y no un modelo único. La alternativa más cercana es el repositorio hermano [`mohameddalii/ocr-mt-5090`](https://huggingface.co/mohameddalii/ocr-mt-5090), que incluye solo OCR y traducción (sin ASR ni gateway). Otras soluciones multimodales como TurboOCR (mencionado en la búsqueda) ofrecen OCR a alta velocidad (>200 img/s) pero no integran traducción ni ASR. La comparativa en términos de rendimiento no es posible sin datos publicados.
+No disponible. La información proporcionada no incluye referencias a kits comparables de orquestación ni resultados de rendimiento frente a alternativas.
+
+| Solución | Modelos | GPU | Contexto | Licencia | Estado |
+|---|---|---|---|---|---|
+| `mohameddalii/ocr-mt-asr-5090` | Qwen3-4B-Instruct-2507 + PaddleOCR-VL + Cohere Transcribe Arabic | RTX 5090 (32 GB) | 2048 / 8192 / 128 | Apache-2.0 | Publicado |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- **Dependencia de hardware específico**: el kit está diseñado para RTX 5090 de 32 GB. No se garantiza su funcionamiento en otras GPUs sin ajustes.
-- **ASR limitado al árabe**: el modelo Cohere Transcribe Arabic solo transcribe audio en árabe; no soporta otros idiomas.
-- **Riesgo de OOM**: el autor advierte explícitamente que no se debe subir la utilización de MT y OCR por encima de 0.90 combinado con ASR, ni cambiar a cuantización de 4 bits, ya que podría provocar fallos de memoria.
-- **Orden de arranque obligatorio**: los tres servicios deben iniciarse en el orden MT → OCR → ASR; de lo contrario, pueden producirse conflictos de puertos o de recursos.
-- **Sin cuantización**: el kit está optimizado para bf16; no se recomienda usar otras precisiones.
-- **Licencia**: Apache 2.0, pero los modelos subyacentes (Qwen3, PaddleOCR-VL, Cohere) tienen sus propias licencias que deben revisarse antes de uso comercial. Cohere Transcribe Arabic puede tener restricciones adicionales no especificadas en este repositorio.
-- **Sin soporte de producción garantizado**: el autor no ofrece garantías de estabilidad ni mantenimiento; es un kit de demostración.
-- **Riesgo de alucinación en traducción**: como cualquier LLM, Qwen3-4B puede generar traducciones incorrectas en contextos ambiguos. Se recomienda validación humana en aplicaciones críticas.
+- El repositorio no contiene pesos: el despliegue depende de que vLLM descargue los repositorios oficiales de Qwen, PaddleOCR y Cohere, con la disponibilidad y condiciones que estos tengan.
+- La suma de fracciones de GPU es un límite duro documentado: no se deben subir MT y OCR hasta superar aproximadamente 0,90 junto con ASR, y el orden de arranque (MT, OCR, ASR) es obligatorio para evitar OOM.
+- El autor desaconseja el cambio a 4 bits; cualquier ajuste de cuantización queda fuera de lo probado.
+- El ASR está orientado a árabe y el gateway manipula árabe e inglés de forma explícita (`ar`/`en`); la cobertura de otros idiomas no está documentada y la lista de idiomas aparece como no disponible.
+- El OCR filtra caracteres CJK salvo que la página sea realmente china, lo que puede eliminar texto legítimo en documentos mixtos.
+- El ASR fragmenta en bloques de 30 s y descarta tramos solo con silencio, con el riesgo de perder contenido en pausas largas o cortar palabras en las fronteras de bloque.
+- `/segments/file` devuelve exclusivamente JSON, sin fichero ni enlace; la alineación es heurística por título, línea y frase y puede fallar en maquetaciones irregulares.
+- La dependencia de `ffmpeg` para la conversión de audio y de `librosa`/`soundfile` debe resolverse en el entorno antes de usar el ASR.
+- En Vast.ai la URL pública pasa por un túnel Cloudflare de inicio rápido generado dinámicamente; el certificado HTTPS del IP de Vast es autofirmado (`jupyter.vast.ai`) y el autor indica que no debe usarse desde el backend.
+- No hay resultados de benchmarks ni estimaciones de latencia o throughput publicados, por lo que el rendimiento en producción no está validado en la información disponible.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño declarado es de 0,0 GB.
 
 ## Enlaces
 
-- [Repositorio Hugging Face: mohameddalii/ocr-mt-asr-5090](https://huggingface.co/mohameddalii/ocr-mt-asr-5090)
-- [Modelo Qwen3-4B-Instruct-2507](https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507)
-- [Modelo PaddleOCR-VL](https://huggingface.co/PaddlePaddle/PaddleOCR-VL)
-- [Modelo Cohere Transcribe Arabic](https://huggingface.co/CohereLabs/cohere-transcribe-arabic-07-2026)
-- [Kit hermano sin ASR: mohameddalii/ocr-mt-5090](https://huggingface.co/mohameddalii/ocr-mt-5090)
-- [Repositorio Qwen3-ASR en GitHub](https://github.com/QwenLM/Qwen3-ASR) (referencia de modelos ASR relacionados)
-- [OCRBench Leaderboard](https://llm-stats.com/benchmarks/ocrbench) (referencia de benchmarks OCR)
-- [TurboOCR en GitHub](https://github.com/aiptimizer/TurboOCR) (alternativa de OCR de alta velocidad)
+- Repositorio en Hugging Face: https://huggingface.co/mohameddalii/ocr-mt-asr-5090
+- Modelo de traducción referenciado: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Índice de PyTorch con CUDA 12.8 (instrucción de instalación en la model card): https://download.pytorch.org/whl/cu128
+- No se proporcionan enlaces a papers, blogs, repositorios ni demos adicionales en la información disponible.

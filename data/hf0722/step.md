@@ -2,91 +2,100 @@
 
 ## Resumen
 
-STEP (STrataEdge-Pspnet), tambien denominado StrataEdge-PSP, es un modelo de segmentacion semantica de imagenes desarrollado por el usuario HF0722. Combina un backbone DINOv3 ViT-S/16 preentrenado con LVD-1689M y un decodificador PSPNet (piramide de pooling) al que se anaden dos mejoras propias: fusion ponderada por posicion de las capas 3, 6 y 9 de DINOv3 con inyeccion residual en la capa 12 (Strata), y supervision de bordes con una perdida auxiliar de soft Dice sobre primer plano que reduce el stride de salida de 16 a 4 (Edge).
+STEP es un modelo de segmentación semántica desarrollado por HF0722 (repositorio asociado en GitHub de RowanZhao07) que combina características intermedias de DINOv3 con PSPNet y una rama RGB superficial. El modelo se entrena sobre PASCAL VOC 2012 y predice 21 clases (0-20, incluyendo fondo) sobre imágenes redimensionadas a 640 × 640. Su aportación principal es una probabilidad de frontera supervisada que escala tanto el desplazamiento de muestreo como el residuo de clase aplicado a las predicciones de PSPNet.
 
-El modelo se entrena y evalua sobre PASCAL VOC2012 (1.464 imagenes de train y 1.449 de val) y sobre VOC+SBD trainaug (10.582 imagenes), manteniendo el backbone congelado y entrenando unicamente unos 3,99 millones de parametros del decodificador. Su relevancia radica en que demuestra que un decodificador ligero sobre un backbone ViT de gran escala puede alcanzar mIoU en torno a 85% en VOC con muy poco coste de entrenamiento, y en que publica una comparativa sistematica de variantes (base, fusion, borde, Dice, LoRA, adaptacion parcial).
+Se publican tres checkpoints: DINOv3 + PSPNet (línea base, mIoU 87,58 %), STEP-C (mIoU 88,16 %, mIoU en banda de frontera 70,35 %) y STEP-ZC (mIoU 88,21 %, mIoU en banda de frontera 70,29 %). Las variantes STEP reducen los errores en frontera aproximadamente un 25 % frente a la línea base y mejoran el IoU de frontera en las 21 clases.
 
-El repositorio tiene un tamano de 0,2 GB y contiene exclusivamente los pesos de los decodificadores y adaptadores en formato `.pt`; el backbone DINOv3 no se distribuye por restricciones de licencia.
+El modelo es ligero (repositorio de 0,1 GB), está pensado para inferencia en GPU convencionales (se reportan 14,67-14,82 ms por imagen en una RTX 4060 Laptop en FP16) y su código de entrenamiento/evaluación se distribuye junto a los pesos. Su relevancia radica en que mejora la precisión en contornos —donde los segmentadores suelen fallar— con un coste de latencia bajo y sin postprocesado ni test-time augmentation.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv3 ViT-S/16 (backbone congelado) + decodificador PSPNet con fusion multi-capa (Strata) y rama de borde (Edge) |
-| Parametros totales | No disponible (el backbone DINOv3 ViT-S/16 no se incluye en el repositorio; el decodificador entrenable es de aproximadamente 3,99 millones de parametros) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo de vision; no dispone de ventana de contexto textual) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de segmentacion de imagenes, sin capacidades linguisticas) |
-| Licencia | other (licencia personalizada; el backbone DINOv3 esta sujeto a la licencia de DINOv3 y no se redistribuye) |
-| Formato de pesos | `.pt` (PyTorch, cargables con `torch.load(..., weights_only=True)`) |
+| Arquitectura | DINOv3 ViT-S/16 (backbone congelado) + bloques transformer afinados + cabeza de segmentacion PSPNet con rama RGB superficial y modulo STEP de frontera |
+| Parametros totales | no disponible (el repo pesa 0,1 GB; incluye 3 checkpoints) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 640 × 640) |
+| Tipos de cuantizacion | no disponible (checkpoints en PyTorch; se midio FP16 autocast) |
+| Idiomas soportados | no aplica (segmentacion de imagenes) |
+| Licencia | other (sujeta a la licencia de DINOv3 para backbone y derivados) |
+| Formato de pesos | PyTorch (.pt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea un backbone ViT-S/16 de DINOv3 preentrenado sobre LVD-1689M, que se mantiene congelado durante todo el entrenamiento. Sobre las representaciones del backbone se aplica un decodificador PSPNet con dos modificaciones: la fusion Strata, que combina de forma ponderada por posicion las caracteristicas de las capas 3, 6 y 9 e inyecta el resultado de forma residual en la capa 12; y el modulo Edge, que anade una rama de supervision de bordes junto con una perdida auxiliar de soft Dice sobre la region de primer plano, y reduce el stride de salida de 16 a 4 para refinar los contornos de los objetos segmentados.
+STEP parte de un backbone DINOv3 ViT-S/16 congelado (pesos LVD-1689M) y afina los cuatro últimos bloques transformer y la LayerNorm final junto con la cabeza de segmentación. Sobre las características intermedias de DINOv3 se construye una rama RGB superficial guiada: una probabilidad de frontera supervisada escala tanto el desplazamiento de muestreo como el residuo de clase que se aplica a las predicciones de PSPNet. La variante STEP-C aporta coordenadas relativas a 4 × 4 consultas por patch; STEP-ZC pone esas coordenadas a cero antes de la codificación de Fourier y conserva los desplazamientos de muestreo aprendidos.
 
-El entrenamiento se realiza en dos protocolos: VOC train con 1.464 imagenes y VOC+SBD trainaug con 10.582 imagenes. Solo se optimizan los aproximadamente 3,99 millones de parametros del decodificador. El repositorio incluye variantes adicionales: adaptacion con seis rondas extra de aumentacion, ajuste fino de los dos ultimos bloques del backbone, LoRA de rango 8 en las matrices Q/V de las dos ultimas capas y una cabeza de presencia de clases a nivel de imagen.
+El entrenamiento usa 1.464 imágenes de PASCAL VOC, 60 épocas y semilla 42. Los checkpoints se seleccionan por mIoU sobre las mismas 1.449 imágenes de validación empleadas para reportar. Cada predicción utiliza una vista completa de la imagen redimensionada a 640 × 640, sin test-time augmentation ni postprocesado; las métricas a tamaño original se obtienen redimensionando los logits a la rejilla nativa antes de la selección de clase. La banda de frontera incluye ambos extremos válidos de cambios de etiqueta horizontales o verticales hasta 8 píxeles de la rejilla; la etiqueta 255 se ignora. No se menciona uso de RLHF/DPO (no aplica a segmentación).
 
 ## Capacidades
 
-- Segmentacion semantica de imagenes con 21 clases de PASCAL VOC (incluida la clase de fondo).
-- Fusion multi-escala de caracteristicas del backbone ViT mediante el modulo Strata.
-- Refinamiento de contornos mediante la rama de borde y la perdida auxiliar de soft Dice.
-- Prediccion de presencia de clases a nivel de imagen mediante la cabeza `voc_presence.pt`.
-- Evaluacion multi-vista (diez vistas) y a escala completa de imagen.
-- Adaptacion eficiente con LoRA (rango 8) y ajuste fino parcial del backbone.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- Segmentación semántica de imágenes en 21 clases (PASCAL VOC, IDs 0-20).
+- Predicción a resolución 640 × 640 con reescalado de logits a tamaño original.
+- Mejora específica de precisión en fronteras entre clases (mIoU de banda 70,29-70,35 % frente a 62,80 % de la línea base).
+- Generación de máscaras PNG indexadas del mismo tamaño que la imagen de entrada.
+- Generación de overlay de visualización.
+- No soporta tool calling, agentes, texto ni multilingüismo (modelo exclusivamente de visión).
 
 ## Casos de uso
 
-- Segmentacion de escenas en investigacion academica: el modelo sirve como referencia reproducible para comparar decodificadores ligeros sobre backbones ViT congelados en PASCAL VOC, gracias a la bateria de variantes publicadas (base, fusion, borde, Dice, LoRA).
-- Prototipado de pipelines de vision por computador: al requerir solo el entrenamiento de unos 3,99 millones de parametros, permite iterar rapidamente sobre el decodificador sin reentrenar el backbone.
-- Extraccion de mascaras de objetos para anotacion asistida: las predicciones con stride 4 y supervision de bordes facilitan la generacion de mascaras preliminares que luego se revisan manualmente.
-- Analisis de bordes y contornos en imagenes: la rama Edge y la mejora documentada de mIoU en la banda de borde (de 54,84 a 61,13 en VOC a escala unica) lo hacen adecuado para tareas donde la precision del contorno es critica.
-- Filtrado previo de imagenes por presencia de clases: la cabeza `voc_presence.pt` permite descartar imagenes sin las clases de interes antes de ejecutar la segmentacion completa.
-- Base para experimentos de adaptacion eficiente: las variantes LoRA y de ajuste parcial de bloques sirven como punto de partida para estudiar tecnicas de fine-tuning de bajo coste en segmentacion semantica.
-- Evaluacion comparativa de backbones: al mantener el backbone congelado y variar solo el decodificador, el modelo facilita aislar el efecto del diseno del decodificador frente al del backbone.
+- Segmentación de escenas para conducción asistida: el modelo clasifica 21 clases de VOC (persona, vehículo, señal, etc.) a 640 × 640 en ~15 ms por imagen, lo que permite procesar flujos de vídeo en tiempo real en GPUs de gama media como RTX 4060.
+- Edición de imagen por regiones: la máscara indexada permite seleccionar objetos (persona, cielo, vegetación) para aplicar retoques localizados o reemplazo de fondo en pipelines de diseño.
+- Análisis de imágenes aéreas o de inspección visual: la mejora en banda de frontera (reducción de errores del 25,7 %) es útil cuando los contornos precisos importan, por ejemplo en medición de superficies o delimitación de parcelas.
+- Dataset de preetiquetado en anotaciones: el modelo sirve para generar máscaras iniciales que un anotador humano revisa, acelerando la creación de datasets de segmentación propios.
+- Robótica móvil indoor: la segmentación rápida a 640 × 640 permite distinguir superficie transitable, obstáculos y mobiliario en el bucle de percepción de un robot.
+- Evaluación comparativa de métodos de segmentación: los checkpoints y el script `tools.compare` permiten reproducir la comparativa sin descargar pesos completos, útil en investigación para verificar métricas de frontera.
+- Visión por satélite y teledetección: la robustez en contornos mejora la delimitación de infraestructuras (carreteras, edificios) cuando se reentrena o adapta a esas clases.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (mIoU en %, sobre PASCAL VOC2012):
+| Checkpoint | Training ID | Época | mIoU | mIoU banda de frontera | mIoU tamaño original |
+|---|---|---:|---:|---:|---:|
+| DINOv3 + PSPNet | `psp4` | 55 | 87,58 % | 62,80 % | 87,43 % |
+| STEP-C | `query4` | 40 | 88,16 % | 70,35 % | 88,03 % |
+| STEP-ZC | `no_coord4` | 40 | 88,21 % | 70,29 % | 88,09 % |
 
-| Protocolo | Modelo | mIoU escala unica | mIoU diez vistas | mIoU diez vistas centrado |
-|---|---|---:|---:|---:|
-| VOC train (1.464) | base (cabeza PSP original) | 84,53 | 85,09 | 86,46 |
-| VOC train (1.464) | dice (StrataEdge-PSP) | 84,68 | 85,64 | 86,38 |
-| VOC train (1.464) | dice + guiado RGB | 85,02 | 85,45 | 86,24 |
-| trainaug (10.582) | base | 83,25 | 83,61 | 83,92 |
-| trainaug (10.582) | dice | 83,39 | 83,67 | 83,82 |
-| trainaug (10.582) | dual (base+dice equiponderado) | 83,76 | 84,07 | 84,14 |
+Datos adicionales del model card: los píxeles de frontera representan el 1,27 % de los píxeles válidos en la rejilla 640 × 640. Frente a la línea base, STEP-C y STEP-ZC reducen los errores de frontera un 25,74 % y un 25,47 %, respectivamente, y mejoran el IoU de frontera en las 21 clases (incluido fondo). STEP-C comete menos errores de frontera en 1.269 de 1.435 imágenes evaluables, y STEP-ZC en 1.271. Son resultados de validación; no se reporta puntuación oficial de test.
 
-mIoU en banda de borde: VOC a escala unica pasa de 54,84 a 61,13; trainaug a escala unica pasa de 56,13 a 59,86.
+Latencia medida en RTX 4060 Laptop con FP16 autocast (sin E/S, incluyendo upsampling y selección de clase): mediana de 13,42 ms (línea base), 14,67 ms (STEP-C) y 14,82 ms (STEP-ZC) por imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio pesa 0,2 GB en pesos de decodificador, pero la inferencia requiere cargar el backbone DINOv3 ViT-S/16, por lo que el consumo real depende del backbone y del tamano de imagen de entrada.
-- GPU recomendadas: no disponibles en la informacion proporcionada; el codigo de ejemplo usa `.cuda()`, por lo que se asume ejecucion en GPU NVIDIA.
-- Compatibilidad con GPU de consumo: no confirmada en la documentacion; al tratarse de un ViT-S/16, es plausible que quepa en GPU de consumo de gama media-alta, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: carga directa con PyTorch mediante `torch.load(..., weights_only=True)` y la clase `SegmentationHead` del proyecto; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de vision).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible en detalle; los checkpoints son ligeros (repo de 0,1 GB) y la inferencia se ha medido en FP16, compatible con GPUs de 8 GB o menos en la práctica.
+- GPU recomendadas: RTX 4060 Laptop (medición oficial), GPUs consumer con sufientes para FP16; trasladable a RTX 4090, A100 o H100 sin cambios de código.
+- Cabe en GPU consumer: sí; la medición de referencia procede de una RTX 4060 Laptop.
+- Despliegue: inferencia mediante el script `predict.py` del repositorio y los checkpoints de Hugging Face; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo). El backbone DINOv3 debe descargarse por separado y el código de setup está en el repositorio de GitHub.
+- Latencia/throughput: mediana de ~14,7-14,8 ms por imagen a 640 × 640 en RTX 4060 Laptop (FP16); throughput aproximado de 67-68 imágenes por segundo en ese hardware.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de segmentacion semantica en la informacion proporcionada. Las unicas comparaciones publicadas son internas al propio proyecto (variantes base, fusion, borde, Dice, LoRA y adaptacion parcial sobre el mismo backbone DINOv3 ViT-S/16).
+| Modelo | Parametros | Contexto/entrada | mIoU reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| STEP-ZC | no disponible (backbone ViT-S/16 + PSPNet) | 640 × 640 | 88,21 % (val VOC) | other (sujeta a licencia DINOv3) | Hugging Face HF0722/STEP |
+| DINOv3 + PSPNet (línea base) | no disponible | 640 × 640 | 87,58 % (val VOC) | other (licencia DINOv3) | Hugging Face HF0722/STEP |
+| Otros segmentadores VOC (DeepLabV3, PSPNet clásicos) | no disponible en la información proporcionada | entrada variable | no disponible | no disponible | no disponible |
+
+No se ofrecen en la información proporcionada datos comparativos frente a otros modelos fuera del propio repo.
 
 ## Limitaciones y advertencias
 
-- El backbone DINOv3 no se incluye en el repositorio por restricciones de licencia; es obligatorio obtenerlo de la fuente oficial y respetar sus terminos.
-- La licencia es "other" (personalizada); no se detallan en la informacion disponible los terminos exactos para uso comercial, por lo que deben revisarse antes de cualquier despliegue productivo.
-- El modelo esta entrenado exclusivamente sobre PASCAL VOC2012 y VOC+SBD; su generalizacion a otros dominios o conjuntos de clases no esta documentada.
-- El numero de clases se limita a las 21 de PASCAL VOC (incluido el fondo); no se documenta soporte para otras taxonomias.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en imagenes fuera de distribucion.
-- Los resultados en trainaug son inferiores a los de VOC train en todas las variantes (por ejemplo, 83,39 frente a 84,68 en mIoU de escala unica para la variante dice), lo que sugiere que el protocolo de entrenamiento influye de forma notable en el rendimiento final.
-- El proyecto tiene un numero muy bajo de descargas (47) y ninguna valoracion, por lo que no existe validacion independiente de la comunidad.
-- La fecha de creacion y actualizacion del repositorio figura como 2026-12-12, dato que debe verificarse en la fuente original.
+- Diferencias entre STEP-C y STEP-ZC (0,05 puntos de mIoU) no establecen un ranking consistente entre semillas de entrenamiento.
+- Resultados exclusivamente de validación sobre las mismas 1.449 imágenes usadas para seleccionar checkpoints; no hay puntuación oficial de test y podría haber sobreajuste a la validación.
+- Entrenamiento con 1.464 imágenes de VOC y 60 épocas; puede generalizar peor a dominios distintos del de PASCAL VOC.
+- Licencia "other" sujeta a la licencia de DINOv3 (consultar LICENSE.md del repo facebookresearch/dinov3 para el backbone y derivados); debe verificarse antes de uso comercial.
+- Etiqueta 255 ignorada; clases fuera de las 21 de VOC no están cubiertas.
+- Requiere descargar pesos originales de DINOv3 ViT-S/16 LVD-1689M y seguir el setup del repositorio; el checkpoint no es autocontenido (incluye cabeza, últimos cuatro bloques y LayerNorm, no el backbone).
+- Sin test-time augmentation ni postprocesado en las predicciones reportadas; los resultados pueden variar si se aplican.
+- No disponible información sobre sesgos por clase, robustez ante dominios adversos o rendimiento fuera de VOC.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HF0722/STEP
-- Repositorio GitHub del proyecto: https://github.com/RowanZhao07/STEP
-- Resultado de busqueda web proporcionado (no relacionado con el modelo): https://crosschainriskframework.github.io/framework/20categories/20architecture/bridge-aggregation-protocols/
+- Código y setup: https://github.com/RowanZhao07/STEP
+- Protocolo de evaluación: https://github.com/RowanZhao07/STEP/blob/main/docs/protocol.md
+- Checksums SHA-256: https://huggingface.co/HF0722/STEP/blob/main/SHA256SUMS.txt
+- Pesos DINOv3: https://github.com/facebookresearch/dinov3#pretrained-models
+- Licencia DINOv3: https://github.com/facebookresearch/dinov3/blob/main/LICENSE.md
+- Medidas de latencia en GPU: https://github.com/RowanZhao07/STEP/blob/main/results/voc640/latency.json
+- Checkpoint STEP-ZC: https://huggingface.co/HF0722/STEP/resolve/main/STEP-ZC.pt?download=true
+- Checkpoint STEP-C: https://huggingface.co/HF0722/STEP/resolve/main/STEP-C.pt?download=true
+- Checkpoint DINOv3 + PSPNet: https://huggingface.co/HF0722/STEP/resolve/main/DINOv3-PSPNet.pt?download=true

@@ -2,76 +2,112 @@
 
 ## Resumen
 
-oac-ops-health-v2 es un repositorio alojado en Hugging Face bajo la organizacion SZLHOLDINGS, etiquetado como modelo del "estate" de SZL Holdings y clasificado con los tags `szl-estate`, `oac` y `tooling`. La model card indica que se trata de un artefacto interno de gobernanza, no de un modelo generativo con pesos publicados. Segun la auditoria interna del 6 de diciembre de 2026 (recibo en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/`), el repositorio contiene 7 ficheros y ninguno de ellos es un fichero de pesos.
+OAC Ops Health v2 es un artefacto de investigación publicado por SZLHOLDINGS en Hugging Face que **no contiene pesos de un modelo generativo**. Según la propia model card auditada el 21 de diciembre de 2026, el repositorio aloja 7 ficheros (80.734 bytes en total) entre los que se encuentran un kernel determinista escrito en Python de biblioteca estándar (`ops_health.py`), una tabla JSON de coeficientes (`model.json`), un recibo de artefacto y un fichero de ejemplo de entrada. No es un checkpoint de transformer ni un adaptador.
 
-El estado declarado es "STAGED / NO WEIGHT FILES AT AUDIT": no existen pesos descargables en el momento de la auditoria y la finalizacion del entrenamiento queda pendiente de la cola secuencial de GPU del estate. La model card sustituye un texto placeholder o stub previo y declara explicitamente que no se emiten afirmaciones de relleno. El pipeline declarado en Hugging Face es `text-generation` y la libreria asociada es `transformers`, pero no hay informacion sobre arquitectura, tamano, contexto ni datos de entrenamiento.
+El sistema implementa un clasificador binario de tipo regresión logística entrenado sobre contadores operativos de transporte generados sintéticamente. Acepta ocho campos operativos acotados y propone una de tres salidas para atención del operador: `ALERT`, `NO_ALERT` o `ABSTAIN`. Todos los indicadores de autoridad están a falso: no puede reconocer mensajes de transporte, controlar dispositivos, interpretar resultados, liberar resultados ni tomar decisiones asistenciales.
 
-Por tanto, esta ficha documenta un artefacto de trazabilidad y gobernanza, no un modelo evaluable. Cualquier uso en produccion queda bloqueado hasta que se publiquen pesos reales y especificaciones tecnicas.
+Es relevante ahora por su marco de evaluación preregistrado y por su transparencia metodológica: el proyecto declara una victoria (WIN) frente a su versión anterior v1 y frente a dos líneas base triviales en un benchmark **sintético**, con una diferencia de solo 0,000319 en balanced accuracy en la condición W1, y advierte explícitamente de que esos resultados no establecen rendimiento sobre transportes, dispositivos, sitios, poblaciones o flujos de trabajo reales. Además, los pesos no están en este espacio de nombres: pertenecen a otro proyecto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no hay ficheros de pesos en el repositorio) |
+| Arquitectura | Regresión logística en Python de biblioteca estándar (kernel determinista); no es un transformer ni un adaptador |
+| Parametros totales | No disponible (coeficientes en tabla JSON; número de parámetros no declarado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica: entrada de 8 campos operativos acotados, sin ventana de contexto textual |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | No hay pesos: `ops_health.py` (SHA-256 `b0a64ff3...`), `model.json` (SHA-256 `b830a5ed...`), `artifact_receipt.json` y `example_input.json` |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer, un MoE, un modelo hibrido o cualquier otra familia, ni detalla capa, dimensiones, cabezas de atencion o mecanismos de atencion. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
+No hay una arquitectura de red neuronal profunda: el núcleo es un kernel determinista de Python de biblioteca estándar acompañado de una tabla JSON de coeficientes ajustados sobre contadores de transporte generados sintéticamente. La entrada se restringe a ocho campos operativos acotados y la salida es una decisión de tres clases (`ALERT`, `NO_ALERT`, `ABSTAIN`) orientada a atención del operador.
 
-La unica informacion operativa es de gobernanza: el activo pertenece al estate de SZLHOLDINGS, esta sujeto a la doctrina "measured truth" y se puntua mediante el scorecard de gobernanza del estate. La finalizacion del entrenamiento esta encolada en la "estate sequential GPU training queue", con prioridad para la "frontier ladder", y se registra mediante recibos en `wave-logs`. No se proporcionan detalles tecnicos del proceso de entrenamiento ni innovaciones destacables.
+El protocolo de evaluación se preregistró antes de que existiera código o datos de la v2, con enmiendas documentadas y una única apertura del conjunto sellado. Se comparó v2 (umbral seleccionado 0,20) con v1 tal como se publicó (umbral 0,16) y con dos líneas base: mayoría (siempre `NO_ALERT`) y regla (`consecutive_failures > 0`). El conjunto nominal de test tiene 50.000 filas selladas y el suite de cambios de distribución agrupa cuatro regímenes sintéticos de 12.500 filas cada uno. Los intervalos son del 95 % por bootstrap emparejado con 2.000 remuestreos y semilla 20260927.
+
+El recibo de artefacto registra un commit de origen de investigación (`92872f88...`) procedente de un repositorio local no publicado. El código público permite verificar los bytes y el auto-hash del kernel, pero siete tests de la capa de origen no son accesibles desde un checkout público independiente. El recibo no está firmado, no autentica el origen ni establece precisión o autorización. La auditoría de organización (401 repositorios de SZLHOLDINGS, publicada en `SZLHOLDINGS/wave-logs`, ruta `mesh/2026-12-21/org-model-audit/`) confirma que aquí no hay pesos.
 
 ## Capacidades
 
-- No hay evidencia de capacidades de generacion de texto, razonamiento, codigo o matematicas, dado que no existen pesos publicados.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documentan capacidades multilingues; el campo de idiomas figura como no disponible.
-- No se documentan modos especiales (thinking, vision, audio) ni etiquetas think.
+- Clasificación operativa en tres salidas (`ALERT`, `NO_ALERT`, `ABSTAIN`) a partir de ocho campos acotados de contadores de transporte.
+- Kernel determinista sin dependencias externas (solo biblioteca estándar de Python), reproducible por hash.
+- No es un modelo de generación de texto pese a que el pipeline declarado en el Hub sea `text-generation`.
+- Sin soporte de tool calling ni de function calling.
+- Sin soporte de agentes ni de razonamiento multi-paso.
+- Sin capacidades multilingües declaradas.
+- Sin capacidades de visión, audio, modo de razonamiento ni decodificación especulativa.
+- Todas las banderas de autoridad son falsas: no reconoce mensajes, no controla dispositivos, no interpreta ni libera resultados y no toma decisiones asistenciales.
 
 ## Casos de uso
 
-- Trazabilidad de activos del estate: el repositorio sirve como registro auditable de un modelo en estado "staged", con recibo de auditoria y ruta de gobernanza verificable. Es adecuado para auditorias internas de linaje de modelos.
-- Control de cumplimiento interno: la model card actua como autoridad documental del activo y permite verificar que no se han publicado afirmaciones no respaldadas por mediciones.
-- Gestion de colas de entrenamiento: el estado "STAGED" y la referencia a la cola secuencial de GPU permiten planificar cuando se completara el entrenamiento y que prioridad tiene dentro de la "frontier ladder".
-- Inventario de repositorios: los tags `szl-estate`, `oac` y `tooling` permiten clasificar el activo dentro del catalogo del estate y distinguirlo de modelos con pesos reales.
-- Referencia para auditorias de repositorios vacios: el caso documenta un patron de repositorio sin pesos con divulgacion honesta, util como plantilla para otras fichas de auditoria del estate.
-- Bloqueo de despliegue en produccion: al no haber pesos, el repositorio permite marcar explicitamente el activo como no desplegable, evitando integraciones accidentales en pipelines de inferencia.
+- **Triaje de alertas en telemetría de transporte sintética:** el kernel consume los ocho campos operativos y devuelve `ALERT`, `NO_ALERT` o `ABSTAIN`, de modo que el operador solo revisa los casos marcados. Es adecuado porque el formato de entrada está acotado y la salida `ABSTAIN` permite derivar a revisión humana los casos dudosos.
+- **Generación de líneas base reproducibles para investigación operativa:** al ser un kernel determinista con hashes publicados, sirve como referencia reproducible frente a la cual comparar clasificadores más complejos en conjuntos sintéticos.
+- **Prototipado de pipelines de observabilidad antes de disponer de datos reales:** permite validar el formato de entrada/salida y el umbral de decisión (0,20 en v2) sobre datos generados antes de conectar fuentes reales de contadores.
+- **Estudio metodológico de preregistro y evaluación sellada:** el repositorio documenta preregistro, enmiendas, inventario de procedencia y herramientas de verificación acotada, por lo que puede usarse como ejemplo didáctico de diseño experimental con una única apertura de test.
+- **Auditoría de integridad de artefactos:** los SHA-256 de los cuatro ficheros ejecutables/datos permiten verificar que un despliegue interno coincide byte a byte con la copia pública del commit protegido `56a00821...`.
+- **Filtro de segunda opinión con abstención explícita:** en un flujo donde ya existe una regla heurística (por ejemplo `consecutive_failures > 0`), el modelo puede actuar como capa adicional que se abstiene cuando la confianza es insuficiente, siempre que se aplique sobre datos sintéticos o anonimizados.
+- **Investigación sobre estabilidad frente a cambios de distribución:** el suite de cuatro regímenes sintéticos de 12.500 filas permite estudiar degradación de balanced accuracy cuando cambian las condiciones de generación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los resultados son MEDIDOS en el proyecto de origen y SINTÉTICOS: se calcularon sobre datos generados, no sobre datos reales. Métrica principal: balanced accuracy (BA) de la decisión binaria, con umbral 0,20 para v2 y 0,16 para v1 tal como se publicó.
+
+| Contendiente | Test nominal BA [IC 95 %] | Suite de cambios BA [IC 95 %] |
+|---|---|---|
+| v2 | 0,7644 [0,7592; 0,7695] | 0,7581 [0,7542; 0,7618] |
+| v1 tal como se publicó (revisión Hub `dd7d1098`) | 0,7540 [0,7494; 0,7588] | 0,7053 [0,7019; 0,7087] |
+| Mayoría (siempre `NO_ALERT`) | 0,5000 [0,5000; 0,5000] | 0,5000 [0,5000; 0,5000] |
+| Regla (`consecutive_failures > 0`) | 0,5317 [0,5262; 0,5370] | 0,5439 [0,5392; 0,5483] |
+
+Condiciones de victoria preregistradas: W1 y W2 exigen que el límite inferior de v2 supere estrictamente el límite superior de v1, mayoría y regla en test nominal y en el suite agrupado; W3 exige que el Brier score y el ECE de v2 en test nominal no sean peores que los de v1. El veredicto declarado es WIN en el benchmark sintético preregistrado, y solo en él; W1 se decidió por 0,000319 de balanced accuracy. La model card no detalla los valores numéricos de Brier score ni de ECE en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no existir pesos ni arquitectura declarada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplicables mientras no se publiquen pesos.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no disponible. Al no haber pesos ni red neuronal, no requiere GPU; el cómputo es un kernel determinista de Python de biblioteca estándar sobre una tabla JSON.
+- GPU recomendadas: ninguna. Se ejecuta en CPU con Python estándar.
+- Cabe en cualquier máquina con intérprete de Python y unos 80 KB de ficheros en disco, incluido hardware de consumo mínimo.
+- Opciones de despliegue: ejecución directa con el intérprete de Python desde el código fuente en `szl-forge`; no aplican vLLM, llama.cpp, Ollama ni TGI porque no existen pesos que servir.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Verificación: los tests de origen no están disponibles por completo en un checkout público (siete tests de la capa de origen faltan).
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican modelos comparables en la informacion proporcionada, y el activo carece de pesos, arquitectura y benchmarks que permitan una comparacion tecnica.
+No hay modelos comparables declarados en la información disponible. La comparación pertinente es interna al propio proyecto y figura en la sección de benchmarks: v2 frente a v1 tal como se publicó y frente a dos líneas base triviales.
+
+| Criterio | OAC Ops Health v2 | OAC Ops Health v1 (revisión `dd7d1098`) | Mayoría (`NO_ALERT`) | Regla (`consecutive_failures > 0`) |
+|---|---|---|---|---|
+| Tipo | Kernel Python + tabla JSON | Kernel Python + tabla JSON | Heurística trivial | Regla sobre contador |
+| Umbral de decisión | 0,20 | 0,16 | No aplica | No aplica |
+| BA en test nominal sintético | 0,7644 | 0,7540 | 0,5000 | 0,5317 |
+| BA en suite de cambios sintético | 0,7581 | 0,7053 | 0,5000 | 0,5439 |
+| Contexto | No aplica (8 campos acotados) | No aplica (8 campos acotados) | No aplica | No aplica |
+| Licencia | Apache-2.0 | Apache-2.0 | No aplica | No aplica |
+| Disponibilidad | Artefacto en Hub sin pesos; fuente en `szl-forge` | Publicado en Hub | No aplica | No aplica |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de ficheros de pesos: el repositorio contiene 7 ficheros, ninguno de ellos con pesos del modelo, segun la auditoria recursiva del arbol del repositorio.
-- Estado "STAGED": el entrenamiento no ha concluido y depende de la cola secuencial de GPU del estate, sin fecha publicada de finalizacion.
-- Cero descargas: la model card indica que cero descargas es esperado para repositorios internos de linaje, tooling, canary e historicos, pero confirma que el activo no se ha distribuido ni validado externamente.
-- Sin especificaciones tecnicas: no hay arquitectura, parametros, contexto, cuantizaciones ni idiomas, lo que impide cualquier evaluacion de calidad o riesgo de alucinacion.
-- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero la ausencia de pesos hace que la licencia no tenga efecto practico hasta que se publiquen artefactos.
-- Gobernanza interna: el activo esta sujeto a la doctrina "measured truth" del estate y a su scorecard de gobernanza; cualquier uso fuera del estate debe verificar el estado actualizado del repositorio.
-- Riesgo de confusion: el pipeline declarado (`text-generation`) y la libreria (`transformers`) pueden sugerir que existe un modelo funcional, cuando la model card desmiente explicitamente esa suposicion.
+- **No contiene pesos.** El repositorio aloja 7 ficheros y 80.734 bytes, ninguno de ellos pesos; un audit de organización confirma que los pesos no están en este espacio de nombres. No intentes cargarlo como checkpoint de transformers.
+- **No es un modelo generativo.** Aunque el pipeline declarado en el Hub es `text-generation`, el paquete es un clasificador tabular determinista de tres salidas.
+- **Resultados solo sintéticos.** Los números reportados se calcularon sobre datos generados y no establecen rendimiento en transportes, dispositivos, sitios, poblaciones o flujos de trabajo reales.
+- **Margen de victoria mínimo.** La condición W1 se decidió por 0,000319 de balanced accuracy, diferencia dentro de la fracción baja de los intervalos de confianza respectivos.
+- **Sin autoridad operativa.** Todas las banderas de autoridad son falsas: no reconoce mensajes de transporte, no controla dispositivos, no interpreta resultados, no libera resultados ni toma decisiones asistenciales.
+- **Datos sensibles prohibidos.** La model card prohíbe explícitamente enviar información de pacientes, resultados de laboratorio, especímenes, órdenes o identificadores de dispositivos.
+- **Recibo sin firmar y procedencia parcial.** El recibo de artefacto no está firmado, no autentica el origen de investigación local y no establece precisión ni autorización; siete tests de la capa de origen no son verificables desde un checkout público.
+- **Riesgo de alucinación:** no aplica en el sentido habitual de un LLM, pero el modelo puede emitir `ALERT` ante condiciones fuera de la distribución sintética de entrenamiento; el umbral seleccionado (0,20) es muy bajo y conviene revisar la tasa de falsos positivos en tu dominio.
+- **Licencia.** Apache-2.0 permite uso comercial y modificación con atribución y avisos de cambios; el archivo `LICENSE` se copió tal cual desde el OAC v1.
+- **Idioma, sesgos y comportamiento en producción:** no disponibles. La model card no documenta composición demográfica ni evaluación de sesgos, y no se ha publicado ningún estudio en datos reales.
+- **Caveat de ciclo de vida.** Es un artefacto de investigación en estado de propuesta, no una versión sanitaria ni un servicio en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/oac-ops-health-v2
-- Indice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
-- Fuente de registro: https://github.com/szl-holdings
+- [Ficha en Hugging Face: SZLHOLDINGS/oac-ops-health-v2](https://huggingface.co/SZLHOLDINGS/oac-ops-health-v2)
+- [Organización SZLHOLDINGS en Hugging Face](https://huggingface.co/SZLHOLDINGS)
+- [Espacio Command Lab](https://huggingface.co/spaces/SZLHOLDINGS/szl-command-lab)
+- [Código fuente canónico en `szl-forge` (ops-health/v2)](https://github.com/szl-holdings/szl-forge/tree/main/ops-health/v2)
+- [Código fuente fijado al merge protegido `56a00821`](https://github.com/szl-holdings/szl-forge/tree/56a00821858825f529c40c7322c2f1584608d6e5/ops-health/v2/ops-health)
+- [Resultados finales (FINAL_RESULTS.md)](https://github.com/szl-holdings/szl-forge/blob/56a00821858825f529c40c7322c2f1584608d6e5/ops-health/v2/results/FINAL_RESULTS.md)
+- [Evaluación final (final_evaluation.json)](https://github.com/szl-holdings/szl-forge/blob/56a00821858825f529c40c7322c2f1584608d6e5/ops-health/v2/results/final_evaluation.json)
+- [Auditoría de organización en `SZLHOLDINGS/wave-logs` (mesh/2026-12-21/org-model-audit/)](https://huggingface.co/SZLHOLDINGS/wave-logs)
+- Referencia citada en los tags, no verificada en la información disponible: arXiv 2308.07832

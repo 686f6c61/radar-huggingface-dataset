@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 418,
   "trending_score": 0,
   "parameters": 748494643824,
   "parameters_human": "748.49B",
@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "keneth-arias/DeepSeek-V4.1-Flash-1214-Unbound-IQ1-GGUF",
+  "renamed_at": "2026-12-24T14:57:26.197Z",
   "benchmarks": [],
   "sources": []
 }

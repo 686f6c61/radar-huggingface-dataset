@@ -2,48 +2,48 @@
 
 ## Resumen
 
-Timer-S1-LoRA-Eurostat-Nights-EU es un adaptador LoRA (PEFT) publicado por VillanovaAI que especializa el modelo base `bytedance-research/Timer-S1` en la prediccion de series temporales mensuales de pernoctaciones turisticas en la Union Europea, a partir del conjunto de datos `VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly`. El adaptador se distribuye en formato `safetensors` bajo licencia Apache 2.0 y esta orientado a la tarea de `time-series-forecasting`.
+Timer-S1-LoRA-Eurostat-Nights-EU es un adaptador LoRA sobre el modelo base bytedance-research/Timer-S1, un modelo de series temporales de ByteDance Research, afinado por VillanovaAI para la prediccion de pernoctaciones turisticas mensuales en la Union Europea a partir de datos de Eurostat. El adaptador se distribuye en formato PEFT/safetensors bajo licencia Apache 2.0 y con acceso restringido (gated) en Hugging Face.
 
-El modelo no es un LLM generativo ni un modelo multimodal: es un especialista de series temporales obtenido mediante ajuste fino parametrizado eficiente (LoRA) sobre un backbone preentrenado de Timer-S1. Su relevancia practica radica en que permite pronosticar demanda turistica regional con un coste de adaptacion minimo, reutilizando el conocimiento temporal del modelo base y anadiendo el dominio Eurostat sin reentrenar el backbone completo.
+El problema que aborda es el forecasting de series temporales de dominio especifico: en lugar de entrenar un modelo desde cero, se especializa un modelo fundacional de series temporales existente sobre el dataset VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly mediante fine-tuning parametrizado eficiente (LoRA). La relevancia es practica: permite obtener predicciones de un indicador economico concreto (pernoctaciones turisticas) con un coste de entrenamiento y almacenamiento minimo, ya que el repositorio del adaptador ocupa 0.0 GB.
 
-El repositorio figura como acceso restringido (gated), por lo que es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. El tamano del repositorio aparece como 0.0 GB en la informacion disponible, lo que sugiere pesos muy ligeros propios de un adaptador LoRA.
+La ficha se limita a los datos publicados en la informacion disponible: no hay informacion sobre arquitectura interna del base, numero de parametros, contexto, cuantizaciones ni benchmarks. El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 15 de diciembre de 2026, con ultima actualizacion el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (PEFT) sobre el backbone de series temporales `bytedance-research/Timer-S1` |
-| Parametros totales | No disponible (solo se publican los pesos del adaptador; el backbone se referencia como modelo base) |
-| Parametros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre modelo base bytedance-research/Timer-S1 (arquitectura del base: no disponible) |
+| Parametros totales | No disponible (tamano del repo: 0.0 GB) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo numerico de series temporales, no linguistico) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (adaptador PEFT/LoRA) |
+| Idiomas soportados | No disponibles (el dominio es numerico/series temporales) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (formato PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA acoplado al modelo base `bytedance-research/Timer-S1`, un modelo de series temporales de ByteDance Research. La libreria declarada es `peft`, lo que confirma que el artefacto contiene unicamente las matrices de bajo rango del adaptador y no una copia completa de los pesos del backbone. No se dispone de informacion sobre el rango LoRA, los modulos objetivo, la tasa de aprendizaje ni el numero de pasos de entrenamiento.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) gestionado con la libreria PEFT, que modifica los pesos del modelo base bytedance-research/Timer-S1 sin necesidad de reentrenar todos los parametros. La arquitectura interna del modelo base Timer-S1 (tipo de transformer, MoE, SSM o hibrido, y dimensiones) no se detalla en la informacion disponible.
 
-El ajuste se ha realizado sobre el dataset `VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly`, que segun el nombre contiene series mensuales de pernoctaciones turisticas en la Union Europea extraidas de Eurostat. No se ha publicado informacion sobre el numero de tokens o pasos de entrenamiento, la composicion exacta del dataset, la ventana de contexto temporal utilizada, ni si se aplicaron tecnicas de regularizacion o validacion temporal especificas. Tampoco se documentan innovaciones tecnicas adicionales mas alla del propio ajuste LoRA.
+El entrenamiento se realizo sobre el dataset VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly, orientado a series mensuales de pernoctaciones turisticas en la UE procedentes de Eurostat. No se dispone de informacion sobre el numero de tokens, la composicion exacta del dataset, el uso de tecnicas de RLHF/DPO ni sobre innovaciones tecnicas especificas (decodificacion especulativa, attention linear, etc.).
 
 ## Capacidades
 
-- Pronostico de series temporales univariadas o multivariadas de frecuencia mensual en el dominio turistico europeo.
-- Prediccion de pernoctaciones turisticas regionales o nacionales a partir de historicos mensuales de Eurostat.
-- Ajuste eficiente en parametros: al ser un adaptador LoRA, puede combinarse con el backbone Timer-S1 sin duplicar el coste de almacenamiento del modelo completo.
-- Integracion en pipelines de PEFT: carga mediante `peft` sobre el modelo base `bytedance-research/Timer-S1`.
-- No dispone de generacion de texto, razonamiento simbolico, codigo, vision, audio, tool calling, capacidades de agente ni soporte multilingue: es un modelo puramente numerico de forecasting.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Prediccion de series temporales (time-series forecasting) de series mensuales de turismo/pernoctaciones en la UE.
+- Modelo de dominio especifico: el adaptador esta entrenado sobre datos de Eurostat de pernoctaciones turisticas mensuales.
+- Capacidad de fine-tuning eficiente: el uso de LoRA permite adaptar el base Timer-S1 con un coste de almacenamiento minimo (0.0 GB).
+- No consta soporte de tool calling, agentes, vision, audio, razonamiento multi-paso ni capacidades multilingues, al ser un modelo de forecasting numerico.
+- No constan modos especiales como thinking mode u otras capacidades declaradas en la informacion.
 
 ## Casos de uso
 
-- Planificacion de capacidad hotelera: el adaptador permite generar pronosticos mensuales de pernoctaciones por region a partir del historico Eurostat, lo que ayuda a dimensionar plantilla y habitaciones en temporada alta.
-- Analisis de estacionalidad turistica: al estar ajustado sobre series mensuales, captura patrones estacionales recurrentes y facilita comparativas interanuales entre destinos europeos.
-- Cuadros de mando para administraciones publicas: integrado en un pipeline de PEFT, permite actualizar pronosticos regionales sin reentrenar el backbone, reduciendo el coste computacional frente a un ajuste completo.
-- Investigacion economica reproducible: sirve como punto de partida para experimentos de forecasting sobre datos Eurostat, dado que el adaptador y el dataset estan referenciados publicamente.
-- Deteccion temprana de desviaciones: comparar las predicciones del modelo con las observaciones reales mensuales permite senalar caidas o picos anomalos en la actividad turistica.
-- Prototipado rapido de modelos de demanda: al ser un LoRA ligero, es adecuado para validar hipotesis de modelado temporal antes de invertir en un ajuste completo del backbone Timer-S1.
+- Prevision de ocupacion hotelera en la UE: el adaptador puede generar predicciones mensuales de pernoctaciones a partir de series historicas de Eurostat, util para cadenas hoteleras que planifican capacidad y plantilla.
+- Planificacion de politicas publicas de turismo: organismos publicos podrian usar las predicciones para anticipar la demanda turistica regional y ajustar presupuestos de promocion.
+- Analisis economico de series de turismo: economistas y analistas pueden incorporar el modelo en pipelines de analisis para generar proyecciones automatizadas de indicadores de pernoctaciones.
+- Gestion de capacidad aeroportuaria y de transporte: las predicciones de demanda turistica mensual pueden alimentar modelos de planificacion de vuelos y capacidad en temporada alta.
+- Alimentacion de sistemas de prevision de ingresos (revenue management): integrado en flujos de datos con el resto de indicadores, el modelo puede contribuir a la prevision de ingresos turisticos.
+- Investigacion academica en forecasting aplicado: sirve como base para experiments sobre fine-tuning de modelos fundacionales de series temporales en dominios especificos con datos Eurostat.
+- Automatizacion de informes de coyuntura turistica: puede integrarse en pipelines que generen informes recurrentes con proyecciones de pernoctaciones sin intervencion manual.
 
 ## Benchmarks y rendimiento
 
@@ -51,35 +51,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; al tratarse de un adaptador LoRA sobre Timer-S1, el requisito dominante es el del backbone, que no se detalla en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por el tipo de carga (forecasting de series temporales mensuales), es previsible que el modelo pueda ejecutarse en GPU consumer, pero no se confirma con datos publicados.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: carga mediante la libreria `peft` sobre `bytedance-research/Timer-S1`; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que ademas no aplican a un modelo de series temporales.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible (el tamano del adaptador es 0.0 GB, pero no se indica el tamano del modelo base Timer-S1).
+- GPU recomendadas: no disponible; el modelo base debe cargarse junto con el adaptador LoRA.
+- Compatibilidad con GPU consumer: no determinada por falta de datos del modelo base.
+- Opciones de despliegue: la libreria declarada es PEFT; no se especifican opciones como vLLM, llama.cpp, Ollama o TGI. Para modelos de series temporales, no son aplicables necesariamente las mismas herramientas que para LLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Timer-S1-LoRA-Eurostat-Nights-EU | Adaptador LoRA sobre Timer-S1 para forecasting turistico | No disponible (adaptador) | No disponible | Apache 2.0 | Gated en Hugging Face |
-| bytedance-research/Timer-S1 | Backbone de series temporales | No disponible | No disponible | No disponible en la informacion | Publico en Hugging Face |
-| Alternativas de forecasting de series temporales (p. ej. modelos especificos de demanda) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Timer-S1-LoRA-Eurostat-Nights-EU | No disponible (adaptador 0.0 GB) | No disponible | No disponible | Apache 2.0 | Gated, 0 descargas |
+| bytedance-research/Timer-S1 (base) | No disponible | No disponible | No disponible | No disponible en esta ficha | Base oficial |
+| Otros modelos de forecasting de series temporales (p. ej. Chronos, TimesFM) | No disponibles en esta ficha | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de datos comparativos suficiente para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Dominio muy acotado: el adaptador esta ajustado a pernoctaciones turisticas mensuales de Eurostat; su rendimiento fuera de ese dominio o de esa frecuencia no esta garantizado.
-- Dependencia del backbone: el adaptador no es autonomo; requiere cargar `bytedance-research/Timer-S1` y la libreria `peft`.
-- Sin informacion sobre sesgos: no se documentan sesgos conocidos, pero el ajuste sobre datos Eurostat puede heredar sesgos de cobertura geografica o temporal del propio dataset.
-- Riesgo de extrapolacion: como todo modelo de forecasting, puede degradarse ante cambios estructurales (pandemias, crisis economicas) no representados en el historico de entrenamiento.
-- Sin datos de evaluacion publicados: no hay benchmarks que permitan estimar el error de pronostico (MAE, RMSE, MAPE) frente a metodos clasicos.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Timer-S1, cuya licencia no se detalla en la informacion proporcionada.
-- Idiomas: no aplica, al ser un modelo numerico sin capacidad linguistica.
+- Acceso restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
+- El adaptador esta especializado exclusivamente en series mensuales de pernoctaciones turisticas de Eurostat en la UE; no es un modelo generalista de forecasting y su rendimiento fuera del dominio de entrenamiento no esta documentado.
+- No hay informacion sobre sesgos, riesgo de alucinacion (en modelos numericos de forecasting, el riesgo se manifiesta como predicciones imprecisas fuera de distribucion), limitaciones de contexto o idioma.
+- No hay informacion sobre restricciones adicionales de licencia para uso comercial mas alla de Apache 2.0.
+- En produccion, la calidad de las predicciones dependera de la distribucion temporal y estacionalidad de los datos de entrada; no consta validacion publicada.
+- 0 descargas y 0 likes: el modelo no tiene adopcion ni validacion comunitaria visible en el momento de la consulta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VillanovaAI/Timer-S1-LoRA-Eurostat-Nights-EU
 - Modelo base: https://huggingface.co/bytedance-research/Timer-S1
-- Dataset de entrenamiento: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly
+- Dataset: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion disponible.

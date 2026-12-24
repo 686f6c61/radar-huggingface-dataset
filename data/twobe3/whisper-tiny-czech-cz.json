@@ -1,0 +1,98 @@
+{
+  "schema": 2,
+  "id": "twobe3/whisper-tiny-czech-cz",
+  "slug": "twobe3-whisper-tiny-czech-cz",
+  "author": "twobe3",
+  "url": "https://huggingface.co/twobe3/whisper-tiny-czech-cz",
+  "created_at": "2026-12-24T12:57:31.000Z",
+  "updated_at": "2026-12-24T13:02:59.000Z",
+  "license": "whisper-tiny-czech-cz-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "cs"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "audio",
+    "czech",
+    "cz",
+    "czech-asr",
+    "fine-tuned",
+    "cs",
+    "dataset:ufal/parczech4speech-segmented",
+    "dataset:google/fleurs",
+    "dataset:espnet/yodas-granary",
+    "dataset:facebook/voxpopuli",
+    "arxiv:2212.04356",
+    "base_model:openai/whisper-tiny",
+    "base_model:finetune:openai/whisper-tiny",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 37760640,
+  "parameters_human": "37.8M",
+  "storage_bytes": 151061672,
+  "storage_human": "151 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-tiny",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · 5 zdrojů · 4 229 klipů",
+      "metric": "WER (%)",
+      "value": 25.56731
+    },
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · 5 zdrojů · 4 229 klipů",
+      "metric": "WER se sjednocením čísel (%)",
+      "value": 25.38092
+    },
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · 5 zdrojů · 4 229 klipů",
+      "metric": "CER (%)",
+      "value": 8.58794
+    },
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · převážně parlamentní řeč · 4 326 klipů",
+      "metric": "WER (%)",
+      "value": 15.3853
+    },
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · převážně parlamentní řeč · 4 326 klipů",
+      "metric": "WER se sjednocením čísel (%)",
+      "value": 15.29753
+    },
+    {
+      "task": "Přepis české řeči",
+      "dataset": "Čeština · převážně parlamentní řeč · 4 326 klipů",
+      "metric": "CER (%)",
+      "value": 4.59383
+    }
+  ],
+  "sources": []
+}

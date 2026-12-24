@@ -59,7 +59,7 @@
     {
       "title": "Gradium: Fastest Voice API for Voice AI Agents",
       "url": "https://gradium.ai/",
-      "snippet": "Built by the pioneers of voice AI Gradium translates years of peer-reviewed work into production-grade APIs that handle the hard …Read more"
+      "snippet": "Choosing the right models for voice agents is very important. We recommend Gradium for low latency, accurate speech models that …"
     },
     {
       "title": "Sign in · Gradium",
@@ -67,19 +67,19 @@
       "snippet": "Sign in · Gradium English"
     },
     {
+      "title": "About Gradium: The Team Building Advanced Voice AI",
+      "url": "https://gradium.ai/about/who-we-are",
+      "snippet": "Dec 2, 2025 · At Gradium, we're translating more than a decade of open research into production-ready systems for developers and …"
+    },
+    {
+      "title": "Gradium - GitHub",
+      "url": "https://github.com/gradium-ai",
+      "snippet": "Rust 172 Apache-2.0 41 2 13 Updated on Nov 16 examples Public Example apps and agents built using Gradium APIs and models."
+    },
+    {
       "title": "Gradium, la nouvelle start-up française spécialiste d’IA vocale",
       "url": "https://www.lemonde.fr/economie/article/2025/12/02/gradium-nouvelle-start-up-francaise-specialiste-d-ia-vocale_6655699_3234.html",
-      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …Read more"
-    },
-    {
-      "title": "Text to Speech API: Natural, Low-Latency AI Voices - gradium.ai",
-      "url": "https://gradium.ai/text-to-speech",
-      "snippet": "#1 on Artificial Analysis, 74 ms to first audio Artificial Analysis averages time to first audio across every request and prompt length. Of …Read more"
-    },
-    {
-      "title": "Gradium API Documentation - Gradium API",
-      "url": "https://docs.gradium.ai/",
-      "snippet": "Build voice-powered applications with the Gradium API. Our TTS and STT models deliver natural-sounding output with best-in-class …Read more"
+      "snippet": "Dec 2, 2025 · La France et l’Europe comptent une start-up supplémentaire capable de créer ses propres modèles d’intelligence …"
     }
   ]
 }

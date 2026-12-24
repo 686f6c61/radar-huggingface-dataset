@@ -32,7 +32,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 4,
+  "likes": 5,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,
@@ -53,19 +53,19 @@
   "benchmarks": [
     {
       "task": "typed decision (choice / noul / score)",
-      "dataset": "Decision Index 0.4, private tests (maintainer-run)",
-      "metric": "Full score (0.6 same skills + 0.4 new domains, mapped)",
+      "dataset": "Decision Index 0.4.1, private tests (maintainer-run)",
+      "metric": "Full score (0.6 same skills + 0.4 new domains, mapped; board of 21 December 2026: rank #1, the highest score)",
       "value": 74.31
     },
     {
       "task": "typed decision (choice / noul / score)",
-      "dataset": "Decision Index 0.4, private tests (maintainer-run)",
+      "dataset": "Decision Index 0.4.1, private tests (maintainer-run)",
       "metric": "Private same-skill score",
       "value": 71.25
     },
     {
       "task": "typed decision (choice / noul / score)",
-      "dataset": "Decision Index 0.4, private tests (maintainer-run)",
+      "dataset": "Decision Index 0.4.1, private tests (maintainer-run)",
       "metric": "Private new-domain score",
       "value": 62.01
     },

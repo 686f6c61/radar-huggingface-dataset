@@ -2,51 +2,55 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-MLX-8bit es una compilación cuantizada en 8 bits (MLX, `group_size=64`) del modelo de superresolución de imagen Kandinsky-ImageSR-2.0, desarrollado por KandinskyLab y empaquetado por Xylolabs. Su propósito es la mejora de imágenes a resolución nativa (×1) y el reescalado ×2 y ×4 mediante un transformer de difusión (DiT) con modulación visual horneada para 26 pasos de tiempo precalculados y un VAE FLUX.1 en formato NHWC.
+Kandinsky-ImageSR-2.0-MLX-8bit es una conversión cuantizada a 8 bits en formato MLX del modelo de superresolución de imagen kandinskylab/Kandinsky-ImageSR-2.0, publicada por Xylolabs el 7 de diciembre de 2026. El modelo original es un transformer de difusión (DiT) con condicionamiento de texto cero precomputado y modulación visual, empaquetado para Diffusers, que realiza mejora a resolución nativa (×1) y reescalado ×2 y ×4 sobre imágenes de entrada mediante un pipeline de image-to-image.
 
-La relevancia de esta variante concreta reside en su formato: MLX nativo para Apple Silicon, con un tamaño de repositorio de 4,4 GB frente a los 7,39 GiB del transformer BF16 original. Según la model card, mantiene un PSNR de 45,35 dB y un SSIM de 0,99780, lo que la sitúa como la variante de mayor fidelidad de la familia MLX del autor. La licencia MIT permite uso comercial sin restricciones adicionales.
+La relevancia de esta variante concreta es su orientación a Apple Silicon: usa cuantización afín nativa de MLX con `group_size=64`, incluye los 26 timesteps horneados que cubren los factores ×1, ×2 y ×4, y empaqueta un VAE NHWC de FLUX.1. El repositorio ocupa 4,4 GB en disco (4,244 GB según la tabla del autor), frente a los 7,39 GiB del transformer BF16 original, lo que permite ejecutar superresolución de alta fidelidad en equipos con memoria unificada de gama alta.
 
-La información disponible no detalla el número de parámetros ni la longitud de contexto (no aplicable en un modelo de imagen), por lo que esos campos se marcan como no disponibles.
+La ficha se centra en la build MLX-8bit; los datos de arquitectura, entrenamiento y capacidades del modelo base que no aparecen en la información proporcionada se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (DiT) con 26 pasos de tiempo horneados y VAE FLUX.1 en NHWC |
+| Arquitectura | Transformer de difusion (DiT) con modulacion visual horneada para 26 timesteps y VAE NHWC de FLUX.1; empaquetado para MLX |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | MLX affine 8 bits con `group_size=64` |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de imagen); resolucion de entrada no disponible |
+| Tipos de cuantizacion | 8 bits afin MLX con `group_size=64` (existen builds MLX 6 bits y 4 bits del mismo autor) |
+| Idiomas soportados | no disponible (modelo de imagen; el condicionamiento textual es cero precomputado) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`); tambien hay builds GGUF y NVFP4 del mismo autor |
+
+Datos adicionales del repositorio: ID `Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit`, pipeline `image-to-image`, tamano del repo 4,4 GB, 0 descargas y 0 likes en el momento de la consulta, creado el 2026-12-07 y actualizado el 2026-12-20.
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusión (DiT) que opera sobre imágenes con un VAE FLUX.1 incluido en el bundle, en disposición NHWC. Incorpora 26 pasos de tiempo precalculados con condicionamiento de texto cero y modulación visual horneada, lo que elimina la necesidad de un codificador de texto en tiempo de inferencia y reduce la latencia. La compilación MLX aplica cuantización affine de 8 bits con tamaño de grupo 64 sobre los bloques del transformer.
+El modelo es un transformer de difusión para superresolución de imagen. El bundle original de Kandinsky ImageSR 2.0 incluye un transformer BF16 con condicionamiento de texto cero precomputado y modulación visual para 26 timesteps, lo que evita ejecutar un codificador de texto en inferencia: la mejora se controla mediante un parámetro de "creatividad" (de 0 a 8, con 4 por defecto) que se traduce en distintos valores del parámetro `t` según la escala (×1 con `t=0.05` por defecto en rango 0,005–0,118; ×2 con `t=0.15` en rango 0,07–0,30; ×4 con `t=0,244` en rango 0,17–0,38).
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO. La model card del modelo base menciona un pipeline de Diffusers con soporte para factores de escala ×1, ×2 y ×4, y un parámetro de "creativity" (rango 0-8) que controla el nivel de detalle añadido en cada escala.
+La build MLX-8bit conserva los 26 timesteps horneados y el VAE NHWC de FLUX.1, y sustituye los pesos del transformer por tensores cuantizados afines de 8 bits con `group_size=64` en MLX. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; el modelo es de difusión y no de lenguaje, por lo que esos datos no aplican del mismo modo.
 
 ## Capacidades
 
-- Superresolución de imágenes con factores ×1 (mejora a resolución nativa), ×2 y ×4.
-- Control de "creativity" (0-8) para ajustar el nivel de detalle generado en cada escala.
-- Procesamiento por mosaicos (tiling) con solapamiento configurable (25 % en las mediciones publicadas).
-- Inferencia en Apple Silicon mediante MLX.
-- Compatibilidad con el ecosistema Diffusers y con el nodo de ComfyUI de Kandinsky ImageSR.
-- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- No dispone de capacidades multilingües ni de visión por comprensión; es exclusivamente un modelo de imagen a imagen.
+- Superresolución de imagen con factores ×1 (mejora a resolución nativa), ×2 y ×4 sobre una imagen de entrada.
+- Control de la intensidad de la mejora mediante el parámetro de creatividad (0–8) y valores de `t` específicos por escala.
+- Procesado por tiles con solapamiento configurable (el autor reporta mediciones con 25 % de solapamiento y un tile por llamada).
+- Inferencia nativa en Apple Silicon mediante MLX, con cuantización afín de 8 bits y `group_size=64`.
+- No es un modelo de texto: no tiene generacion de lenguaje, codigo, tool calling, agentes ni capacidades multilingues.
+- No se documentan capacidades de vision por comprension (captioning, VQA) ni de audio.
 
 ## Casos de uso
 
-- Restauración y mejora de fotografías antiguas o de baja resolución: el modelo puede procesar imágenes con factor ×2 o ×4 y un nivel de creativity ajustable para recuperar detalle sin introducir artefactos excesivos, gracias a su PSNR de 45,35 dB en la variante 8 bits.
-- Escalado de ilustraciones y arte digital para impresión: con factor ×4 y creativity moderado se obtienen ampliaciones coherentes con el estilo original, adecuadas para preparar archivos de mayor tamaño.
-- Mejora de miniaturas y assets en pipelines de comercio electrónico: el procesamiento por mosaicos permite tratar imágenes de catálogo de forma automatizada en un Mac con Apple Silicon.
-- Integración en flujos de trabajo de ComfyUI: el nodo oficial de Kandinsky ImageSR permite insertar el modelo en grafos de generación de imagen existentes para tareas de post-procesado.
-- Prototipado local en equipos Apple: al estar en formato MLX y ocupar 4,4 GB, permite ejecutar superresolución en un Mac sin GPU dedicada, útil para desarrolladores que iteran sobre pipelines de imagen.
-- Preparación de datasets de visión por computador: el reescalado ×2 y ×4 con control de fidelidad permite aumentar la resolución de imágenes de entrenamiento manteniendo coherencia estructural (SSIM 0,99780).
+- Restauracion de fotografias antiguas o escaneadas: aplicar el factor ×2 o ×4 con un nivel de creatividad bajo o medio para recuperar detalle fino sin inventar textura en exceso, ejecutandolo en un Mac con memoria unificada.
+- Preparacion de imagenes para impresion de gran formato: reescalado ×4 antes de enviar a imprenta, usando el control de `t` para ajustar el equilibrio entre fidelidad y detalle sintetizado.
+- Mejora de miniaturas y assets de e-commerce: pipeline batch que toma imagenes de baja resolucion y las lleva a los tamanos de ficha de producto, con la build 8-bit como compromiso entre calidad y peso en disco (4,24 GB).
+- Preprocesado para modelos de vision: aumentar la resolucion de imagenes de entrada antes de pasarlas por detectores o segmentadores que rinden mejor con mas pixeles.
+- Restauracion de fotogramas en flujos de video: procesado fotograma a fotograma con tiles solapados; el autor remite a Kandinsky 6.0 Video Super-Resolution para el caso especifico de video.
+- Prototipado local en Apple Silicon: desarrolladores que necesitan evaluar superresolucion sin GPU NVIDIA, cargando el bundle MLX desde `huggingface_hub.snapshot_download` y ejecutando la inferencia en el chip de Apple.
+- Integracion en ComfyUI: el nodo oficial Kandinsky ImageSR 2.0 permite encadenar el reescalado dentro de grafos de generacion de imagen existentes.
 
 ## Benchmarks y rendimiento
+
+El autor publica metricas de fidelidad frente al modelo original para las tres builds MLX (comparacion de reconstruccion, no benchmarks de tareas estandar):
 
 | Build | Formato | Tamano (GB) | x1/x2/x4 | DiT MSE | Cosine | PSNR (dB) | SSIM | LPIPS |
 |---|---|---:|---|---:|---:|---:|---:|---:|
@@ -54,58 +58,57 @@ No se dispone de información sobre el número de tokens de entrenamiento, la co
 | Xylolabs MLX-6bit | MLX | 3,261 | si | 0,003217 | 0,999417 | 40,38 | 0,99340 | 0,00223 |
 | Xylolabs MLX-4bit | MLX | 2,278 | si | 0,029251 | 0,994928 | 32,01 | 0,96225 | 0,01246 |
 
-Tiempos de inferencia publicados en la model card del modelo base (H100 80 GB, entrada de 1024 × 1024, solapamiento del 25 %, un mosaico por llamada, mediana de tres ejecuciones en caliente):
-
-| Escala | Eager | Compiled |
-|---|---:|---:|
-| ×1 | 0,327 s | 0,17 s (dato parcial en la informacion disponible) |
-
-No se han publicado resultados de benchmarks adicionales (por ejemplo, comparativas con modelos de superresolución de terceros) en la información disponible.
+La build 8-bit reduce el MSE del transformer frente a 6-bit en un factor aproximado de 2,9 y frente a 4-bit en un factor aproximado de 26, a costa de 0,98 GB y 1,97 GB adicionales respectivamente. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K y similares) porque no aplican a este tipo de modelo. El tiempo de inferencia en H100 80 GB se menciona en la model card del upstream (mediana de tres ejecuciones calentadas con entrada de 1024 × 1024, 25 % de solapamiento y un tile por llamada, con `t = 0`), pero el valor numerico no aparece en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 4,4 GB de pesos en disco en formato MLX 8 bits; el consumo en memoria unificada de Apple Silicon será del orden de esa cifra más las activaciones y el VAE.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) mediante MLX. En el modelo base, las mediciones de referencia se hicieron en H100 80 GB con PyTorch BF16, pero esta variante MLX está orientada a Apple Silicon.
-- Cabe en GPU de consumo: sí, en cualquier Mac con memoria unificada suficiente (16 GB o más recomendable); no está pensada para GPUs NVIDIA en formato MLX.
-- Opciones de despliegue: MLX (librería `mlx`), Diffusers para el modelo base, nodo de ComfyUI (`kandinsky-imagesr`). Existen otras variantes del autor en GGUF, NVFP4 y Tenstorrent-Tensix para plataformas distintas.
-- Latencia y throughput: no disponibles específicamente para la variante MLX 8 bits. En el modelo base BF16 sobre H100, la escala ×1 tarda 0,327 s en modo eager.
+- VRAM/memoria: no disponible como cifra oficial; el peso del transformer en 8 bits es de 4,244 GB, por lo que se recomienda al menos entre 8 y 12 GB de memoria unificada en Apple Silicon para trabajar con tiles razonables, y mas si se procesan imagenes grandes o tiles solapados. El VAE NHWC y las activaciones de difusion suman consumo adicional no cuantificado.
+- Plataforma objetivo: Apple Silicon con MLX. El modelo esta empaquetado en la libreria `mlx` y usa cuantizacion afina nativa, por lo que no es ejecutable directamente en CUDA con este bundle.
+- GPU recomendadas en Apple: no especificadas por el autor; el repo no indica chips minimos (M1/M2/M3/M4 ni configuraciones de memoria).
+- Si cabe en GPU consumer: en el ecosistema Apple, si, en equipos con memoria unificada suficiente; para NVIDIA o AMD habria que usar las builds GGUF, NVFP4 o las versiones INT8/W4A8 ConvRot del upstream.
+- Opciones de despliegue: descarga con `huggingface_hub.snapshot_download` y ejecucion con MLX; el modelo base ofrece ComfyUI (nodo `kandinsky-imagesr`), Diffusers y el wheel `kandinsky_image_sr` para PyTorch/CUDA. Para esta build MLX no se documenta integracion con ComfyUI ni con vLLM, llama.cpp, Ollama o TGI (no aplicables a un modelo de difusion).
+- Latencia y throughput: no disponibles para la build MLX; la model card upstream menciona tiempos en H100 80 GB sin dar la cifra en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Xylolabs MLX-8bit (este) | no disponible | no aplica | PSNR 45,35 dB, SSIM 0,99780 | MIT | Hugging Face, MLX |
-| Xylolabs MLX-6bit | no disponible | no aplica | PSNR 40,38 dB, SSIM 0,99340 | MIT | Hugging Face, MLX |
-| Xylolabs MLX-4bit | no disponible | no aplica | PSNR 32,01 dB, SSIM 0,96225 | MIT | Hugging Face, MLX |
-| kandinskylab/Kandinsky-ImageSR-2.0 (BF16) | no disponible | no aplica | no disponible en la informacion | MIT | Hugging Face, Diffusers, ComfyUI |
+| Modelo | Formato | Tamano | Factores | PSNR (dB) | SSIM | Licencia |
+|---|---|---:|---|---:|---:|---|
+| Xylolabs Kandinsky-ImageSR-2.0-MLX-8bit (esta ficha) | MLX 8-bit | 4,244 GB | ×1, ×2, ×4 | 45,35 | 0,99780 | MIT |
+| Xylolabs Kandinsky-ImageSR-2.0-MLX-6bit | MLX 6-bit | 3,261 GB | ×1, ×2, ×4 | 40,38 | 0,99340 | MIT |
+| Xylolabs Kandinsky-ImageSR-2.0-MLX-4bit | MLX 4-bit | 2,278 GB | ×1, ×2, ×4 | 32,01 | 0,96225 | MIT |
+| kandinskylab/Kandinsky-ImageSR-2.0 (base) | safetensors BF16 | 7,39 GiB (transformer) | ×1, ×2, ×4 | no disponible en la informacion | no disponible | MIT (segun el repo derivado) |
 
-No se dispone de datos de modelos de superresolución de terceros en la información proporcionada para ampliar la comparativa.
+Alternativas de otros autores (por ejemplo Real-ESRGAN, SwinIR o modelos de superresolucion basados en difusion como Stable Diffusion x4 Upscaler) no aparecen en la informacion proporcionada, por lo que no se incluyen cifras comparativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo de imagen, puede heredar sesgos del dataset de entrenamiento del modelo base, no documentados aquí.
-- Riesgo de alucinación: el parámetro "creativity" puede introducir detalle inventado en las escalas ×2 y ×4; conviene usar valores bajos cuando se requiera fidelidad estricta.
-- Limitaciones de contexto o idioma: no aplica (modelo de imagen sin componente de texto).
-- Restricciones de licencia: licencia MIT, permite uso comercial, modificación y redistribución con atribución.
-- Caveats para producción: el formato MLX solo es ejecutable en Apple Silicon; para GPUs NVIDIA o entornos CUDA debe usarse el modelo base BF16 o las variantes GGUF, NVFP4 o Tenstorrent-Tensix. La cuantización de 8 bits reduce el tamaño pero puede degradar el detalle fino en comparación con BF16, aunque la model card reporta métricas muy altas. El procesamiento por mosaicos implica que imágenes muy grandes requieren gestionar solapamientos y memoria.
-- La model card no documenta el número de parámetros ni el dataset de entrenamiento, lo que limita la evaluación de riesgos de sesgo.
+- La cuantizacion a 8 bits introduce una perdida medible frente al BF16 original (MSE del DiT de 0,001108 frente a un valor de referencia no publicado en la informacion disponible); no se indica la diferencia exacta respecto al modelo base sin cuantizar.
+- Las metricas publicadas (PSNR, SSIM, LPIPS, MSE) miden fidelidad de reconstruccion frente al modelo original, no calidad perceptual subjetiva ni ausencia de artefactos; no se han reportado evaluaciones con usuarios.
+- Riesgo de alucinacion visual: al ser un modelo de difusion para superresolucion, con valores altos de creatividad o de `t` puede sintetizar texturas y detalles inexistentes en la imagen original; el autor expone rangos de `t` por escala para acotar ese efecto.
+- La licencia MIT del repo derivado se declara en los metadatos; conviene verificar que la licencia del modelo base (kandinskylab/Kandinsky-ImageSR-2.0) sea igualmente permisiva para uso comercial, ya que la informacion proporcionada no muestra la licencia del upstream de forma explicita.
+- El bundle esta atado a MLX y Apple Silicon; no hay instrucciones de ejecucion en CUDA, ROCm o CPU, y la compatibilidad con versiones concretas de MLX o macOS no se documenta.
+- No hay datos sobre sesgos, idiomas, resolucion maxima de entrada, comportamiento con imagenes de dominio medico o forense, ni sobre el dataset de entrenamiento, por lo que no se pueden evaluar sesgos conocidos.
+- El repo tiene 0 descargas y 0 likes y fue creado en diciembre de 2026, por lo que el soporte de la comunidad y la validacion independiente son todavia muy limitados.
+- El tiempo de inferencia en H100 mencionado en el upstream no incluye cifra en la informacion disponible, y no hay mediciones de latencia para Apple Silicon.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
+- Repositorio HF de esta build: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-8bit
 - Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
-- Variante MLX-6bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
-- Variante MLX-4bit: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
-- Variante GGUF: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
-- Variante NVFP4: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
-- Variante Tenstorrent-Tensix: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
-- GGUF Q8_0 del autor original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
-- INT8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
-- W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
+- Build MLX 6 bits: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-6bit
+- Build MLX 4 bits: https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-MLX-4bit
+- Build GGUF (Xylolabs): https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-GGUF
+- Build NVFP4 (Xylolabs): https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-NVFP4
+- Build Tenstorrent-Tensix (Xylolabs): https://huggingface.co/Xylolabs/Kandinsky-ImageSR-2.0-Tenstorrent-Tensix
+- GGUF oficial del upstream: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF
+- INT8 ConvRot oficial: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-INT8-ConvRot
+- W4A8 ConvRot oficial: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-W4A8-ConvRot
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
 - Repositorio GitHub: https://github.com/kandinskylab/kandinsky-image-sr
+- Guia de ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
 - Nodo ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
-- Sitio de KandinskyLab: https://kandinskylab.ai/
-- Modelo de superresolución de vídeo relacionado: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
-- Demo de vídeo: https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
-- GitHub de vídeo: https://github.com/kandinskylab/kandinsky-video-sr
+- Web de KandinskyLab: https://kandinskylab.ai/
+- Kandinsky 6.0 Video Super-Resolution (demo): https://huggingface.co/spaces/kandinskylab/Kandinsky-6.0-VSR-Demo
+- Kandinsky 6.0 Video Super-Resolution (modelo): https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Kandinsky 6.0 Video Super-Resolution (GitHub): https://github.com/kandinskylab/kandinsky-video-sr
+- Wheel de runtime `kandinsky_image_sr`: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-GGUF/resolve/main/python/kandinsky_image_sr-1.1.1-py3-none-any.whl

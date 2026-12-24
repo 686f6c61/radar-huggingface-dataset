@@ -2,85 +2,88 @@
 
 ## Resumen
 
-SPM (Shuffle PatchMix) no es un modelo generativo ni un modelo fundacional, sino una coleccion de modelos fuente (source models) publicados como material reproducible del articulo de ICIP 2025 "Shuffle PatchMix Augmentation with Confidence-Margin Weighted Pseudo-Labels for Enhanced Source-Free Domain Adaptation". El repositorio contiene los pesos de los clasificadores de imagen entrenados en el dominio fuente de cuatro benchmarks de adaptacion de dominio: PACS, VisDA-C, DomainNet-126, Office-31 y Office-Home.
+SPM (Shuffle PatchMix) es el conjunto de modelos fuente publicado por Prasanna Pulakurthi (usuario `prasannareddyp` en Hugging Face) para el articulo de ICIP 2025 titulado "Shuffle PatchMix Augmentation with Confidence-Margin Weighted Pseudo-Labels for Enhanced Source-Free Domain Adaptation". No es un modelo de lenguaje ni un modelo fundacional generativo, sino una coleccion de clasificadores de imagen preentrenados en dominios fuente sobre los que se aplica la metodologia de adaptacion de dominio sin acceso a datos fuente (source-free domain adaptation, SFDA).
 
-El problema que aborda es el de la adaptacion de dominio sin acceso al dominio fuente (source-free domain adaptation, SFDA): dado un modelo ya entrenado en un dominio etiquetado, adaptarlo a un dominio objetivo sin etiquetas y sin poder volver a ver los datos originales. Los modelos aqui publicados son el punto de partida imprescindible para reproducir los experimentos del metodo propuesto, que combina un aumento de datos basado en mezcla de parches (Shuffle PatchMix) con pseudo-etiquetas ponderadas por margen de confianza.
+El repositorio (1,6 GB) contiene los checkpoints fuente de las arquitecturas ResNet empleadas en el articulo, una por benchmark: ResNet-18 para PACS, ResNet-101 para VisDA-C y ResNet-50 para DomainNet-126, Office-31 y Office-Home. El pipeline declarado es `image-classification` y la libreria es PyTorch.
 
-Los backbones son ResNet-18, ResNet-50 y ResNet-101, con un tamano total de repositorio de 1.6 GB, lo que corresponde a pesos de clasificacion de imagen en formato PyTorch. La relevancia es acotada pero clara: sirve a investigadores que quieran reproducir o comparar resultados de SFDA sobre clasificacion de imagenes, no a desarrolladores que busquen un modelo de proposito general.
+Su relevancia es practica y reproducible: el codigo del articulo espera los modelos fuente en una ruta concreta (`output/<dataset>/source/`) y los descarga automaticamente si faltan; este repositorio los pone a disposicion publica bajo licencia MIT para que otros investigadores reproduzcan los experimentos de SFDA sin reentrenar logisticamente los modelos base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes residuales (ResNet-18, ResNet-50, ResNet-101) para clasificacion de imagen |
-| Parametros totales | No disponible de forma agregada; depende del backbone por dataset (ResNet-18, ResNet-50 o ResNet-101) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (pesos PyTorch sin variantes cuantizadas publicadas) |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
+| Arquitectura | Redes convolucionales ResNet (ResNet-18, ResNet-50, ResNet-101 segun dataset) |
+| Parametros totales | No disponible (ResNet-18 ~11,7 M; ResNet-50 ~25,6 M; ResNet-101 ~44,5 M como referencia estandar de la arquitectura, no confirmado en el repo) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No aplica: no es un modelo de lenguaje; la entrada es una imagen |
+| Tipos de cuantizacion | No disponible (el repo publica checkpoints PyTorch; no se documentan versiones GGUF, ONNX ni cuantizadas) |
+| Idiomas soportados | No disponible (no es multilingue textual; clasificacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | Pesos PyTorch (`pytorch`, libreria declarada en la model card) |
+| Formato de pesos | Checkpoints de PyTorch (`pytorch`, `state_dict`/`torch.save`); libreria declarada `pytorch` |
+
+Informacion adicional disponible: el repositorio ocupa 1,6 GB y se descarga con `hf download prasannareddyp/SPM --local-dir output`, con destino `output/<dataset>/source/`. La correspondencia dataset-backbone es PACS (ResNet-18), VisDA-C (ResNet-101), DomainNet-126 (ResNet-50), Office-31 (ResNet-50) y Office-Home (ResNet-50). No se indican epochs, metricas ni precision (FP32/BF16) de los checkpoints.
 
 ## Arquitectura y entrenamiento
 
-Cada modelo fuente es un clasificador de imagen convolucional con backbone residual, elegido por dataset: ResNet-18 para PACS, ResNet-101 para VisDA-C y ResNet-50 para DomainNet-126, Office-31 y Office-Home. El entrenamiento se realiza sobre el dominio fuente etiquetado de cada benchmark; el repositorio no documenta el numero de epocas, el regimen de aumentos ni los hiperparametros exactos, por lo que esos datos deben consultarse en el articulo y en el repositorio de codigo.
+SPM se apoya en clasificadores convolucionales ResNet preentrenados sobre los dominios fuente de los cinco benchmarks de clasificacion de imagenes citados. La innovacion del articulo no reside en la arquitectura base, sino en el procedimiento de adaptacion sin acceso a datos fuente: una aumentacion de datos llamada Shuffle PatchMix, combinada con pseudo-etiquetas ponderadas por confianza y margen (confidence-margin weighted pseudo-labels) y aprendizaje contrastivo.
 
-La innovacion tecnica del trabajo no reside en la arquitectura del modelo fuente, sino en el procedimiento de adaptacion: un aumento Shuffle PatchMix que recombina parches entre imagenes y pseudo-etiquetado ponderado por margen de confianza para la adaptacion sin fuente. Los pesos publicados son el insumo de ese procedimiento, no el resultado de la adaptacion. No se documenta en la informacion disponible el uso de RLHF, DPO ni tecnicas equivalentes, algo por otra parte ajeno a un clasificador de vision.
+El flujo tipico de SFDA toma un modelo fuente preentrenado (los checkpoints de este repositorio), un dominio objetivo sin etiquetar y genera pseudo-etiquetas en el dominio objetivo para reentrenar o afinar el modelo, mejorando la transferencia entre dominios sin necesidad de conservar los datos del dominio fuente por restricciones de privacidad o almacenamiento. El repositorio en Hugging Face solo distribuye los modelos fuente empaquetados para ese flujo; no publica el codigo de entrenamiento (esta en GitHub) ni los resultados del procedimiento de adaptacion.
+
+No se proporciona en la model card informacion sobre el numero de imagenes de entrenamiento, composicion del dataset, uso de RLHF/DPO (no aplica a clasificadores), optimizador, learning rate ni duracion del entrenamiento de los modelos fuente. Tampoco se documenta ningun mecanismo tecnico adicional (decodificacion especulativa, atencion lineal, adaptadores, etc.).
 
 ## Capacidades
 
-- Clasificacion de imagenes en las clases de cada benchmark (PACS, VisDA-C, DomainNet-126, Office-31, Office-Home).
-- Extraccion de caracteristicas visuales mediante los backbones ResNet subyacentes.
-- Punto de partida para adaptacion de dominio sin fuente (SFDA) con el metodo SPM.
-- Evaluacion comparativa de metodos de SFDA sobre los mismos dominios fuente.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingues ni de generacion de texto.
-- No dispone de modo thinking, vision generativa ni audio.
+- Clasificacion de imagenes en los dominios fuente de PACS, VisDA-C, DomainNet-126, Office-31 y Office-Home.
+- Extraccion de representaciones visuales mediante ResNet (utilizable como backbone congelado o ajustable).
+- Punto de partida para pipelines de source-free domain adaptation (SFDA) que aplican Shuffle PatchMix, pseudo-etiquetado ponderado por margen y aprendizaje contrastivo.
+- Base para experimentos de adaptacion unsupervised domain adaptation (UDA/SFDA) con benchmarks estandar.
+- Integracion con PyTorch (`torchvision`/`timm` para cargar los `state_dict` de los ResNet).
+- No soporta generacion de texto, razonamiento simbolico, codigo, matematicas, tool calling, agentes, modo thinking ni capacidades multimodales mas alla de clasificacion de imagen.
+- Soporte multilingue: no aplica; no hay interfaz de lenguaje natural.
 
 ## Casos de uso
 
-- Reproduccion de experimentos de SFDA: descargar los pesos con `hf download prasannareddyp/SPM --local-dir output` y ejecutar el pipeline del repositorio de codigo para obtener las cifras del articulo sobre PACS, VisDA-C, DomainNet-126, Office-31 y Office-Home.
-- Comparacion de metodos de adaptacion sin fuente: usar estos modelos fuente como referencia fija y evaluar sobre ellos variantes de pseudo-etiquetado o aumentos de datos.
-- Investigacion en aumento de datos: el parche Shuffle PatchMix se puede aislar y probar sobre los clasificadores ResNet publicados para medir su efecto en dominios objetivo.
-- Transferencia a un dominio propio: partir del modelo fuente del benchmark mas cercano y aplicar el procedimiento de adaptacion sobre imagenes sin etiquetar del dominio destino.
-- Docencia y formacion: servir de ejemplo reproducible de un pipeline completo de adaptacion de dominio con pesos publicos y codigo asociado.
-- Baseline en publicaciones: citar y utilizar estos pesos como linea base de clasificacion en trabajos que comparen tecnicas de domain adaptation.
+- Reproduccion de resultados de ICIP 2025: cargar los checkpoints de `output/<dataset>/source/` y ejecutar el procedimiento del repositorio de GitHub para obtener metricas de accuracy en el dominio objetivo y compararlas con otros metodos de SFDA.
+- Investigacion en privacidad y transferencia de dominio: cuando no se pueden compartir los datos fuente por politica de datos, estos checkpoints actuan como unico punto de partida para adaptarse a un dominio objetivo nuevo.
+- Evaluacion comparativa de tecnicas de aumentacion: usar los mismos modelos fuente para medir el impacto de Shuffle PatchMix frente a otras aumentaciones (CutMix, MixUp, Copy-Paste) en un benchmark controlado.
+- Base para aprendizaje contrastivo en vision: reutilizar las representaciones ResNet para entrenar cabezas contrastivas o de clasificacion en dominios objetivo con pseudo-etiquetas.
+- Prototipado academico de pseudo-etiquetado: probar heuristicas de ponderacion por margen de confianza sobre pseudo-etiquetas generadas por estos ResNet y medir la ganancia respecto a un umbral fijo.
+- Investigacion en clasificacion de imagen: usar los modelos como clasificadores ResNet preentrenados en PACS, Office-Home o DomainNet-126 para experimentos de transferencia y evaluacion de robustez.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo lista los backbones por dataset y enlaza al articulo (arXiv:2505.24216) y al repositorio de codigo para las cifras.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio no incluye metricas de accuracy en PACS, VisDA-C, DomainNet-126, Office-31 u Office-Home, ni resultados tras la adaptacion SFDA. El articulo en arXiv (2505.24216) contiene los numeros originales, pero no han sido incorporados a la ficha.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por tamano de backbone, ResNet-18 requiere del orden de cientos de MB, ResNet-50 alrededor de 100 MB en pesos y ResNet-101 aproximadamente el doble.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para inferencia de estos clasificadores; para reentrenamiento o adaptacion se recomienda una GPU de 16 GB o superior.
-- Cabe en GPU de consumo: si, practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) puede ejecutar estos modelos.
-- Opciones de despliegue: PyTorch nativo (libreria declarada); no se documentan exportaciones a ONNX, TensorRT ni integraciones con vLLM, llama.cpp u Ollama, que no aplican a un clasificador de vision.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: depende del backbone. ResNet-18 (~11,7 M de parametros) requiere menos de 1 GB en FP32 a lote 1; ResNet-50 (~25,6 M) y ResNet-101 (~44,5 M) requieren aproximadamente 1-2 GB en FP32 a lote 1. Estas cifras son estimaciones de referencia, no datos publicados en el repositorio.
+- GPU recomendadas: cualquier GPU CUDA capaz de ejecutar PyTorch; para entrenamiento o adaptacion con lotes medios, A100, H100 o RTX 4090 son opciones tipicas. Para inferencia aislada, una GTX/RTX de gama media es suficiente.
+- Cabe en GPU consumer: si. ResNet-50 y ResNet-101 entran holgadamente en GPUs de 8 GB, 12 GB o 16 GB con lotes moderados. ResNet-18 cabe incluso en GPUs de 4 GB.
+- Opciones de despliegue: PyTorch nativo (`torch.load` + `torch.nn.Module`), TorchScript/ONNX (no se distribuye conversion oficial, hay que generarla), y `torchvision.models`/`timm` para la arquitectura. No se publican versiones vLLM, llama.cpp, Ollama ni TGI (no aplican al modelo).
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Backbone | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SPM (este repositorio) | Clasificador de imagen / modelos fuente SFDA | ResNet-18/50/101 | No aplica | MIT | Hugging Face + GitHub |
-| Modelos fuente de SHOT | Clasificador de imagen / baseline SFDA | ResNet-50/101 | No aplica | Segun repositorio original | GitHub |
-| Modelos fuente de NRC | Clasificador de imagen / baseline SFDA | ResNet-50/101 | No aplica | Segun repositorio original | GitHub |
+No disponible. No se especifican en el repositorio modelos comparables de SFDA con checkpoints publicados en Hugging Face ni metricas que permitan comparativa directa. Como referencia de categoria (no de rendimiento), otros trabajos de SFDA publican modelos fuente ResNet sobre los mismos benchmarks (PACS, Office-Home, VisDA-C), pero la informacion disponible no permite extraer comparaciones con datos.
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer diferencias cuantitativas con estos u otros metodos de SFDA.
+| Modelo | Backbone | Datasets | Contexto/imagen | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SPM (`prasannareddyp/SPM`) | ResNet-18/50/101 | PACS, VisDA-C, DomainNet-126, Office-31, Office-Home | No aplica | MIT | HF + GitHub |
+| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: solo clasifica las clases de los benchmarks para los que fue entrenado.
-- No incluye los modelos adaptados ni los resultados del metodo SPM; unicamente los modelos fuente.
-- No se documentan sesgos, composicion del dataset ni evaluaciones de robustez o equidad.
-- Riesgo de alucinacion no aplica en sentido estricto, pero si de sobreconfianza en clases fuera de la distribucion de entrenamiento.
-- La licencia MIT permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en dominios distintos de los benchmarks.
-- Los pesos dependen de la estructura de directorios `output/<dataset>/source/` que espera el codigo; un uso fuera de ese pipeline requiere adaptacion manual.
-- No hay informacion sobre cuantizacion, exportacion a otros formatos ni soporte de produccion a gran escala.
+- No es un modelo de lenguaje: no sirve para generacion de texto, agentes ni tool calling. El uso de este modelo esta restringido a clasificacion de imagenes y adaptacion de dominio.
+- Los checkpoints son modelos fuente; su rendimiento en un dominio objetivo sin adaptar sera degradado (domain shift) hasta aplicar el procedimiento SFDA del repositorio de GitHub.
+- Sesgos conocidos: no se documentan sesgos concretos, pero cualquier sesgo heredado de los datasets PACS, VisDA-C, DomainNet, Office-31 y Office-Home se traslada al modelo. Las clases y dominios son de investigacion, no cubren aplicaciones reales.
+- Riesgo de alucinacion: no aplica como tal (clasificacion), pero las pseudo-etiquetas generadas en SFDA pueden ser incorrectas en clases confundibles; la ponderacion por margen de confianza del articulo es precisamente una mitigacion.
+- Restricciones de licencia: MIT, permite uso comercial y modificacion con atribucion. No obstante, los datasets de origen (PACS, VisDA-C, DomainNet, Office-31, Office-Home) tienen licencias propias; verificar antes de distribuir derivados.
+- Caveat de produccion: no se han publicado metricas de rendimiento ni de robustez en la info disponible; no usar en produccion sin evaluar en el dominio destino.
+- Idiomas: no aplica para texto; las clases y etiquetas provienen de los benchmarks en ingles.
+- Tamano del repo: 1,6 GB por los checkpoints de los cinco dominios; descargar solo el dataset necesario si se usa `hf download` selectivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prasannareddyp/SPM
-- Articulo (arXiv): https://arxiv.org/abs/2505.24216
-- Codigo: https://github.com/PrasannaPulakurthi/SPM
+- Modelo en Hugging Face: https://huggingface.co/prasannareddyp/SPM
+- Articulo en arXiv: https://arxiv.org/abs/2505.24216
+- Codigo en GitHub: https://github.com/PrasannaPulakurthi/SPM

@@ -2,100 +2,104 @@
 
 ## Resumen
 
-`sunnymeadsound/stem-separation-models` es un repositorio que agrupa conversiones a Core ML de seis modelos comunitarios de separación de fuentes musicales (stem separation), utilizados por la aplicación Lightspeed Separator en macOS. No se trata de un modelo entrenado por el autor del repositorio, sino de un contenedor de pesos convertidos a formato `.mlpackage` en precisión fp16, empaquetados en archivos zip y distribuidos con verificación de integridad mediante SHA-256 declarada en un `manifest.json`. La app descarga cada modelo la primera vez que se necesita, fijado a un commit concreto del repositorio.
+`sunnymeadsound/stem-separation-models` es un repositorio comunitario que recopila conversiones a Core ML de modelos publicos de separacion de pistas (stem separation) musical. No es un modelo unico, sino un paquete de seis familias de modelos (BS-Roformer, DrumSep MDX23C, Karaoke BS-Roformer y MVSep Mega 53 Stems) empaquetadas como `.mlpackage` en precision fp16 para ejecucion nativa en Apple Silicon.
 
-La relevancia de este repositorio es práctica más que investigadora: ofrece un conjunto de modelos de separación de alta calidad (arquitecturas BS-Roformer y MDX23C, entre otras) listos para ejecutarse en Apple Silicon mediante Core ML, sin necesidad de frameworks de Python en tiempo de inferencia. Cubre casos como separación en 6 stems (voces, batería, bajo, guitarra, piano y otros), separación vocals/instrumental y extracción de pistas de karaoke.
+La propuesta resuelve un problema practico: llevar modelos de separacion de fuentes de audio a un formato ejecutable en macOS/iOS sin depender de Python, PyTorch ni CUDA, usando Core ML. El repositorio ocupa 1,8 GB e incluye `manifest.json` con tamanos, SHA-256 y version minima de macOS de cada fichero, ademas de un `LICENSES.md` con el estado legal de cada peso.
 
-El repositorio ocupa 1,8 GB en total y no incluye un pipeline de Hugging Face declarado ni idiomas asociados, ya que trabaja exclusivamente con tensores de audio. La licencia es heterogénea: cada modelo conserva la licencia publicada por su autor original, y en varios casos no se publicó licencia alguna, lo que impide otorgar derechos de uso desde este repositorio.
+Su relevancia actual es acotada pero util: los pesos proceden de autores terceros (jarredou, aufr33, unwa, anvuew, frazer, becruily, ZFTurbo) y conservan sus licencias originales, algunas sin licencia publicada. Cada entrada cubre entre 1 y 53 pistas segun el modelo, con tamanos por fichero desde 60 MB hasta 708 MB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BS-Roformer y MDX23C (por modelo); conversión a Core ML mlprogram |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelos de audio; entrada/salida son tensores de espectrograma) |
+| Arquitectura | No disponible (modelos de separacion de fuentes basados en espectrogramas; BS-Roformer y MDX23C segun el modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No aplica (modelos de audio) |
 | Tipos de cuantizacion | fp16 (mlprogram) |
-| Idiomas soportados | no disponible (no aplica; procesamiento de audio) |
-| Licencia | per-model (ver LICENSES.md); otros sin licencia publicada, GPL-3.0 en un caso |
-| Formato de pesos | `.mlpackage` comprimido en zip (Core ML) |
-| Tamano del repositorio | 1,8 GB |
-| Requisito de sistema | macOS 14 o superior; macOS 15 para MVSep Mega 53 |
-| Preprocesado | STFT/iSTFT realizados en la app; el modelo recibe y devuelve espectrogramas |
+| Idiomas soportados | No aplica (audio musical); no disponible |
+| Licencia | Por modelo (ver LICENSES.md); incluye MIT, GPL-3.0, CC BY-NC-SA 4.0 y modelos sin licencia publicada |
+| Formato de pesos | `.mlpackage` comprimido en zip (Core ML), fp16 mlprogram |
+
+Desglose por modelo:
+
+| Modelo | Autor original | Tamano de descarga | Licencia | macOS minimo |
+|---|---|---|---|---|
+| BS-Roformer SW (6 stems) | jarredou (checkpoint editado, no entrenado) | 328 MB | Sin licencia conocida | 14+ |
+| DrumSep MDX23C (6 stems) | aufr33 y jarredou | 201 MB | CC BY-NC-SA 4.0 (no comercial) | 14+ |
+| BS-Roformer Leap (vocals + instrumental) | unwa (pcunwa) | 111 MB + 111 MB | Sin licencia publicada | 14+ |
+| Karaoke BS-Roformer (anvuew) | anvuew | 95 MB | GPL-3.0 | 14+ |
+| Karaoke BS-Roformer (frazer & becruily) | frazer & becruily | 95 MB | Sin licencia publicada | 14+ |
+| MVSep Mega 53 Stems v1 | ZFTurbo | 71 MB, 60 MB, 708 MB | MIT | 15+ |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos propios: recoge conversiones a Core ML de pesos ya entrenados por terceros. Las arquitecturas subyacentes son BS-Roformer (variantes SW de 6 stems, Leap vocals/instrumental y dos variantes de karaoke) y MDX23C (DrumSep de 6 stems), además de MVSep Mega 53 Stems v1 de ZFTurbo/MVSep. La conversión se realiza a `mlprogram` en fp16, y el modelo opera sobre tensores de espectrograma: la transformada STFT y su inversa se ejecutan en la aplicación anfitriona, no dentro del grafo Core ML. Cada carpeta documenta las formas (shapes) de entrada y salida esperadas.
+La model card no describe la arquitectura de forma detallada ni aporta datos de entrenamiento: no hay numero de tokens, composicion del dataset, ni mencion a RLHF, DPO o fine-tuning. Lo que se deduce de los nombres y del formato es que se trata de modelos de separacion de fuentes de audio operando sobre espectrogramas: BS-Roformer (arquitecturas basadas en Transformer con band-splitting) y MDX23C (redes convolucionales tipo TFC-TDF), convertidas a Core ML.
 
-No se dispone de información sobre el número de tokens, la composición del dataset de entrenamiento, ni sobre si hubo etapas de RLHF o ajuste fino por preferencias, ya que esos detalles pertenecen a los autores originales y no se recogen en la model card. La innovación técnica destacable es la distribución verificable: cada descarga se fija a un commit y se valida contra el SHA-256 del `manifest.json`, lo que mitiga el riesgo de pesos alterados en tránsito.
+Una restriccion tecnica importante es que los `.mlpackage` trabajan con tensores de espectrograma. La STFT y la STFT inversa **no** estan incluidas en el paquete: el codigo del usuario debe realizar ambas transformaciones antes y despues de la inferencia. Las formas exactas de los tensores se documentan en la tarjeta de cada carpeta. Los modelos Leap y Mega 53 exigen macOS 15 o superior; el resto, macOS 14.
 
 ## Capacidades
 
-- Separación de fuentes musicales en 6 stems: BS-Roformer SW y DrumSep MDX23C permiten aislar voces, batería, bajo, guitarra, piano y otros.
-- Separación binaria vocals/instrumental: BS-Roformer Leap (unwa/pcunwa) genera dos salidas de 111 MB cada una.
-- Extracción de pistas de karaoke: dos variantes BS-Roformer (anvuew; frazer y becruily) orientadas a eliminar o aislar la voz principal.
-- Separación masiva en 53 stems: MVSep Mega 53 Stems v1 (ZFTurbo/MVSep) con tres archivos (71 MB, 60 MB y 708 MB).
-- Ejecución nativa en Apple Silicon vía Core ML, con aceleración por GPU y Neural Engine del sistema.
-- Procesamiento por espectrograma: la app realiza STFT/iSTFT, por lo que el modelo es agnóstico al formato de audio de entrada.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo puramente de audio.
+- Separacion de audio en pistas (stems) musicales: hasta 6 stems en BS-Roformer SW y DrumSep MDX23C.
+- Separacion en dos pistas voz/instrumental con BS-Roformer Leap (dos ficheros de 111 MB).
+- Separacion de voz principal y coros para karaoke con los dos modelos Karaoke BS-Roformer (95 MB cada uno).
+- Separacion granular hasta 53 stems con MVSep Mega 53 Stems v1 (tres ficheros: 71 MB, 60 MB y 708 MB).
+- Inferencia nativa en Apple Silicon via Core ML, sin requerir PyTorch ni CUDA.
+- Integracion en apps macOS/iOS mediante el framework Core ML y el `.mlpackage`.
+- No incluye procesado de texto, razonamiento, codigo, tool calling, agentes, vision, audio generativo ni capacidades multilingues.
 
 ## Casos de uso
 
-- Producción musical y remezclas: separar una mezcla en 6 stems permite reequilibrar niveles, sustituir la batería o procesar la voz por separado sin disponer de las pistas originales; BS-Roformer SW es la opción de mayor granularidad del repositorio.
-- Karaoke y eliminación de voz: las variantes de anvuew y de frazer/becruily generan una pista instrumental limpia a partir de una canción comercial, adecuadas para apps de karaoke o para creadores que necesitan bases instrumentales.
-- Muestreo y producción de hip-hop/electrónica: aislar batería o bajo con DrumSep MDX23C facilita la extracción de samples limpios y su reutilización en nuevas producciones.
-- Restauración y postproducción de audio: separar voces del acompañamiento permite aplicar reducción de ruido o ecualización específica a cada fuente en doblaje y podcasting musical.
-- Investigación en music information retrieval: el repositorio sirve como banco de modelos preconvertidos para comparar arquitecturas BS-Roformer y MDX23C sobre el mismo pipeline Core ML, sin montar entornos Python.
-- Aplicaciones macOS nativas: al ser `.mlpackage` fp16 con requisito de macOS 14 (o 15 para Mega 53), cualquier app Swift puede integrar estos modelos y descargarlos bajo demanda con verificación SHA-256, replicando el patrón de Lightspeed Separator.
-- Archivística y catalogación musical: la separación en 53 stems de MVSep Mega permite analizar la composición instrumental de grabaciones históricas para tareas de preservación y estudio.
+- Produccion musical en estaciones de trabajo para Apple: un DAW o app de mezcla en macOS puede cargar el `.mlpackage` con Core ML y separar una mezcla en 6 stems (328 MB, BS-Roformer SW) sin salir del entorno nativo.
+- Editor de karaoke o aplicacion de practica vocal: los modelos Karaoke BS-Roformer (95 MB) separan voz principal y coros para generar pistas de acompanamiento en local.
+- Pipeline offline para streaming o distribucion musical: procesar catalogo de promociones en un Mac con chip Apple Silicon y extraer stems para mastering o remezclas, con el coste de ejecucion controlado.
+- Investigacion en MIR (music information retrieval): generar datasets etiquetados por stem con MVSep Mega 53 Stems (MIT, hasta 53 pistas) para entrenar o evaluar modelos descendentes.
+- Apps de privacidad en audio: procesar grabaciones locales sin subir audio a la nube, usando Core ML en macOS 14/15.
+- Prototipado rapido sin GPU dedicada: desarrolladores que ya tienen un Mac ejecutando Core ML para otras tareas pueden reutilizar el pipeline para separacion de stems.
+- Tasacion creativa y remixes para atencion al cliente discografica: separar canciones en partes instrumentales para generar versiones acusticas o pistas de acompanamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye SDR, SIR, SAR ni otro tipo de metricas comparativas para los modelos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM unificada: no disponible de forma explícita; el mayor artefacto individual es de 708 MB (MVSep Mega 53), y el conjunto completo ocupa 1,8 GB, por lo que el pico de memoria durante la inferencia será del orden de unos pocos GB, aunque no se documenta la cifra exacta.
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con macOS 14 o superior; macOS 15 para MVSep Mega 53.
-- GPU NVIDIA/AMD: no soportadas por el formato Core ML; para esos entornos habría que recurrir a los pesos originales de cada autor.
-- Cabe en equipos consumer: sí, en cualquier Mac con Apple Silicon y macOS 14+, dado el tamaño reducido de cada modelo individual.
-- Opciones de despliegue: Core ML nativo (`.mlpackage`), integración en apps Swift/SwiftUI; no se distribuyen pesos en GGUF, safetensors ni ONNX en este repositorio.
-- Latencia y throughput: no disponibles.
+- **Apple Silicon obligatorio**: los `.mlpackage` de Core ML solo se ejecutan nativamente en ARM64 con macOS 14 (leap, karaoke, BS-Roformer SW, DrumSep MDX23C) o macOS 15 (Leap y Mega 53).
+- **RAM**: no se proporciona una cifra oficial; los ficheros van de 60 MB a 708 MB en fp16, por lo que la inferencia es viable en Macs con 16 GB o mas. Los tres ficheros de Mega 53 Stems suman ~839 MB.
+- **VRAM unificada**: no se indica cifra exacta. En Macs con memoria unificada de 16 GB en adelante se puede cargar uno o varios modelos sin problema; para cargas concurrentes en modelos grandes se recomienda 32 GB o mas.
+- **GPU recomendadas**: chips Apple M1/M2/M3/M4 (incluidos Pro, Max y Ultra). No hay soporte para GPU NVIDIA ni AMD en este formato.
+- **No cabe en consumer GPU convencionales** en el sentido habitual de CUDA: no hay versiones GGUF, ONNX ni safetensors en este repo; solo `.mlpackage`.
+- **Opciones de despliegue**: Core ML (framework de Apple), Core ML Tools para inspeccion del `.mlpackage`, integracion en Swift o en Python con `coremltools` en macOS Apple Silicon. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI (no son modelos de texto).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Stems | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| BS-Roformer SW (este repo) | BS-Roformer | 6 | Core ML fp16 | Sin licencia publicada por el autor | 328 MB, macOS 14+ |
-| DrumSep MDX23C (este repo) | MDX23C | 6 | Core ML fp16 | Sin licencia publicada por los autores | 201 MB, macOS 14+ |
-| BS-Roformer Leap (este repo) | BS-Roformer | 2 (vocals/instrumental) | Core ML fp16 | Sin licencia publicada por el autor | 111 MB × 2, macOS 14+ |
-| MVSep Mega 53 Stems v1 (este repo) | no disponible | 53 | Core ML fp16 | Sin licencia específica para pesos (código MIT) | 71 + 60 + 708 MB, macOS 15+ |
-| Demucs (referencia externa) | Híbrido transformer/CNN | 4 | PyTorch | MIT | Pesos originales en PyTorch |
-| Spleeter (referencia externa) | U-Net | 2, 4 o 5 | TensorFlow | MIT | Pesos originales en TensorFlow |
+No disponible. Los modelos de origen (BS-Roformer, DrumSep MDX23C, Leap, Karaoke, Mega 53 Stems) son, en si mismos, la referencia; sus repositorios de origen (jarredou, ZFTurbo, aufr33, unwa, anvuew, frazer/becruily) pueden consultarse para comparar con variantes en PyTorch.
 
-La comparativa con Demucs y Spleeter se incluye como referencia de categoría; no se dispone de métricas comparativas de calidad (SDR, SI-SDR) en la información proporcionada.
+| Modelo | Formato | Plataforma | Licencia | Tamano |
+|---|---|---|---|---|
+| BS-Roformer SW (6 stems) | `.mlpackage` fp16 | Core ML / Apple Silicon | Sin licencia conocida | 328 MB |
+| DrumSep MDX23C (6 stems) | `.mlpackage` fp16 | Core ML / Apple Silicon | CC BY-NC-SA 4.0 | 201 MB |
+| BS-Roformer Leap | `.mlpackage` fp16 | Core ML / Apple Silicon | Sin licencia publicada | 111 MB x 2 |
+| Karaoke BS-Roformer (anvuew) | `.mlpackage` fp16 | Core ML / Apple Silicon | GPL-3.0 | 95 MB |
+| Karaoke BS-Roformer (frazer & becruily) | `.mlpackage` fp16 | Core ML / Apple Silicon | Sin licencia publicada | 95 MB |
+| MVSep Mega 53 Stems v1 | `.mlpackage` fp16 | Core ML / Apple Silicon | MIT | 71 + 60 + 708 MB |
 
 ## Limitaciones y advertencias
 
-- Licencias heterogéneas y en gran parte ausentes: cuatro de los seis modelos no tienen licencia publicada por sus autores, por lo que el repositorio no concede derechos de uso; el uso comercial de esos pesos queda a criterio del usuario y con riesgo legal.
-- Solo un modelo (Karaoke BS-Roformer de anvuew) declara GPL-3.0, lo que impone obligaciones de copyleft si se redistribuye o se integra en software derivado.
-- Dependencia de plataforma: los `.mlpackage` solo se ejecutan en macOS 14+ (15+ para Mega 53) sobre Apple Silicon; no hay soporte para Linux, Windows ni GPUs NVIDIA.
-- Los modelos no incluyen el preprocesado de audio: la app debe implementar STFT/iSTFT y respetar las formas de tensor documentadas en cada carpeta; un desajuste produce salidas incorrectas.
-- No hay información sobre sesgos, alucinaciones ni calidad subjetiva de la separación; al ser modelos de audio, el riesgo relevante es de artefactos y sangrado entre stems, no de alucinación textual.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria independiente.
-- La verificación SHA-256 depende de que el `manifest.json` se mantenga íntegro y actualizado; conviene fijar commits concretos en producción.
-- No se documentan métricas de rendimiento (SDR, latencia, throughput), por lo que la evaluación de calidad debe hacerse empíricamente antes de desplegar.
+- **Licencias muy heterogeneas**: algunos pesos no tienen licencia publicada ("No license known" en BS-Roformer SW y "No license published" en Leap y Karaoke frazer/becruily). El autor del repo indica expresamente que no concede permisos sobre esos pesos; el uso comercial queda bajo responsabilidad del usuario.
+- **DrumSep MDX23C es CC BY-NC-SA 4.0** (no comercial) y obliga a mantener la misma licencia en obras derivadas.
+- **GPL-3.0 en Karaoke BS-Roformer (anvuew)**: si se integra en un producto, la GPL puede contaminar el codigo propietario; valorar implicaciones legales.
+- **Restriccion de plataforma**: solo Apple Silicon y macOS reciente (14+/15+). No es ejecutable en Linux ni en GPUs NVIDIA.
+- **STFT/ISTFT no incluidas**: el implementador debe encadenar la transformada antes y despues de la inferencia; un error en la ventana o el salto produce artefactos.
+- **Calidad no documentada**: no hay benchmarks (SDR, SIR) en la model card; el rendimiento percibido depende del model original y de la mezcla.
+- **No es un modelo linguistico**: no genera texto, no tiene contexto, ni soporte de tool calling; no aplicar patrones de ficha de LLM.
+- **Mantenimiento comunitario**: el repo tiene 0 descargas y 1 like en el momento de la ficha; su continuidad no esta garantizada.
+- **Ultima verificacion de licencias**: `LICENSES.md` fechado a 22 de diciembre de 2026; las condiciones pueden cambiar en los repositorios originales.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/sunnymeadsound/stem-separation-models
-- Licencias por modelo: https://huggingface.co/sunnymeadsound/stem-separation-models/blob/main/LICENSES.md
-- Carpeta BS-Roformer SW (6 stems): https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/bs-roformer-sw-6stem
-- Carpeta DrumSep MDX23C (6 stems): https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/drumsep-mdx23c-6stem
-- Carpeta BS-Roformer Leap: https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/bs-roformer-leap
-- Carpeta Karaoke BS-Roformer (anvuew): https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/karaoke-bs-roformer-anvuew
-- Carpeta Karaoke BS-Roformer (frazer y becruily): https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/karaoke-bs-roformer-becruily
-- Carpeta MVSep Mega 53 Stems v1: https://huggingface.co/sunnymeadsound/stem-separation-models/tree/main/mvsep-mega-53-stems
-- MVSep (ZFTurbo): https://mvsep.com
-- Aplicación Lightspeed Separator: no disponible
+- Fichero de licencias: https://huggingface.co/sunnymeadsound/stem-separation-models/blob/main/LICENSES.md
+- Manifest: https://huggingface.co/sunnymeadsound/stem-separation-models/blob/main/manifest.json
+- Repositorios de origen (no enlazados desde la model card pero citados): jarredou, aufr33, unwa (pcunwa), anvuew, frazer y becruily, ZFTurbo / MVSep Mega 53 Stems v1, MVSep.

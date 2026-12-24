@@ -2,117 +2,118 @@
 
 ## Resumen
 
-VIB-ZSCIR es un conjunto de checkpoints para recuperación de imágenes compuesta en zero-shot (ZS-CIR), tarea en la que se recupera una imagen objetivo a partir de una imagen de referencia y un texto modificador. Lo publica Mayank Keshari como material suplementario del artículo "Information, Not Geometry: A Variational Information Bottleneck for Zero-Shot Composed Image Retrieval". No es un modelo generativo: son mappers de pseudo-tokens, redes pequeñas que transforman el embedding de imagen de un CLIP ViT-L/14 congelado en un token de pseudo-palabra que el encoder de texto de CLIP compone con el modificador textual.
+VIB-ZSCIR es un conjunto de checkpoints para recuperación de imágenes compuesta en modo zero-shot (ZS-CIR), tarea en la que se recupera una imagen objetivo a partir de una imagen de referencia y un texto modificador. Lo publica Mayank Keshari junto al artículo "Information, Not Geometry: A Variational Information Bottleneck for Zero-Shot Composed Image Retrieval". Los pesos no son un modelo completo: son mappers de pseudo-tokens que transforman el embedding de imagen de un CLIP ViT-L/14 congelado (OpenAI) en un pseudo-token que el codificador de texto de CLIP, también congelado, compone con el modificador textual.
 
-La aportación técnica es sustituir el mapper determinista habitual por un cuello de botella de información variacional (VIB), con el objetivo de reducir cuánta información específica de la imagen de referencia codifica el token. Cada mapper se entrenó sobre unos 4 millones de imágenes de CC12M usando solo las imágenes (sin las descripciones), sin tripletas de recuperación compuesta y sin modelos de lenguaje grandes. El repositorio contiene 26 ficheros (unos 57 MB en total) que cubren los números de test de CIRCO reportados en el artículo, e incluye el baseline determinista, barridos de beta, variantes de regularización y selecciones alternativas de checkpoint.
+La aportación principal es sustituir el mapper determinista habitual por un cuello de botella de información variacional (VIB), con el objetivo de reducir cuánta información específica de la imagen de referencia codifica el pseudo-token. El entrenamiento usa aproximadamente 4 millones de imágenes de CC12M con sus captions sin utilizar, sin triplets de recuperación compuesta y sin ningún LLM. El repositorio contiene 26 ficheros (unos 57 MB) que cubren distintos valores de beta, ablaciones y variantes del protocolo de evaluación; el checkpoint principal (`vib_beta0.1.pt`) alcanza 11,78 mAP@10 en el test de CIRCO manteniendo la imagen de referencia en el ranking.
 
-Es relevante porque demuestra que un ajuste de solo 57 MB sobre CLIP congelado, entrenado sin datos supervisados de la tarea, mejora el baseline determinista en CIRCO (11,78 frente a 9,19 de mAP@10 con la referencia incluida en el ranking), lo que lo convierte en una referencia sencilla y reproducible para investigar ZS-CIR.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mapper de pseudo-tokens sobre CLIP ViT-L/14 congelado; variante VIB (cuello de botella de información variacional) o determinista |
-| Parámetros totales | No disponible (el repositorio ocupa 0,1 GB e incluye 26 checkpoints; cada fichero contiene solo el mapper, no CLIP) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no es un modelo de lenguaje; opera sobre embeddings de imagen y texto de CLIP) |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | No disponible (el modificador textual se procesa con el encoder de texto de CLIP ViT-L/14) |
+| Arquitectura | Adapter (mapper de pseudo-tokens) sobre CLIP ViT-L/14 congelado; mapper determinista o variational information bottleneck (VIB) |
+| Parametros totales | No disponible (los checkpoints contienen solo el mapper; el total del repo es de 0,1 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en PyTorch `state_dict`; se usa con CLIP en precisión estándar) |
+| Idiomas soportados | No disponible (el texto modificador se procesa con el codificador de texto de CLIP ViT-L/14) |
 | Licencia | MIT |
-| Formato de pesos | Checkpoints PyTorch (`.pt`) cargados con `torch.load`, con claves `mapper_type`, `mapper_state`, `config` y `logit_scale` |
+| Formato de pesos | `.pt` (PyTorch, `torch.load` con `weights_only=True`); incluye `mapper_type`, `mapper_state`, `config` y `logit_scale` |
 
 ## Arquitectura y entrenamiento
 
-El sistema parte de un CLIP ViT-L/14 congelado (pesos oficiales de `openai/CLIP`). El mapper recibe el embedding de imagen de la referencia y produce un pseudo-token; el encoder de texto de CLIP lo compone con el texto modificador para generar el embedding de consulta con el que se recupera la imagen objetivo. La variante principal sustituye el mapper determinista por un VIB, que modela una distribución latente y penaliza la divergencia KL con un coeficiente beta por muestra. El checkpoint principal es `main/vib_beta0.1.pt` (beta = 0,1), con un segundo entrenamiento independiente en `main/vib_beta0.1_rerun_e02s0500.pt`.
+El sistema se compone de tres piezas: el codificador de imagen de CLIP ViT-L/14 (congelado), un mapper entrenable y el codificador de texto de CLIP (congelado). El mapper recibe el embedding de imagen de la referencia y produce un pseudo-token; ese token se concatena con el texto modificador y se procesa mediante el codificador de texto, que genera el embedding de consulta con el que se recupera la imagen objetivo. En la variante VIB, el mapper modela una distribución sobre el pseudo-token y se regulariza con una penalización KL controlada por el parámetro beta, de forma que el token retenga menos información específica de la referencia. Los checkpoints cubren beta = 0 (determinista), 0,1, 0,2, 0,5 y 1,0.
 
-El entrenamiento usa aproximadamente 4 millones de imágenes del dataset `pixparse/cc12m-wds`, sin utilizar sus descripciones, sin tripletas de recuperación compuesta y sin modelos de lenguaje grandes. Los checkpoints se guardan cada 500 pasos y al final de cada época. La selección de checkpoint de cada ejecución se hizo por mAP@10 en validación de CIRCO con la referencia eliminada, antes de que el artículo adoptara el protocolo con referencia incluida; el artículo conserva esos checkpoints y publica en el apéndice B las selecciones que resultarían con la regla nueva (carpeta `kept_rule_picks/`). El artículo indica que el primer epoch de entrenamiento, y la totalidad de la ejecución principal, sumaron la KL por muestra; el resto de detalles de esa nota no está disponible en la información proporcionada.
+El entrenamiento se realizó sobre aproximadamente 4 millones de imágenes de CC12M (dataset `pixparse/cc12m-wds`), utilizando las imágenes sin sus captions, sin triplets de recuperación compuesta y sin modelos de lenguaje. La selección de checkpoint por ejecución se hizo con mAP@10 de validación de CIRCO con la referencia eliminada, criterio previo a la adopción del protocolo con referencia conservada; el artículo conserva esos checkpoints y publica en el apéndice B las selecciones alternativas bajo el protocolo final (carpeta `kept_rule_picks/`). Para 7 de las 13 ejecuciones seleccionadas por validación el criterio daría un checkpoint distinto. Los checkpoints se guardan cada 500 pasos y al final de cada época.
 
 ## Capacidades
 
-- Recuperación de imágenes compuesta en zero-shot: dada una imagen de referencia y un texto modificador, genera un embedding de consulta para recuperar la imagen objetivo.
-- Composición de modificadores textuales sobre la referencia mediante el encoder de texto de CLIP ViT-L/14 congelado.
-- Mapper variacional (VIB) con control explícito del compromiso entre fidelidad a la referencia y capacidad de modificación mediante el coeficiente beta.
-- Variantes deterministas y de regularización alternativas: pérdida de margen, ruido aditivo, restricción de norma unitaria, penalización solo sobre KL de la media y distintas políticas para la escala logit (congelada, libre o limitada a 115).
-- No es un modelo generativo: no produce texto, código ni razonamiento.
-- No dispone de tool calling, soporte de agentes ni modo de razonamiento.
-- Capacidades multilingües: no disponibles; dependen del encoder de texto de CLIP ViT-L/14.
+- Recuperación de imágenes compuesta en modo zero-shot: dada una imagen de referencia y un modificador de texto, devuelve imágenes candidatas ordenadas por similitud.
+- Generación e inyección de pseudo-tokens a partir de descriptores visuales de CLIP ViT-L/14.
+- Composición de pseudo-tokens con el texto modificador en el espacio de texto de CLIP.
+- Evaluación reutilizable sobre CIRCO con dos protocolos: referencia conservada en el ranking (protocolo del artículo) o referencia eliminada.
+- Modulación de la información codificada mediante el parámetro beta del VIB (desde 0 hasta 1,0).
+- No incluye generación de texto libre, visión-a-texto, tool calling ni razonamiento multi-paso fuera del pipeline de recuperación.
+- Capacidad multilingüe: no disponible; depende del vocabulario y del codificador de texto de CLIP ViT-L/14.
 
 ## Casos de uso
 
-- Búsqueda visual por modificación textual: en un catálogo de imágenes, el usuario parte de una foto de referencia y añade un modificador ("con fondo de playa", "en blanco y negro") para recuperar imágenes similares; el mapper compone ambos elementos en un único embedding de consulta.
-- Investigación en ZS-CIR: el repositorio ofrece 26 checkpoints con sus números de CIRCO para reproducir el artículo y comparar VIB frente a baseline determinista bajo el mismo protocolo.
-- Ablación de regularizaciones: las carpetas `remedies/` y `temperature/` permiten medir el efecto de la pérdida de margen, el ruido aditivo, la norma unitaria y la política de escala logit sin reentrenar desde cero.
-- Estudio del compromiso fidelidad-modificación: el barrido de beta (`beta/` y `beta_sweep_epoch0/`) permite analizar cómo varía el rendimiento entre beta = 0,1 (11,02 de mAP@10 al final del epoch 0) y beta = 1,0 (4,28).
-- Prototipado de sistemas de recuperación multimodal: al ser un adaptador pequeño sobre CLIP congelado, se puede integrar en un pipeline existente de búsqueda de imágenes sin reentrenar el backbone.
-- Análisis metodológico de selección de checkpoints: la carpeta `kept_rule_picks/` permite comparar el efecto de la regla de selección (referencia eliminada frente a referencia incluida) en 7 de las 13 ejecuciones seleccionadas en validación.
+- Búsqueda visual en catálogos de comercio electrónico: dada la foto de un producto de referencia y una modificación textual ("en color azul", "con mangas largas"), el mapper genera el pseudo-token y CLIP ordena el inventario por similitud. Es adecuado porque no requiere triplets etiquetados ni fine-tuning de CLIP.
+- Recomendación de moda y estilismo: el usuario aporta una prenda de referencia y una instrucción de cambio de estilo o color; el modelo reutiliza el espacio compartido de CLIP para producir candidatos, con un coste de entrenamiento muy bajo frente a modelos de recuperación compuesta supervisados.
+- Organización y búsqueda en archivos fotográficos personales: permite consultas del tipo "esta escena pero de noche" sobre un índice precomputado de embeddings de imagen de CLIP, aplicando el mapper solo en tiempo de consulta.
+- Prototipado de sistemas de búsqueda multimodal en investigación: los checkpoints sirven para reproducir las cifras del artículo y para experimentar con distintos valores de beta (de 0,1 a 1,0) y con las variantes de ablación publicadas (margen, ruido aditivo, normalización unitaria, penalizaciones KL parciales).
+- Evaluación comparativa de protocolos: la carpeta `kept_rule_picks/` y `checkpoints.json` permiten analizar el efecto de mantener o eliminar la imagen de referencia en el ranking, útil en laboratorios que diseñan métricas de recuperación.
+- Integración en pipelines de recuperación sobre grandes corpus indexados: al mantener CLIP ViT-L/14 congelado, el índice de imágenes se puede precomputar una sola vez y actualizar únicamente el mapper (unos 57 MB en todo el repositorio) por el que se recupera el embedding de consulta.
 
 ## Benchmarks y rendimiento
 
-Resultados de CIRCO test mAP@10 con la referencia incluida en el ranking (protocolo del artículo):
+Los datos publicados en la model card se refieren a CIRCO test mAP@10 con la imagen de referencia conservada en el ranking, salvo indicación contraria.
 
-| Checkpoint | Descripción | mAP@10 |
+| Checkpoint | Configuracion | CIRCO test mAP@10 (referencia conservada) |
 |---|---|---|
 | `main/baseline_deterministic.pt` | Baseline determinista (beta = 0) | 9,19 |
 | `main/vib_beta0.1.pt` | VIB, beta = 0,1 (modelo principal, ejecución 1) | 11,78 |
 | `main/vib_beta0.1_rerun_e02s0500.pt` | VIB, beta = 0,1, ejecución 2 independiente | 11,46 |
 | `beta/vib_beta0.2_e02s3000.pt` | VIB, beta = 0,2 (checkpoint seleccionado) | 11,39 |
-| `beta/vib_beta0.5_resumed_e01s2500.pt` | beta = 0,5, reanudado tras el epoch 0 (no al beta declarado) | 7,85 |
-| `beta/vib_beta1.0_resumed_e01s1000.pt` | beta = 1,0, reanudado tras el epoch 0 (no al beta declarado) | 6,63 |
-| `beta_sweep_epoch0/baseline_beta0_e00.pt` | Baseline determinista al final del epoch 0 | 9,95 |
-| `beta_sweep_epoch0/vib_beta0.1_e00.pt` | VIB, beta = 0,1, final del epoch 0 | 11,02 |
-| `beta_sweep_epoch0/vib_beta0.2_e00.pt` | VIB, beta = 0,2, final del epoch 0 | 10,96 |
-| `beta_sweep_epoch0/vib_beta0.5_e00.pt` | VIB, beta = 0,5, final del epoch 0 | 8,05 |
-| `beta_sweep_epoch0/vib_beta1.0_e00.pt` | VIB, beta = 1,0, final del epoch 0 | 4,28 |
+| `beta/vib_beta0.5_resumed_e01s2500.pt` | beta = 0,5 reanudado tras la época 0 | 7,85 |
+| `beta/vib_beta1.0_resumed_e01s1000.pt` | beta = 1,0 reanudado tras la época 0 | 6,63 |
+| `beta_sweep_epoch0/baseline_beta0_e00.pt` | Baseline determinista al final de la época 0 | 9,95 |
+| `beta_sweep_epoch0/vib_beta0.1_e00.pt` | VIB, beta = 0,1, época 0 | 11,02 |
+| `beta_sweep_epoch0/vib_beta0.2_e00.pt` | VIB, beta = 0,2, época 0 | 10,96 |
+| `beta_sweep_epoch0/vib_beta0.5_e00.pt` | VIB, beta = 0,5, época 0 | 8,05 |
+| `beta_sweep_epoch0/vib_beta1.0_e00.pt` | VIB, beta = 1,0, época 0 | 4,28 |
 | `remedies/baseline_margin_e01s3500.pt` | Baseline + pérdida de margen | 10,76 |
 | `remedies/baseline_noise_e00s3500.pt` | Baseline + ruido aditivo | 8,19 |
 | `remedies/baseline_unitnorm_e01s2000.pt` | Baseline + restricción de norma unitaria | 8,79 |
-| `remedies/baseline_klmu_only_e01s1000.pt` | Baseline + penalización solo KL de la media | 7,00 |
-| `temperature/baseline_tau_frozen_e00s1500.pt` | Escala logit congelada (tau = 100) | 7,71 |
-| `temperature/baseline_tau_free_e00s3500.pt` | Escala logit aprendida sin límite | 8,56 |
-| `temperature/baseline_tau_capped_e00s1500.pt` | Escala logit limitada a 115 con tasa de aprendizaje rápida | 5,46 |
-| `other_checkpoints/baseline_deterministic_e01.pt` | Baseline determinista al final del epoch 1 | 9,13 |
-| `kept_rule_picks/baseline_deterministic_e01s1000.pt` | Baseline determinista, selección con la regla nueva | 9,75 |
-| `kept_rule_picks/vib_beta0.1_e01s2000.pt` | VIB, beta = 0,1 (ejecución 1), selección con la regla nueva | 11,68 |
-| `kept_rule_picks/vib_beta0.5_e00s2000.pt` | beta = 0,5 antes de reanudar, selección con la regla nueva | 9,26 |
-| `kept_rule_picks/baseline_noise_e00s2000.pt` | Baseline + ruido aditivo, selección con la regla nueva | 8,26 |
-| `kept_rule_picks/baseline_unitnorm_e00.pt` | Baseline + norma unitaria, selección con la regla nueva | 8,85 |
-| `kept_rule_picks/baseline_tau_free_e00s1500.pt` | Escala logit libre, selección con la regla nueva | 8,47 |
-| `kept_rule_picks/baseline_tau_capped_e00s1000.pt` | Escala logit limitada a 115, selección con la regla nueva | 5,61 |
+| `remedies/baseline_klmu_only_e01s1000.pt` | Baseline + penalización solo sobre KL_mu | 7,00 |
+| `temperature/baseline_tau_frozen_e00s1500.pt` | Mapper determinista, escala logit congelada (tau = 100) | 7,71 |
+| `temperature/baseline_tau_free_e00s3500.pt` | Mapper determinista, escala logit sin tope | 8,56 |
+| `temperature/baseline_tau_capped_e00s1500.pt` | Mapper determinista, escala logit limitada a 115 | 5,46 |
+| `other_checkpoints/baseline_deterministic_e01.pt` | Baseline determinista al final de la época 1 | 9,13 |
+| `kept_rule_picks/baseline_deterministic_e01s1000.pt` | Baseline determinista, selección con la regla final | 9,75 |
+| `kept_rule_picks/vib_beta0.1_e01s2000.pt` | VIB, beta = 0,1 (ejecución 1), regla final | 11,68 |
+| `kept_rule_picks/vib_beta0.5_e00s2000.pt` | beta = 0,5 antes de reanudar, regla final | 9,26 |
+| `kept_rule_picks/baseline_noise_e00s2000.pt` | Baseline + ruido aditivo, regla final | 8,26 |
+| `kept_rule_picks/baseline_unitnorm_e00.pt` | Baseline + norma unitaria, regla final | 8,85 |
+| `kept_rule_picks/baseline_tau_free_e00s1500.pt` | Escala logit sin tope, regla final | 8,47 |
+| `kept_rule_picks/baseline_tau_capped_e00s1000.pt` | Escala logit limitada a 115, regla final | 5,61 |
 
-No se han publicado en la información disponible resultados de benchmarks adicionales (por ejemplo, otros datasets de CIR o métricas distintas de mAP@10).
+No hay resultados publicados (MMLU, HumanEval, GSM8K u otros) fuera de la tarea de recuperación compuesta; los checkpoints no realizan tareas generativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible para el mapper en aislamiento; el repositorio completo ocupa 0,1 GB y cada checkpoint contiene solo el mapper, no CLIP. La inferencia requiere además cargar CLIP ViT-L/14 congelado.
-- GPU recomendadas: no disponibles en la información proporcionada. El artículo no reporta requisitos de hardware.
-- Encaje en GPU de consumo: no disponible; depende de los requisitos de CLIP ViT-L/14, que no se detallan en la información.
-- Opciones de despliegue: carga directa con `torch.load` en PyTorch; los scripts de evaluación del repositorio de código (`evaluation/eval_circo_v2.py`) reconstruyen el modelo completo con `load_model`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- El repositorio contiene solo los mappers (26 ficheros, unos 57 MB en total), por lo que su huella en VRAM es mínima; el coste real de inferencia lo marca el CLIP ViT-L/14 congelado que hay que cargar junto al mapper.
+- Una GPU de consumo con al menos 8-12 GB de VRAM permite ejecutar CLIP ViT-L/14 en FP16 y el mapper en memoria; CLIP ViT-L/14 requiere aproximadamente 600 millones de parámetros y el índice de embeddings de la base de imágenes es el que domina el coste de memoria según el tamaño del corpus.
+- GPU recomendadas: RTX 3090, RTX 4090, L4, A10G, A100 o H100 para servir lotes grandes de consultas o precomputar índices de millones de imágenes.
+- Opciones de despliegue: scripts de evaluación de PyTorch del repositorio (`evaluation/eval_circo_v2.py` y `load_model`); los pesos son `state_dict` de PyTorch cargables con `torch.load(..., weights_only=True)`. No se documentan conversiones a GGUF, ONNX ni integración directa con vLLM, TGI u Ollama.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Enfoque | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Backbone | Entrenamiento | Licencia | Disponibilidad | Resultado publicado |
 |---|---|---|---|---|---|---|
-| VIB-ZSCIR (mapper VIB, beta = 0,1) | Mapper de pseudo-tokens sobre CLIP ViT-L/14 congelado | No disponible (checkpoint de ~57 MB en total para 26 ficheros) | No aplica | CIRCO test mAP@10: 11,78 (referencia incluida) | MIT | Hugging Face y GitHub |
-| Baseline determinista del mismo repositorio | Mapper determinista sobre CLIP ViT-L/14 congelado | No disponible | No aplica | CIRCO test mAP@10: 9,19 | MIT | Hugging Face y GitHub |
-| Otros métodos de ZS-CIR | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+| VIB-ZSCIR (`vib_beta0.1.pt`) | Mapper VIB para ZS-CIR | CLIP ViT-L/14 congelado | 4M imágenes de CC12M sin captions | MIT | Hugging Face (`mayankkeshari/vib-zscir`) y GitHub | 11,78 mAP@10 en CIRCO test con referencia conservada |
+| VIB-ZSCIR baseline determinista | Mapper determinista para ZS-CIR | CLIP ViT-L/14 congelado | 4M imágenes de CC12M sin captions | MIT | Mismo repositorio | 9,19 mAP@10 en el mismo protocolo |
+| Otros métodos ZS-CIR (p. ej. métodos basados en triplets o LLM) | Mappers para ZS-CIR | Distintos backbones de CLIP | Triplets de recuperación compuesta o anotaciones con LLM | No disponible | No disponible | No disponibles en la información proporcionada |
+| CLIP ViT-L/14 sin mapper | Recuperación imagen-texto | CLIP ViT-L/14 | Preentrenamiento de OpenAI | No disponible en la información | `openai/CLIP` | No disponible para ZS-CIR sin componente de composición |
 
-No se dispone en la información proporcionada de datos de modelos externos comparables (por ejemplo, otros métodos de ZS-CIR sobre CLIP) para completar la comparativa.
+No se han proporcionado datos de modelos comparables de ZS-CIR (tasaciones de LinCIR, MagicLens, CoVR u otros) en la información disponible, por lo que no se incluyen cifras comparativas adicionales.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo los mappers: es imprescindible descargar los pesos oficiales de CLIP ViT-L/14 de `openai/CLIP` para reconstruir el modelo.
-- Los checkpoints de `beta/` etiquetados como "resumed" no se entrenaron al beta declarado tras reanudar, por lo que sus números (7,85 y 6,63) no son comparables directamente con los del barrido de beta.
-- La selección de checkpoint se hizo con un protocolo (referencia eliminada) distinto del adoptado en el artículo (referencia incluida); con la regla nueva, 7 de las 13 ejecuciones seleccionadas en validación elegirían otro checkpoint.
-- El artículo indica que el primer epoch y la ejecución principal sumaron la KL por muestra, lo que afecta a la interpretación de los valores de beta.
-- Los mappers se entrenaron con imágenes de CC12M sin usar sus descripciones, sin tripletas de recuperación compuesta y sin modelos de lenguaje grandes; el rendimiento fuera de ese régimen de entrenamiento no está documentado.
-- No hay información sobre sesgos, riesgo de alucinación (no es un modelo generativo), cobertura de idiomas ni comportamiento en dominios distintos de CIRCO.
-- La licencia MIT permite uso comercial, pero el uso de CLIP ViT-L/14 está sujeto a las condiciones de su licencia original, que no se detallan en la información proporcionada.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta; no hay evidencia de uso en producción.
+- Los checkpoints no incluyen los pesos de CLIP ViT-L/14: es imprescindible descargar por separado la versión oficial de `openai/CLIP` y respetar su licencia. La licencia MIT de este repositorio solo cubre los mappers publicados.
+- El rendimiento en CIRCO es considerablemente más bajo con valores altos de beta (4,28 mAP@10 con beta = 1,0 al final de la época 0) y con la escala logit limitada a 115 (5,46). La selección de checkpoint no es trivial: el criterio de validación original (referencia eliminada) elegiría checkpoints distintos en 7 de las 13 ejecuciones.
+- Dos de los checkpoints (`beta/vib_beta0.5_resumed_e01s2500.pt` y `beta/vib_beta1.0_resumed_e01s1000.pt`) se reanudaron tras la época 0 y, según el autor, no corresponden al beta indicado; no deben usarse como referencia de esos valores.
+- El artículo indica que el valor de beta se especifica por muestra: la primera época de entrenamiento y la ejecución principal sumaron el KL de forma distinta; conviene revisar la configuración (`config` en cada `.pt`) antes de reproducir resultados.
+- La evaluación se realizó en CIRCO con el protocolo de referencia conservada; las métricas no son directamente comparables con números publicados bajo el protocolo de referencia eliminada.
+- El modelo solo resuelve recuperación compuesta: no genera texto, no responde preguntas visuales y no tiene modo de razonamiento. No hay datos sobre sesgos; al estar basado en CLIP ViT-L/14 y en CC12M, hereda los sesgos conocidos del backbone y del corpus, aunque el VIB reduce la información específica de la referencia.
+- Riesgo de alucinación: no aplica estrictamente por ser un modelo de recuperación, pero el ranking puede devolver imágenes que no cumplen el modificador textual cuando la distribución de la consulta se aleja de la de CLIP.
+- Idiomas soportados y calidad multilingüe: no disponibles; dependen del codificador de texto de CLIP ViT-L/14, entrenado principalmente en inglés.
+- El repositorio tiene 0 descargas y 0 likes en el momento de redactar la ficha; el autor no documenta despliegue en producción, ni latencias, ni pruebas fuera de CIRCO, por lo que debe validarse antes de adoptarlo en entornos productivos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mayankkeshari/vib-zscir
-- Código: https://github.com/mk-44/vib-zscir
-- CLIP oficial: `openai/CLIP` (pesos de ViT-L/14 referenciados en la model card)
-- Dataset: `pixparse/cc12m-wds`
+- Repositorio en Hugging Face: https://huggingface.co/mayankkeshari/vib-zscir
+- Código y scripts de evaluación: https://github.com/mk-44/vib-zscir
+- Modelo base de la arquitectura: https://github.com/openai/CLIP (`openai/clip-vit-large-patch14`)
+- Dataset de entrenamiento: https://huggingface.co/datasets/pixparse/cc12m-wds
+- Ficheros de metadata del repositorio: `checkpoints.json` y `SHA256SUMS.txt` dentro de la página de Hugging Face del modelo.

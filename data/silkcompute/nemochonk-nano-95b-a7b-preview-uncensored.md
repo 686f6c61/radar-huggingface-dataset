@@ -2,100 +2,104 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Uncensored es una ficha de modelo publicada por silkcompute en Hugging Face que anuncia una version "abliterated" (sin comportamientos de rechazo) de Mistral 5 Nano Preview, el modelo base de Mistral AI identificado como `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Segun la model card, se trata de un Mixture-of-Experts de 95.000 millones de parametros totales con 6.700 millones activos, ventana de contexto de 1.048.576 tokens, entrada de texto e imagen y niveles de esfuerzo de razonamiento `low`, `high` y `max`.
+NemoChonk-Nano-95B-A7B-Preview-Uncensored es una ficha de modelo de tipo Mixture of Experts (MoE) publicada por silkcompute el 19 de diciembre de 2026 (creada el 18 de diciembre de 2026 en UTC) en Hugging Face. Se trata de una variante "abliterated" y sin censura del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, orientada a tareas de razonamiento, generacion de codigo, tool calling y entrada multimodal de texto e imagen.
 
-La particularidad de esta publicacion es que no distribuye pesos descargables: silkcompute lo ofrece exclusivamente como API compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages, y el propio repositorio se marca como "coming soon". Es relevante ahora porque ejemplifica una tendencia de distribucion de modelos abliterados solo via API, con precios por millon de tokens y sin filtro de contenido adicional por parte del proveedor.
+El modelo declara 95.000 millones de parametros totales con 6.700 millones activos, una ventana de contexto de 1.048.576 tokens y niveles de esfuerzo de razonamiento `low`, `high` y `max`. Su relevancia actual radica en combinar un contexto de un millon de tokens con un coste de inferencia cercano al de un modelo de 7B activos, lo que lo hace atractivo para cargas de trabajo de agentes y pipelines de codigo a gran escala.
 
-Para desarrolladores e investigadores, la ficha es util como referencia de especificaciones del modelo base y de la oferta de API, pero no permite descarga, inspeccion de pesos ni evaluacion local independiente.
+Un punto critico: la propia model card indica que "Weights and API access are not live yet" (los pesos y el acceso a la API aun no estan disponibles) y que se anadiran cuando esten listos. A fecha de esta ficha (24 de diciembre de 2026) el repositorio registra 0 descargas y 0 likes, por lo que debe considerarse un modelo en fase de preview no desplegable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), segun la model card; detalles de capas no disponibles |
+| Arquitectura | Mixture of Experts (MoE); no se especifica la arquitectura interna detallada (transformer, hybrid, etc.) |
 | Parametros totales | 95B |
-| Parametros activos | 6,7B (A7B) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | no disponible (no se distribuyen pesos) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | 6,7B |
+| Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | no disponible; servicio solo via API, sin pesos descargables |
+| Formato de pesos | no disponible (los pesos no estan publicados) |
+| Modalidades de entrada | Texto e imagen (pipeline: image-text-to-text) |
+| Niveles de esfuerzo de razonamiento | low, high, max |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Pipeline en Hugging Face | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo base como un Mixture-of-Experts de 95B parametros totales y 6,7B activos, con modalidad image-text-to-text y una ventana de contexto de 1M tokens. No se proporcionan detalles sobre numero de capas, dimensiones ocultas, numero de expertos, funcion de enrutamiento ni atencion (estandar, lineal o hibrida). Tampoco se indica el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o similares.
+La informacion disponible confirma unicamente que el modelo sigue una arquitectura Mixture of Experts con 95.000 millones de parametros totales y 6.700 millones activos por token. Es decir, de los ~95B parametros solo se activa aproximadamente un 7% por cada token generado, lo que reduce el coste computacional respecto a un modelo denso equivalente. No se detalla en la informacion proporcionada el tipo de bloque de atencion (estandar, GQA, atencion lineal, decodificacion especulativa), la profundidad de la red ni el numero de expertos.
 
-La variante publicada por silkcompute se etiqueta como `uncensored` y `abliterated`, lo que en la practica indica que se ha eliminado el comportamiento de rechazo del modelo base mediante tecnicas de abliteration (intervencion sobre direcciones de activacion asociadas al rechazo). La model card afirma que "Refusal behavior is removed, and Silk Compute adds no content filter on top". No se documenta la metodologia exacta de abliteration, el impacto en capacidades ni los datos usados en el proceso. Tampoco hay informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o modos de pensamiento extendido mas alla de los niveles de esfuerzo de razonamiento mencionados.
+Respecto al entrenamiento, no se han publicado datos sobre volumen de tokens, composicion del dataset, uso de RLHF, DPO o tecnicas de alineacion. El modelo deriva de un checkpoint base de Mistral AI denominado NemoChonk-Nano-95B-A7B-Preview y ha sido objeto de un proceso de "abliteration", que elimina los mecanismos de rechazo (refusal) para producir una variante sin censura. No se disponen detalles sobre la metodologia exacta de abliteration aplicada, ni de entrenamiento adicional, ni de si se ha realizado una cuantizacion o fusion de expertos.
+
+Un elemento tecnico destacable es la combinacion de contexto extenso (1.048.576 tokens) con modalidad image-text-to-text y niveles de esfuerzo de razonamiento configurables (`low`, `high`, `max`), lo que sugiere un diseño orientado a agentes multi-paso y a tareas de razonamiento con coste ajustable.
 
 ## Capacidades
 
-- Generacion de texto en ingles con ventana de contexto de 1M tokens.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`).
-- Razonamiento configurable con niveles de esfuerzo `low`, `high` y `max`.
-- Soporte de tool calling / function calling, segun las etiquetas del repositorio.
-- Orientado a agentes de programacion (`coding-agents`) y razonamiento multi-paso.
-- Compatibilidad de API con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages.
-- Integracion con Claude Code, Codex, OpenCode, Cursor y Hermes Agent mediante el CLI `npx silkcompute`.
-- Comportamiento de rechazo eliminado (abliterated) y sin filtro de contenido adicional por parte del proveedor.
-- Capacidades multilingues: solo ingles declarado; no disponible para otros idiomas.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`), que permiten ajustar el coste computacional y la profundidad de la cadena de razonamiento.
+- Generacion de codigo: el modelo se etiqueta explicitamente con `coding`.
+- Tool calling y function calling: etiqueta `tool-calling` declarada.
+- Razonamiento de multiples pasos y soporte para agentes: etiqueta `reasoning`.
+- Entrada multimodal: acepta imagenes junto con texto (pipeline image-text-to-text).
+- Capacidad "uncensored" / "abliterated": el autor ha eliminado los filtros de rechazo del modelo base, lo que modifica el comportamiento en solicitudes que un modelo alineado rechazaria.
+- Ventana de contexto de 1.048.576 tokens, adecuada para documentos extensos y conversaciones de muchos turnos.
+- Soporte multilingue limitado: el modelo solo declara el ingles (`en`) en sus tags de idioma.
+- Integracion con la API de Silk Compute (OpenAI y Anthropic clients) y con el CLI `npx silkcompute` para agentes de codigo, segun la model card, aunque los pesos y la API no estan disponibles en el momento de redactar esta ficha.
 
 ## Casos de uso
 
-- Agentes de programacion autonomos: el modelo puede integrarse en herramientas como Claude Code, Codex o Cursor mediante el CLI de silkcompute o la API compatible con Anthropic/OpenAI, aprovechando el soporte de tool calling y los niveles de razonamiento para tareas de edicion de codigo multi-paso.
-- Analisis de repositorios completos: con 1M tokens de contexto, es adecuado para cargar arboles de codigo extensos, documentacion y trazas de error en una sola peticion y razonar sobre dependencias entre ficheros.
-- Procesamiento de documentos con imagenes: al aceptar entrada image-text-to-text, puede extraer informacion de capturas, diagramas o documentos escaneados combinados con texto en un mismo prompt.
-- Pipelines de generacion de codigo via API: la compatibilidad con OpenAI Chat Completions permite sustituir el endpoint en clientes existentes cambiando `base_url` y `api_key`, sin reescribir la capa de integracion.
-- Investigacion sobre alineacion y abliteration: util para estudiar como varia el comportamiento de un MoE de 95B tras eliminar el rechazo, comparando respuestas frente al modelo base de Mistral, siempre que se acceda via API.
-- Evaluacion de proveedores de inferencia: como referencia para comparar latencia, precio por millon de tokens y calidad frente a los otros modelos abliterados que silkcompute lista en su tabla de precios.
-- Asistentes tecnicos sin filtro de contenido para dominios sensibles (seguridad ofensiva, analisis de malware): el proveedor no anade filtro adicional, lo que resulta relevante en tareas donde los modelos alineados suelen rechazar peticiones legitimas.
+- **Agentes de codigo en un CLI**: mediante `npx silkcompute` o la API compatible con OpenAI/Anthropic, el modelo puede integrarse en flujos de agentes de codigo. Su etiqueta `coding` y el soporte de tool calling lo hacen adecuado para tareas multi-paso como editar repositorios, ejecutar pruebas o gestionar pull requests.
+- **Analisis de repositorios completos**: con 1.048.576 tokens de contexto, cabe un repositorio de tamano medio-bajo, lo que permite resumen de codigo, generacion de documentacion o deteccion de vulnerabilidades sobre el codigo completo.
+- **Procesamiento de documentos extensos con imagenes**: al aceptar entrada image-text-to-text, se pueden procesar informes PDF, facturas escaneadas o capturas de pantalla junto con su texto asociado, con contexto practicamente ilimitado para libros o expedientes largos.
+- **Asistencia de investigacion multilingue con salida en ingles**: el modelo esta limitado al ingles, por lo que su uso natural es responder, resumir o razonar en ingles sobre documentos en cualquier idioma una vez transcritos o traducidos.
+- **Razonamiento con presupuesto de computo controlado**: los niveles `low`, `high` y `max` permiten elegir entre respuestas rapidas y cadenas de razonamiento profundas, util en entornos de produccion con presupuesto de latencia variable.
+- **Aplicaciones no filtradas**: la variante abliterated esta pensada para casos donde el modelo base rechaza solicitudes legitimas (por ejemplo, analisis de texto sensible, seguridad ofensiva con fines de investigacion o generacion de contenido creativo adulto). Su uso debe valorarse con las advertencias legales y eticas correspondientes.
+- **Generacion de asistentes en local o servidor propio**: una vez publicados los pesos, el hecho de ser MoE con 6.7B activos permite desplegarlo en GPUs de gama alta sin tener que servir los 95B en cada token.
+- **Evaluacion comparativa de abliteration**: para investigadores interesados en medir el efecto de la eliminacion de rechazos sobre benchmarks de seguridad y utilidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluacion, ni para el modelo base ni para la variante abliterated.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra prueba estandar, ni comparativas con modelos similares. Tampoco se dispone de mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El modelo se sirve exclusivamente via API y no se distribuyen pesos, por lo que no hay requisitos locales publicados.
-- GPU recomendadas: no disponible. No se indica el hardware sobre el que silkcompute ejecuta el modelo.
-- Cabe en GPU consumer: no aplica en el estado actual (solo API). Como referencia teorica, un MoE de 95B con 6,7B activos requeriria, en cuantizacion de 4 bits, del orden de 50-60 GB de VRAM para los pesos, aunque este calculo no procede de la informacion proporcionada y debe tratarse como estimacion orientativa.
-- Opciones de despliegue: API de silkcompute en `https://api.silkcompute.com` (compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages); CLI `npx silkcompute`. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI porque no hay pesos publicados.
-- Latencia y throughput: no disponibles.
+No se dispone de datos oficiales de requisitos de hardware en la informacion proporcionada. Como orientacion general (a confirmar con los pesos), conviene tener en cuenta:
+
+- **VRAM estimada**: con 95B parametros totales en formato BF16 se necesitarian aproximadamente 190 GB solo para los pesos, mas espacio para KV cache. En cuantizacion de 8 bits el peso rondaria los 95 GB; en 4 bits, alrededor de 50 GB. La ventana de 1.048.576 tokens hace que la KV cache sea determinante en memoria y dependera del numero de capas y de cabezas, datos no disponibles.
+- **GPU recomendadas**: el modelo es demasiado grande para GPUs consumer de forma holgada. En BF16 serian necesarios varios H100 (80 GB) o A100 (80 GB) en configuracion tensor-parallel. Con cuantizacion agresiva a 4 bits podria caber en una RTX 4090 de 24 GB solo si se aplica sharding adicional en expertos (offload a CPU) o se reduce el contexto.
+- **Cabe en consumer GPU**: con 4 bits y offloading parcial en una RTX 4090 o RTX 3090 (24 GB) es teoricamente posible reduciendo la ventana de contexto, pero no hay confirmacion del autor.
+- **Opciones de despliegue**: la model card menciona la API de Silk Compute (`https://api.silkcompute.com`) con clientes compatibles con OpenAI y Anthropic, y el CLI `npx silkcompute`. Para despliegue propio, cuando los pesos esten disponibles, los formatos no estan confirmados; si se publicaran en GGUF o safetensors seria compatible con llama.cpp, vLLM o TGI, pero esto es una suposicion no verificada.
+- **Latencia y throughput**: no disponible.
 
 ## Comparativa con modelos similares
 
-La propia model card incluye una tabla de modelos disponibles en silkcompute con precios por millon de tokens (diciembre de 2026):
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| silkcompute/NemoChonk-Nano-95B-A7B-Preview-Uncensored | 95B totales / 6.7B activos | 1.048.576 tokens | no disponible | pesos y API no publicados (preview) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales / 6.7B activos | 1.048.576 tokens | no disponible | es el modelo base al que se referencia |
+| Otros MoE de ~100B con pocos parametros activos (p. ej. variantes Mistral 5) | no disponible en la informacion | no disponible | no disponible | no disponible |
 
-| Modelo | Contexto | Modalidades | Entrada / Cacheado / Salida por 1M |
-|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored | 1.048.576 | Texto, imagenes | $0,24 / $0,038 / $0,90 |
-| Kimi-K3.1-Pro-Uncensored | 1.048.576 | Texto, imagenes, video | $2,80 / $0,28 / $8,00 |
-| GLM-5.3-Uncensored | 1.048.576 | Texto | $1,50 / $0,30 / $3,00 |
-| GLM-5.3-Flash-Uncensored | 1.048.576 | Texto, imagenes | $0,24 / $0,06 / $1,00 |
-| Qwen4-35B-A3B-Uncensored | 1.048.576 | Texto, imagenes, video | $0,10 / $0,012 / $0,30 |
-| Hy4-Uncensored | 1.048.576 | Texto, imagenes | $1,60 / $0,30 / $3,20 |
-| Ergo-1.0-Cyber | 1.048.576 | Texto | $1,20 / $0,036 / $3,60 |
-| NemoChonk-Nano-95B-A7B-Preview-Uncensored | 1.048.576 | Texto, imagenes | no disponible (coming soon) |
-
-No hay datos de parametros, licencia ni rendimiento en benchmarks para los modelos de la tabla, salvo el nombre de Qwen4-35B-A3B-Uncensored, que sugiere 35B totales y 3B activos. La comparativa con el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` se limita a la diferencia de alineacion: la variante de silkcompute elimina el rechazo.
+La comparativa se limita al modelo base declarado, ya que no se aportan datos de benchmarks ni de otros modelos similares en las fuentes consultadas.
 
 ## Limitaciones y advertencias
 
-- Estado "coming soon": el modelo aun no esta disponible en la API en el momento de la publicacion; solo se ofrecen otros siete modelos.
-- Sin pesos descargables: no es posible auditar, cuantizar ni desplegar el modelo localmente; toda evaluacion depende del proveedor.
-- Licencia no disponible: no se especifican condiciones de uso comercial, redistribucion ni restricciones derivadas del modelo base de Mistral.
-- Solo ingles declarado: el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Abliteration sin evaluacion: no hay datos sobre la perdida de capacidades, aumento de alucinaciones o degradacion en tareas de seguridad tras eliminar el rechazo.
-- Ausencia de filtro de contenido: el proveedor declara no aplicar filtros adicionales, lo que traslada toda la responsabilidad de uso y moderacion al desarrollador.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks publicados no puede estimarse su fiabilidad relativa.
-- Privacidad: la model card afirma que silkcompute no almacena prompts ni salidas, pero no se detallan politicas de retencion, cumplimiento ni jurisdiccion.
-- Precios sujetos a cambio: la tabla de tarifas corresponde a diciembre de 2026 y el proveedor remite a su web para tarifas vigentes.
+- **No disponible aun**: la model card confirma que "Weights and API access are not live yet". No es posible descargar ni invocar el modelo a fecha de esta ficha.
+- **Sin licencia declarada**: la licencia no esta disponible; no se puede asumir uso comercial sin verificacion previa con el autor.
+- **Solo ingles**: los tags declaran unicamente `en`, por lo que no hay soporte multilingue garantizado.
+- **Riesgo de alucinacion**: como todo modelo de lenguaje de gran tamano, puede generar contenido incorrecto que parezca plausible; la ausencia de benchmarks impide cuantificar su fiabilidad.
+- **Abliteration y contenido**: al tratarse de una version "uncensored" y "abliterated", es esperable que el modelo no rechace solicitudes que los modelos alineados si rechazarian. Esto conlleva riesgo de generar contenido danino, ilegal o fraudulento segun el contexto de uso. Se recomienda supervision humana, filtros externos y evaluacion especifica antes de produccion.
+- **Sesgos**: no hay informacion sobre la composicion del dataset ni evaluaciones de sesgo. Las variantes abliterated suelen presentar mayor tendencia a reproducir contenido estereotipado o sesgado al reducirse los mecanismos de rechazo.
+- **Contexto extenso**: aunque el contexto anunciado es de 1.048.576 tokens, no hay datos sobre la calidad de recuperacion en posiciones intermedias (efecto "lost in the middle") ni sobre el coste de KV cache.
+- **Sin benchmarks**: no existe ninguna medicion publica de rendimiento, lo que dificulta comparar con alternativas.
+- **Estado de desarrollo**: el modelo se etiqueta como "Preview", lo que implica cambios o retirada sin aviso.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/silkcompute/NemoChonk-Nano-95B-A7B-Preview-Uncensored
+- Repo en Hugging Face: https://huggingface.co/silkcompute/NemoChonk-Nano-95B-A7B-Preview-Uncensored
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pagina de modelos de Silk Compute: https://silkcompute.com/models
-- Registro y obtencion de API key: https://platform.silkcompute.com/signup
+- Modelos activos de Silk Compute: https://silkcompute.com/models
 - Documentacion de inicio rapido: https://silkcompute.com/docs/quickstart
 - Documentacion del CLI: https://silkcompute.com/docs/cli
-- Sitio principal: https://silkcompute.com
+- Perfil de Silk Compute en Hugging Face: https://huggingface.co/silkcompute
+- Endpoint de API (no activo aun): https://api.silkcompute.com

@@ -1,86 +1,77 @@
 # ryugyosoft/onw-src
 
 ## Resumen
+`ryugyosoft/onw-src` es un repositorio de codigo fuente publicado en Hugging Face bajo licencia Apache 2.0, no un modelo de aprendizaje automatico entrenado. Lo mantiene el usuario `ryugyosoft` y agrupa el codigo auxiliar de la familia de aplicaciones "onw" (onw, onw-music, onw-image) orientadas a ejecucion en NPU de Intel mediante OpenVINO.
 
-`ryugyosoft/onw-src` no es un modelo de lenguaje, sino un repositorio de codigo fuente auxiliar del proyecto onw, una suite de aplicaciones para ejecutar modelos de IA sobre las NPU de Intel mediante OpenVINO. El repositorio agrupa las herramientas de compilacion, empaquetado y conversion de modelos que no se distribuyen dentro de las aplicaciones finales (onw, onw-music y onw-image), cuyas fuentes principales se publican en repositorios separados.
+El contenido incluye scripts de construccion y empaquetado de modelos (cuantizacion NF4, GPTQ, REAP, generacion de model cards y subida a Hugging Face), el codigo fuente de librerias de calculo en CPU (`ink_cpu`, `hc_cpu`, `qsa_cpu`, `ffn_cpu`), parches propios para el compilador NPU (`npu_compiler`) y para el plugin NPU de OpenVINO (issue openvinotoolkit/openvino#39007), utilidades de test (`testkit`) y scripts de experimentacion y benchmarking.
 
-El contenido incluye scripts de creacion de paquetes de modelos (con cuantizacion NF4, GPTQ y REAP), el codigo fuente de `ink_cpu` (la libreria de calculo en CPU de Inkling), parches propios para el compilador de NPU (`npu_compiler`) y el plugin NPU de OpenVINO, utilidades de test y scripts de experimentacion y benchmark. Parte del material fue reconstruido a partir de registros de trabajo tras perderse, segun documenta el propio autor.
-
-Su relevancia es acotada: no contiene pesos de modelos ni resultados de rendimiento, pero sirve como referencia tecnica para quien quiera replicar el pipeline de conversion y despliegue de modelos sobre NPU de Intel (Lunar Lake y Panther Lake) con OpenVINO.
+Es relevante para desarrolladores que quieran reproducir el pipeline de conversion y despliegue de modelos en NPU de Intel (Lunar Lake, Panther Lake), o inspeccionar como se implementan operaciones como atencion dispersa, hiperconexiones y expertos en CPU. El repositorio se creo el 7 de diciembre de 2026 y se actualizo el 22 de diciembre de 2026; no registra descargas ni likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de codigo fuente, no es un modelo) |
+| Arquitectura | no aplica (repositorio de codigo fuente, no es un modelo) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NF4, GPTQ, REAP, int8, fp8 (soportados por los scripts de conversion) |
+| Tipos de cuantizacion | NF4, GPTQ, int8, fp8 (segun los scripts de empaquetado incluidos) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (el repositorio contiene scripts, no pesos) |
+| Formato de pesos | no aplica (el repositorio contiene scripts, parches y librerias; los paquetes que genera usan formatos propios de onw y OpenVINO) |
 
 ## Arquitectura y entrenamiento
+No hay un modelo entrenado en este repositorio, por lo que no existen datos de arquitectura, corpus de entrenamiento ni proceso de alineacion (RLHF/DPO) que reportar. El contenido es infraestructura de software: scripts en Python y codigo nativo (`.dll` / `.so`) que construyen, cuantizan y empaquetan los modelos de las aplicaciones onw.
 
-No aplica: el repositorio no contiene un modelo entrenado ni informacion sobre arquitectura de red, datos de entrenamiento o tecnicas de alineacion. Lo que contiene es infraestructura de software organizada en carpetas: `onw-model-build` (creacion, tarjetas y subida de modelos `*-onw`, `*-nf4-onw` y `*-onw-kit`), `onw-app-native` (fuente y build de `ink_cpu`), `npu-compiler` (parches y scripts de build del compilador de NPU), `openvino-npu-plugin` (parche de comparticion de pesos, referencia openvinotoolkit/openvino#39007), `onw-music` y `onw-image` (empaquetado y conversion int8/fp8), `onw-experiments` (benchmarks y mediciones), `remote-lunarlake` y `remote-ptl` (scripts de maquinas de test Lunar Lake y Panther Lake), `testkit` (ejecucion de tests de NPU con monitorizacion de tiempo, memoria y cuelgues), `linux-npukit` (build de OpenVINO para Linux), `nemotron-diffusion` (kit de exportacion y cuantizacion de Nemotron-Labs-Diffusion-3B) y `recovered-scratch` (scripts recuperados desde registros de trabajo).
-
-Los scripts contienen rutas y nombres de maquina del entorno del autor (`%USERPROFILE%\r30`, `~/r30`), por lo que requieren adaptacion antes de su uso. El autor documenta en `RECOVERED_1207.md` que algunos scripts de `recovered-scratch`, `nemotron-diffusion` y `linux-npukit` se reconstruyeron el 2026-12-07 y que varios quedaron incompletos por falta de registros.
+Los componentes tecnicos destacables son los parches al compilador NPU y al plugin NPU de OpenVINO para soportar peso compartido (referencia a openvinotoolkit/openvino#39007), las librerias CPU para operaciones especificas de los modelos Qwen4 e Inkling (`qsa_cpu` para atencion dispersa, `hc_cpu` para hiperconexiones, `ink_cpu` para computo de Inkling y `ffn_cpu` para la version "Cascade-3" 3.18 que ejecuta en CPU los expertos asociados al prompt) y un kit de conversion/quantizacion para Nemotron-Labs-Diffusion-3B.
 
 ## Capacidades
-
-- Exportacion y empaquetado de modelos para la suite onw, con soporte de cuantizacion NF4, GPTQ y REAP.
-- Conversion de modelos para onw-image en int8 y fp8.
-- Compilacion de modelos para NPU de Intel mediante parches propios sobre `npu_compiler` y el plugin NPU de OpenVINO.
-- Ejecucion de calculo en CPU mediante la libreria `ink_cpu` (Inkling).
-- Utilidades de test de NPU con vigilancia de tiempo de ejecucion, consumo de memoria y deteccion de cuelgues (`testkit`).
-- Scripts de benchmark y medicion (`onw-experiments`).
-- Build de OpenVINO para Linux (`linux-npukit`).
-- Kit de exportacion y cuantizacion para Nemotron-Labs-Diffusion-3B.
-- No incluye inferencia de texto, vision, tool calling ni capacidades de agente: es codigo de soporte, no un modelo.
+- Generacion de paquetes de modelo para las aplicaciones onw, onw-music y onw-image.
+- Cuantizacion en NF4, GPTQ, int8 y fp8 mediante scripts reproducibles.
+- Empaquetado, generacion de model cards y subida automatica a Hugging Face.
+- Compilacion de modelos para NPU de Intel a traves de `npu_compiler` con parches propios.
+- Aplicacion de parches al plugin NPU de OpenVINO para compartir pesos entre operaciones.
+- Librerias CPU nativas para atencion dispersa (`qsa_cpu`), hiperconexiones (`hc_cpu`), computo de Inkling (`ink_cpu`) y expertos en CPU para prompts (`ffn_cpu`).
+- Kit de exportacion y cuantizacion para Nemotron-Labs-Diffusion-3B (`nemotron-diffusion`).
+- Herramientas de test con monitorizacion de tiempo, memoria y bloqueos (`testkit`).
+- Scripts de benchmark y experimentacion (`onw-experiments`).
+- Entorno de compilacion de OpenVINO (npukit) para Linux (`linux-npukit`).
 
 ## Casos de uso
-
-- Replicar el pipeline de empaquetado de modelos onw: usar `onw-model-build` para generar paquetes `*-onw`, `*-nf4-onw` o `*-onw-kit` con cuantizacion NF4, GPTQ o REAP y publicarlos con su tarjeta.
-- Despliegue de modelos en NPU de Intel: aplicar los parches de `npu-compiler` y `openvino-npu-plugin` para compilar y ejecutar modelos sobre las NPU de Lunar Lake o Panther Lake con OpenVINO.
-- Conversion de modelos de imagen: emplear `onw-image` para convertir pesos a int8 o fp8 y empaquetarlos para la aplicacion onw-image.
-- Conversion de modelos de musica: usar `onw-music` (`pack_model`, `pack_xl`) para preparar y subir paquetes de modelos de generacion musical.
-- Test y diagnostico de estabilidad en NPU: ejecutar `testkit` para lanzar pruebas vigilando tiempo, memoria y cuelgues en hardware NPU.
-- Benchmarking de rendimiento: reutilizar `onw-experiments` para medir latencia y consumo en distintas configuraciones de cuantizacion.
-- Exportacion de modelos de difusion: adaptar `nemotron-diffusion` para exportar y cuantizar Nemotron-Labs-Diffusion-3B.
-- Compilacion de OpenVINO en Linux: usar `linux-npukit` como receta de build con parches para entornos Linux.
+- Reproducir el pipeline de conversion de modelos a NPU de Intel: los scripts de `onw-model-build` documentan paso a paso como se genera cada paquete `*-onw`, `*-nf4-onw` y `*-onw-kit`, util para equipos que quieran portar modelos propios.
+- Cuantizacion de modelos en formato NF4 o GPTQ: los scripts permiten aplicar estas tecnicas a modelos de la familia onw y comparar tamanos resultantes.
+- Desarrollo de kernels CPU para LLM: `qsa_cpu` y `hc_cpu` sirven como referencia de implementacion de atencion dispersa e hiperconexiones fuera de la GPU.
+- Compilacion personalizada de OpenVINO para NPU: los parches de `openvino-npu-plugin` y `npu-compiler` permiten reconstruir OpenVINO con soporte de peso compartido, util en despliegues donde el plugin oficial no cubre esa operacion.
+- Test automatizado de aplicaciones NPU en CI: `testkit` monitoriza tiempo, memoria y cuelgues, adecuado para pipelines de validacion en maquinas con Lunar Lake o Panther Lake.
+- Investigacion en inferencia hibrida CPU+NPU: el directorio `onw-experiments` agrupa scripts de benchmark que cuantifican el reparto de computo entre NPU y CPU para distintos modelos.
+- Portabilidad a Linux: `linux-npukit` permite construir OpenVINO con parches propios en Linux, lo que facilita despliegues fuera de Windows.
+- Reproduccion de entregables de investigacion: `recovered-scratch` y `nemotron-diffusion` sirven como base para reconstruir kits de conversion publicados en Hugging Face.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye scripts de benchmark (`onw-experiments`), pero no se aportan cifras de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. Los scripts de `onw-experiments` y `testkit` miden tiempos y memoria, pero el repositorio no incluye resultados numericos.
 
 ## Requisitos de hardware
-
-- No aplica VRAM de inferencia de un modelo concreto: el repositorio no distribuye pesos.
-- Hardware objetivo: NPU de Intel de las generaciones Lunar Lake y Panther Lake (se mencionan maquinas de test para ambas), con OpenVINO como runtime.
-- CPU: se incluye `ink_cpu` (`ink_cpu.dll` en Windows, `libink_cpu.so` en Linux) para calculo en CPU.
-- No se especifican GPU recomendadas ni requisitos minimos de memoria.
-- Opciones de despliegue: OpenVINO con plugin NPU (con parches propios) y la suite de aplicaciones onw; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- El repositorio no contiene pesos de modelo; no consume VRAM por si mismo.
+- Para ejecutar los scripts de empaquetado se necesita espacio en disco equivalente al tamano de los modelos que se vayan a convertir; no se indica cifra concreta en la informacion disponible.
+- Hardware objetivo de los modelos resultantes: NPU de Intel Lunar Lake y Panther Lake (mencionados en `remote-lunarlake` y `remote-ptl`), con respaldo de calculo en CPU a traves de las librerias `*_cpu`.
+- GPU dedicadas: no se indica soporte en CUDA, ROCm ni similares en la documentacion disponible.
+- Despliegue: OpenVINO (y una build propia de npukit para Linux) es el runtime implicito; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. Al tratarse de un repositorio de codigo fuente y no de un modelo, no hay modelos comparables en la misma categoria. Como referencia de ecosistema, se relaciona con OpenVINO (openvinotoolkit/openvino) y su plugin NPU, sobre los que aplica parches, y con los repositorios hermanos del propio autor: `ryugyosoft/onw`, onw-music y onw-image.
+No disponible. Este repositorio es un kit de codigo fuente, no un modelo, y no se identifican en la informacion proporcionada repositorios comparables de conversion para NPU de Intel.
 
 ## Limitaciones y advertencias
-
-- No es un modelo: no contiene pesos, tokenizador ni configuracion de inferencia; no puede usarse para generar texto, imagenes o audio por si mismo.
-- Los scripts incluyen rutas absolutas y nombres de maquina del entorno del autor (`%USERPROFILE%\r30`, `~/r30`); hay que adaptarlos antes de ejecutarlos.
-- Parte del codigo (`recovered-scratch`, `nemotron-diffusion`, `linux-npukit`) fue reconstruido desde registros de trabajo y varios scripts quedaron incompletos, segun `RECOVERED_1207.md`.
-- Depende de parches propios sobre `npu_compiler` y el plugin NPU de OpenVINO; la compatibilidad con versiones futuras de OpenVINO no esta garantizada.
-- El hardware objetivo es especifico (NPU de Intel Lunar Lake y Panther Lake); no hay soporte declarado para otras aceleradoras.
-- Licencia Apache 2.0, permisiva para uso comercial, tanto en el codigo propio como en los parches (que heredan la licencia Apache 2.0 de los proyectos originales).
-- No hay informacion sobre idiomas, sesgos ni alucinacion porque no hay modelo; esas advertencias no aplican.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y no declara pipeline; su madurez y mantenimiento son inciertos.
+- Los scripts contienen rutas y nombres de maquina del entorno del autor (`%USERPROFILE%\r30`, `~/r30`, etc.); hay que editarlos antes de ejecutarlos en otra maquina.
+- El estado del codigo es de trabajo, no empaquetado como libreria instalable; no se proporciona documentacion de API ni tests unitarios completos.
+- Algunas partes de `recovered-scratch`, `nemotron-diffusion` y `linux-npukit` se reconstruyeron desde registros de trabajo tras perderse el original; segun la nota `RECOVERED_1207.md`, varios scripts pueden estar incompletos por falta de registros.
+- Licencia Apache 2.0 favorable para uso comercial, siempre que se respeten las atribuciones correspondientes a OpenVINO y `npu_compiler`, cuyos parches conservan la licencia del proyecto original.
+- El repositorio no ha sido descargado ni marcado con "me gusta" en el momento de la consulta; no hay evidencia publica de ejecucion independiente ni de validacion externa.
+- Los parches a OpenVINO y `npu_compiler` pueden quedar obsoletos con nuevas versiones de esos proyectos.
+- La documentacion original esta en japones; existe un `README_en.md` en ingles, pero no se garantiza que este actualizado.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/ryugyosoft/onw-src
-- Aplicacion onw: https://huggingface.co/ryugyosoft/onw
-- Referencia al cambio en el plugin NPU de OpenVINO: https://github.com/openvinotoolkit/openvino/pull/39007 (citado en la model card como openvinotoolkit/openvino#39007)
-- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion disponible.
+- README en ingles referenciado en la model card: https://huggingface.co/ryugyosoft/onw-src/blob/main/README_en.md
+- Repositorio onw (aplicacion principal): https://huggingface.co/ryugyosoft/onw
+- Issue de OpenVINO referenciado por los parches: https://github.com/openvinotoolkit/openvino/issues/39007
+- Proyecto OpenVINO: https://github.com/openvinotoolkit/openvino

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mohamadtarabulsi/falak-ml-reader",
+  "slug": "mohamadtarabulsi-falak-ml-reader",
+  "author": "mohamadtarabulsi",
+  "url": "https://huggingface.co/mohamadtarabulsi/falak-ml-reader",
+  "created_at": "2026-12-24T17:23:26.000Z",
+  "updated_at": "2026-12-24T17:37:26.000Z",
+  "license": "sustainable-use-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "other",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "tabular",
+    "automl",
+    "falak-ml",
+    "other",
+    "en",
+    "base_model:jhu-clsp/ettin-encoder-150m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-150m",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 196728864,
+  "storage_human": "197 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-150m",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "tenfingers",
   "url": "https://huggingface.co/tenfingers/dax-model",
   "created_at": "2026-12-16T02:53:01.000Z",
-  "updated_at": "2026-12-23T12:38:15.000Z",
+  "updated_at": "2026-12-23T15:12:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 379,
+  "downloads_30d": 805,
   "trending_score": 0,
   "parameters": 268697600,
   "parameters_human": "268.7M",

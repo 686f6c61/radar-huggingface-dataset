@@ -2,105 +2,117 @@
 
 ## Resumen
 
-LLaDA-8B-Instruct-SliceGPT-30-LoRA es un adaptador LoRA entrenado sobre una versión podada al 30 % del modelo LLaDA-8B-Instruct mediante SliceGPT, un método de compresión estructural que elimina dimensiones enteras de las matrices de pesos. El adaptador se ha fusionado en la arquitectura SliceGPT guardada, de modo que el checkpoint resultante es un modelo de difusión de 8.000 millones de parámetros (antes de la poda) con aproximadamente un 30 % de sus parámetros eliminados, orientado a generación de texto mediante decodificación por difusión en lugar de autoregresiva.
+LLaDA-8B-Instruct-SliceGPT-30-LoRA es un adaptador LoRA publicado por el usuario vanshnawander sobre el checkpoint podado vanshnawander/LLaDA-8B-Instruct-SliceGPT-30, que a su vez deriva del modelo de difusion para lenguaje LLaDA-8B-Instruct. El adaptador se ha entrenado de forma secuencial sobre los splits de WikiText-2, C4 y Alpaca, y el resultado final se ha fusionado dentro de la arquitectura SliceGPT ya recortada. El checkpoint combina dos tecnicas: poda estructurada de canales con SliceGPT (un 30 % segun el nombre del repo) y ajuste fino de bajo rango para recuperar capacidad tras el recorte.
 
-El modelo pertenece a la familia LLaDA (Large Language Diffusion Model), una línea de modelos de lenguaje basados en difusión enmascarada que generan texto denoising bloques de tokens de forma iterativa. El autor, vanshnawander, publica este checkpoint como parte de una pipeline de evaluación de modelos de difusión podados, con benchmarks completos y trazabilidad de pesos mediante hashes de revisión.
-
-Su relevancia radica en que combina dos técnicas poco habituales en modelos de lenguaje abiertos: la poda estructural SliceGPT (que reduce el coste computacional y de memoria sin cambiar la arquitectura a nivel de capa) y la decodificación por difusión (que permite generar bloques de tokens en paralelo en lugar de token a token). El repositorio ocupa 12,8 GB e incluye el adaptador fusionado, adaptadores intermedios y scripts de carga.
+El interes practico esta en la evaluacion reproducible: el autor publica metricas de perplejidad (13,54 en WikiText-2 y 27,12 en C4) y resultados zero-shot en ARC, BoolQ, PIQA, OpenBookQA, Winogrande, HumanEval y tinyGSM8k, junto con los JSON crudos y las revisiones exactas de pesos. El modelo es un caso de estudio de compresion de modelos de difusion para lenguaje, no un modelo listo para produccion: HumanEval queda en 0,00 y tinyGSM8k en 0,244, lo que indica que la poda del 30 % degrada severamente tareas generativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión enmascarada (LLaDA) podado con SliceGPT al 30 % |
-| Parametros totales | 8B nominales (LLaDA-8B-Instruct); tras poda SliceGPT 30 % se reduce aproximadamente un 30 % (valor exacto no disponible) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 (evaluado en BF16); otras cuantizaciones no disponibles |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | safetensors (con custom_code) |
+| Arquitectura | Transformer de difusion para lenguaje (LLaDA) con poda estructurada SliceGPT y adaptador LoRA fusionado |
+| Parametros totales | 8B en el modelo base LLaDA-8B-Instruct; numero exacto tras la poda del 30 % no disponible |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (evaluado en BF16) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | safetensors (requiere custom_code; incluye load_checkpoint.py) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LLaDA-8B-Instruct es un transformer de difusión enmascarada: en lugar de predecir el siguiente token de forma autoregresiva, el modelo parte de una secuencia enmascarada y aplica un proceso de denoising iterativo para reconstruir el texto. En la evaluación publicada se indica que HumanEval y tinyGSM8k generan 512 tokens con 512 pasos de denoising, lo que corresponde a un único bloque de 512 tokens en LLaDA.
+El modelo base LLaDA-8B-Instruct es un transformer de difusion enmascarado para generacion de texto: en lugar de predecir token a token de forma autorregresiva, denoisa bloques de tokens en paralelo. Sobre ese base se aplico una poda estructurada SliceGPT que elimina canales de proyeccion (el 30 % indicado en el nombre del repo), reduciendo el coste computacional del checkpoint. Posteriormente se entreno un adaptador LoRA en tres fases secuenciales con los splits de entrenamiento de WikiText-2, C4 y Alpaca, y el adaptador final se fusiono en los pesos del modelo podado. Los adaptadores intermedios y el manifiesto de ajuste (finetune_manifest.json) se incluyen en el repositorio.
 
-Sobre ese modelo se aplicó SliceGPT, una técnica de poda estructural que proyecta las representaciones en un subespacio de menor dimensión y elimina filas y columnas de las matrices de pesos, reduciendo el número de parámetros y el coste de inferencia. El adaptador LoRA se entrenó sobre los splits de entrenamiento en el orden WikiText-2, C4 y Alpaca, y el adaptador final se fusionó en la arquitectura SliceGPT guardada. Los adaptadores intermedios y finales se encuentran en el directorio `adapters/`, y los ajustes y revisiones fuente se registran en `finetune_manifest.json`. La verificación de recarga y forward pass se superó según la model card.
+La evaluacion se realizo en BF16 con semilla 42, MC=128 y batch size 32, en modo zero-shot salvo GSM8K/tinyGSM8k, que usa 5-shot integrado. Para HumanEval y tinyGSM8k se generan 512 tokens con 512 pasos de denoising en un unico bloque de 512 tokens, lo que explica en parte el bajo rendimiento en tareas de generacion de codigo. El autor indica que paso la verificacion de recarga y forward pass, y proporciona un runner portable de evaluacion de difusion estructurada.
 
 ## Capacidades
 
-- Generación de texto mediante difusión enmascarada (decodificación por denoising iterativo, no autoregresiva).
-- Razonamiento y respuesta a preguntas de opción múltiple (evaluado en ARC, OpenBookQA, BoolQ, PIQA, Winogrande).
-- Generación de código (evaluado en HumanEval con 512 tokens y 512 pasos de denoising).
-- Razonamiento matemático (evaluado en GSM8K y tinyGSM8k con 5-shot integrado).
-- Modelado de lenguaje y perplejidad (evaluado en C4 y WikiText-2).
-- Capacidad de instrucciones heredada de LLaDA-8B-Instruct (el adaptador se entrenó sobre Alpaca).
-- Soporte de tool calling, agentes, visión, audio o modo thinking: no disponible en la información proporcionada.
+- Generacion de texto mediante denoising paralelo de bloques (difusion enmascarada), no autoregresiva.
+- Respuesta a preguntas y comprension lectora: BoolQ (0,688), ARC-Easy (0,662 acc) y ARC-Challenge (0,413 acc).
+- Razonamiento de sentido comun basico: PIQA (0,708 acc) y Winogrande (0,631).
+- Arimmetica elemental evaluada en tinyGSM8k con 5-shot (0,244 exact match).
+- Generacion de codigo: capacidad muy limitada o nula en la configuracion evaluada (HumanEval pass@1 = 0,000).
+- Instrucciones conversacionales: el ajuste con Alpaca sugiere formato instructivo, pero no se reportan evaluaciones de chat.
+- Tool calling, agentes, razonamiento multi-paso, vision, audio y modo thinking: no disponibles en la informacion proporcionada.
+- Multilingue: no disponible.
 
 ## Casos de uso
 
-- Evaluación de técnicas de compresión de modelos: este checkpoint sirve como referencia reproducible para medir el impacto de SliceGPT al 30 % sobre un modelo de difusión, comparando perplejidad en C4 (27,12) y WikiText-2 (13,54) frente al modelo sin podar.
-- Investigación en modelos de difusión para lenguaje: permite estudiar el comportamiento de la decodificación por denoising en bloques de 512 tokens con 512 pasos, y comparar con modelos autoregresivos de tamaño similar.
-- Generación de código en entornos de investigación: el modelo puede generar funciones y completar código (evaluado en HumanEval), aunque su uso en producción requeriría validar la calidad tras la poda.
-- Razonamiento matemático de pocos pasos: con el ajuste 5-shot integrado en GSM8K/tinyGSM8k, puede emplearse en pipelines de evaluación de razonamiento aritmético.
-- Clasificación y respuesta a preguntas de opción múltiple: los resultados en ARC, OpenBookQA, BoolQ, PIQA y Winogrande permiten usarlo como baseline en tareas de comprensión y sentido común.
-- Fine-tuning adicional sobre dominios específicos: al incluir adaptadores intermedios y un manifiesto de entrenamiento, el repositorio facilita reproducir o continuar el ajuste sobre nuevos datasets siguiendo el orden WikiText-2 → C4 → Alpaca.
-- Despliegue en entornos con memoria limitada: la poda SliceGPT al 30 % reduce el footprint respecto al LLaDA-8B-Instruct original, lo que puede interesar en escenarios donde la VRAM es un cuello de botella.
+- Investigacion sobre compresion de modelos de difusion: punto de partida para comparar el efecto de la poda SliceGPT al 30 % frente al modelo LLaDA original en tareas de perplejidad y QA.
+- Reproduccion de pipelines de evaluacion: el repositorio incluye JSON crudos por benchmark y un runner portable, util para validar metodologias de evaluacion de modelos de difusion.
+- Estudio de recuperacion con LoRA tras poda: analizar si el ajuste secuencial WikiText-2 → C4 → Alpaca mitiga la perdida de capacidad de un checkpoint recortado.
+- Benchmarking de clasificacion zero-shot: los resultados en ARC, BoolQ, PIQA y OpenBookQA sirven como referencia para experimentos academicos con modelos de difusion.
+- Base para experimentos de cuantizacion y despliegue en entornos academicos: el requisito de memoria se reduce respecto al 8B completo gracias a la poda, aunque sigue siendo un modelo de investigacion.
+- Entrenamiento de adaptadores LoRA adicionales: los adaptadores intermedios y el manifiesto permiten continuar el ajuste sobre el modelo podado para tareas concretas.
+- Advertencia: no se recomienda su uso en produccion para generacion de codigo, matematicas ni atencion al cliente sin evaluacion adicional, dado el rendimiento observado en HumanEval y tinyGSM8k.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (BF16, seed 42, MC=128, batch size 32, zero-shot salvo GSM8K/tinyGSM8k con 5-shot integrado; HumanEval y tinyGSM8k con 512 tokens y 512 pasos de denoising):
+Evaluacion publicada por el autor en BF16, semilla 42, MC=128, batch 32 (zero-shot salvo tinyGSM8k en 5-shot; HumanEval y tinyGSM8k con 512 tokens y 512 pasos de denoising).
 
 | Benchmark | Metrica | Valor |
-|---|---|---|
-| ppl:c4 | perplexity | 27,122747 |
-| ppl:wikitext2 | perplexity | 13,535042 |
-| task:arc_challenge | acc | 0,412969 |
-| task:arc_challenge | acc_norm | 0,437713 |
-| task:arc_easy | acc | 0,662037 |
-| task:arc_easy | acc_norm | 0,624158 |
-| task:boolq | acc | 0,687768 |
-| task:openbookqa | acc | 0,270000 |
-| task:openbookqa | acc_norm | 0,406000 |
-| task:piqa | acc | 0,707835 |
-| task:piqa | acc_norm | 0,699674 |
-| task:winogrande | acc | 0,631413 |
+|---|---|---:|
+| ppl:c4 | perplejidad | 27,1227 |
+| ppl:wikitext2 | perplejidad | 13,5350 |
+| ARC-Challenge | acc | 0,4130 |
+| ARC-Challenge | acc_norm | 0,4377 |
+| ARC-Easy | acc | 0,6620 |
+| ARC-Easy | acc_norm | 0,6242 |
+| BoolQ | acc | 0,6878 |
+| HumanEval | pass@1 (create_test) | 0,0000 |
+| OpenBookQA | acc | 0,2700 |
+| OpenBookQA | acc_norm | 0,4060 |
+| PIQA | acc | 0,7078 |
+| PIQA | acc_norm | 0,6997 |
+| tinyGSM8k | exact_match strict | 0,2440 |
+| tinyGSM8k | exact_match flexible | 0,2440 |
+| Winogrande | acc | 0,6314 |
 
-Los benchmarks ausentes están pendientes, no son cero. No se han publicado en la información disponible resultados de HumanEval, GSM8K ni tinyGSM8k, aunque la model card indica que se generan con 512 tokens y 512 pasos de denoising.
+No hay en la informacion proporcionada resultados del modelo original LLaDA-8B-Instruct-SliceGPT-30 sin el adaptador LoRA para medir la ganancia del ajuste, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el modelo base LLaDA-8B-Instruct requiere aproximadamente 16 GB en BF16; tras la poda SliceGPT al 30 % el requisito debería reducirse de forma proporcional (valor exacto no disponible).
-- GPU recomendadas: no disponible en la información proporcionada; por tamaño, cabría esperar viabilidad en GPUs de 24 GB o superiores en BF16, y en GPUs consumer de 16 GB con cuantización, pero no hay datos confirmados.
-- Cabe en GPU consumer: no confirmado en la información disponible.
-- Opciones de despliegue: carga mediante `load_checkpoint.py` incluido en el repositorio o mediante el runner portable `structured-diffusion-eval`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La generación por difusión con 512 pasos de denoising para 512 tokens implica un coste computacional elevado por secuencia.
+- El repo ocupa 12,8 GB, coherente con pesos BF16 de un modelo de ~8B (posiblemente con la reduccion de poda del 30 %).
+- VRAM estimada en BF16: del orden de 16 GB para pesos, mas activaciones; requiere GPU con al menos 24 GB para inferencia comoda.
+- En int8/4-bit la ocupacion de peso caeria a ~8 GB y ~4-5 GB respectivamente, pero no se publican cuantizaciones oficiales del checkpoint.
+- GPU recomendadas: A100 40/80 GB, H100, L40S; en consumer, RTX 4090 (24 GB) para BF16, RTX 3090 y, con cuantizacion, RTX 4080/4070 Ti.
+- Opciones de despliegue: carga mediante el load_checkpoint.py incluido y el runner de evaluacion de difusion estructurada; no se confirma soporte para vLLM, llama.cpp, Ollama ni TGI (el modelo usa custom_code y generacion no autoregresiva).
+- Latencia y throughput: no disponibles; ademas, la generacion con 512 pasos de denoising es intrinsecamente mas costosa que la decodificacion autoregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento evaluado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LLaDA-8B-Instruct-SliceGPT-30-LoRA (este) | 8B nominales, ~30 % podado | No disponible | Ver tabla de benchmarks | No disponible | Hugging Face (12 descargas) |
-| LLaDA-8B-Instruct (base sin podar) | 8B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
-| LLaDA-8B-Instruct-SliceGPT-30 (base del adaptador) | 8B nominales, ~30 % podado | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
+| LLaDA-8B-Instruct-SliceGPT-30-LoRA (este) | ~8B, podado un 30 % | no disponible | ppl C4 27,12; HumanEval 0,00; tinyGSM8k 0,244 | no disponible | Hugging Face, 51 descargas |
+| vanshnawander/LLaDA-8B-Instruct-SliceGPT-30 | ~8B podado | no disponible | no reportado en la informacion | no disponible | Hugging Face |
+| LLaDA-8B-Instruct (base original) | 8B | no disponible | no reportado en la informacion | no disponible | Hugging Face (referencia del autor) |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de difusión para lenguaje (como modelos de la familia Diffusion-LM) ni con modelos autoregresivos de 8B, ya que no se incluyen sus métricas.
+No se dispone en la informacion proporcionada de datos de rendimiento del base original ni del checkpoint podado sin LoRA, por lo que la comparativa cuantitativa entre variantes no es posible.
 
 ## Limitaciones y advertencias
 
-- La poda SliceGPT al 30 % introduce pérdida de calidad respecto al LLaDA-8B-Instruct original; los benchmarks publicados reflejan el rendimiento del checkpoint podado, no del modelo completo.
-- La licencia no está especificada en la información disponible, por lo que no se puede confirmar el uso comercial.
-- Los idiomas soportados no están documentados; el entrenamiento del adaptador se realizó sobre WikiText-2, C4 y Alpaca, predominantemente en inglés.
-- La generación por difusión con 512 pasos de denoising para 512 tokens tiene un coste computacional y una latencia superiores a la decodificación autoregresiva token a token, lo que limita su uso en producción de baja latencia.
-- Riesgo de alucinación: no evaluado en la información disponible; los modelos de difusión para lenguaje pueden presentar comportamientos de generación distintos a los autoregresivos.
-- El repositorio requiere `custom_code` y scripts específicos (`load_checkpoint.py`), lo que añade fricción de integración frente a checkpoints estándar.
-- Los benchmarks de HumanEval, GSM8K y tinyGSM8k están pendientes según la model card; no deben interpretarse como cero.
-- El número de descargas (12) y likes (0) indica un uso muy limitado y poca validación comunitaria.
+- Rendimiento muy debil en tareas generativas: HumanEval 0,00 y tinyGSM8k 0,244; no es apto para codigo ni matematicas sin reevaluacion.
+- La poda del 30 % con SliceGPT introduce degradacion frente al original; el adaptador LoRA solo parece recuperar parte de la capacidad.
+- La generacion por difusion con 512 pasos de denoising en un bloque de 512 tokens es lenta frente a modelos autoregresivos.
+- Requiere custom_code y una funcion de carga propia; no se garantiza compatibilidad con ecosistemas estandar de inferencia.
+- Licencia no disponible: no se puede confirmar el uso comercial, especialmente porque deriva de LLaDA y de datos Alpaca/C4/WikiText-2.
+- Modelo con pocas descargas (51) y sin likes; sin mantener garantizado ni validacion externa.
+- Riesgo de alucinacion y sesgos no evaluado en la informacion proporcionada.
+- Idiomas soportados y longitud de contexto no disponibles, lo que impide planificar su uso en aplicaciones multilingues o de contexto largo.
+- Benchmark marcado como ausente debe interpretarse como pendiente, no como cero.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA
-- Modelo base del adaptador: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30
-- Repositorio de evaluación estructurada de difusión: no disponible como enlace directo en la información proporcionada (se menciona el runner `structured-diffusion-eval`).
-- Paper de LLaDA: no disponible en la información proporcionada.
-- Paper de SliceGPT: no disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA
+- Modelo base (checkpoint podado): https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30
+- JSON de perplexidad C4: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/ppl_c4.json
+- JSON de perplexidad WikiText-2: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/ppl_wikitext2.json
+- JSON de ARC-Challenge: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_arc_challenge.json
+- JSON de ARC-Easy: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_arc_easy.json
+- JSON de BoolQ: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_boolq.json
+- JSON de HumanEval: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_humaneval.json
+- JSON de OpenBookQA: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_openbookqa.json
+- JSON de PIQA: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_piqa.json
+- JSON de tinyGSM8k: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_tinyGSM8k.json
+- JSON de Winogrande: https://huggingface.co/vanshnawander/LLaDA-8B-Instruct-SliceGPT-30-LoRA/blob/main/eval/d298bd31b7548278e5567869e9fd5ed84be3e867/fcd7a3a2c0cc/task_winogrande.json
+- Script de carga y manifiesto: incluidos en el repositorio (load_checkpoint.py, finetune_manifest.json)

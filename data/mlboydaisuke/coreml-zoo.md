@@ -2,121 +2,102 @@
 
 ## Resumen
 
-`mlboydaisuke/coreml-zoo` no es un modelo individual, sino un repositorio agregador («model zoo») de 31 modelos PyTorch convertidos al formato Core ML (`.mlpackage`) para inferencia en dispositivo (on-device) en iPhone, iPad y Mac. Lo mantiene el usuario mlboydaisuke y su funcion es servir de almacen de respaldo para la aplicacion Models Zoo de la App Store, que descarga y ejecuta cualquiera de estos modelos sin escribir codigo. El repositorio ocupa 9,0 GB (6,96 GB de paquetes `.mlpackage` comprimidos) y cubre tareas muy diversas: deteccion de objetos, segmentacion, estimacion de profundidad, matting, difusion texto-a-imagen, sintesis de voz (TTS) y separacion de fuentes, entre otras.
+Core ML Models Zoo es una coleccion de 30 modelos de vision por computador, generacion de imagen, texto a voz y separacion de fuentes convertidos de PyTorch a Core ML en formato `.mlpackage`, publicada por el usuario mlboydaisuke. El repositorio actua como almacen de pesos y manifiesto (`models.json`) para la aplicacion Models Zoo de la App Store y para el repositorio de ejemplos en SwiftUI CoreML-Models. No es un modelo unico, sino un catalogo de modelos pequenos (de 4 MB a casi 1 GB por paquete) pensados para inferencia en dispositivo en iPhone, iPad y Mac.
 
-Cada modelo procede de un proyecto upstream distinto (Ultralytics, ByteDance, Microsoft, Bria, Google, AMD, entre otros) y conserva su propia licencia, de ahi la licencia agregada `mixed-per-model`. El repositorio incluye un manifiesto `models.json` que actua como catalogo legible por maquina para la app, y cada entrada enlaza a un repositorio individual con model card, imagen de demostracion y el `.mlpackage` sin comprimir. Para la mayoria de modelos existe tambien un script de conversion legible y una aplicacion de ejemplo SwiftUI en el repositorio `john-rocky/CoreML-Models`.
+Los modelos cubren tareas muy diversas: deteccion de objetos (YOLO11s, YOLO26s, YOLOv10n, RF-DETR Nano, YOLO-World), segmentacion (MobileSAM, RMBG-1.4, Face Parsing, MatAnyone), estimacion de profundidad (Depth Anything 3 Base y Small), superresolucion e image-to-image (Real-ESRGAN 4x, SinSR, DDColor Tiny, Pixelization), generacion texto-a-imagen (Hyper-SD 1-Step, Nitro-E 4-Step), clasificacion cero disparo (SigLIP), vision-lenguaje (Florence-2) y deteccion de puntos clave faciales (3DDFA V2). Cada modelo enlaza a su propio repositorio con model card y demo.
 
-La relevancia actual del repositorio radica en que concentra en un solo punto de descarga un conjunto heterogeneo de modelos optimizados para el stack de Apple (Core ML, Neural Engine, GPU y CPU unificados), lo que simplifica el despliegue de vision por computador y generacion en aplicaciones iOS/macOS sin dependencia de servicios en nube. No es un modelo de lenguaje ni un modelo entrenado por el autor: es un catalogo de conversiones y artefactos de despliegue.
+Su relevancia actual radica en que facilita el despliegue de modelos de vision y generativas en el ecosistema Apple sin necesidad de servidores, usando la Neural Engine y la GPU integrada de los dispositivos. El repositorio ocupa 9,0 GB (6,78 GB de paquetes comprimidos), tiene licencia mixta por modelo y no registra descargas en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (agregado de 31 modelos heterogeneos: CNN, ViT, transformers, modelos de difusion) |
-| Parametros totales | no disponible (no se publica el recuento por modelo) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje en el sentido habitual; Florence-2 procesa imagen + texto) |
-| Tipos de cuantizacion | no disponible (se distribuyen `.mlpackage` ya convertidos; no se detallan precisiones por modelo) |
-| Idiomas soportados | no disponible (predominantemente tareas visuales y de audio; Florence-2 y SigLIP admiten texto en ingles segun sus modelos upstream) |
-| Licencia | mixta por modelo (`mixed-per-model`), detallada en https://huggingface.co/mlboydaisuke/coreml-zoo#licenses |
-| Formato de pesos | Core ML `.mlpackage` (comprimidos en `.zip` dentro del repo) |
-| Tamano del repositorio | 9,0 GB (6,96 GB de paquetes) |
-| Libreria | coreml (`coremltools`) |
-| Numero de modelos | 31 |
-| Pipeline | no disponible |
+| Arquitectura | Multiple: CNN, ViT, DETR-like, difusion (UNet/DiT), SAM-like, VLM (Florence-2); cada modelo tiene la suya |
+| Parametros totales | No disponible de forma agregada; 30 modelos independientes |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (modelos mayoritariamente de vision; Florence-2 tiene contexto de texto limitado, no especificado) |
+| Tipos de cuantizacion | No disponible (los `.mlpackage` suelen usar FP16/INT8 segun coremltools, pero no se detalla por modelo) |
+| Idiomas soportados | No disponibles (mayoritariamente modelos de vision, sin idioma; Florence-2 soporta texto en ingles principalmente, no confirmado) |
+| Licencia | Mixta por modelo (`mixed-per-model`, `other`); incluye MIT, Apache-2.0, BSD-3-Clause, AGPL-3.0, GPL-3.0, CC BY-NC-SA 4.0, OpenRAIL-M, Bria RMBG-1.4 License, S-Lab License 1.0 y "Research use only" |
+| Formato de pesos | `.mlpackage` (Core ML), empaquetados en `.zip` dentro del repo |
+| Libreria | coreml (coremltools) |
+| Tamano del repositorio | 9,0 GB (6,78 GB de paquetes segun la model card) |
+| Plataformas objetivo | iOS, iPadOS, macOS (Apple Silicon) |
+| Numero de modelos | 30 |
 
 ## Arquitectura y entrenamiento
 
-Este repositorio no entrena ningun modelo: es un conjunto de conversiones de modelos PyTorch de terceros a Core ML mediante `coremltools`. Las arquitecturas subyacentes son heterogeneas y abarcan detectores tipo YOLO (YOLO11s, YOLO26s, YOLOv10n, YOLO-World V2-S, RF-DETR Nano), segmentadores (MobileSAM, RMBG-1.4, Face Parsing), estimadores de profundidad basados en ViT (Depth Anything 3 Base/Small a 504×504, MoGe-2 ViT-B), modelos de restauracion y superresolucion (Real-ESRGAN 4x, SinSR, DDColor Tiny, Pixelization), clasificacion y alineacion vision-lenguaje (SigLIP base patch16-224, Florence-2 base), deteccion de keypoints faciales (3DDFA V2) y modelos generativos de difusion (Hyper-SD 1-step, Nitro-E 4-step).
+Los modelos incluidos no comparten una arquitectura comun; son conversiones independientes de proyectos upstream de PyTorch a Core ML mediante `coremltools`. Entre las familias representadas figuran detectores tipo YOLO (YOLO11s, YOLO26s, YOLOv10n), detectores tipo DETR (RF-DETR Nano), segmentadores tipo SAM (MobileSAM), modelos de segmentacion de primer plano (RMBG-1.4), estimadores de profundidad monocular (Depth Anything 3), modelos de superresolucion (Real-ESRGAN 4x, SinSR), modelos de difusion para generacion de imagen (Hyper-SD 1-Step, Nitro-E 4-Step), codificadores de imagen-lenguaje (SigLIP), un modelo vision-lenguaje (Florence-2) y un modelo de puntos clave faciales (3DDFA V2).
 
-La innovacion tecnica no esta en el entrenamiento sino en la conversion y optimizacion para el runtime de Apple: empaquetado `.mlpackage`, uso del Neural Engine y de la GPU/CPU unificada en silicio Apple, y en algunos casos destilacion de pasos de difusion (Hyper-SD a 1 paso, Nitro-E a 4 pasos) para reducir la latencia de generacion en dispositivo. No se documentan en la informacion disponible volumenes de tokens, composicion de datasets ni procesos de RLHF/DPO, ya que cada modelo upstream tiene su propio regimen de entrenamiento descrito en su model card original.
+No se documentan en la informacion disponible los datos de entrenamiento, el numero de tokens, el uso de RLHF/DPO ni innovaciones de entrenamiento, ya que se trata de conversiones de modelos upstream y no de modelos entrenados por el autor. El valor tecnico anadido es la conversion a Core ML con scripts reproducibles y, para la mayoria, aplicaciones SwiftUI de ejemplo. La model card cita 26 referencias arXiv en los tags, correspondientes a los papers de los modelos upstream incluidos.
 
 ## Capacidades
 
-- Deteccion de objetos en imagen: YOLO11s, YOLO26s, YOLOv10n y RF-DETR Nano (modelos de 4 a 95 MB).
-- Deteccion de objetos zero-shot guiada por texto: YOLO-World V2-S (134 MB, 2 paquetes).
-- Segmentacion de imagen y generacion de mascaras: MobileSAM (19 MB), RMBG-1.4 (37 MB, eliminacion de fondo), Face Parsing (47 MB, segmentacion facial).
-- Estimacion de profundidad monococular: Depth Anything 3 Base (173 MB) y Small (44 MB), MoGe-2 ViT-B (184 MB), todos a 504×504.
-- Restauracion y realce de imagen: Real-ESRGAN 4x (59 MB), SinSR (517 MB, 3 paquetes), DDColor Tiny (203 MB, colorizacion), Pixelization (35 MB).
-- Generacion texto-a-imagen en dispositivo: Hyper-SD 1-step (905 MB, 4 paquetes) y Nitro-E 4-step (987 MB, 3 paquetes).
-- Vision-lenguaje: Florence-2 base (229 MB, 3 paquetes) para tareas image-text-to-text; SigLIP base (358 MB) para clasificacion zero-shot de imagenes.
-- Deteccion de keypoints faciales 3D: 3DDFA V2 (6 MB).
-- Sintesis de voz (TTS) y separacion de fuentes: mencionadas en la descripcion del repositorio, sin detalle de modelo concreto en la informacion disponible.
-- Ejecucion on-device sin nube: todos los modelos se ejecutan localmente en iPhone, iPad y Mac mediante Core ML.
+- Deteccion de objetos: YOLO11s, YOLO26s y YOLOv10n para deteccion generica; RF-DETR Nano como alternativa tipo DETR; YOLO-World para deteccion cero disparo con vocabulario abierto.
+- Segmentacion: MobileSAM para generacion de mascaras, RMBG-1.4 y Face Parsing para segmentacion de primer plano y cara, MatAnyone para segmentacion de video con propagacion.
+- Estimacion de profundidad monocular: Depth Anything 3 Base (173 MB) y Small (44 MB) a resolucion 504×504.
+- Superresolucion e image-to-image: Real-ESRGAN 4x, SinSR (3 paquetes), DDColor Tiny para coloreado y Pixelization.
+- Generacion texto-a-imagen: Hyper-SD (1 paso, 4 paquetes, 905 MB) y Nitro-E (4 pasos, 3 paquetes, 987 MB).
+- Vision-lenguaje: Florence-2 base (image-to-text-to-text, 3 paquetes, 229 MB).
+- Clasificacion cero disparo de imagen: SigLIP base patch16-224 (2 paquetes, 358 MB).
+- Puntos clave faciales 3D: 3DDFA V2 (6 MB).
+- Inferencia en dispositivo en Apple Neural Engine y GPU integrada.
+- Integracion con SwiftUI mediante apps de ejemplo y con la app Models Zoo para ejecucion sin codigo.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni audio.
 
 ## Casos de uso
 
-- Eliminacion de fondo en aplicaciones de fotografia: RMBG-1.4 (37 MB) permite recortar sujetos y generar mascaras alfa en dispositivo, sin subir imagenes a un servidor, lo que reduce latencia y protege la privacidad del usuario.
-- Escaneo y conteo de objetos en apps moviles: YOLOv10n (4 MB) o YOLO11s (17 MB) se integran en flujos de camara en tiempo real para inventario, control de calidad o accesibilidad, con modelos lo bastante pequenos para caber holgadamente en el Neural Engine.
-- Deteccion guiada por lenguaje natural: YOLO-World V2-S (134 MB) permite consultar «busca todas las bicicletas» sobre una imagen sin reentrenamiento, util en apps de busqueda visual o catalogacion semiautomatica.
-- Realce y restauracion de fotos antiguas: Real-ESRGAN 4x (59 MB) y SinSR (517 MB) escalan y restauran imagenes localmente en apps de edicion, evitando cuotas de API y funcionando sin conexion.
-- Estimacion de profundidad para efectos y RA: Depth Anything 3 Small (44 MB) o MoGe-2 (184 MB) generan mapas de profundidad a 504×504 para desenfoque de retrato, parallax o colocacion de objetos 3D en escenas capturadas con la camara.
-- Colorizacion automatica de material historico: DDColor Tiny (203 MB) convierte imagenes en blanco y negro a color en dispositivo, adecuado para apps de archivo y patrimonio que no pueden enviar material sensible a la nube.
-- Generacion de imagenes on-device: Hyper-SD 1-step (905 MB) y Nitro-E 4-step (987 MB) permiten sintesis texto-a-imagen con pocos pasos de difusion, apropiada para apps creativas con requisitos estrictos de privacidad y latencia.
-- Descripcion y etiquetado de imagenes: Florence-2 base (229 MB) y SigLIP base (358 MB) habilitan captioning, respuesta visual a preguntas y clasificacion zero-shot directamente en el dispositivo.
+- Edicion de fotos en apps iOS: usar RMBG-1.4 (37 MB) para recortar sujetos con mascara de primer plano y Real-ESRGAN 4x (59 MB) para reescalar imagenes antes de guardarlas, todo en el dispositivo y sin subir datos a un servidor.
+- Retoque y analisis facial en apps de belleza: Face Parsing (47 MB) segmenta regiones faciales y 3DDFA V2 (6 MB) estima puntos clave 3D para filtros y efectos de realidad aumentada con baja latencia.
+- Deteccion de objetos en tiempo real en camara del iPhone: YOLOv10n (4 MB) o YOLO11s (17 MB) ejecutados en la Neural Engine permiten deteccion por fotograma en flujos de camara sin conexion.
+- Busqueda visual con vocabulario abierto: YOLO-World (134 MB, 2 paquetes) permite deteccion cero disparo de categorias definidas por texto, util en apps de inventario o accesibilidad.
+- Generacion de imagenes bajo demanda en macOS: Hyper-SD 1-Step (905 MB) genera imagenes en un solo paso, adecuado para prototipado rapido o apps creativas donde el coste de servidor no es viable.
+- Asistentes de descripcion de imagen sin conexion: Florence-2 base (229 MB) puede generar descripciones o responder preguntas sobre imagenes locales en apps de accesibilidad.
+- Segmentacion de video para postproduccion: MatAnyone (83 MB, 5 paquetes) propaga mascaras a lo largo de fotogramas, util para sustituir fondos en apps de edicion en iPad.
+- Estimacion de profundidad para efectos de retrato: Depth Anything 3 Small (44 MB) produce mapas de profundidad que alimentan desenfoque de fondo o reconstruccion 3D ligera.
+- Clasificacion de imagenes con etiquetas arbitrarias: SigLIP (358 MB) permite clasificacion cero disparo definiendo textos candidatos, util en apps de organizacion de fotos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de metricas (mAP, PSNR, latencia o throughput) por modelo; cada model card individual upstream puede contener sus propias cifras, pero no se recogen en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de metricas (mAP, PSNR, latencia) para ninguno de los modelos del zoo.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en el sentido tradicional; los modelos se ejecutan sobre memoria unificada en silicio Apple (Neural Engine, GPU y CPU). El repositorio no publica requisitos de memoria por modelo.
-- Tamano orientativo por modelo (segun los paquetes listados): desde 4 MB (YOLOv10n) y 6 MB (3DDFA V2) hasta 905 MB (Hyper-SD) y 987 MB (Nitro-E); el conjunto completo suma 6,96 GB de paquetes.
-- Cabe en dispositivos consumer: si, en iPhone, iPad y Mac compatibles con Core ML; los modelos pequenos (4-60 MB) encajan en cualquier dispositivo moderno, mientras que los de difusion (~1 GB) exigen dispositivos con memoria suficiente, no cuantificada en la informacion disponible.
-- GPU dedicadas (A100, H100, RTX 4090): no aplica; el destino es el hardware Apple, no CUDA.
-- Opciones de despliegue: Core ML (`coremltools`) como runtime nativo; integracion en apps mediante SwiftUI (ejemplos en `john-rocky/CoreML-Models`) y la app Models Zoo de la App Store.
-- Latencia y throughput: no disponibles.
+- VRAM/ memoria unificada estimada: cada `.mlpackage` ocupa entre 4 MB (YOLOv10n) y 987 MB (Nitro-E); el pico de memoria en dispositivo depende del paquete, por lo que modelos como Florence-2, SigLIP, Hyper-SD y Nitro-E requieren del orden de 1 a 2 GB.
+- GPU/SoC recomendados: Apple A14 o superior para los modelos pequenos; modelos de difusion (Hyper-SD, Nitro-E) y Florence-2 precisan Apple Silicon (M1 en adelante) o chips A16/A17 con Neural Engine.
+- Encaje en consumer GPU: en el ecosistema Apple se ejecutan en iPhone, iPad y Mac; no son paquetes para GPU NVIDIA/AMD directamente (habria que reconvertir desde PyTorch).
+- Opciones de despliegue: Core ML en aplicaciones nativas (Swift/Objective-C/SwiftUI), `coremltools` para carga programatica, app Models Zoo de la App Store, y repositorio CoreML-Models con ejemplos.
+- Latencia y throughput: no disponibles; no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Aspecto | coreml-zoo (este repo) | john-rocky/CoreML-Models | Apple Core ML Tools (oficial) |
-|---|---|---|---|
-| Naturaleza | Agregado de 31 modelos convertidos | Repositorio de apps y scripts de ejemplo | Herramienta de conversion y utilidades |
-| Formato | `.mlpackage` comprimido | Proyectos SwiftUI de ejemplo | Conversion PyTorch a Core ML |
-| Cobertura de tareas | Deteccion, segmentacion, profundidad, difusion, TTS, separacion de fuentes | Ejemplos de integracion por modelo | No distribuye modelos finales |
-| Licencia | Mixta por modelo | No disponible | Licencia de Apple |
-| Disponibilidad | Hugging Face + app Models Zoo | GitHub | Apple Developer |
+No disponible: no existen catalogos comparables de un mismo autor con esta mezcla de tareas y licencias. Se ofrecen referencias upstream de los modelos equivalentes en PyTorch, que son las alternativas naturales cuando se quiere ejecutar fuera de Apple.
 
-No se dispone en la informacion proporcionada de cifras comparativas de rendimiento frente a alternativas equivalentes, por lo que la comparacion se limita a naturaleza, formato y licencia.
+| Aspecto | Core ML Models Zoo | Modelos PyTorch upstream | ONNX Runtime |
+|---|---|---|---|
+| Formato | `.mlpackage` | `.pt`/`.pth` | `.onnx` |
+| Plataformas | iOS, iPadOS, macOS | Multiplataforma | Multiplataforma |
+| Aceleracion Apple | Neural Engine + GPU via Core ML | Requiere conversion | Requiere Core ML EP |
+| Licencias | Mixta por modelo | Segun upstream | Segun upstream |
+| Empaquetado | 30 modelos, 9 GB | Separados | Separados |
 
 ## Limitaciones y advertencias
 
-- Licencia mixta: cada modelo conserva su licencia upstream (MIT, Apache-2.0, BSD-3-Clause, GPL-3.0, AGPL-3.0, CC BY-NC-SA 4.0, OpenRAIL-M, Bria RMBG-1.4 License, «research use only»). Es imprescindible revisar la licencia concreta antes de uso comercial; YOLO-World, YOLO11s, YOLO26s y YOLOv10n son GPL-3.0/AGPL-3.0 y Pixelization es solo para investigacion.
-- Restriccion de plataforma: los `.mlpackage` estan pensados para el runtime Core ML de Apple; no se ejecutan directamente en CUDA, ROCm ni en servidores Linux convencionales sin conversion adicional.
-- No es un modelo de lenguaje: no debe evaluarse como LLM ni usarse para generacion de texto general, razonamiento o codigo.
-- Sesgos: no documentados en la informacion disponible; heredan los sesgos de sus datasets upstream (por ejemplo, reconocimiento facial y segmentacion de caras pueden degradar en determinados demograficos).
-- Riesgo de alucinacion: aplicable a Florence-2 y SigLIP en tareas vision-lenguaje (descripciones o etiquetas incorrectas), y a los modelos generativos de difusion (artefactos o contenido no fiel a la instruccion).
-- Idiomas: no se declaran idiomas soportados; las capacidades de texto (Florence-2, SigLIP) se limitan a lo que ofrecen sus modelos upstream, tipicamente ingles.
-- Rendimiento en dispositivo: no se publican latencias ni requisitos de memoria por modelo; el rendimiento dependera del chip Apple concreto y del uso del Neural Engine.
-- `models.json` es un manifiesto gestionado por la app; modificarlo manualmente puede romper la integracion.
-- Modelos de difusion (~1 GB) pueden no caber en dispositivos con poca memoria; verificar antes de integrarlos.
+- Licencia mixta por modelo: incluye modelos AGPL-3.0 (YOLO11s, YOLO26s, YOLOv10n), GPL-3.0 (YOLO-World), CC BY-NC-SA 4.0 (SinSR), OpenRAIL-M (Hyper-SD), S-Lab License 1.0 (MatAnyone) y "Research use only" (Pixelization). Es imprescindible revisar la licencia de cada paquete antes de uso comercial.
+- Nitro-E combina licencia MIT del modelo con la Llama 3.2 Community License del codificador de texto, lo que anade restricciones.
+- El repositorio depende directamente de la app Models Zoo y del archivo `models.json`, que el autor describe como "machine-owned": cambios en el manifiesto pueden afectar consumidores automaticos.
+- No hay informacion sobre cuantizacion, precision numerica ni degradacion respecto a los modelos upstream en dispositivos concretos.
+- Riesgo de alucinacion relevante solo para Florence-2 y SigLIP (componente de texto); los modelos de vision pura no generan texto libre.
+- No se especifican idiomas soportados ni evaluacion multilingue; Florence-2 se entrena principalmente en ingles segun el upstream, no confirmado en esta ficha.
+- No se publican benchmarks ni latencias; la idoneidad debe validarse en el dispositivo objetivo.
+- Tamanos de paquete pueden ser mayores al descomprimir (el repositorio ocupa 9 GB con paquetes comprimidos de 6,78 GB).
+- El repositorio registra 0 descargas y una licencia "other", lo que sugiere un proyecto joven sin adopcion verificable.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/mlboydaisuke/coreml-zoo
-- Licencias por modelo: https://huggingface.co/mlboydaisuke/coreml-zoo#licenses
-- Apps y scripts de ejemplo CoreML-Models: https://github.com/john-rocky/CoreML-Models
-- App Models Zoo (App Store): https://apps.apple.com/app/id6762083207
-- Modelos individuales (seleccion):
-  - https://huggingface.co/mlboydaisuke/Face-Parsing-CoreML
-  - https://huggingface.co/mlboydaisuke/MobileSAM-CoreML
-  - https://huggingface.co/mlboydaisuke/RMBG-1.4-CoreML
-  - https://huggingface.co/mlboydaisuke/DDColor-Tiny-CoreML
-  - https://huggingface.co/mlboydaisuke/Pixelization-CoreML
-  - https://huggingface.co/mlboydaisuke/Real-ESRGAN-x4-CoreML
-  - https://huggingface.co/mlboydaisuke/SinSR-CoreML
-  - https://huggingface.co/mlboydaisuke/RF-DETR-Nano-CoreML
-  - https://huggingface.co/mlboydaisuke/YOLO-World-V2-S-CoreML
-  - https://huggingface.co/mlboydaisuke/YOLO11s-CoreML
-  - https://huggingface.co/mlboydaisuke/YOLO26s-CoreML
-  - https://huggingface.co/mlboydaisuke/YOLOv10n-CoreML
-  - https://huggingface.co/mlboydaisuke/Depth-Anything-3-Base-CoreML
-  - https://huggingface.co/mlboydaisuke/Depth-Anything-3-Small-CoreML
-  - https://huggingface.co/mlboydaisuke/MoGe-2-ViT-B-CoreML
-  - https://huggingface.co/mlboydaisuke/Florence-2-base-CoreML
-  - https://huggingface.co/mlboydaisuke/SigLIP-base-patch16-224-CoreML
-  - https://huggingface.co/mlboydaisuke/3DDFA-V2-CoreML
-  - https://huggingface.co/mlboydaisuke/Hyper-SD-1step-CoreML
-  - https://huggingface.co/mlboydaisuke/Nitro-E-CoreML
-- Upstreams citados: https://github.com/ultralytics/ultralytics, https://github.com/THU-MIG/yolov10, https://github.com/AILab-CVC/YOLO-World, https://github.com/roboflow/rf-detr, https://github.com/ByteDance-Seed/Depth-Anything-3, https://github.com/microsoft/MoGe, https://huggingface.co/microsoft/Florence-2-base, https://github.com/google-research/big_vision, https://github.com/ChaoningZhang/MobileSAM, https://huggingface.co/briaai/RMBG-1.4, https://github.com/xinntao/Real-ESRGAN, https://github.com/wyf0912/SinSR, https://github.com/piddnad/DDColor, https://github.com/WuZongWei6/Pixelization, https://github.com/cleardusk/3DDFA_V2, https://github.com/zllrunning/face-parsing.PyTorch, https://huggingface.co/ByteDance/Hyper-SD, https://huggingface.co/amd/Nitro-E
+- Repositorio de ejemplos SwiftUI: https://github.com/john-rocky/CoreML-Models
+- App Models Zoo en la App Store: https://apps.apple.com/app/id6762083207
+- Repositorios individuales por modelo (enlazados desde la model card): p. ej. https://huggingface.co/mlboydaisuke/Face-Parsing-CoreML, https://huggingface.co/mlboydaisuke/MobileSAM-CoreML, https://huggingface.co/mlboydaisuke/RMBG-1.4-CoreML, https://huggingface.co/mlboydaisuke/DDColor-Tiny-CoreML, https://huggingface.co/mlboydaisuke/Pixelization-CoreML, https://huggingface.co/mlboydaisuke/Real-ESRGAN-x4-CoreML, https://huggingface.co/mlboydaisuke/SinSR-CoreML, https://huggingface.co/mlboydaisuke/RF-DETR-Nano-CoreML, https://huggingface.co/mlboydaisuke/YOLO-World-V2-S-CoreML, https://huggingface.co/mlboydaisuke/YOLO11s-CoreML, https://huggingface.co/mlboydaisuke/YOLO26s-CoreML, https://huggingface.co/mlboydaisuke/YOLOv10n-CoreML, https://huggingface.co/mlboydaisuke/Depth-Anything-3-Base-CoreML, https://huggingface.co/mlboydaisuke/Depth-Anything-3-Small-CoreML, https://huggingface.co/mlboydaisuke/Florence-2-base-CoreML, https://huggingface.co/mlboydaisuke/SigLIP-base-patch16-224-CoreML, https://huggingface.co/mlboydaisuke/3DDFA-V2-CoreML, https://huggingface.co/mlboydaisuke/Hyper-SD-1step-CoreML, https://huggingface.co/mlboydaisuke/Nitro-E-CoreML, https://huggingface.co/mlboydaisuke/MatAnyone-CoreML
+- Repositorios upstream destacados: https://github.com/zllrunning/face-parsing.PyTorch, https://github.com/ChaoningZhang/MobileSAM, https://huggingface.co/briaai/RMBG-1.4, https://github.com/piddnad/DDColor, https://github.com/WuZongWei6/Pixelization, https://github.com/xinntao/Real-ESRGAN, https://github.com/wyf0912/SinSR, https://github.com/roboflow/rf-detr, https://github.com/AILab-CVC/YOLO-World, https://github.com/ultralytics/ultralytics, https://github.com/THU-MIG/yolov10, https://github.com/ByteDance-Seed/Depth-Anything-3, https://huggingface.co/microsoft/Florence-2-base, https://github.com/google-research/big_vision, https://github.com/cleardusk/3DDFA_V2, https://huggingface.co/ByteDance/Hyper-SD, https://huggingface.co/amd/Nitro-E, https://github.com/pq-yang/MatAnyone
+- Enlaces de licencia: https://huggingface.co/mlboydaisuke/coreml-zoo#licenses

@@ -53,6 +53,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Welsh (1,021 clips)",
+      "metric": "WER",
+      "value": 38.04
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Swahili (487 clips)",
+      "metric": "WER",
+      "value": 26.65
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS English (32 clips)",
+      "metric": "WER",
+      "value": 3.67
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "FLEURS Dutch (32 clips)",
+      "metric": "WER",
+      "value": 4.89
+    }
+  ],
   "sources": []
 }

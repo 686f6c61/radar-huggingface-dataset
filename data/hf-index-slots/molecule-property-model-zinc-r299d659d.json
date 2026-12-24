@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hf-index-slots/molecule-property-model-zinc-r299d659d",
+  "slug": "hf-index-slots-molecule-property-model-zinc-r299d659d",
+  "author": "hf-index-slots",
+  "url": "https://huggingface.co/hf-index-slots/molecule-property-model-zinc-r299d659d",
+  "created_at": "2026-12-24T16:55:06.000Z",
+  "updated_at": "2026-12-24T16:55:10.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "deberta-v2",
+    "chemistry",
+    "regression",
+    "smiles",
+    "base_model:SaeedLab/MolDeBERTa-base-10M-mlm",
+    "base_model:finetune:SaeedLab/MolDeBERTa-base-10M-mlm",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 88819201,
+  "parameters_human": "88.8M",
+  "storage_bytes": 355301044,
+  "storage_human": "355 MB",
+  "context_length": null,
+  "base_model": "SaeedLab/MolDeBERTa-base-10M-mlm",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Hydrogen fluoride - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Hydrogen_fluoride",
+      "snippet": "HF is diatomic in the gas phase, consisting of separate molecules. As a liquid, HF forms relatively strong hydrogen bonds, hence its …"
+    }
+  ]
+}

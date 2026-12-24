@@ -2,95 +2,104 @@
 
 ## Resumen
 
-Este repositorio no es un modelo de IA en sentido estricto, sino una coleccion de flujos de trabajo (workflows) para ComfyUI orientados a la generacion y edicion de imagenes y a la generacion de musica, empaquetados por el usuario javawock7618. Los flujos estan disenados para funcionar con variantes cuantizadas en INT8 de varias familias de modelos: Anima, Krea-2, Qwen-Image 2.1, MOSS-Image y YuE2-3B. Su proposito es ofrecer pipelines listos para usar que reduzcan el consumo de VRAM y aceleren la inferencia sin requerir que el usuario monte el grafo de nodos desde cero.
+Repositorio de flujos de trabajo (workflows) para ComfyUI, mantenido por javawock7618, que agrupa pipelines optimizados en cuantización INT8 para las familias de modelos de generación de imagen Anima, Krea-2, Qwen-Image 2.1 y MOSS-Image, además de flujos de generación musical con YuE2 y con la integración híbrida Ace Music V1 Flash + YuE2. No es un modelo de pesos en sí, sino una colección de ficheros JSON de grafo de nodos listos para importar en ComfyUI, con soporte de `comfyui-llamacpp` para reescritura de prompts mediante modelos `llama.cpp`.
 
-El repositorio cubre tareas diversas: generacion texto-a-imagen, edicion de imagen por mascara, inpainting, control estructural mediante pose, canny y profundidad, renderizado de texto con control de maquetacion, y generacion de canciones completas con voces e instrumental. Ademas integra utilidades auxiliares como reescritura de prompts mediante llama.cpp, aceleracion con Spectrum y Easy Cache, y enmascarado automatico con SAM 3.1.
+El valor diferencial está en integrar control estructural y edición: Anima incorpora control por pose (VNCCS), condicionamiento LLLite (pose, canny, depth) e inpainting con máscaras automáticas generadas por SAM 3.1; Qwen-Image 2.1 añade edición basada en máscara, imágenes de referencia, salida RGBA nativa, Face Detailer y aceleración mediante Spectrum o Easy Cache; MOSS-Image incorpora control de disposición con JSON estructurado y renderizado de texto.
 
-Es relevante porque actua como capa de orquestacion practica sobre modelos subyacentes que el autor no desarrolla ni distribuye aqui: los pesos reales residen en otros repositorios (Bedovyy/Anima-INT8, Comfy-Org/Anima-LLLite, Comfy-Org/sam3.1, entre otros). La licencia del repositorio no esta declarada en la informacion disponible, lo que condiciona su uso comercial.
+La cuantización INT8 reduce el consumo de VRAM frente a los checkpoints en precisión nativa, lo que hace viable ejecutar estas familias en GPU de consumo. La licencia, el número de parámetros, la longitud de contexto y los idiomas de cada modelo subyacente no están documentados en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (coleccion de workflows de ComfyUI sobre modelos subyacentes: difusion para imagen, YuE2-3B para musica) |
-| Parametros totales | No disponible (depende de cada modelo subyacente; YuE2 referenciado como 3B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT8 (variantes cuantizadas de Anima, Krea-2, Qwen-Image 2.1 y MOSS-Image) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | No aplica al repositorio; los flujos consumen pesos INT8 de los modelos referenciados (formato concreto no disponible) |
+| Arquitectura | no disponible (coleccion de workflows ComfyUI; los modelos destino son de difusion para imagen y generacion musical, sin arquitecturas detalladas en la model card) |
+| Parametros totales | no disponible (el unico dato concreto es YuE2-3B, 3.000 millones de parametros, para el flujo musical) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (checkpoints cuantizados a 8 bits para Anima, Krea-2, Qwen-Image 2.1 y MOSS-Image); no se documentan otros formatos |
+| Idiomas soportados | no disponibles |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (el repositorio publica workflows en JSON de ComfyUI que cargan checkpoints externos) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ni publica pesos propios: es un conjunto de archivos JSON de flujos de ComfyUI que definen grafos de nodos. Cada flujo orquesta un modelo subyacente distinto. Los flujos de imagen (Anima, Krea-2, Qwen-Image 2.1, MOSS-Image) operan sobre variantes cuantizadas en INT8 de modelos de difusion, mientras que el flujo de musica emplea YuE2-3B para generar canciones a partir de estilo y letra.
+El repositorio no entrena ni redistribuye pesos: expone grafos de ComfyUI que orquestan modelos de difusion de terceros. Los flujos de imagen cubren cuatro familias: Anima (con control VNCCS basado en muñeco de pose, LLLite para condicionamiento estructural por pose, canny y depth, y máscaras automáticas de SAM 3.1 para inpainting), Krea-2 (optimizado para iluminación, realismo y composición cinematográfica), Qwen-Image 2.1 (generación y edición, máscaras locales, imágenes de referencia y salida RGBA nativa) y MOSS-Image (control de layout mediante JSON estructurado y texto renderizado).
 
-Las innovaciones tecnicas destacables son de orquestacion, no de arquitectura de modelo: integracion de llama.cpp mediante comfyui-llamacpp para reescritura de prompts siguiendo las plantillas oficiales de Qwen-Image; aceleracion opcional con Comfyui-Spectrum-Qwen2.1 y con el nodo nativo Easy Cache; enmascarado automatico con SAM 3.1; y control estructural con LLLite (pose, canny, depth) y VNCCS (Pose Doll). No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF/DPO), porque el repositorio no entrena modelos.
+En el terreno de audio, YuE2 se usa con el checkpoint YuE2-3B para generar canciones completas a partir de prompt de estilo y letra, con voz e instrumentación. El flujo híbrido emplea Ace Music V1 Flash para producir notación ABC y YuE2 para sintetizar el audio, con soporte de carátulas (cover). Los flujos de Qwen-Image 2.1 incluyen aceleración opcional con Comfyui-Spectrum-Qwen2.1 y el nodo nativo Easy Cache, además de reescritura de prompts delegada en `llama.cpp` vía `comfyui-llamacpp`. No se documenta número de tokens de entrenamiento, composición de dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion texto-a-imagen con Anima, Krea-2, Qwen-Image 2.1 y MOSS-Image en variantes INT8.
-- Edicion de imagen y edicion local por mascara con Qwen-Image 2.1.
-- Generacion basada en imagenes de referencia con Qwen-Image 2.1.
-- Salida nativa RGBA con fondos transparentes en Qwen-Image 2.1.
-- Inpainting combinando mascaras automaticas de SAM 3.1 con condicionamiento LLLite de Anima.
-- Control estructural mediante pose (Pose Doll con VNCCS), canny y profundidad (LLLite).
-- Control de maquetacion y renderizado de texto con MOSS-Image mediante prompts en lenguaje natural y layouts JSON estructurados.
-- Generacion de musica completa (voces e instrumental) a partir de estilo y letra con YuE2-3B.
-- Reescritura y optimizacion de prompts mediante llama.cpp.
-- Aceleracion de inferencia opcional con Spectrum y Easy Cache.
-- Refinado de rostros con Face Detailer y vista previa intermedia del muestreo.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
+- Texto a imagen con checkpoints cuantizados en INT8 para Anima, Krea-2, Qwen-Image 2.1 y MOSS-Image.
+- Control estructural: pose mediante muñeco VNCCS y condicionamiento LLLite con pose, canny y depth.
+- Segmentación automática de sujetos y regiones con SAM 3.1 para generar máscaras.
+- Inpainting y edición local mediante máscaras de región.
+- Edición de imagen con imágenes de referencia y salida RGBA nativa con fondo transparente (Qwen-Image 2.1).
+- Detalle facial dedicado tras la generación (Face Detailer en el flujo de Qwen-Image 2.1).
+- Vista previa intermedia durante el muestreo para monitorizar la generación.
+- Renderizado de texto y control de disposición espacial mediante prompt en lenguaje natural o layout JSON estructurado (MOSS-Image).
+- Aceleración de inferencia opcional con Spectrum (Qwen2.1) y con Easy Cache nativo.
+- Reescritura y optimización de prompts usando modelos `llama.cpp` a través de `comfyui-llamacpp`.
+- Generación musical de canciones completas (voz e instrumentación) con YuE2-3B a partir de estilo y letra.
+- Generación de notación ABC con Ace Music V1 Flash y síntesis posterior con YuE2, incluyendo soporte de carátulas.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo explícito.
 
 ## Casos de uso
 
-- Generacion de imagenes de personajes con control de pose: usando el flujo de Anima con VNCCS y LLLite, un ilustrador puede fijar la postura del personaje con Pose Doll y guiar la composicion con canny o depth, manteniendo coherencia estructural entre iteraciones.
-- Retoque y edicion localizada en produccion grafica: el flujo de Qwen-Image 2.1 permite seleccionar una region con mascara y regenerarla sin rehacer la imagen completa, util para corregir detalles en material ya aprobado.
-- Creacion de assets con fondo transparente: la salida nativa RGBA de Qwen-Image 2.1 facilita generar recortes listos para composicion en diseno grafico o interfaces.
-- Maquetacion de carteles y banners con texto: MOSS-Image admite layouts JSON para colocar objetos y texto en posiciones concretas, adecuado para piezas donde el renderizado de texto legible es critico.
-- Generacion de imagenes cinematograficas: el flujo de Krea-2 en INT8 esta configurado para aprovechar su comportamiento en iluminacion, realismo y composicion, util para concept art y storyboards.
-- Produccion musical preliminar: el flujo de YuE2-3B genera canciones con voz e instrumental a partir de una letra y un estilo, apropiado para maquetas y demos rapidas.
-- Automatizacion de pipelines de imagen en ComfyUI: al ser flujos JSON reutilizables con cuantizacion INT8, se pueden desplegar en equipos con VRAM limitada y encadenar con reescritura de prompts via llama.cpp para estandarizar la calidad de las entradas.
+- Retrato con control de pose para producto editorial: usar el flujo Anima con VNCCS y LLLite (pose/canny/depth) para fijar la postura y la silueta de la figura y mantener consistencia entre distintas tomas.
+- Edición de producto con fondo transparente: emplear el flujo Qwen-Image 2.1 con salida RGBA nativa para obtener recortes ya con canal alfa, evitando un paso externo de matting.
+- Retoque localizado en flujos de marketing: combinar las máscaras automáticas de SAM 3.1 con el inpainting de Anima LLLite para regenerar únicamente la región seleccionada sin repintar toda la imagen.
+- Cartelería y material con texto incrustado: usar MOSS-Image con layout JSON para fijar la posición de objetos y bloques de texto, reduciendo las iteraciones de corrección tipográfica en imágenes con titulares.
+- Prototipado rápido en GPU de consumo: los flujos INT8 de Krea-2 y Qwen-Image 2.1 reducen la VRAM necesaria frente a los checkpoints originales y permiten iterar con aceleración Spectrum o Easy Cache.
+- Composición de escenas con jerarquía de elementos: el control de layout mediante JSON de MOSS-Image permite describir la colocación de objetos de forma determinista frente a un prompt puramente textual.
+- Generación de canciones para material promocional: el flujo YuE2-3B genera pista vocal e instrumental a partir de letra y estilo, con variantes en flujo híbrido Ace Music V1 Flash + YuE2 cuando se desea partir de notación ABC o de una carátula.
+- Normalización de prompts en producción: el nodo `comfyui-llamacpp` reescribe las entradas del usuario antes de llegar al modelo de difusión, lo que permite estandarizar el formato de prompts en un servicio expuesto a terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K, FID, SSIM ni métricas equivalentes para los modelos de imagen o audio implicados, ni cifras de throughput o latencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma numerica; el uso de variantes INT8 reduce el consumo frente a los pesos originales, pero el autor no publica cifras.
-- GPU recomendadas: no disponible. La cuantizacion INT8 sugiere orientacion a GPU con soporte de inferencia INT8, pero no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible; la motivacion declarada de INT8 es reducir VRAM, lo que apunta a hacer viables estos flujos en hardware mas modesto, sin datos concretos.
-- Opciones de despliegue: ComfyUI como entorno principal; llama.cpp mediante comfyui-llamacpp (servidor o CLI) para reescritura de prompts; aceleracion opcional con Comfyui-Spectrum-Qwen2.1 y Easy Cache.
+- VRAM estimada: no disponible en la información proporcionada. La model card indica únicamente que la cuantización INT8 reduce el uso de VRAM y mejora la eficiencia de inferencia, sin cifras concretas por flujo.
+- GPU recomendadas: no disponibles. No se mencionan modelos concretos (A100, H100, RTX 4090 ni equivalentes) en la documentación.
+- Viabilidad en GPU de consumo: no confirmada explícitamente; el uso de INT8 y de mecanismos de caché (Easy Cache) apunta a ese objetivo, pero no hay cifras que permitan asegurar qué tarjeta concreta es suficiente.
+- El flujo musical referencia YuE2-3B, que con 3.000 millones de parámetros es el componente de mayor tamaño documentado en el repositorio.
+- Opciones de despliegue: ComfyUI como entorno principal, con `comfyui-llamacpp` (sobre `llama.cpp`) para la reescritura de prompts, Comfyui-Spectrum-Qwen2.1 y Easy Cache nativo como aceleradores. No se documenta soporte de vLLM, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | Este repositorio (comfy-workflows) | Flujo manual en ComfyUI | Pipeline con Diffusers |
+| Criterio | Este repositorio (workflows INT8) | Flujos ComfyUI con checkpoints en precisión nativa | Pipeline manual de difusion + control (por ejemplo, con ControlNet y SAM) |
 |---|---|---|---|
-| Naturaleza | Coleccion de workflows JSON listos para usar | Grafos construidos por el usuario | Biblioteca de codigo Python |
-| Modelos cubiertos | Anima, Krea-2, Qwen-Image 2.1, MOSS-Image, YuE2 | Cualquiera compatible con ComfyUI | Amplio soporte de difusion |
-| Cuantizacion | INT8 preconfigurada | A eleccion del usuario | Variable |
-| Licencia | No disponible | Segun nodos y modelos | Apache 2.0 (la biblioteca) |
-| Curva de entrada | Baja (flujos listos) | Media-alta | Media |
+| Naturaleza | Coleccion de grafos JSON para ComfyUI | Grafos o ejecuciones con pesos sin cuantizar | Ensamblaje manual de nodos y scripts |
+| Cuantizacion | INT8 en imagen; YuE2-3B sin dato de cuantizacion | FP16/BF16 habitualmente | Depende de la implementacion |
+| Control estructural | VNCCS + LLLite (pose, canny, depth) | Variable segun el flujo | Requiere integrar ControlNet por separado |
+| Mascaras | SAM 3.1 automatico integrado | Habitualmente manual o con modulos extra | Requiere integrar SAM por separado |
+| Edicion y RGBA | Si (Qwen-Image 2.1) | Depende del flujo | Depende del flujo |
+| Licencia | no disponible | Depende del checkpoint | Depende de los componentes |
+| Disponibilidad | Publico en Hugging Face, 0 descargas y 41 likes en el momento de la consulta | Amplia | Amplia |
 
-No se dispone de datos de rendimiento para comparar numericamente con alternativas.
+No se dispone de datos de rendimiento cuantitativos que permitan comparar la calidad de salida de estos flujos frente a alternativas equivalentes.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo; depende de repositorios externos (Bedovyy/Anima-INT8, Comfy-Org/Anima-LLLite, Comfy-Org/sam3.1, etc.) cuyas licencias y disponibilidad pueden cambiar de forma independiente.
-- La licencia del propio repositorio no esta declarada, lo que impide confirmar si el uso comercial esta permitido.
-- No se especifican idiomas soportados; el comportamiento multilingue de los prompts depende de los modelos subyacentes.
-- La cuantizacion INT8 puede degradar la calidad de imagen frente a los pesos originales en precision completa; no se documenta el grado de degradacion.
-- Los flujos estan atados a versiones concretas de nodos y modelos; actualizaciones de ComfyUI o de los nodos auxiliares pueden romper la compatibilidad.
-- No hay informacion sobre sesgos, tasas de alucinacion visual ni evaluaciones de seguridad.
-- El uso simultaneo de Spectrum y Easy Cache se menciona como tecnicamente posible pero la model card queda truncada, por lo que no se detallan sus implicaciones.
-- No se documentan garantias de soporte ni mantenimiento; el repositorio tiene 0 descargas y 40 likes en el momento de la consulta.
+- Licencia no disponible: no se especifica el término de uso de los workflows, por lo que el uso comercial queda sin cobertura documentada.
+- No es un modelo: el repositorio no contiene pesos; los checkpoints reales (Anima INT8, Anima LLLite, SAM 3.1 y el resto) se cargan desde enlaces externos con sus propias licencias y condiciones.
+- Los nombres de fichero incluyen un marcador de versión de formato YYMM.x que debe resolverse antes de importar el flujo, lo que puede provocar errores si se usa un JSON no actualizado.
+- Dependencias de nodos de terceros no triviales: VNCCS (GitHub de AHEKOT), Comfyui-Spectrum-Qwen2.1 y `comfyui-llamacpp`; la ausencia de cualquiera de ellos rompe el grafo.
+- Riesgo de alucinación visual: no se documenta control de calidad ni métricas de fidelidad de prompt o de texto renderizado en las imágenes generadas.
+- La salida de texto en imagen se limita a lo indicado para MOSS-Image y Qwen-Image 2.1; no hay garantías de precisión tipográfica documentadas.
+- Rendimiento INT8: no hay datos comparativos de degradación de calidad frente a FP16/BF16; la afirmación de la model card sobre mantener la calidad no está cuantificada.
+- Idiomas no documentados: no puede asumirse soporte multilingüe en los prompts.
+- Adopción muy baja en el momento de la consulta (0 descargas, 41 likes), sin señales de mantenimiento continuo garantizado.
+- En los flujos musicales, la calidad de sincronización entre notación ABC y síntesis vocal no está medida en la documentación.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/javawock7618/comfy-workflows
 - Anima INT8: https://huggingface.co/Bedovyy/Anima-INT8
 - Anima LLLite: https://huggingface.co/Comfy-Org/Anima-LLLite
-- VNCCS: https://github.com/AHEKOT/ComfyUI_VNCCS
 - SAM 3.1: https://huggingface.co/Comfy-Org/sam3.1
+- ComfyUI VNCCS: https://github.com/AHEKOT/ComfyUI_VNCCS
+- Comfyui-Spectrum-Qwen2.1: no disponible (no se aporta URL en la model card)
+- `comfyui-llamacpp`: no disponible (no se aporta URL en la model card)

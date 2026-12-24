@@ -2,95 +2,114 @@
 
 ## Resumen
 
-VoiceTecx-models es un repositorio de artefactos de reconocimiento automatico del habla (ASR) publicado por tecxmate para su aplicacion de dictado sin conexion VoiceTecx, orientada a Macs con Apple Silicon. No es un modelo entrenado desde cero: contiene conversiones al formato GGML de whisper.cpp y cuantizaciones de dos modelos base, Breeze-ASR-25 de MediaTek Research (mandarin de Taiwan y mezcla mandarin-ingles) y Whisper large-v3-turbo de OpenAI (ingles).
+VoiceTecx-models es un repositorio de modelos de reconocimiento automático del habla (ASR) empaquetados en formato ggml para whisper.cpp, mantenido por el usuario tecxmate. No contiene pesos entrenados desde cero: reúne conversiones y cuantizaciones de cuatro modelos base distintos (Breeze-ASR-25 y Breeze-ASR-26 de MediaTek Research, PhoWhisper-large de VinAI y Whisper large-v3-turbo de OpenAI) destinados a la app privada de asistencia y dictado offline SkyTecx para Macs con Apple silicon.
 
-El valor practico del repositorio es la distribucion reproducible: cada fichero incluye su sha256 y la aplicacion rechaza cualquier descarga que no coincida. Los pesos de Breeze-ASR-25 se convierten a fp16 y se cuantizan a 5 y 6 bits (q5_0 y q6_k) para el paquete "Compact" de la aplicacion, mientras que Whisper large-v3-turbo se ofrece en q4_k para el paquete ligero en ingles.
+El interés del repositorio es práctico: ofrece artefactos listos para ejecutar en local con whisper.cpp, verificables mediante sha256, con tamaños que van de los 474 MB del large-v3-turbo en q4_k a los 1,66 GB de los Breeze en q8_0. Cubre chino mandarín de Taiwán, mezcla mandarín-inglés, taichino (台語) transcrito en caracteres mandarines y vietnamita, además de inglés.
 
-La relevancia es acotada pero clara: para desarrolladores que quieran ejecutar ASR de mandarin de Taiwan en local con whisper.cpp sobre CPU ARM o x86 sin depender de servicios en la nube, estos ficheros son un punto de partida verificado por hash. El repo ocupa 2,8 GB y no registra descargas ni likes en el momento de la consulta.
+Al tratarse de un agregador de conversiones, los méritos técnicos pertenecen a los modelos originales; el valor añadido aquí está en la distribución en ggml, las cuantizaciones k-quant y las comprobaciones de integridad que el propio autor documenta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) en formato whisper.cpp GGML |
-| Parametros totales | No disponible (los ficheros son cuantizaciones; el modelo base Breeze-ASR-25 deriva de Whisper large-v3-turbo, ~809 M parametros, dato no confirmado en la model card) |
+| Arquitectura | Encoder-decoder transformer tipo Whisper (todos los modelos base) |
+| Parametros totales | No disponible en la informacion proporcionada |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper trabaja con ventanas de audio de 30 s) |
-| Tipos de cuantizacion | q5_0, q6_k (Breeze-ASR-25); q4_k y q8_0 (Whisper large-v3-turbo) |
-| Idiomas soportados | zh (mandarin de Taiwan), en (y mezcla mandarin-ingles en Breeze-ASR-25) |
-| Licencia | Apache 2.0 (Breeze-ASR-25 y sus cuantizaciones); MIT (Whisper large-v3-turbo y su cuantizacion q4_k) |
-| Formato de pesos | GGML para whisper.cpp (`.bin`) |
+| Longitud de contexto | No disponible (ventana de audio de 30 s propia de Whisper) |
+| Tipos de cuantizacion | q8_0, q6_k, q5_k, q5_0, q4_k (formato ggml) |
+| Idiomas soportados | Zh (mandarin de Taiwan y transcrito), en, nan (台語 escrito en caracteres mandarines), vi |
+| Licencia | Apache-2.0 (Breeze-ASR-25/26), MIT (Whisper large-v3-turbo), BSD 3-Clause (PhoWhisper-large); agregado etiquetado como apache-2.0-mit-and-bsd-3-clause |
+| Formato de pesos | ggml (binarios para whisper.cpp) |
+| Tamano del repositorio | 8,5 GB |
 
-Ficheros incluidos:
+Detalle por archivo:
 
-| Fichero | Origen | Cuantizacion | Tamano (bytes) |
+| Archivo | Origen | Formato | Tamano (bytes) |
 |---|---|---|---|
-| `ggml-breeze-asr-25-q5_0.bin` | MediaTek-Research/Breeze-ASR-25 (rev. `cffe7ccb`) | q5_0 | 1.080.732.108 |
-| `ggml-breeze-asr-25-q6_k.bin` | MediaTek-Research/Breeze-ASR-25 (rev. `cffe7ccb`) | q6_k | 1.284.518.758 |
-| `ggml-large-v3-turbo-q4_k.bin` | openai/whisper-large-v3-turbo via ggerganov/whisper.cpp | q4_k | 473.992.235 |
+| `ggml-breeze-asr-25-q8_0.bin` | Breeze-ASR-25 (fp16 `.pt`) | ggml q8_0 | 1.656.129.691 |
+| `ggml-breeze-asr-25-q6_k.bin` | Breeze-ASR-25 rev. `cffe7ccb` | ggml q6_k | 1.284.518.758 |
+| `ggml-breeze-asr-25-q5_0.bin` | Breeze-ASR-25 rev. `cffe7ccb` | ggml q5_0 | 1.080.732.108 |
+| `ggml-breeze-asr-26-q5_k.bin` | Breeze-ASR-26 (fp16 ggml) | ggml q5_k | 1.080.732.108 |
+| `ggml-breeze-asr-26-q8_0.bin` | Breeze-ASR-26 (mismo fp16) | ggml q8_0 | 1.656.129.708 |
+| `ggml-phowhisper-large-q6_k.bin` | PhoWhisper-large (`pytorch_model.bin`) | ggml q6_k | 1.284.518.758 |
+| `ggml-large-v3-turbo-q4_k.bin` | Whisper large-v3-turbo via `ggml-large-v3-turbo.bin` de ggerganov | ggml q4_k | 473.992.235 |
 
 ## Arquitectura y entrenamiento
 
-Los modelos subyacentes son Whisper, una arquitectura encoder-decoder de tipo transformer disenada para transcripcion y traduccion de voz. Breeze-ASR-25 es un ajuste fino de MediaTek Research sobre Whisper large-v3-turbo, especializado en mandarin de Taiwan y en habla con mezcla de mandarin e ingles. Whisper large-v3-turbo es el modelo de OpenAI con decoder reducido respecto a large-v3.
+Todos los archivos derivan de la familia Whisper: un transformer encoder-decoder que recibe espectrogramas mel de 30 segundos y emite tokens de texto con tokens especiales de inicio, fin y timestamps. Breeze-ASR-25 y Breeze-ASR-26 son ajustes finos de MediaTek Research orientados a mandarín de Taiwán; Breeze-ASR-26, desarrollado junto al NYCU Speech AI Research Center (arXiv 2603.19259), añade reconocimiento de 台語 transcrito en caracteres mandarines. PhoWhisper-large es un ajuste fino de VinAI para vietnamita. Whisper large-v3-turbo es la variante destilada de OpenAI con menos capas de decoder y una latencia menor.
 
-Este repositorio no entrena ni modifica pesos. El proceso documentado es: conversion con `models/convert-h5-to-ggml.py` de whisper.cpp (commit `79b1191`) a fp16 y posterior cuantizacion con `whisper-quantize` a q5_0 o q6_k en el caso de Breeze-ASR-25, y a q4_k en Apple Silicon (2026-11-28) en el caso de Whisper large-v3-turbo. La model card advierte de que la salida de q5_0 es identica en ARM y x86, mientras que las k-quants como q6_k pueden variar segun la CPU, por lo que la verificacion debe hacerse contra el sha256 del fichero subido.
+Este repositorio no ha reentrenado ni modificado los pesos: cada binario es una conversión de formato a ggml mediante los scripts de whisper.cpp (`convert-pt-to-ggml.py` o `convert-h5-to-ggml.py`, a fp16) seguida de cuantización con `whisper-quantize`. Los k-quants (q4_k, q5_k, q6_k) pueden variar según la CPU con la que se generen, por lo que el autor publica el sha256 del archivo finalmente subido. No hay datos sobre corpus de entrenamiento, número de tokens ni técnicas de alineamiento (RLHF/DPO), al ser modelos heredados.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (transcripcion) en mandarin de Taiwan e ingles, incluyendo cambios de idioma dentro de una misma frase (code-switching mandarin-ingles) en Breeze-ASR-25.
-- Transcripcion en ingles con Whisper large-v3-turbo cuantizado a q4_k.
-- Ejecucion local y sin conexion mediante whisper.cpp, con soporte para CPU ARM (Apple Silicon) y x86.
-- Integracion en aplicaciones de dictado con verificacion de integridad por sha256 antes de cargar el modelo.
-- No se documentan capacidades de traduccion, diarizacion de hablantes, tool calling, agentes, vision ni audio mas alla de la transcripcion.
+- Transcripción de audio a texto en mandarín de Taiwán, inglés, mezcla mandarín-inglés y vietnamita, según el archivo elegido.
+- Reconocimiento de 台語 con salida en caracteres mandarines mediante Breeze-ASR-26, ejecutado con `-l zh` y sin prompt.
+- Selección de idioma y detección automática de idioma mediante las banderas `-l` de whisper.cpp.
+- Emisión de timestamps opcional en whisper.cpp (desaconsejada en PhoWhisper).
+- Ejecución completamente offline en Apple silicon con whisper.cpp y servidor HTTP opcional con `whisper-server`.
+- Control de integridad mediante sha256 por archivo.
+- No soporta visión, audio generation, tool calling, agentes ni razonamiento multi-paso: es exclusivamente ASR.
 
 ## Casos de uso
 
-- Dictado offline en macOS con Apple Silicon: la aplicacion VoiceTecx descarga el fichero q5_0 o q6_k en el primer uso y transcribe voz en mandarin de Taiwan sin enviar audio a la nube, lo que resulta adecuado para entornos con requisitos de privacidad o conectividad limitada.
-- Transcripcion de reuniones bilingues mandarin-ingles: Breeze-ASR-25 esta ajustado para habla con mezcla de idiomas, un escenario frecuente en equipos de Taiwan que trabajan en ingles tecnico.
-- Verificacion de integridad en pipelines de distribucion: los sha256 publicados permiten a un equipo de plataforma validar que el binario descargado por la aplicacion es exactamente el esperado antes de ejecutarlo.
-- Prototipado de ASR local con whisper.cpp: los ficheros GGML se cargan directamente en la CLI o en bindings de whisper.cpp para experimentar con transcripcion en CPU sin GPU.
-- Transcripcion en ingles con huella reducida: el fichero q4_k de Whisper large-v3-turbo (474 MB) permite desplegar ASR en ingles en equipos con poca memoria o en el paquete ligero de la aplicacion.
-- Evaluacion comparativa de cuantizaciones: disponer de q5_0 y q6_k del mismo modelo base permite medir el compromiso entre tamano (1,08 GB frente a 1,28 GB) y calidad de transcripcion en un hardware concreto.
-- Integracion en herramientas de accesibilidad: dictado por voz en sistemas donde el usuario necesita entrada de texto en mandarin sin depender de servicios externos.
+- Dictado offline en Macs con Apple silicon: SkyTecx selecciona el binario según el idioma escogido y ejecuta whisper.cpp en local, sin enviar audio a servidores.
+- Transcripción de reuniones en vietnamita: con PhoWhisper-large en q6_k y `whisper-server -nt` se obtienen transcripciones con unos 6,8 errores de palabra por 100, frente a 14,2 de Whisper large-v3-turbo en la misma evaluación.
+- Subtitulado de vídeo en mandarín de Taiwán: Breeze-ASR-25 en q8_0 cubre habla taiwanesa y mezcla mandarín-inglés con calidad de cuantización casi completa.
+- Archivo y transcripción de 台語: Breeze-ASR-26 en q5_k permite digitalizar grabaciones en taichino con salida en caracteres mandarines y 34,7 % de caracteres erróneos frente a una referencia escrita.
+- Asistente de voz con privacidad por diseño: cada descarga se valida contra su sha256 y la inferencia queda en el equipo, útil en entornos regulados.
+- Prototipado rápido con whisper.cpp en Linux y macOS: los binarios ggml funcionan directamente con el CLI y la API C de whisper.cpp, sin necesidad de exportar a otro formato.
+- Evaluación comparativa de ASR multilingüe: el repositorio concentra variantes cuantizadas de cuatro modelos que se pueden medir en el mismo entorno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye WER, CER ni comparativas numericas frente a otros modelos o cuantizaciones.
+Datos publicados por el autor en la model card (evalúan los modelos base en su cuantización indicada; no son benchmarks estándar como MMLU o HumanEval):
+
+| Modelo / archivo | Evaluación | Resultado |
+|---|---|---|
+| Breeze-ASR-26 q5_k | 150 clips Common Voice nan-tw (70 hablantes) | 34,7 % de caracteres erróneos frente a referencia en mandarín |
+| Breeze-ASR-26 q8_0 | 150 clips Common Voice nan-tw (70 hablantes) | 36,0 % de caracteres erróneos frente a referencia en mandarín |
+| PhoWhisper-large q6_k | 201 clips Common Voice vietnamita (67 hablantes) | 6,8 errores de palabra por 100 |
+| Whisper large-v3-turbo | 201 clips Common Voice vietnamita (67 hablantes) | 14,2 errores de palabra por 100 |
+
+No se han publicado resultados de benchmarks estándar (WER por conjunto, MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: no disponible de forma oficial; como referencia por tamano de fichero, el q4_k de Whisper large-v3-turbo ocupa 474 MB en disco, el q5_0 de Breeze-ASR-25 1,08 GB y el q6_k 1,28 GB, a los que hay que sumar la memoria de trabajo de whisper.cpp (buffers de audio y estado del decoder).
-- GPU recomendadas: no disponibles en la documentacion; el caso de uso declarado es CPU Apple Silicon (ARM), y la model card indica que q5_0 produce la misma salida en ARM y x86.
-- Cabe en GPU de consumo: si, por tamano de pesos cualquier GPU con 2-4 GB de VRAM libre puede alojar estos ficheros, aunque no hay datos oficiales de rendimiento en GPU.
-- Opciones de despliegue: whisper.cpp (formato nativo GGML), la aplicacion VoiceTecx en macOS y, potencialmente, bindings de whisper.cpp en otras plataformas; no se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada estimada para inferencia: aproximadamente 1,7 GB para Breeze q8_0, 1,3 GB para Breeze q6_k y PhoWhisper q6_k, 1,1 GB para Breeze q5_0 y q5_k, y 0,5 GB para large-v3-turbo q4_k; hay que añadir los buffers de cómputo de whisper.cpp.
+- Cabe en Macs con Apple silicon (destino principal de SkyTecx) y en GPUs de consumo tipo RTX 4090 o superiores con amplio margen.
+- Recomendación por GPU: una A100 o H100 no aporta ventaja frente a hardware menor para esta carga; en tarjetas consumer, cualquier GPU con 2-4 GB de VRAM libre es suficiente.
+- Despliegue: whisper.cpp (CLI y `whisper-server`), SkyTecx en macOS. No se ofrecen safetensors, GGUF ni checkpoints para vLLM, TGI o Ollama en este repositorio; habría que recurrir a los modelos base originales.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto de audio | Idiomas | Licencia | Formato |
+| Modelo | Formato en este repo | Tamano del archivo | Idiomas | Licencia | Procedencia |
 |---|---|---|---|---|---|
-| VoiceTecx-models (Breeze-ASR-25 q5_0/q6_k) | No disponible (base Whisper large-v3-turbo) | Ventanas de 30 s (Whisper) | zh (Taiwan), en | Apache 2.0 | GGML |
-| MediaTek-Research/Breeze-ASR-25 (original) | No disponible | Ventanas de 30 s (Whisper) | zh (Taiwan), en | Apache 2.0 | safetensors (Hugging Face) |
-| openai/whisper-large-v3-turbo | ~809 M (no confirmado en la model card) | Ventanas de 30 s (Whisper) | Multilingue | MIT | safetensors, GGML via whisper.cpp |
-| ggerganov/whisper.cpp (q8_0 de large-v3-turbo) | ~809 M (no confirmado) | Ventanas de 30 s (Whisper) | Multilingue | MIT | GGML |
+| Breeze-ASR-25 q8_0 | ggml | 1,66 GB | zh-tw, en | Apache-2.0 | MediaTek Research |
+| Breeze-ASR-26 q8_0 | ggml | 1,66 GB | zh-tw, nan, en | Apache-2.0 | MediaTek Research y NYCU |
+| PhoWhisper-large q6_k | ggml | 1,28 GB | vi | BSD 3-Clause | VinAI |
+| Whisper large-v3-turbo q4_k | ggml | 0,47 GB | multilingüe general | MIT | OpenAI |
 
-La diferencia principal frente a los originales es el formato y la cuantizacion: este repositorio ofrece binarios GGML listos para whisper.cpp con hash verificado, mientras que los modelos base se distribuyen en safetensors para frameworks de Python. No hay datos de rendimiento comparativo en la informacion disponible.
+Frente a opciones como faster-whisper o los checkpoints safetensors originales, este repositorio no añade mejoras de precisión: solo redistribuye conversiones ggml con hashes verificables. La diferencia de tamaño entre variantes viene de la cuantización, no de cambios de arquitectura.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo ni de tasa de error (WER/CER) para estas cuantizaciones; la perdida de calidad por cuantizacion a 5, 6 o 4 bits no esta cuantificada.
-- Riesgo de alucinacion propio de Whisper en audio con ruido, silencios largos o habla muy solapada; no hay mitigaciones documentadas en la model card.
-- Cobertura de idiomas limitada: Breeze-ASR-25 esta orientado a mandarin de Taiwan e ingles; no se garantiza un buen comportamiento en otros idiomas o variantes del chino.
-- La ventana de audio de Whisper es de 30 s por segmento; audios largos requieren segmentacion y pueden acumular errores en los bordes.
-- Las k-quants como q6_k pueden producir salidas distintas segun la CPU; la model card recomienda verificar el sha256 del fichero descargado, no el resultado de una re-cuantizacion local.
-- Restricciones de licencia: Apache 2.0 para Breeze-ASR-25 y sus cuantizaciones, MIT para Whisper large-v3-turbo y su q4_k; ambas permiten uso comercial, pero conviene conservar los avisos de copyright y licencia.
-- El repositorio no registra descargas ni likes y la model card indica que el paquete "Compact" estaba en pruebas en el momento de la publicacion; no hay garantia de soporte continuado.
-- El caso de uso declarado es macOS con Apple Silicon; el rendimiento en otras plataformas no esta documentado.
+- No hay pesos entrenados ni ajustados aquí: la calidad reproduce exactamente la de los modelos base en su cuantización.
+- Los k-quants pueden variar entre CPUs; el autor recomienda comprobar el sha256 del archivo descargado, porque el de la card es el del fichero subido.
+- PhoWhisper fue ajustado sin tokens de timestamp: si se le pasan, "pierde o inventa el inicio de la frase"; debe ejecutarse con `-nt`.
+- Breeze-ASR-26 necesita `-l zh` y ningún prompt para transcribir 台語; otros ajustes degradan el resultado.
+- Los porcentajes de caracteres erróneos de Breeze-ASR-26 (34,7-36,0 %) son altos y provienen de 150 clips; la referencia para esa tarea es limitada.
+- No hay documentación sobre sesgos, alucinación en audio con ruido extremo ni limitaciones de duración distintas a la ventana estándar de 30 s de Whisper.
+- Licencias distintas por archivo: hay que respetar Apache-2.0 (Breeze), MIT (Whisper) y BSD 3-Clause (PhoWhisper) al redistribuirlos; el nombre de VinAI no puede usarse como respaldo.
+- El repositorio es de un autor independiente, sin descargas ni likes; no hay garantía de mantenimiento ni trazabilidad más allá de los hashes.
+- Los metadatos de idioma mezclan zh, en, nan y vi; un archivo concreto solo cubre su idioma nativo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/tecxmate/VoiceTecx-models
-- Modelo base Breeze-ASR-25: https://huggingface.co/MediaTek-Research/Breeze-ASR-25
-- Whisper large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
-- whisper.cpp (ggerganov): https://huggingface.co/ggerganov/whisper.cpp
-- Sitio de distribucion de la aplicacion: https://models.tecxmate.com
+- MediaTek-Research/Breeze-ASR-25: https://huggingface.co/MediaTek-Research/Breeze-ASR-25
+- MediaTek-Research/Breeze-ASR-26: https://huggingface.co/MediaTek-Research/Breeze-ASR-26
+- vinai/PhoWhisper-large: https://huggingface.co/vinai/PhoWhisper-large
+- openai/whisper-large-v3-turbo: https://huggingface.co/openai/whisper-large-v3-turbo
+- ggerganov/whisper.cpp (binarios): https://huggingface.co/ggerganov/whisper.cpp
+- Paper citado para Breeze-ASR-26: arXiv 2603.19259 (referenciado en la model card)

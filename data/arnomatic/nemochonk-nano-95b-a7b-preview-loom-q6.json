@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "arnomatic/NemoChonk-Nano-95B-A7B-Preview-loom-Q6",
+  "slug": "arnomatic-nemochonk-nano-95b-a7b-preview-loom-q6",
+  "author": "arnomatic",
+  "url": "https://huggingface.co/arnomatic/NemoChonk-Nano-95B-A7B-Preview-loom-Q6",
+  "created_at": "2026-12-24T15:16:36.000Z",
+  "updated_at": "2026-12-24T15:22:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "loom",
+    "loom-serve",
+    "strix-halo",
+    "speculative-decoding",
+    "mtp",
+    "vision",
+    "image-text-to-text",
+    "base_model:unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "base_model:quantized:unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3315597312,
+  "parameters_human": "3.32B",
+  "storage_bytes": 2735873638,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": "unsloth/NemoChonk-Nano-95B-A7B-Preview-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chanel Chance Eau Tendre Eau de Toilette Spray VS Gucci",
+      "url": "https://skinsort.com/compare/chanel-chance-eau-tendre-eau-de-toilette-spray-vs-gucci-bloom-eau-de-parfum",
+      "snippet": "Detailed comparison of Chanel Chance Eau Tendre Eau de Toilette Spray versus Gucci Bloom Eau de Parfum."
+    }
+  ]
+}

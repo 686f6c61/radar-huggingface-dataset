@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "emondev/banglish-shop-intent",
+  "slug": "emondev-banglish-shop-intent",
+  "author": "emondev",
+  "url": "https://huggingface.co/emondev/banglish-shop-intent",
+  "created_at": "2026-12-24T13:44:29.000Z",
+  "updated_at": "2026-12-24T13:44:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "bn",
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "banglish",
+    "romanized-bangla",
+    "intent-classification",
+    "customer-support",
+    "e-commerce",
+    "text-classification",
+    "bn",
+    "en",
+    "dataset:emondev/banglish-shop-questions",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:finetune:intfloat/multilingual-e5-small",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Banglish Shop Questions",
+      "metric": null,
+      "value": 0.78
+    }
+  ],
+  "sources": []
+}

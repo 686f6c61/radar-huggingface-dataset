@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/bert-comp-armor-pruner-sst2",
   "created_at": "2026-11-10T20:53:23.000Z",
-  "updated_at": "2026-11-11T12:28:26.000Z",
+  "updated_at": "2026-12-19T23:26:52.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,11 @@
       "value": 91.4
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "How To Dispute a Charge—The Complete Guide - privacy.com",
+      "url": "https://www.privacy.com/blog/how-to-dispute-a-charge",
+      "snippet": "Learn how to dispute a charge with your credit card provider or bank and discover how you can avoid reasons for having to dispute …Read more"
+    }
+  ]
 }

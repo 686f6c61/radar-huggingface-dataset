@@ -2,98 +2,102 @@
 
 ## Resumen
 
-Poton-v1-135M es un modelo de lenguaje decoder-only de 136,18 millones de parámetros entrenado íntegramente desde inicialización aleatoria (sin destilación ni pesos preentrenados) por MD Shakib Mojumder Shuvon dentro de la iniciativa independiente Project Galaxies. Su objetivo es demostrar que es posible construir un stack completo de preentrenamiento y postentrenamiento de un SLM (small language model) sobre GPUs NVIDIA Tesla T4 accesibles, empleando optimización híbrida Muon + AdamW, planificación Warmup–Stable–Decay (WSD) y atención agrupada por consultas (GQA) con ventana deslizante local intercalada con atención global.
+Poton-v1-135M es un modelo de lenguaje pequeno (SLM) de tipo decoder-only con 136.179.456 parametros, desarrollado desde cero por smt-shakib (MD Shakib Mojumder Shuvon) dentro de la iniciativa independiente Project Galaxies. Se entrena con inicializacion aleatoria, sin pesos prestados ni destilacion, sobre GPU NVIDIA Tesla T4 accesibles, y emplea una combinacion de optimizacion hibrida Muon + AdamW, planificacion Warmup-Stable-Decay (WSD) y atencion agrupada por consultas (GQA) con atencion de ventana deslizante intercalada.
 
-El modelo aborda el problema del sobredimensionamiento en tareas cotidianas: en lugar de recurrir a clústeres masivos para borradores rápidos, enrutamiento de intenciones o resúmenes breves, Poton-v1 ofrece una huella de aproximadamente 272 MB en FP16 y velocidades de 20 a 25 tokens por segundo en CPU de escritorio. Está pensado como un checkpoint fundacional abierto y honesto, previo a preentrenamientos de mayor horizonte y a modelos escalados del proyecto.
+El modelo aborda un problema concreto de eficiencia: evitar el uso de clusters de datos masivos para tareas cotidianas sencillas como borradores rapidos, enrutamiento de intenciones, resumenes cortos o conversacion basica. Con aproximadamente 272 MB en FP16 y unos 20-25 tokens por segundo en una CPU de consumo, esta pensado para despliegue en el borde (edge AI) y entornos con poca VRAM.
 
-La relevancia actual reside en su carácter reproducible y educativo: documenta empíricamente decisiones de arquitectura y optimización a escala de 136M, se distribuye con licencia Apache 2.0 y formato SafeTensors estándar, y sirve como referencia para investigadores que quieran validar recetas de entrenamiento en hardware de gama baja.
+Su relevancia actual reside en que es un punto de partida abierto y honesto (checkpoint v1) para validar empiricamente recetas de preentrenamiento y postentrenamiento de bajo presupuesto a escala 135M, con licencia Apache 2.0 y pesos en safetensors compatibles con la libreria transformers.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con GQA y atención local/global intercalada (sliding-window attention), SwiGLU y RoPE |
-| Parámetros totales | 136.179.456 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos publicados en SafeTensors; FP16/BF16 en GPU y FP32 en CPU según la model card) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer decoder-only con GQA, atencion de ventana deslizante intercalada local/global, SwiGLU y RoPE |
+| Parametros totales | 136.179.456 (136,18 M) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en safetensors; no se documentan recetas de cuantizacion) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SafeTensors (model.safetensors, ~272 MB) |
+| Formato de pesos | safetensors (model.safetensors, ~272 MB en FP16); requiere trust_remote_code=True |
 
 ## Arquitectura y entrenamiento
 
-Poton-v1 es un transformer decoder-only de 136M parámetros diseñado específicamente para hardware de baja VRAM. Incorpora atención agrupada por consultas (GQA) con un esquema intercalado de atención local con ventana deslizante y atención global, codificaciones posicionales rotatorias (RoPE) y activación SwiGLU en las capas feed-forward. La implementación es una arquitectura PyTorch personalizada que se carga mediante `trust_remote_code=True`, con módulos `modeling_poton.py` y `configuration_poton.py` independientes.
+Poton-v1-135M es un transformer autoregresivo decoder-only disenado especificamente para hardware de baja VRAM. Incorpora atencion agrupada por consultas (Grouped-Query Attention, GQA) con atencion de ventana deslizante intercalada entre capas locales y globales, activaciones SwiGLU y codificacion posicional rotatoria (RoPE). El codigo del modelo es personalizado (custom_code) y se carga mediante transformers con trust_remote_code=True.
 
-El entrenamiento se realizó desde inicialización aleatoria sobre GPUs Tesla T4, empleando un optimizador híbrido Muon + AdamW con planificación Warmup–Stable–Decay (WSD) con cooldown coseno y una pérdida auxiliar Z-loss. El preentrenamiento usó el dataset FineWeb-Edu y el postentrenamiento supervisado (SFT) se hizo sobre SmolTalk (HuggingFaceTB/smol-smoltalk). La model card no detalla el número total de tokens de entrenamiento ni la composición exacta del dataset, por lo que esos datos no están disponibles.
+El entrenamiento se realizo integramente desde cero (from-scratch) sobre GPU NVIDIA Tesla T4. Se utilizo un optimizador hibrido Muon + AdamW, un planificador de tasa de aprendizaje Warmup-Stable-Decay (WSD) con cooldown coseno y una funcion auxiliar de perdida Z-loss. Los datos de preentrenamiento provienen de HuggingFaceFW/fineweb-edu, y el postentrenamiento de instrucciones (SFT) se realizo sobre HuggingFaceTB/smol-smoltalk. No se documenta el numero exacto de tokens de entrenamiento ni el uso de RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat integrada (`apply_chat_template`) y soporte de turnos usuario/asistente.
-- Seguimiento de instrucciones mediante fine-tuning supervisado sobre SmolTalk.
-- Razonamiento básico y respuestas a preguntas cotidianas, acorde a su escala de 136M.
-- Capacidad multilingüe limitada: solo inglés declarado.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No dispone de modo thinking, visión ni audio.
-- Diseñado para inferencia en edge y CPU, con velocidad de 20 a 25 tok/s en CPU de escritorio.
+- Generacion de texto autoregresiva en ingles.
+- Conversacion de un solo turno o multiturno basica, con plantilla de chat integrada.
+- Ajuste por instrucciones (SFT) sobre SmolTalk, orientado a respuestas conversacionales.
+- Tareas ligeras de comprension de lenguaje: completado, clasificacion de opciones multiples y sentido comun a nivel basico (segun los benchmarks declarados).
+- Capacidades multilingues: solo ingles.
+- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento extendido, vision ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de intenciones en asistentes locales: el modelo puede clasificar la intención de una consulta breve en un pipeline de voz o chat, ejecutándose en CPU con ~545 MB de RAM y baja latencia, lo que permite desplegarlo en dispositivos sin GPU.
-- Borradores rápidos y resúmenes cortos: adecuado para generar primeras versiones de correos, notas o resúmenes de pocas frases en herramientas de productividad, gracias a su reducido tamaño y velocidad en hardware modesto.
-- Prototipado e investigación educativa: sirve como banco de pruebas reproducible para validar recetas de preentrenamiento (Muon + AdamW, WSD, Z-loss) en GPUs T4, sin necesidad de clústeres.
-- Chat de soporte de primer nivel en inglés: puede gestionar conversaciones multi-turno simples con plantilla de chat integrada, derivando consultas complejas a modelos mayores.
-- Filtrado y etiquetado ligero de texto: clasificación de fragmentos, detección de temas o generación de etiquetas en pipelines de datos que requieren un modelo pequeño y económico.
-- Despliegue en edge y dispositivos con recursos limitados: con ~272 MB en FP16, cabe en GPUs de consumo y en sistemas embebidos con suficiente RAM, permitiendo asistentes offline.
-- Generación de texto en entornos con restricciones de energía: su bajo consumo computacional lo hace apto para aplicaciones donde el coste energético es crítico.
+- Enrutamiento de intenciones en asistentes: el modelo puede clasificar o etiquetar la intencion de una consulta corta antes de derivarla a un modelo mayor, reduciendo coste computacional en pipelines de atencion al cliente.
+- Borradores rapidos y autocompletado local: generacion de textos cortos en aplicaciones de escritorio o moviles sin conexion, aprovechando su tamano de ~272 MB en FP16 y su capacidad de ejecucion en CPU.
+- Resumenes breves de textos cortos: util para resumir notas, correos o mensajes en entornos con recursos limitados donde no es viable invocar un modelo de miles de millones de parametros.
+- Chat conversacional de bajo coste en dispositivos de borde: asistente basico integrado en hardware embebido o Raspberry Pi para tareas triviales (recetas, recordatorios, preguntas frecuentes).
+- Prototipado e investigacion en preentrenamiento: base reproducible para experimentar con recetas de optimizacion (Muon + AdamW, WSD) y arquitecturas eficientes a escala 135M.
+- Filtrado y moderacion preliminar: clasificacion rapida de texto o generacion de respuestas plantilla en pipelines de moderacion de bajo presupuesto.
+- Educacion y demostraciones: modelo ligero para ensenar conceptos de transformer, GQA, RoPE y SwiGLU en entornos academicos con GPU limitada.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en la model card:
+Resultados declarados por el autor en la model card (no verificados externamente):
 
-| Tarea | Dataset | Métrica | Valor |
-|---|---|---|---|
-| Language Modeling | FineWeb-Edu (held-out val shard, 49k tokens) | Cross-Entropy | 2,7791 |
-| Language Modeling | FineWeb-Edu (held-out val shard, 49k tokens) | Perplexity | 16,10 |
-| Instruction Following (SFT) | SmolTalk held-out validation split | Cross-Entropy | 1,4187 |
-| Instruction Following (SFT) | SmolTalk held-out validation split | Perplexity | 4,13 |
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| HellaSwag (0-shot) | Normalized Accuracy | 30,34 |
+| ARC-Easy (0-shot) | Normalized Accuracy | 41,41 |
+| PIQA (0-shot) | Normalized Accuracy | 59,79 |
+| WinoGrande (0-shot) | Accuracy | 53,12 |
+| LAMBADA OpenAI (0-shot) | Accuracy | 24,14 |
+| BoolQ (0-shot) | Accuracy | 49,57 |
+| FineWeb-Edu (val, 49k tokens) | Cross-Entropy / Perplexity | 2,7791 / 16,10 |
+| SmolTalk (val, SFT) | Cross-Entropy / Perplexity | 1,4187 / 4,13 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~272 MB en FP16/BF16 en GPU; ~545 MB de RAM en FP32 en CPU.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; entrenado en NVIDIA Tesla T4, funciona en RTX 4090, A100, H100 y GPUs de consumo.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con más de 1 GB de VRAM (por ejemplo, GTX 1650, RTX 3060, RTX 4090).
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM` y `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: ~20–25 tok/s en CPU de escritorio; no se proporcionan cifras de throughput en GPU.
+- VRAM estimada: ~272 MB en FP16 para los pesos; el consumo total con cache KV depende de la longitud de contexto (no documentada) y del batch.
+- GPU recomendadas: NVIDIA Tesla T4 (entrenado en ella), cualquier GPU consumer con al menos 1 GB de VRAM libre.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1050, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Rendimiento en CPU: ~20-25 tokens por segundo en una CPU de consumo estandar, segun el autor.
+- Opciones de despliegue: transformers con trust_remote_code=True; otros motores (vLLM, llama.cpp, Ollama, TGI) no estan documentados en la informacion disponible.
+- Almacenamiento: repositorio de 0,3 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Idiomas | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Poton-v1-135M | 136,18M | no disponible | Apache 2.0 | en | SafeTensors |
-| SmolLM-135M (HuggingFaceTB) | 135M | 2.048 tokens (referencia pública) | Apache 2.0 | en (multilingüe parcial) | SafeTensors, GGUF |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (referencia pública) | Apache 2.0 | multilingüe | SafeTensors, GGUF |
+| Poton-v1-135M | 136,18 M | No disponible | Apache 2.0 | Hugging Face (smt-shakib) | Entrenado desde cero, optimizacion Muon + AdamW |
+| SmolLM-135M | 135 M | No disponible en la informacion | Apache 2.0 | Hugging Face (HuggingFaceTB) | Modelo de referencia de la misma escala; no dispone de datos comparativos aqui |
+| Qwen2.5-0.5B | 0,5 B | No disponible en la informacion | Apache 2.0 | Hugging Face (Qwen) | Mayor escala y capacidades multilingues; comparacion no realizada por falta de datos |
 
-La comparación con SmolLM-135M y Qwen2.5-0.5B se ofrece como referencia de categoría; los datos de contexto y parámetros de esos modelos provienen de sus fichas públicas y no de la información proporcionada para Poton-v1. No se dispone de benchmarks comparativos directos.
+No se dispone de resultados comparativos publicados de Poton-v1-135M frente a estos modelos en la informacion proporcionada; la comparativa se limita a escala, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de 136M parámetros: capacidad de razonamiento y conocimiento del mundo limitada; propenso a errores factuales y alucinaciones, especialmente en preguntas abiertas.
-- Solo soporta inglés; no se garantiza un comportamiento correcto en castellano u otros idiomas.
-- La longitud de contexto no está documentada, lo que dificulta planificar su uso en conversaciones largas o documentos extensos.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines agénticos complejos.
-- Se recomienda evitar decodificación greedy (temperature=0.0) por riesgo de repeticiones; usar temperature 0.35–0.45, top_p 0.90 y repetition_penalty 1.12.
-- Los prompts de sistema deben ser breves o omitirse, ya que la mayoría de las conversaciones de SFT fueron turnos directos usuario→asistente.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías de calidad ni soporte; los benchmarks declarados no están verificados.
-- El modelo es un checkpoint fundacional v1; el propio autor lo describe como base para futuros preentrenamientos más largos.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Escala pequena (136M): el conocimiento del mundo, la coherencia a largo plazo y el razonamiento complejo son limitados; los benchmarks declarados muestran rendimiento cercano al azar en tareas como HellaSwag y LAMBADA.
+- Riesgo alto de alucinacion en hechos, cifras y referencias, especialmente fuera de dominios vistos en FineWeb-Edu.
+- Longitud de contexto no documentada, lo que impide planificar con precision casos de uso con entradas largas.
+- Los benchmarks estan declarados por el autor y marcados como no verificados (verified: false).
+- La model card indica expresamente que es un "foundation checkpoint prior to longer-horizon pre-training", por lo que no debe considerarse un modelo final para produccion.
+- La carga requiere trust_remote_code=True, lo que implica ejecutar codigo personalizado del autor; conviene auditar el script del modelo antes de desplegarlo.
+- No se documentan recetas de cuantizacion, soporte de tool calling ni integracion con motores de inferencia como vLLM o llama.cpp.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de rendimiento ni soporte.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/smt-shakib/Poton-v1-135M
+- Modelo en Hugging Face: https://huggingface.co/smt-shakib/Poton-v1-135M
+- Organizacion Project Galaxies: https://huggingface.co/project-galaxies
+- Demo interactiva (Showcase Space): https://huggingface.co/spaces/project-galaxies/Poton-v1-Showcase
 - Dataset de preentrenamiento: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 - Dataset de SFT: https://huggingface.co/datasets/HuggingFaceTB/smol-smoltalk
-- Project Galaxies: no disponible (no se proporciona URL en la información)
-- Paper, blog o demo: no disponible en la información proporcionada

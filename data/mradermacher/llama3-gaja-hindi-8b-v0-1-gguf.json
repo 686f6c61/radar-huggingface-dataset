@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/LLama3-Gaja-Hindi-8B-v0.1-GGUF",
+  "slug": "mradermacher-llama3-gaja-hindi-8b-v0-1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/LLama3-Gaja-Hindi-8B-v0.1-GGUF",
+  "created_at": "2024-12-30T13:58:32.000Z",
+  "updated_at": "2026-12-24T14:36:19.000Z",
+  "license": "llama2",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "hi",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "hindi",
+    "bilingual",
+    "hi",
+    "en",
+    "base_model:Cognitive-Lab/LLama3-Gaja-Hindi-8B-v0.1",
+    "base_model:quantized:Cognitive-Lab/LLama3-Gaja-Hindi-8B-v0.1",
+    "license:llama2",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 250,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820228096,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "Cognitive-Lab/LLama3-Gaja-Hindi-8B-v0.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -33,16 +33,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "YouTube",
-      "url": "https://www.youtube.com/",
-      "snippet": "Enjoy the videos and music you love, upload original content, and share it all with friends, family, and the world on YouTube."
-    },
-    {
-      "title": "YouTube - Google Accounts",
-      "url": "https://accounts.google.com/InteractiveLogin?service=youtube",
-      "snippet": "Share your videos with friends, family, and the world."
-    }
-  ]
+  "sources": []
 }

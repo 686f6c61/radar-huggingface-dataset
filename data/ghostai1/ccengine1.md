@@ -1,86 +1,79 @@
 # ghostai1/ccengine1
 
 ## Resumen
+`ghostai1/ccengine1` es un repositorio publicado en Hugging Face por el usuario ghostai1 el 12 de marzo de 2025 que, pese a su identificador y a estar alojado como modelo, no contiene pesos de un modelo de lenguaje: la model card describe una demo de agente de IA para un entorno de juego tipo Mario, con etiquetas que la presentan como "Customer Experience Bot Demo" y "CX AI LLM". El autor mezcla dos narrativas incompatibles (un bot de experiencia de cliente y un agente RL para plataformas) y no publica ningun artefacto verificable de IA generativa.
 
-`ghostai1/ccengine1` es un repositorio publicado en Hugging Face por el usuario `ghostai1` que, pese a su identificador y a las etiquetas de licencia MIT, no contiene un modelo de lenguaje en el sentido habitual. La model card describe una demo interactiva de un entorno de juego tipo Mario controlado por un agente de refuerzo (PPO) combinado con heurísticas de pathfinding A*, empaquetada como aplicación Gradio y pensada para ejecutarse en CPU en el tier gratuito de Hugging Face Spaces.
+El sistema descrito combina un agente de aprendizaje por refuerzo con PPO entrenado sobre un entorno personalizado de Mario, un planificador A* para navegacion con evitacion dinamica de obstaculos y heuristicas basadas en reglas para el comportamiento enemigo. El tamaño del agente RL se declara en unos 50 MB y se disena para ejecutarse en CPU en el plan gratuito de Hugging Face Spaces, con interfaz Gradio y graficas de metricas en Matplotlib.
 
-El repositorio se presenta con el título "Customer Experience Bot Demo" en los metadatos YAML, pero el contenido del README se centra en un "Mario AI Demo" con un agente RL ligero (~50 MB), un pipeline de preprocesado de estado de juego (frames 84x84 apilados de 4 en 4, normalización a [0,1], reward shaping) y una capa de visualización de métricas con Matplotlib. No se proporciona información sobre arquitectura de red neuronal concreta, número de parámetros del agente, corpus de entrenamiento ni tokenizador.
-
-Es relevante ahora únicamente como ejemplo de repositorio mal etiquetado en Hugging Face: aparece listado como modelo con licencia MIT y pipeline no disponible, pero su contenido es una demo de juego. Para cualquier evaluador que filtre modelos por metadatos, conviene saber que este identificador no debe tratarse como un LLM utilizable.
+Su relevancia es baja para evaluacion tecnica de modelos: no hay arquitectura transformer, ni parametros, ni contexto, ni cuantizaciones, ni benchmarks. Resulta util unicamente como ejemplo de demo interactiva de agentes para videojuegos y como caso de estudio de model cards confusas o inconsistentes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Agente de reinforcement learning (PPO) combinado con heurísticas A* para pathfinding; no es un transformer ni un LLM |
-| Parametros totales | No disponible (la model card indica un tamano de modelo de ~50 MB, sin desglose de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no aplica a un agente RL de videojuego) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | No es un LLM: agente RL con PPO (Stable-Baselines3) mas heuristicas y planificacion A* sobre entorno Gym |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | No disponible (la model card menciona `mario_states.csv` como datos de estado, no pesos del modelo) |
+| Formato de pesos | no disponible (la card menciona un agente de ~50 MB, sin formato declarado) |
 
 ## Arquitectura y entrenamiento
+La documentacion describe un pipeline hibrido de control de juego. Por un lado, un agente de refuerzo con PPO ajustado sobre un entorno propio basado en `gym-super-mario-bros`, con funcion de recompensa personalizada (+10 por moneda, +50 por derrotar enemigos, +1000 por completar el nivel). Por otro, un planificador A* con deteccion de colisiones en tiempo real frente a Goombas y Koopas, y una capa de reglas que ajusta la dificultad de los enemigos con patrones de emboscada, variacion de velocidad y movimiento predictivo.
 
-La model card describe un sistema híbrido compuesto por un agente de reinforcement learning entrenado con Proximal Policy Optimization (PPO) sobre un entorno personalizado de Mario (menciona `gym-super-mario-bros` y Stable-Baselines3), complementado con un algoritmo A* para navegación y evasión dinámica de obstáculos. Los enemigos usan IA basada en reglas con dificultad adaptativa (variación de velocidad, patrones de emboscada y movimiento predictivo).
-
-El pipeline de preprocesado convierte píxeles de pantalla en una rejilla 2D de 84x84, normaliza los valores a [0, 1], apila 4 frames consecutivos para capturar dinámica temporal y aplica reward shaping con recompensas personalizadas (+10 por moneda, +50 por enemigo derrotado, +1000 por completar nivel). La model card afirma una tasa simulada de finalización de nivel del 90 %, pero no detalla número de pasos de entrenamiento, tamaño del dataset ni hiperparámetros de PPO. No se menciona RLHF, DPO ni ninguna innovación de inferencia como decodificación especulativa o atención lineal.
+El preprocesado del estado del juego convierte los pixeles de pantalla en una rejilla de 84x84, normalizada a [0, 1], con apilado de 4 fotogramas consecutivos para capturar velocidad y dinamica temporal; la salida se almacena en `mario_states.csv`. La card cita mejoras de jugabilidad como controles de salto ajustados por fisica, generacion probabilistica de potenciadores (20 % para Super Mushroom) y efectos climaticos adaptativos (lluvia, viento) que afectan al movimiento. No se documentan numero de tokens, composicion de dataset, ni fases de RLHF o DPO, ya que el artefacto no es un modelo de lenguaje.
 
 ## Capacidades
-
-- Control de un agente en un entorno de videojuego 2D tipo Mario mediante políticas PPO.
-- Pathfinding con A* y evasión dinámica de obstáculos (Goombas, Koopas).
-- Tácticas de enemigos basadas en reglas con dificultad adaptativa.
-- Distribución de power-ups con probabilidad configurable (menciona 20 % para Super Mushroom).
-- Efectos climáticos adaptativos (lluvia, viento) que afectan al movimiento.
-- Interfaz Gradio con selección de nivel y modo de IA ("Exploration", "Speedrun").
-- Visualización de métricas de rendimiento (latencia por etapa, tasa de éxito) con Matplotlib.
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, capacidades multilingües, visión, audio ni modo de razonamiento.
+- Simulacion de partidas de Mario controladas por un agente, con modos "Exploration" (recoleccion de monedas) y "Speedrun" (completar el nivel lo antes posible).
+- Navegacion mediante planificacion A* con evitacion dinamica de obstaculos.
+- Comportamiento enemigo basado en reglas con dificultad adaptativa.
+- Monitorizacion de latencia por etapa (pathfinding, IA de enemigos, actualizacion de jugabilidad) usando `time.perf_counter()`.
+- Visualizacion de metricas con Matplotlib: grafico de barras de latencia y grafico de lineas de tasa de exito.
+- Interfaz interactiva en Gradio con tema oscuro personalizado.
+- Declaracion de compatibilidad conceptual con Amazon SageMaker, Azure Machine Learning y FastAPI para despliegue.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes multi-paso ni multilingues.
 
 ## Casos de uso
-
-- Docencia en reinforcement learning: usar el repositorio como ejemplo práctico de PPO con Stable-Baselines3 sobre un entorno Gym personalizado, aprovechando el pipeline de preprocesado y reward shaping ya descritos.
-- Investigación en pathfinding: comparar el comportamiento del A* implementado frente a planificadores alternativos en mapas 2D con obstáculos dinámicos.
-- Prototipado de interfaces Gradio para demos de IA: reutilizar la estructura de `app.py` con selección de nivel, modo y panel de métricas como plantilla para otras demos interactivas.
-- Benchmarking de latencia en CPU: el repositorio reporta latencias por etapa (pathfinding, IA de enemigos, actualización de juego) en milisegundos, útil como referencia para optimizar bucles de simulación en hardware sin GPU.
-- Integración vía FastAPI: la model card menciona compatibilidad con endpoints REST para exponer acciones del agente, aplicable a servicios de simulación bajo demanda.
-- Monitorización de métricas de juego: reutilizar el módulo de Matplotlib para generar gráficos de tasa de éxito y latencia en pipelines de evaluación de agentes.
-- Ejemplo de auditoría de metadatos en Hugging Face: usar este repositorio como caso de estudio de modelos mal etiquetados (título "Customer Experience Bot Demo" frente a contenido de Mario AI) para diseñar filtros de calidad en catálogos internos.
+- Docencia en IA para videojuegos: usar la demo para mostrar como se combina RL con planificacion clasica y observar el efecto de la recompensa en el comportamiento del agente.
+- Prototipado de agentes de control en entornos 2D: reutilizar el patron estado-pixeles 84x84 + apilado de 4 fotogramas + PPO como plantilla para otros juegos de plataformas.
+- Docencia sobre planificacion: explicar A* en tiempo real con evidencia visual de la evitacion de obstaculos y el coste en milisegundos por etapa.
+- Analisis de comportamiento enemigo: estudiar heuristicas adaptativas (velocidad, emboscadas, movimiento predictivo) en un entorno controlado y reproducible.
+- Evaluacion de requisitos de despliegue en CPU: comprobar que un agente de ~50 MB y una demo Gradio funcionan en hardware sin GPU, util como referencia de costes.
+- Revision critica de documentacion de modelos: usar el repositorio como ejemplo practico de model card incoherente (etiquetas de bot de CX frente a contenido de agente de juego) para formar a revisores tecnicos.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta cifras internas de la demo: tasa simulada de finalización de nivel del 90 %, y en el ejemplo de uso una finalización en 40 segundos con 10 monedas y 2 enemigos derrotados, además de latencias de ejemplo (pathfinding 5 ms, IA de enemigos 3 ms, actualización de juego 2 ms). No hay comparación con MMLU, HumanEval, GSM8K ni métricas equivalentes.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica cifra de rendimiento es una tasa de finalizacion de nivel del 90 % "simulada", sin protocolo, numero de episodios ni semillas documentados. Los ejemplos delatencia (pathfinding 5 ms, IA enemiga 3 ms, actualizacion de juego 2 ms) aparecen como salida ilustrativa de la interfaz, no como medicion reproducible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 GB; la model card indica explícitamente despliegue en CPU sin GPU (tier gratuito de Hugging Face).
-- GPU recomendadas: no aplica; el agente RL (~50 MB) y la demo Gradio están diseñados para CPU.
-- Cabe en cualquier equipo consumer: sí, siempre que haya Python 3.9+ y las dependencias de `requirements.txt` (Gradio 4.44.0, Matplotlib 3.9.2, entre otras).
-- Opciones de despliegue: Hugging Face Spaces (tier gratuito, CPU), ejecución local con Python 3.9+ y Gradio, o exposición vía FastAPI según la model card.
-- Latencia y throughput estimados: la model card cita latencias de ejemplo por etapa (5 ms pathfinding, 3 ms IA de enemigos, 2 ms actualización de juego), sin datos agregados de throughput ni de rendimiento sostenido.
+- Inferencia en CPU: el autor indica explicitamente ejecucion con hardware CPU y Python 3.9+ en el plan gratuito de Spaces, sin GPU.
+- VRAM: no disponible; al no haber pesos de un modelo de lenguaje, no se requiere VRAM dedicada.
+- GPU recomendadas: ninguna; no hay datos para A100, H100 ni RTX 4090.
+- Compatibilidad con GPU de consumo: no aplica segun la informacion disponible.
+- Opciones de despliegue: Hugging Face Spaces con Gradio (`gradio==4.44.0`), empaquetado con `requirements.txt` y `app.py`; la card menciona compatibilidad conceptual con SageMaker, Azure ML y FastAPI, sin artefactos concretos.
+- Latencia y throughput: ejemplos de la interfaz en el rango de milisegundos por etapa; no hay medidas de throughput ni de episodios por segundo.
 
 ## Comparativa con modelos similares
+No disponible. No se han proporcionado modelos comparables de la misma categoria (agentes RL para juegos de plataformas ni LLMs) con datos verificables; el repositorio no registra descargas ni likes, y sus etiquetas no permiten fijar una categoria tecnica inequivoca.
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ghostai1/ccengine1 | Demo de agente RL + Gradio (no LLM) | ~50 MB (sin desglose) | No aplica | MIT | Hugging Face (0 descargas, 0 likes) |
-| Alternativas de agentes RL para Mario | Agentes PPO/DQN sobre `gym-super-mario-bros` | No disponible | No aplica | Variable según repositorio | Repositorios de investigación y librerías como Stable-Baselines3 |
-| Modelos LLM de la misma categoría | No aplica: el repositorio no es un LLM | No disponible | No disponible | No disponible | No disponible |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas. La categoría real del repositorio (demo de agente RL para videojuego) no es comparable con modelos de lenguaje, y dentro de agentes RL para Mario no se aportan métricas que permitan una comparación rigurosa.
+| ghostai1/ccengine1 | no disponible | no disponible | 90 % de exito "simulado", sin protocolo | MIT | Hugging Face, 0 descargas, 0 likes |
+| Alternativas RL para Mario (PPO/Stable-Baselines3) | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Alternativas como bot de atencion al cliente | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- El repositorio está mal etiquetado: se lista como modelo con licencia MIT y pipeline no disponible, pero su contenido es una demo de juego, no un LLM. No debe usarse como modelo de lenguaje.
-- La model card mezcla títulos y descripciones ("Customer Experience Bot Demo", "CX AI LLM" en los metadatos frente a "Mario AI Demo" en el cuerpo), lo que sugiere contenido inconsistente o generado sin revisión.
-- Los datos de rendimiento (90 % de finalización, latencias de 5/3/2 ms) son cifras declaradas por el autor sin metodología reproducible ni conjunto de evaluación descrito.
-- No se documenta número de parámetros del agente, hiperparámetros de PPO, número de pasos de entrenamiento ni composición del dataset; la reproducibilidad es limitada.
-- Las capacidades de "compatibilidad enterprise" (Amazon SageMaker, Azure AI, FastAPI) son afirmaciones de la model card sin evidencia de implementación en el repositorio.
-- No hay información sobre sesgos, riesgos de alucinación ni limitaciones idiomáticas porque el artefacto no es un modelo generativo de texto.
-- Restricciones de licencia: MIT permite uso comercial, pero el contenido real del repositorio (código de demo) debe revisarse antes de reutilizarlo en producción, dado que las dependencias (Gradio, Matplotlib, Stable-Baselines3, Gym) tienen sus propias licencias.
-- Para producción: no usar este identificador como sustituto de un LLM; validar siempre el contenido real del repositorio frente a sus metadatos.
+- Incoherencia de la documentacion: las etiquetas hablan de "Customer Experience Bot Demo" y "CX AI LLM", mientras el contenido describe un agente RL para Mario; no hay pruebas de ninguna capacidad de LLM.
+- Ausencia de artefactos: no se declaran formatos de pesos, ficheros de modelo, configuracion ni tokenizer; no es posible cargar el repositorio como modelo con `transformers`, vLLM o llama.cpp.
+- Metricas no verificables: la tasa del 90 % de finalizacion esta etiquetada como simulada, sin numero de episodios, semillas ni entorno reproducible publicado.
+- Riesgo de alucinacion no aplica al no existir componente generativo de texto, pero si existe riesgo de sobreinterpretacion de la documentacion por parte de terceros.
+- Licencia MIT sobre el repositorio no aclara derechos de terceros sobre el entorno `gym-super-mario-bros`, sprites o marcas asociadas a Nintendo.
+- Idiomas y sesgos: no hay datos; el sistema no procesa lenguaje natural.
+- Despliegue en produccion: sin tests, sin control de versiones de dependencias documentado y sin soporte comunitario (0 descargas, 0 likes, sin pipeline declarado).
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/ghostai1/ccengine1
+- Modelo en Hugging Face: https://huggingface.co/ghostai1/ccengine1
+- Repositorio `gym-super-mario-bros` (referenciado en la card): https://github.com/Kautenja/gym-super-mario-bros
+- Stable-Baselines3 (PPO citado en la card): https://stable-baselines3.readthedocs.io/
+- Gradio: https://www.gradio.app/

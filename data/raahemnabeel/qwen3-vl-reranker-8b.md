@@ -2,99 +2,92 @@
 
 ## Resumen
 
-Qwen3-VL-Reranker-8B es un modelo multimodal de reranking desarrollado por el equipo Qwen, diseñado para puntuar la relevancia entre una consulta y un documento candidato en pipelines de recuperación aumentada por generación (RAG). A diferencia de un modelo generativo, su función es recibir pares consulta-documento y emitir una puntuación de relevancia, donde tanto la consulta como el documento pueden ser texto, imágenes, capturas de pantalla, vídeo o una combinación de ellos. El modelo se apoya en la torre de texto de Qwen3-VL (36 capas) y en un codificador visual ViT de 27 capas con DeepStack.
+`raahemnabeel/qwen3-vl-reranker-8b` es un port del modelo multimodal de reranking Qwen3-VL-Reranker-8B de Qwen (Alibaba) para hardware Tenstorrent Blackhole (p100, p150 y p300), empaquetado mediante `tt-model-manager` 0.1.0 y publicado como contenedor servible con `tt serve`. El modelo puntúa la relevancia de un documento respecto a una consulta, admitiendo texto, imágenes, capturas de pantalla, vídeo o combinaciones de ellos en cualquiera de los dos lados. No es un modelo generativo: devuelve una puntuación de relevancia por candidato.
 
-La variante publicada bajo el identificador `raahemnabeel/qwen3-vl-reranker-8b` es un port a hardware Tenstorrent (chips Blackhole p150 y p300) con pesos sin modificar respecto al modelo original. Se empaqueta mediante `tt-model-manager` y se sirve como API HTTP compatible con los formatos de Cohere, Jina y vLLM para reranking, exponiendo endpoints `/v1/rerank` y `/v1/score`. Cada chip aloja una copia completa del modelo, de modo que añadir chips incrementa el número de documentos procesados por segundo en lugar de reducir la latencia por documento.
+La arquitectura combina una torre de texto Qwen3-VL de 36 capas con un ViT de 27 capas con DeepStack, y calcula la puntuación como la diferencia entre los logits de "yes" y "no" tras el prompt oficial de reranking. Se expone como API HTTP `/v1/rerank` con el esquema de Cohere, Jina y vLLM, de modo que puede sustituir a otros rerankers en pipelines de RAG sin cambiar el cliente. Cada chip Tenstorrent aloja una copia completa del modelo en paralelo de datos, por lo que añadir chips multiplica los documentos procesados por segundo en lugar de reducir la latencia individual.
 
-Su relevancia actual radica en dos factores: por un lado, cubre la necesidad creciente de reranking multimodal en sistemas RAG que manejan documentos visuales (facturas, capturas, páginas escaneadas, vídeo); por otro, demuestra la viabilidad de ejecutar modelos de 8B parámetros en aceleradores alternativos a GPU, con perfil de licencia Apache 2.0 y soporte para más de 30 idiomas.
+Su relevancia actual radica en dos factores: cubre el reranking multimodal de segunda etapa (texto, imagen, vídeo, más de 30 idiomas) y demuestra un despliegue de inferencia no-GPU sobre aceleradores Tenstorrent con perfiles de servicio documentados (p150, p100, p300, p300x2, p150x2, p150x4). El repositorio ocupa 2,1 GB y los pesos son los del modelo base sin modificar.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal: torre de texto Qwen3-VL de 36 capas + ViT de 27 capas con DeepStack |
-| Parámetros totales | 8B (según denominación del modelo) |
-| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
-| Longitud de contexto | no disponible explícitamente; presupuesto de píxeles de 7680 tokens para vídeo según la model card |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | más de 30 idiomas (según la model card) |
+| Arquitectura | Torre de texto Qwen3-VL de 36 capas + ViT de 27 capas con DeepStack (reranker multimodal) |
+| Parametros totales | 8B (según nombre del modelo; desglose no disponible) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (presupuesto de píxeles oficial de 7680 tokens para vídeo) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Mas de 30 idiomas (según la model card; lista concreta no disponible) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 2,1 GB; pesos descargados desde `Qwen/Qwen3-VL-Reranker-8B` en el commit `b212dc8c91a8164aef1ea2de9c1a867611e75c04`) |
-| Pipeline | text-ranking |
-| Hardware soportado | Tenstorrent p150, p150x2, p150x4, p300, p300x2 |
-| API expuesta | `/v1/rerank` (Cohere/Jina/vLLM) y `/v1/score` (vLLM) en puerto 20000 |
+| Formato de pesos | Pesos originales de Qwen/Qwen3-VL-Reranker-8B descargados en la primera ejecución; conversión a TTNN gestionada por tt-model-manager (formato exacto de los ficheros no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo combina una torre de texto de 36 capas (heredada de Qwen3-VL) con un codificador visual ViT de 27 capas que incorpora DeepStack, una técnica que inyecta características visuales en múltiples niveles de la torre de texto en lugar de únicamente en la entrada. La puntuación de relevancia se obtiene calculando `logit("yes") - logit("no")` al final del prompt oficial de reranking, un enfoque de clasificación binaria disfrazada que evita generar texto libre y reduce la latencia. La salida final se normaliza con sigmoid para producir `relevance_score`.
+El modelo es un reranker multimodal construido sobre el backbone Qwen3-VL: una torre de texto de 36 capas acoplada a un ViT de 27 capas con DeepStack que inyecta características visuales en varias profundidades del codificador de texto. La puntuación de relevancia se obtiene leyendo la diferencia `logit("yes") - logit("no")` al final del prompt oficial del reranker, formato heredado del reranker de Qwen. El port a Tenstorrent reutiliza la torre de visión ViT de Blackhole procedente del bundle Ornith-1.5 (`qwen36 ViT`), según indica la model card.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en la información proporcionada. El port a Tenstorrent utiliza la torre visual del bundle Ornith-1.5 para Blackhole (`qwen36 ViT`) y se distribuye mediante `tt-model-manager` 0.1.0 con esquema de manifiesto 5.1. La innovación técnica destacable en esta variante es la ejecución en hardware Tenstorrent con paralelismo de datos por chip: cada chip contiene una copia íntegra del modelo, lo que escala el throughput linealmente con el número de chips.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF, DPO o ajuste supervisado específico para la tarea de ranking. Tampoco se detalla el proceso de entrenamiento del port: la model card indica explícitamente que los pesos no se han modificado y que el trabajo consiste en el port TTNN (`models/autoports/qwen_qwen3_vl_reranker_8b`) y su empaquetado. La innovación destacable del despliegue es la paralelización por réplica: cada chip contiene una copia completa del modelo, de modo que p300 (2 chips) duplica el rendimiento de p150 y p300x2 (4 chips) lo cuadruplica.
 
 ## Capacidades
 
-- Reranking multimodal: puntúa la relevancia de documentos que pueden ser texto, imágenes, capturas de pantalla, vídeo o combinaciones de estos.
-- Consultas multimodales: la query puede ser una cadena de texto o un objeto con `text`, `image` o `video`.
-- Procesamiento de vídeo: muestreo configurable mediante `fps` (por defecto 1), con un máximo de 64 fotogramas y un presupuesto de 7680 tokens de píxeles.
-- Procesamiento de imágenes: acepta base64 o URLs `data:image/...;base64` en cualquier formato soportado por PIL, hasta 16 imágenes por documento.
-- Soporte multilingüe: más de 30 idiomas según la model card.
-- API compatible con Cohere, Jina y vLLM para reranking, lo que facilita la integración en pipelines existentes.
-- Endpoint `/v1/score` con la forma de petición de vLLM para puntuación directa de pares.
-- Capacidad de devolver los documentos originales en la respuesta (`return_documents`) y las puntuaciones crudas de logit (`raw_scores`).
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- No expone una API compatible con OpenAI Chat Completions; utiliza la forma de petición propia del modelo.
+- Reranking multimodal de segunda etapa: puntúa pares consulta-documento donde consulta y documento pueden ser texto, imagen, vídeo o mezclas.
+- Entrada de imagen: base64 o data URL, en cualquier formato soportado por PIL, hasta 16 imágenes por campo.
+- Entrada de vídeo: base64 de mp4/webm con muestreo configurable por `fps` (máximo 64 fotogramas, presupuesto oficial de 7680 tokens de píxeles), o lista explícita de fotogramas en base64.
+- Instrucción de tarea configurable mediante el campo `instruction` (etiqueta `<Instruct>` en el prompt); valor por defecto: "Given a search query, retrieve relevant candidates that answer the query."
+- API compatible con el esquema de Cohere, Jina y vLLM en `POST /v1/rerank`, con campos `query`, `documents` (de 1 a 1000 candidatos), `instruction`, `top_n`, `return_documents` y `raw_scores`.
+- Multilingüe: más de 30 idiomas según la model card.
+- Demostración Gradio integrada en los perfiles `demo` y `p300x2-demo`, con búsqueda sobre una biblioteca empaquetada de 61 imágenes, 42 textos multilingües, 29 fragmentos de código y 10 vídeos cortos.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso por sí mismo.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG sobre documentos textuales: el modelo reordena los candidatos devueltos por una búsqueda por embeddings (por ejemplo, Qwen3-VL-Embedding), mejorando la precisión del contexto que se inyecta al modelo generativo. Es adecuado porque su entrenamiento específico para clasificación de relevancia supera a la similitud coseno simple en la segunda etapa de recuperación.
-- Búsqueda en archivos de documentos escaneados: permite puntuar páginas de facturas, contratos o formularios como imágenes directamente, sin necesidad de OCR previo, lo que reduce errores de transcripción y simplifica el pipeline.
-- Reranking de capturas de pantalla en asistentes de soporte técnico: el modelo puede comparar una consulta textual del usuario con capturas de error o interfaces, facilitando la localización de la solución correcta en bases de conocimiento visuales.
-- Búsqueda en bibliotecas de vídeo: con el campo `video` y el parámetro `fps`, se pueden puntuar fragmentos de vídeo frente a consultas textuales, útil en plataformas de formación, archivos audiovisuales o moderación de contenido.
-- Sistemas de comercio electrónico con búsqueda visual: un usuario sube una foto de un producto y el modelo rerankea los candidatos del catálogo (imágenes y descripciones) para devolver los más relevantes, combinando señales visuales y textuales.
-- Filtrado de candidatos en pipelines de moderación o compliance: dado un conjunto de documentos e imágenes sospechosas, el modelo puntúa su relevancia respecto a una política o consulta concreta, permitiendo priorizar la revisión humana sobre los casos de mayor puntuación.
-- Despliegue en infraestructura Tenstorrent: organizaciones con aceleradores Blackhole pueden servir el modelo sin GPU, con escalado horizontal por chip (perfiles `p300`, `p300x2`, `p150x2`, `p150x4`) para aumentar documentos por segundo.
+- Reranking de segunda etapa en pipelines RAG: tras recuperar los N mejores candidatos con un modelo de embeddings como Qwen3-VL-Embedding, el reranker reordena hasta 1000 documentos por consulta para mejorar la precisión del contexto que se envía al LLM generador.
+- Búsqueda multimodal sobre catálogo de imágenes: dada una consulta textual, puntuar fotografías de producto, fichas escaneadas o capturas de pantalla mezcladas con descripciones textuales en una sola llamada a `/v1/rerank`.
+- Búsqueda de vídeo por descripción: indexar vídeos cortos muestreando fotogramas con `fps` configurable (hasta 64 fotogramas) y reordenar los resultados según la consulta del usuario.
+- Reranking de documentación técnica y código: la biblioteca de demostración incluye fragmentos de código, lo que sugiere uso para reordenar resultados de búsqueda en repositorios o documentación interna.
+- Atención al cliente con base de conocimiento multilingüe: reordenar artículos de ayuda y capturas de interfaz en más de 30 idiomas antes de que un modelo generativo redacte la respuesta.
+- Evaluación de calidad de recuperación en investigación: usar `raw_scores` (diferencia de logits yes/no) para calibrar umbrales de relevancia y comparar configuraciones de retrieval de forma reproducible.
+- Búsqueda en archivos con OCR imperfecto: combinar capturas de pantalla o páginas escaneadas con texto extraído y dejar que el reranker puntúe la relevancia conjunta.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de nDCG, MRR ni comparaciones cuantitativas con otros rerankers. El único dato de rendimiento relativo indicado es la escalabilidad por réplica: p300 (2 chips) ofrece aproximadamente el doble de rendimiento que p150 y p300x2 (4 chips) aproximadamente el cuádruple, con una copia del modelo por chip.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent Blackhole en configuraciones p150 (1 chip), p150x2 (2 chips), p150x4 (4 chips), p300 (2 chips) y p300x2 / QuietBox 2 (4 chips).
-- VRAM: no aplica en el sentido tradicional; se requiere memoria del acelerador Tenstorrent. El repo ocupa 2,1 GB y la model card indica unos 20 GB de disco libre para el checkpoint y los pesos convertidos.
-- Requisito de sistema: 1 GB de hugepages montado en `/dev/hugepages-1G`.
-- GPU: no se documenta soporte para GPU NVIDIA en la información proporcionada.
-- Despliegue: mediante `tt serve` (Tenstorrent CLI) o `tt-model serve`; arranca un servidor HTTP propio en el puerto 20000.
-- Escalado: cada chip aloja una copia completa del modelo (paralelismo de datos), por lo que el throughput escala aproximadamente de forma lineal: p300 duplica el throughput de p150 y p300x2 lo cuadruplica.
-- Latencia y throughput: no se proporcionan cifras concretas en la información disponible.
-- Perfiles de servicio disponibles: `p150` (por defecto), `p300`, `p300x2`, `p150x2`, `p150x4`, `demo` y `p300x2-demo`.
-- El primer arranque compila kernels para el dispositivo, lo que tarda varios minutos.
+- Hardware objetivo: aceleradores Tenstorrent Blackhole (no GPU). Perfiles soportados: p100 (1 chip, 7 bancos DRAM), p150 (1 chip, perfil por defecto), p300 (2 chips), p300x2 (QuietBox 2, 4 chips), p150x2 y p150x4.
+- VRAM: no aplica; el modelo se ejecuta sobre la DRAM y las matrices Tensix del acelerador Tenstorrent. No se proporciona el consumo de memoria por chip.
+- Requisitos del sistema: Docker, CLI `tt` (instalable con `uv tool install tenstorrent`) o `tt-model`, 1 GB de hugepages montadas en `/dev/hugepages-1G` y aproximadamente 20 GB de disco libre para el checkpoint y los pesos convertidos.
+- Despliegue: `tt serve raahemnabeel/qwen3-vl-reranker-8b` (o `tt-model serve ...`), servidor HTTP propio en el puerto 20000; el primer arranque compila kernels y tarda varios minutos.
+- Latencia y throughput: no disponibles en cifras absolutas; solo las relaciones relativas de escalado por número de chips.
+- No cabe en GPU de consumo: el paquete no está orientado a CUDA; para GPU habría que usar el modelo base Qwen/Qwen3-VL-Reranker-8B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Modalidad | Contexto | Licencia | Hardware documentado |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3-VL-Reranker-8B (esta variante) | 8B | Texto, imagen, vídeo | no disponible (presupuesto de 7680 tokens de píxeles para vídeo) | Apache 2.0 | Tenstorrent p150/p300 |
-| Qwen3-VL-Reranker-8B (original, Qwen) | 8B | Texto, imagen, vídeo | no disponible | Apache 2.0 | GPU (no detallado aquí) |
-| Rerankers textuales tipo bge-reranker / Cohere Rerank | no disponible | Solo texto | no disponible | variable | GPU/CPU |
+| raahemnabeel/qwen3-vl-reranker-8b (este) | 8B | No disponible | Texto, imagen, vídeo | Apache 2.0 | HF, servido en Tenstorrent Blackhole |
+| Qwen/Qwen3-VL-Reranker-8B | 8B | No disponible | Texto, imagen, vídeo | Apache 2.0 | HF (modelo base, pesos idénticos) |
+| Rerankers de texto de dos torres (tipo BGE o Cohere Rerank) | No disponible | No disponible | Solo texto | Variable | No disponible en el material consultado |
+| Qwen3-VL-Embedding (primera etapa) | No disponible | No disponible | Texto, imagen, vídeo | No disponible | HF, mencionado como recuperador asociado |
 
-La información proporcionada no incluye datos de rendimiento comparativo con alternativas, por lo que la comparación se limita a modalidad, licencia y plataforma de ejecución. No se dispone de cifras de benchmarks para establecer una comparación cuantitativa.
+La comparativa cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede usarse para chat, generación de texto ni razonamiento multi-paso; su única salida es una puntuación de relevancia.
-- No expone una API compatible con OpenAI Chat Completions; los clientes deben adaptarse a la forma de petición propia del modelo (`/v1/rerank`, `/v1/score`).
-- Las URLs de imágenes o vídeo se rechazan por defecto salvo que se establezca `QWEN3VL_RERANKER_ALLOW_URLS=1`, lo que puede requerir cambios en pipelines que esperen resolución remota.
-- El modelo está empaquetado específicamente para hardware Tenstorrent; no se documenta soporte para GPU NVIDIA, CPU u otras plataformas en esta variante.
-- El primer arranque requiere compilación de kernels, lo que introduce una latencia inicial de varios minutos no apta para despliegues efímeros sin caché.
-- Requiere 1 GB de hugepages y unos 20 GB de disco libre, además de Docker, lo que condiciona el entorno de despliegue.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero la puntuación de relevancia puede ser poco fiable en dominios muy alejados de los datos de entrenamiento; no se dispone de información sobre sesgos conocidos.
-- No se dispone de información sobre el proceso de entrenamiento, datos utilizados ni evaluaciones de sesgo, lo que limita la evaluación de riesgos para producción.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los pesos originales provienen de Qwen; conviene verificar los términos del modelo original en su repositorio.
-- El número de descargas y likes es cero en el momento de la consulta, lo que indica que la variante es reciente y con poca validación comunitaria.
+- No es un modelo generativo: no responde preguntas ni mantiene conversaciones; solo puntúa relevancia.
+- La API expuesta no es compatible con OpenAI Chat Completions; los clientes deben adaptarse al esquema de `/v1/rerank` de Cohere, Jina o vLLM.
+- Las URLs de imagen o vídeo se rechazan salvo que el servidor active una configuración específica (la model card se corta en `QWEN3_V...`); es necesario enviar los datos en base64.
+- Dependencia de hardware Tenstorrent Blackhole: no se puede ejecutar en GPU NVIDIA o AMD con este paquete.
+- El primer arranque requiere compilación de kernels (varios minutos) y 20 GB de disco libre; el checkpoint se descarga en la primera ejecución y no está incluido en la imagen.
+- Riesgo de alucinación no aplica en el sentido generativo, pero los scores pueden estar mal calibrados para dominios fuera de distribución; la model card no publica métricas de fiabilidad.
+- Sesgos conocidos no documentados; el modelo hereda los del backbone Qwen3-VL y de los datos de entrenamiento, no descritos.
+- Idioma: se indica soporte de más de 30 idiomas sin evaluación publicada por idioma.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las licencias de la biblioteca de demostración empaquetada (`code/models/autoports/qwen_qwen3_vl_reranker_8b/demo/library/LICENSES.md`), que es contenido de terceros.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y ha sido actualizado recientemente (2026-12-21); la madurez del port no está contrastada por la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face (esta variante): https://huggingface.co/raahemnabeel/qwen3-vl-reranker-8b
-- Modelo base original: https://huggingface.co/Qwen/Qwen3-VL-Reranker-8B
-- Repositorio de tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Documentación de prerrequisitos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- [Modelo en Hugging Face (raahemnabeel/qwen3-vl-reranker-8b)](https://huggingface.co/raahemnabeel/qwen3-vl-reranker-8b)
+- [Modelo base: Qwen/Qwen3-VL-Reranker-8B](https://huggingface.co/Qwen/Qwen3-VL-Reranker-8B)
+- [tt-model-manager](https://github.com/tenstorrent/tt-model-manager)
+- [Tenstorrent CLI: prerequisitos](https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md)

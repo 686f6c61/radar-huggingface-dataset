@@ -39,5 +39,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "My Apps",
+      "url": "https://myapps.microsoft.com/",
+      "snippet": "Access and manage your applications securely through the My Apps portal using your organizational account."
+    }
+  ]
 }

@@ -17,8 +17,8 @@
     "text-ranking",
     "dataset:armand0e/Fable-5-Chat",
     "dataset:ASTRAI-labs/Pluto-Nano-1.0-Pretrain-v2",
-    "base_model:AuraIndustries/Aura-4B",
-    "base_model:finetune:AuraIndustries/Aura-4B",
+    "base_model:Edithai/aura-v1",
+    "base_model:finetune:Edithai/aura-v1",
     "license:mit",
     "region:us"
   ],

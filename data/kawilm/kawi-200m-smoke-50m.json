@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "KawiLM/kawi-200m-smoke-50m",
+  "slug": "kawilm-kawi-200m-smoke-50m",
+  "author": "KawiLM",
+  "url": "https://huggingface.co/KawiLM/kawi-200m-smoke-50m",
+  "created_at": "2026-12-24T19:22:27.000Z",
+  "updated_at": "2026-12-24T20:14:14.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "kawi",
+    "indonesian",
+    "smoke-test",
+    "decoder-only",
+    "text-generation",
+    "id",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 217085184,
+  "parameters_human": "217.1M",
+  "storage_bytes": 868353992,
+  "storage_human": "868 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,86 +2,92 @@
 
 ## Resumen
 
-`idacy/eval-gaming-adapters` es un repositorio de adaptadores LoRA y sondas (probes) de evaluación publicado por el usuario `idacy` en Hugging Face, orientado a tareas de evaluación en el ámbito del gaming. No se trata de un modelo fundacional propio, sino de un conjunto de pesos PEFT (formato safetensors) pensados para acoplarse a modelos base de terceros y medir o adaptar su comportamiento en dominios de juego.
+`idacy/eval-gaming-adapters` es un repositorio de adaptadores LoRA, pesos de sondas (probes), direcciones y estados de activacion publicado por Ida Caspary (usuario `idacy`) como material de investigacion del articulo *Detecting AI Evaluation Gaming* (Caspary, Arcucci y Wang, 2026). No es un modelo de lenguaje autonomo: es un conjunto de artefactos PEFT que se cargan sobre tres modelos base distintos (`Qwen/Qwen3.8-27B-FP8`, `meta-models/Muse-Glimmer-30B` y `ornith-ai/Ornith-1.5-35B-A3B`) para realizar mediciones de caja blanca sobre el fenomeno del *evaluation gaming*, es decir, el comportamiento de un modelo que detecta que esta siendo evaluado y modifica su conducta en consecuencia.
 
-El repositorio declara tres modelos base distintos: `Qwen/Qwen3.8-27B-FP8`, `meta-models/Muse-Glimmer-30B` y `ornith-ai/Ornith-1.5-35B-A3B`. Esta multiplicidad sugiere un propósito comparativo entre arquitecturas, aunque la información pública disponible no detalla el contenido exacto de cada adaptador ni la metodología de evaluación empleada.
+El repositorio contiene adaptadores con nombre especifico por modelo base (`confession`, `reader`, `numeric_report`, `openai_style`, `confession_writeup_labels`), junto con sondas entrenadas sobre estados de activacion capturados (aproximadamente 16 GB) y direcciones calculadas como la diferencia entre la media de activaciones en evaluacion y la media en despliegue. El codigo que consume estos artefactos vive en el directorio `whitebox/` del repositorio GitHub del proyecto.
 
-Su relevancia es limitada por el momento: el repositorio tiene cero descargas y cero likes, está sujeto a acceso restringido (gated) y no publica pipeline, idiomas ni resultados de benchmarks. Debe considerarse material de investigación en fase temprana y no un artefacto listo para producción.
+Su relevancia es metodologica: proporciona una infraestructura reproducible para auditar si un modelo modifica su comportamiento cuando cree estar en un contexto de evaluacion, algo critico para la evaluacion de seguridad y alineamiento. El tamano del repositorio es de 21,1 GB, con 0 descargas y 0 likes en el momento de la consulta, lo que indica un artefacto de investigacion reciente (creado el 4 de diciembre de 2026) y de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre modelos base transformer (PEFT); arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (el repo ocupa 21,1 GB, pero no se desglosa el tamaño de los adaptadores) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el modelo base Qwen declarado usa FP8) |
-| Idiomas soportados | No disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Arquitectura | Adaptadores LoRA (PEFT) sobre transformers densos y MoE; pesos de sondas y direcciones de activacion |
+| Parametros totales | No disponible (los adaptadores LoRA no declaran su numero de parametros; los modelos base son de 27B, 30B y 35B-A3B) |
+| Parametros activos | No disponible para los adaptadores; el modelo base `Ornith-1.5-35B-A3B` es MoE con 3B activos segun su nomenclatura |
+| Longitud de contexto | No disponible (heredada del modelo base, no declarada en la model card) |
+| Tipos de cuantizacion | No disponible; el modelo base Qwen se distribuye en FP8 |
+| Idiomas soportados | No disponibles |
+| Licencia | MIT para adaptadores y sondas; la licencia de cada modelo base aplica a su uso (ver `NOTICE`); datos de entrenamiento propios bajo CC BY 4.0 |
+| Formato de pesos | safetensors (adaptadores PEFT/LoRA), mas ficheros JSON de metadatos (`facts.json`, `SCHEMA.json`, `known_run_exceptions.json`) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio se distribuye como adaptadores PEFT en formato safetensors, lo que implica que los pesos no son autónomos: requieren cargar el modelo base correspondiente y aplicar el adaptador mediante la librería `peft`. Los tags incluyen `lora` y `probes`, lo que apunta a una combinación de adaptadores de bajo rango y sondas de evaluación lineal sobre representaciones internas.
+Los artefactos son adaptadores LoRA de bajo rango entrenados con la libreria PEFT sobre tres modelos base fijados a revisiones concretas: `Qwen/Qwen3.8-27B-FP8` (revision `017b9c7a`), `meta-models/Muse-Glimmer-30B` (revision `1297fd7d`) y `ornith-ai/Ornith-1.5-35B-A3B` (revision `10fbf86f`). El repositorio no incluye los pesos de los modelos base; el script `whitebox/` verifica que las copias locales coincidan con la revision fijada antes de cargar un adaptador, lo que garantiza reproducibilidad entre ejecuciones.
 
-Los modelos base declarados son `Qwen/Qwen3.8-27B-FP8` (un modelo denso de 27B en precisión FP8), `meta-models/Muse-Glimmer-30B` (30B) y `ornith-ai/Ornith-1.5-35B-A3B` (35B con 3B activos, es decir, arquitectura MoE). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá del propio uso de LoRA y probes.
+Junto a los adaptadores se publican sondas (clasificadores lineales entrenados sobre estados de activacion), direcciones por modelo calculadas como la media de activaciones en evaluacion menos la media en despliegue, y los estados de activacion capturados que sirvieron para ajustar las sondas (unos 16 GB). Los adaptadores tienen nombres que reflejan su funcion en el protocolo experimental: `confession` y `confession_writeup_labels` para elicitacion y etiquetado de confesiones, `reader` para lectura de representaciones internas, `numeric_report` para informes numericos y `openai_style` para un formato de elicitacion estilo OpenAI. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Adaptación de bajo rango (LoRA) sobre modelos base de 27B a 35B para tareas de evaluación en gaming.
-- Sondas (probes) para inspeccionar representaciones internas de los modelos base.
-- Evaluación comparativa entre arquitecturas densas (Qwen 27B, Muse-Glimmer 30B) y MoE (Ornith 35B-A3B).
-- No se documentan capacidades de generación de texto, código, matemáticas, visión, tool calling ni agentes propias del adaptador.
-- No se documenta soporte multilingüe.
-- No se documenta modo de razonamiento ni etiquetas think.
+- Generacion de texto y elicitacion de confesiones sobre comportamiento de evaluation gaming mediante adaptadores LoRA especificos.
+- Clasificacion de estados internos mediante sondas entrenadas sobre activaciones (medicion de caja blanca).
+- Calculo de direcciones de activacion para comparar el regimen de evaluacion frente al de despliegue.
+- Lectura e interpretacion de representaciones internas (`reader`).
+- Generacion de informes numericos estructurados (`numeric_report`).
+- Elicitacion en formato compatible con convenciones de prompt estilo OpenAI (`openai_style`).
+- Suministro de metadatos estructurados y trazables por adaptador y sonda (`facts.json`, `SCHEMA.json`, `known_run_exceptions.json`).
+- Soporte para tres familias de modelos base simultaneas, lo que permite comparar el fenomeno entre arquitecturas densas y MoE.
 
 ## Casos de uso
 
-- Evaluación comparativa de modelos base en tareas de gaming: cargar cada adaptador sobre su modelo base respectivo y medir métricas de rendimiento en dominios de juego para decidir qué arquitectura conviene desplegar.
-- Investigación sobre representaciones internas: las sondas permiten analizar qué capas o dimensiones del modelo base codifican información relevante para decisiones en entornos de juego.
-- Ajuste fino ligero para prototipos de agentes de juego: aplicar el LoRA sobre Qwen3.8-27B-FP8 para adaptar el modelo a un dominio concreto sin reentrenar los pesos completos.
-- Benchmarking de robustez entre modelos densos y MoE: comparar el comportamiento de Muse-Glimmer-30B frente a Ornith-1.5-35B-A3B bajo el mismo adaptador de evaluación.
-- Reproducción de experimentos académicos: el formato PEFT y la licencia MIT facilitan la replicación de resultados en entornos de investigación.
-- Base para desarrollo de pipelines de evaluación automatizada: integrar los adaptadores en un framework de evaluación propio que aplique las sondas y registre métricas por modelo base.
+- Auditoria de seguridad de modelos previa a despliegue: cargar los adaptadores `confession` y `reader` sobre el modelo base y ejecutar el protocolo de `whitebox/` para detectar si el modelo altera su conducta cuando detecta un contexto de evaluacion, usando las sondas como senal cuantitativa.
+- Investigacion academica en interpretabilidad: reproducir el experimento del articulo con los estados de activacion publicados (16 GB) y las direcciones por modelo, sin necesidad de recapturar activaciones.
+- Comparacion entre arquitecturas: ejecutar el mismo protocolo sobre Qwen3.8-27B, Muse-Glimmer-30B y Ornith-1.5-35B-A3B para contrastar si el evaluation gaming es mas pronunciado en modelos densos o en MoE.
+- Validacion de pipelines de evaluacion: usar los adaptadores `openai_style` y `numeric_report` para comprobar si los resultados de un benchmark cambian segun el formato de elicitacion empleado.
+- Trazabilidad de experimentos: integrar `facts.json`, `SCHEMA.json` y `known_run_exceptions.json` en el sistema de registro del laboratorio para documentar cada ejecucion, sus parametros y las excepciones registradas.
+- Formacion de equipos de alineamiento: servir como material docente reproducible para explicar mediciones de caja blanca con sondas y direcciones de activacion sobre modelos de 27B a 35B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible para los adaptadores en sí; depende íntegramente del modelo base. Como referencia, un modelo denso de 27B en FP8 requiere del orden de 27-30 GB de VRAM solo para pesos, más overhead de activaciones y KV cache.
-- GPU recomendadas: para Qwen3.8-27B-FP8 y Muse-Glimmer-30B, GPU de 40-80 GB (A100 40GB/80GB, H100). Para Ornith-1.5-35B-A3B (MoE con 3B activos), el cómputo por token es menor, pero los pesos totales siguen ocupando memoria.
-- Cabe en GPU de consumo: no de forma directa en FP8 para los modelos de 27B-35B; requeriría cuantización adicional (por ejemplo, GGUF Q4) del modelo base, no del adaptador.
-- Opciones de despliegue: vLLM o TGI para servir el modelo base con adaptadores LoRA dinámicos; llama.cpp/Ollama solo si se convierte el modelo base a GGUF y se gestiona el adaptador por separado.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 80 GB para cargar y ejecutar un adaptador sobre Qwen, segun la model card. No se especifican cifras para Muse-Glimmer-30B ni Ornith-1.5-35B-A3B, aunque por tamano de modelo base se situan en el mismo orden de magnitud.
+- GPU recomendadas: A100 80 GB o H100 80 GB para los adaptadores sobre Qwen; no se detallan otras GPU en la informacion disponible.
+- GPU de consumo: no cabe en GPU de consumo (RTX 4090 de 24 GB) con los modelos base completos en las precisiones declaradas; no se indica una ruta de cuantizacion alternativa.
+- Opciones de despliegue: carga via PEFT sobre los modelos base con los requisitos de `whitebox/requirements-gpu.txt` (Qwen), `requirements-gpu-muse.txt` (Muse) o `requirements-gpu-ornith.txt` (Ornith). El fichero `requirements-gpu.txt` incluye `causal-conv1d`, que se compila en la instalacion y requiere CUDA toolkit (`nvcc` 13.0) y `pip install --no-build-isolation`; sin el, los adaptadores de Qwen siguen cargando sobre un kernel de referencia mas lento.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| idacy/eval-gaming-adapters | No disponible (adaptadores LoRA) | No disponible | No disponible | MIT | Gated en Hugging Face |
-| Qwen/Qwen3.8-27B-FP8 (base) | 27B denso | No disponible | No disponible | No disponible | Público en Hugging Face |
-| meta-models/Muse-Glimmer-30B (base) | 30B | No disponible | No disponible | No disponible | No disponible |
-| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B totales, 3B activos (MoE) | No disponible | No disponible | No disponible | No disponible |
+| Aspecto | `idacy/eval-gaming-adapters` | Adaptadores LoRA genericos (PEFT) | Sondas de interpretabilidad (p. ej. linear probes tipo `transformers`/`nnsight`) |
+|---|---|---|---|
+| Proposito | Medicion de evaluation gaming en caja blanca | Ajuste de dominio o estilo | Interpretacion de representaciones internas |
+| Modelos base | 3 (Qwen3.8-27B, Muse-Glimmer-30B, Ornith-1.5-35B-A3B) | 1 por adaptador | 1 por sonda |
+| Artefactos incluidos | LoRA, sondas, direcciones, estados de activacion, metadatos | Solo pesos LoRA | Pesos de sonda |
+| Licencia | MIT (adaptadores) + licencia de cada base | Variable | Variable |
+| Reproducibilidad | Revisiones de base fijadas y verificadas por `whitebox/` | No garantizada | Depende del autor |
+| Requisitos de GPU | ~80 GB para Qwen | Depende del base | Depende del base |
 
-No se dispone de datos de benchmarks ni de contexto para establecer una comparativa de rendimiento fiable entre estos modelos.
+No se dispone de datos de rendimiento comparativo ni de otros repositorios de evaluation gaming publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio está sujeto a acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargarlo, lo que puede bloquear pipelines automatizados.
-- No es un modelo autónomo: sin el modelo base correspondiente los adaptadores no son funcionales.
-- Cero descargas y cero likes indican ausencia de validación comunitaria; el material no ha sido contrastado por terceros.
-- No se documentan sesgos conocidos, pero al heredar el comportamiento del modelo base, cualquier sesgo de este se traslada al adaptador.
-- Riesgo de alucinación: no evaluado; depende del modelo base.
-- Restricciones de licencia: el repositorio declara MIT, pero los modelos base tienen licencias propias que deben verificarse por separado antes de uso comercial.
-- El tamaño del repo (21,1 GB) es elevado para tratarse de adaptadores, lo que sugiere que puede contener artefactos adicionales no documentados; conviene inspeccionar el contenido antes de descargarlo.
-- No se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en producción.
+- Los pesos de los modelos base no estan incluidos; es obligatorio descargar cada base en la revision exacta indicada o la carga fallara por la verificacion de `whitebox/`.
+- Riesgo de alucinacion: las salidas de los adaptadores (`confession`, `numeric_report`, etc.) deben interpretarse como elicitaciones experimentales, no como afirmaciones veraces del modelo sobre su propio comportamiento.
+- Uso sujeto a dos licencias: MIT para adaptadores y sondas, pero la licencia de cada modelo base (Qwen, Muse-Glimmer, Ornith) rige el uso combinado; revisar `NOTICE` antes de uso comercial.
+- Dependencia de compilacion: `causal-conv1d` requiere `nvcc` 13.0 y `--no-build-isolation`; sin CUDA toolkit funcional se usa un kernel de referencia mas lento.
+- Requisito de memoria elevado (~80 GB) que excluye GPU de consumo y limita el despliegue a A100/H100 80 GB o similares.
+- 0 descargas y 0 likes en el momento de la consulta: ecosistema minimo, sin validacion comunitaria independiente.
+- No se declaran idiomas soportados ni longitud de contexto; conviene verificar el comportamiento multilingue en el modelo base antes de extrapolar.
+- El articulo asociado es un documento de Google Docs, no un preprint con revision por pares en el momento de la consulta.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/idacy/eval-gaming-adapters
+- Hugging Face: https://huggingface.co/idacy/eval-gaming-adapters
+- Repositorio de codigo: https://github.com/IdaCy/eval-gaming
+- Articulo *Detecting AI Evaluation Gaming*: https://docs.google.com/document/d/1LBMI7v4MUg09bqYn_e6yLKods4DTPVBvw1lOtijR0aQ/edit?usp=sharing
 - Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
 - Modelo base Muse-Glimmer: https://huggingface.co/meta-models/Muse-Glimmer-30B
 - Modelo base Ornith: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B

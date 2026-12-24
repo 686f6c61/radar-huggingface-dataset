@@ -1,106 +1,99 @@
 # semfence/pingo-ptbr-edge
 
 ## Resumen
+pingo-ptbr-edge es una edición de pingo-ptbr, un modelo text-to-speech para portugués brasileño desarrollado por semfence, rediseñado específicamente para su ejecución en microcontroladores como el ESP32-S3. El modelo completo ocupa 379.814 parámetros: un modelo acústico de 270.081 parámetros cuantizado a 4 bits (131 KiB) y un vocoder FARGAN reducido denominado xxs, con 109.733 parámetros en int8 (107 KiB) entrenado desde cero. El runtime principal está implementado en C puro (solo libm), sin dependencias de PyTorch ni necesidad de red, y coexiste con implementaciones en PyTorch, MLX, JavaScript y WebAssembly.
 
-Pingo-ptbr-edge es una edición ultraligera del modelo de síntesis de voz pingo-ptbr, desarrollada por semfence y orientada a microcontroladores como el ESP32-S3. El modelo completo cuenta con 379.814 parámetros, de los cuales 270.081 corresponden al modelo acústico (cuantizado a 4 bits) y 109.733 a un vocoder FARGAN reducido denominado xxs (int8, 107 KiB). Frente al pingo-ptbr original (1.086.678 parámetros, con un vocoder de 816.597 parámetros), el vocoder se reduce 7,4 veces y el coste computacional baja de unos 299 MMAC/s a aproximadamente 39,6 MMAC/s.
-
-El modelo está diseñado para ejecutarse en C puro (solo libm), sin PyTorch ni red, y también dispone de implementaciones en PyTorch, MLX, JavaScript y WebAssembly. Genera voz sintética en portugués de Brasil con una calidad descrita por el autor como de "llamada telefónica", ligeramente metálica. Es relevante porque demuestra la viabilidad de síntesis de voz neuronal en hardware embebido con recursos muy limitados, aunque el propio autor advierte que el firmware, aunque compila para esp32s3, nunca se ha ejecutado en una placa real.
+La relevancia del proyecto radica en su orientación a TinyML embebido: el vocoder xxs consume aproximadamente 39,6 MMAC/s frente a los ~299 MMAC/s del vocoder original del pingo-ptbr, una reducción de 7,4 veces en el coste computacional del vocoder. El autor reporta que el modelo ha llegado a ejecutarse en una TTGO T-Display V1 con ESP32 común (no S3) a 1,12 veces el tiempo real, con un WER del 0,81 % (voz F_s4) y 1,09 % (voz M_sm4) medido con MiniMax pt sobre 100 frases por voz transcritas con Whisper large-v3-turbo. Se trata de un modelo de nicho, con 0 descargas reportadas y 16 likes, cuya configuración MLX/PyTorch también permite experimentar en escritorio y navegador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico transformer + vocoder FARGAN reducido (xxs) |
+| Arquitectura | Acústico (4 bits) + vocoder FARGAN reducido (xxs) |
 | Parametros totales | 379.814 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (entrada por tokens de texto; límite de 64 tokens sin PSRAM, 256 con PSRAM) |
-| Tipos de cuantizacion | Acústico: 4 bits (simétrica, por línea); vocoder: int8 |
-| Idiomas soportados | Portugués de Brasil (pt-BR) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | C puro, PyTorch, MLX, JavaScript, WebAssembly |
+| Longitud de contexto | no aplica (TTS); límite de 64 tokens sin PSRAM, 256 tokens con PSRAM; 104 tokens por fragmento en firmware TTGO |
+| Tipos de cuantizacion | Acústico en 4 bits simétrico por fila (también 5, 6 y 8 bits); vocoder en int8 |
+| Idiomas soportados | pt (portugués brasileño) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | C puro (libm), PyTorch, MLX, JavaScript, WebAssembly |
 
 ## Arquitectura y entrenamiento
+El componente acústico conserva la arquitectura del pingo-ptbr original con 270.081 parámetros y se cuantiza de forma simétrica por fila a 4 bits (valores de −7 a 7 con escala float por fila, dos pesos por byte); solo los pesos bidimensionales se cuantizan, dejando los vectores en punto flotante. El vocoder xxs no se derivó recortando el vocoder FARGAN original de 816.597 parámetros (procedente del PiVo), sino que se entrenó desde cero con capas más estrechas (C=24, d1=32, d2=48, F=48, H1=48, H2=40, H3=40, S=40).
 
-El modelo acústico (270.081 parámetros) transforma texto en características acústicas y se cuantiza a 4 bits mediante cuantización post-entrenamiento simétrica por línea (valores −7..7, escala float por línea, dos pesos por byte). Solo los pesos 2D se cuantizan; los vectores permanecen en float. El vocoder es un FARGAN reducido (xxs) con capas más estrechas (C=24, d1=32, d2=48, F=48, H1=48, H2=40, H3=40, S=40), entrenado desde cero con la receta de Opus: pérdida STFT multirresolución más 0,03 × coseno, AdamW y cuantización suave de 8 bits durante el entrenamiento. Se entrenó sobre 500.000 secuencias de habla sintética durante 45 épocas (mejor en la 38) en una RTX 3090 alquilada durante 133 minutos.
-
-La cuantización a 4 bits del acústico produce un efecto medido: las duraciones previstas se acortan un 2,2% en total en 21 frases (12.286 frente a 12.560 cuadros del pingo-ptbr original), con variación por frase de −7% a +1%. En 5 bits las duraciones suben un 2-5%, en 6 bits caen ~1,5% y en 8 bits ±0,6%. El autor señala que la elección de 4 bits se hizo de oído, no por métrica objetiva. El vocoder xxs obtuvo una pérdida espectral de validación de 0,2656 en float y 0,2661 en int8 simulado, frente a 0,2814 del xs y 0,2487 del s; no obstante, el xxs se entrenó con el doble de datos que el xs, por lo que la comparación arquitectónica no es directa.
+El entrenamiento del vocoder siguió la receta de Opus: pérdida STFT multirresolución más 0,03 × pérdida de coseno, optimizador AdamW, cuantización suave de 8 bits durante el entrenamiento, sobre 500.000 secuencias de audio sintético (el doble que la variante xs), durante 45 épocas (mejor resultado en la época 38), con una RTX 3090 alquilada durante 133 minutos (~0,5 USD). El autor advierte que el xxs está por delante del xs (0,2656 frente a 0,2814 de val_spect) habiendo usado el doble de datos, por lo que no se puede concluir que la arquitectura sea superior; la elección entre variantes se hizo por escucha subjetiva. También entrenó variantes intermedias: s (262 mil parámetros, 90 MMAC/s, val_spect 0,2487) y xs (160 mil parámetros, 56 MMAC/s, val_spect 0,2814).
 
 ## Capacidades
-
-- Síntesis de voz (text-to-speech) en portugués de Brasil a partir de texto.
-- Generación de audio mediante vocoder FARGAN reducido con cuantización int8.
-- Ejecución en C puro sin dependencias externas más allá de libm, sin PyTorch ni red.
-- Implementaciones en PyTorch, MLX, JavaScript y WebAssembly además del runtime en C.
-- Ejecución en microcontrolador ESP32-S3 (firmware compilado, no ejecutado en placa).
-- Control de velocidad de habla mediante parámetro ajustable para compensar el acortamiento de duraciones.
-- Soporte de PSRAM opcional para ampliar el límite de entrada de 64 a 256 tokens.
-- No dispone de tool calling, capacidades de agente, visión, audio de entrada ni modo de razonamiento.
+- Síntesis de voz en portugués brasileño como pipeline text-to-speech.
+- Ejecución en microcontroladores (ESP32-S3, ESP32) con runtime en C puro y solo libm.
+- Runtime alternativo en PyTorch y MLX para pruebas en escritorio.
+- Implementaciones en JavaScript y WebAssembly para ejecución en navegador.
+- Firmware para TTGO T-Display V1 con instalación por USB y generación de voz en placa (Chrome o Edge en el ordenador).
+- Fonemizador ejecutado en el host; el microcontrolador recibe el texto ya fonemizado.
+- Soporte de cuantización seleccionable del acústico (float, 8, 6, 5 y 4 bits) con muestras comparativas incluidas.
+- Parámetro de velocidad de habla para compensar las variaciones de duración del acústico a 4 bits.
 
 ## Casos de uso
-
-- Síntesis de voz en dispositivos embebidos con ESP32-S3: el modelo cabe en 443-448 KB de firmware y 148-151 KB de RAM interna fija, lo que permite integrar avisos hablados en portugués de Brasil en dispositivos IoT sin conexión a red.
-- Sistemas de megafonía y anuncios automáticos en transporte público o comercios: el modelo puede generar mensajes pregrabados o dinámicos en pt-BR con coste computacional de ~39,6 MMAC/s, adecuado para hardware de bajo consumo.
-- Juguetes interactivos y dispositivos de asistencia: la ventana de contexto de hasta 256 tokens con PSRAM permite frases cortas de respuesta hablada en tiempo casi real si se cumple el presupuesto de cómputo.
-- Prototipado de interfaces de voz en navegador: la implementación en JavaScript y WebAssembly permite probar la síntesis en cliente sin servidor, útil para demos y validación de UX.
-- Investigación en TinyML de audio: el modelo sirve como referencia reproducible de síntesis neuronal en microcontroladores, con variantes s (262 mil parámetros, 90 MMAC/s) y xs (160 mil parámetros, 56 MMAC/s) para estudiar el compromiso tamaño-calidad.
-- Generación de voz offline en aplicaciones de kiosco o punto de venta: al no requerir red ni PyTorch, el runtime en C puede integrarse en firmware de terminales con recursos limitados.
-- Evaluación de cuantización en modelos de voz: las muestras comparativas de acústico en float, 8, 6, 5 y 4 bits y de vocoders xs frente a xxs permiten estudiar el impacto de la cuantización en calidad percibida.
+- Dispositivos embebidos con síntesis de voz local: integración en placas ESP32/ESP32-S3 para dar feedback oral a sistemas de domótica, sensores o electrodomésticos sin dependencia de red ni de servicios en la nube, gracias a que el runtime en C puro solo requiere libm.
+- Juguetes e interfaz de voz de bajo coste: el modelo completo pesa 379.814 parámetros y el firmware ocupa 443–448 KB, lo que permite sostener la síntesis en flash y SRAM de placas de bajo coste y 4 MB de flash.
+- Terminales de acceso o avisos en espacios públicos: mensajes fijos o plantillas en portugués brasileño con generación local, sin enviar texto a la nube, reduciendo dependencias y latencia de red.
+- Aplicaciones de accesibilidad en dispositivos de gama muy baja: lectura en voz alta de avisos, estados o confirmaciones mediante un vocoder int8 (107 KiB) y un acústico de 4 bits (131 KiB).
+- Investigación académica y prototipado TinyML: base de partida para experimentar con variantes s (90 MMAC/s) y xs (56 MMAC/s) documentadas en `training/sizes.py`, comparando calidad percibida frente a coste de cómputo en la placa.
+- Demostraciones en navegador: las implementaciones en JavaScript y WebAssembly permiten probar la síntesis en el PC antes de desplegar en el microcontrolador, y la página de TTGO flashea el firmware por USB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, WER) en la información disponible. El autor proporciona métricas internas:
+| Metrica | Valor | Notas |
+|---|---|---|
+| WER (voz F_s4) | 0,81 % | MiniMax pt, 100 frases por voz, transcripción con Whisper large-v3-turbo, normalizador de open-tts-leaderboard |
+| WER (voz M_sm4) | 1,09 % | Mismas condiciones |
+| val_spect vocoder xxs (float) | 0,2656 | 110 mil parámetros, 38,7 MMAC/s |
+| val_spect vocoder xxs (int8 simulado) | 0,2661 | 110 mil parámetros, 38,7 MMAC/s |
+| val_spect vocoder s | 0,2487 | 262 mil parámetros, 90 MMAC/s |
+| val_spect vocoder xs | 0,2814 | 160 mil parámetros, 56 MMAC/s |
+| Tiempo real en TTGO T-Display V1 (firmware con MAC16) | 1,12× | 8 frases, 66,1 s de audio en 59,2 s |
+| Tiempo real en TTGO T-Display V1 (C publicado) | 0,47× | Frase de prueba de 2,29 s |
+| Latencia hasta primer audio | 0,2–0,5 s | En firmware MAC16, según longitud de la frase |
+| Duración de habla a 4 bits | −2,2 % total | 12.286 frente a 12.560 cuadros; rango por frase de −7 % a +1 % |
 
-| Metrica | Valor |
-|---|---|
-| Perdida espectral validacion (vocoder xxs, float) | 0,2656 |
-| Perdida espectral validacion (vocoder xxs, int8 simulado) | 0,2661 |
-| Perdida espectral validacion (vocoder xs) | 0,2814 |
-| Perdida espectral validacion (vocoder s) | 0,2487 |
-| Coste vocoder xxs | ~39,6 MMAC/s |
-| Coste vocoder xs | 56 MMAC/s |
-| Coste vocoder s | 90 MMAC/s |
-| Coste vocoder original pingo-ptbr | ~299 MMAC/s |
-| Error rms relativo acustico C vs MLX | 0,0000% (30 tokens / 229 cuadros) |
-| Error vocoder C float vs PyTorch | 1e-6 |
-| Duraciones acustico 4 bits vs original | −2,2% en total (21 frases) |
+No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible; los datos anteriores son medidas internas del autor.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no aplica en el objetivo principal (microcontrolador); en Mac o CPU el modelo cabe holgadamente en memoria, con pesos de 131 KiB (acústico 4 bits) y 107 KiB (vocoder int8).
-- GPU recomendadas: no disponible; el entrenamiento del vocoder se realizó en una RTX 3090.
-- Cabe en consumer GPU: sí, en cualquier GPU consumer; también en CPU y en ESP32-S3.
-- Opciones de despliegue: C puro (solo libm), PyTorch, MLX, JavaScript, WebAssembly y firmware ESP-IDF para ESP32-S3.
-- Latencia y throughput estimados: no medidos en ESP32-S3. La estimación del autor es de ~49 MMAC/s de trabajo por segundo de audio frente a un S3 a 240 MHz ejecutando bucles escalares, lo que sugiere que podría quedar por debajo de 1× tiempo real inicialmente. En Mac, el código en C coincide con la referencia MLX.
-- Tamaño en ESP32-S3: firmware de 443 KB sin PSRAM (148 KB de RAM interna fija de 342 KB) y 448 KB con PSRAM (151 KB de RAM interna fija). Pico de RAM interna de trabajo estimado en ~50 KB en la frase de prueba (no medido en placa).
+- Placa objetivo: ESP32-S3; el firmware compila para S3 pero el autor indica que todavía no se ha ejecutado en esa placa. Sí hay medidas sobre ESP32-D0WDQ6 a 240 MHz (TTGO T-Display V1, 4 MB de flash, sin PSRAM).
+- Tamaño de firmware medido con `idf.py size`: 443 KB sin PSRAM y 448 KB con PSRAM; RAM interna fija 148 KB (sin PSRAM) o 151 KB (con PSRAM) de 342 KB totales.
+- Distribución de memoria: pesos del vocoder en SRAM interna (releídos 400 veces por segundo), pesos del acústico en flash; el encoder consume aproximadamente 23 KB para 30 tokens y, con PSRAM, el límite de tokens sube de 64 a 256.
+- Pico de RAM interna de trabajo estimado en ~50 KB para la frase de prueba (estimación no medida en la placa); ~95 KB libres durante la generación en la versión con MAC16.
+- Limitación de fragmento: 104 tokens por trozo de texto en el firmware con MAC16 sobre TTGO.
+- GPU: no aplica para el despliegue embebido. El entrenamiento del vocoder usó una RTX 3090.
+- Despliegue alternativo: runtime PyTorch, MLX (lib mlx), JavaScript y WebAssembly; el repositorio no incluye opciones de vLLM, llama.cpp, Ollama o TGI (no son aplicables a un TTS).
+- Throughput: ~1,12× tiempo real en ESP32 con MAC16; 0,47× con el código C publicado en este repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros totales | Vocoder / coste | Contexto de tokens | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pingo-ptbr-edge | 379.814 | 64-256 tokens | val_spect 0,2656 (vocoder xxs) | CC-BY-4.0 | Hugging Face |
-| pingo-ptbr | 1.086.678 | no disponible | no disponible | no disponible | Hugging Face |
-| pingo-ptbr-edge variante s | 262.000 | no disponible | val_spect 0,2487 | CC-BY-4.0 | En training/sizes.py |
-| pingo-ptbr-edge variante xs | 160.000 | no disponible | val_spect 0,2814 | CC-BY-4.0 | En training/sizes.py |
+| pingo-ptbr-edge | 379.814 | FARGAN xxs, int8, ~39,6 MMAC/s | 64 sin PSRAM / 256 con PSRAM | cc-by-4.0 | Hugging Face (repo ~0,0 GB) |
+| pingo-ptbr | 1.086.678 | FARGAN 816.597 par., ~299 MMAC/s | no disponible | cc-by-4.0 (según repo base) | Hugging Face |
+| Variante s (en training/sizes.py) | 262 mil | 90 MMAC/s | no disponible | cc-by-4.0 | Incluida en el repo |
+| Variante xs (en training/sizes.py) | 160 mil | 56 MMAC/s | no disponible | cc-by-4.0 | Incluida en el repo |
 
-No se dispone de datos de benchmarks de modelos TTS comparables externos en la información proporcionada.
+No se dispone de otros modelos TTS en portugués brasileño para microcontrolador en la información proporcionada; las comparaciones anteriores son con las variantes del propio proyecto.
 
 ## Limitaciones y advertencias
-
-- El firmware compila para esp32s3 y el código en C coincide con la referencia en Mac, pero nunca se ha ejecutado en una placa real; no hay medidas de tiempo real, uso real de RAM ni WER en ESP32-S3.
-- El factor de tiempo real en ESP32-S3 es una estimación no medida y podría quedar por debajo de 1× inicialmente.
-- La calidad de voz es de "llamada telefónica", ligeramente metálica; la evaluación auditiva la realizó una sola persona (el autor), no un panel de oyentes.
-- La cuantización a 4 bits acorta las duraciones previstas un 2,2% de media (hasta −7% por frase), lo que acelera el habla; el parámetro de velocidad puede compensarlo.
-- La pérdida espectral no equivale a calidad percibida; la elección del vocoder xxs y de 4 bits se hizo de oído.
-- El vocoder int8 con activaciones int8 diverge muestra a muestra de PyTorch por su naturaleza recursiva; se validó por rms y escucha, no por coincidencia exacta.
-- Solo soporta portugués de Brasil; no hay capacidades multilingües.
-- El límite de entrada es de 64 tokens sin PSRAM y 256 con PSRAM.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero conviene revisar los términos exactos para productos derivados.
-- No se han publicado métricas objetivas de calidad (WER, MOS) ni benchmarks estándar.
+- Estado declarado por el autor: el 1,12× se midió con un firmware que acelera matrices (MAC16) cuyo código fuente no está publicado en el repositorio; con el código C aquí disponible la misma placa hace 0,47×. En ESP32-S3 el firmware compila pero aún no se ha ejecutado.
+- Calidad subjetiva: la escucha la realizó el autor (una sola persona), no un panel de oyentes; describe el timbre como "llamada telefónica" y algo metálico.
+- La cuantización a 4 bits acorta las duraciones previstas (−2,2 % en el total de 21 frases, hasta −7 % por frase; −8 % en la frase de prueba frente al acústico en 8 bits), lo que acelera el habla; se recomienda ajustar el parámetro de velocidad.
+- val_spect no mide calidad percibida y las comparaciones entre variantes (xxs frente a xs) están confundidas por diferencias en el volumen de datos de entrenamiento.
+- Idioma único: portugués brasileño; el fonemizador se ejecuta en el host, no en la placa.
+- Riesgo de alucinación no aplica en sentido estricto a un TTS, pero la salida depende de la calidad del texto fonemizado y de los transitores; los resultados de WER se basan en un conjunto sintético (MiniMax pt) y un único transcriptor (Whisper large-v3-turbo).
+- Sin benchmarks públicos independientes ni descargas registradas (0 descargas en el momento de la ficha); el modelo es experimental.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; el modelo original pingo-ptbr se distribuye bajo la misma licencia según el repositorio base.
+- Restricciones de memoria: 104 tokens por fragmento en el firmware MAC16; sin PSRAM el encoder se limita a 64 tokens.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/semfence/pingo-ptbr-edge
-- Modelo original pingo-ptbr: https://huggingface.co/semfence/pingo-ptbr
-- Dataset de habla sintética: https://huggingface.co/datasets/semfence/ptbr-synthetic-speech
-- Dataset de frases: https://huggingface.co/datasets/semfence/ptbr-sentences
-- Muestras de audio: https://huggingface.co/semfence/pingo-ptbr-edge/resolve/main/samples/ola_semfence_edge.wav y https://huggingface.co/semfence/pingo-ptbr-edge/resolve/main/samples/startup_edge.wav
+- Modelo en Hugging Face: https://huggingface.co/semfence/pingo-ptbr-edge
+- Modelo base pingo-ptbr: https://huggingface.co/semfence/pingo-ptbr
+- Demo/firmware para TTGO: https://semfence.github.io/pingo-edge-ttgo/
+- Datasets asociados: https://huggingface.co/datasets/semfence/ptbr-synthetic-speech y https://huggingface.co/datasets/semfence/ptbr-sentences
+- Repositorio de código: no disponible
+- Paper: no disponible

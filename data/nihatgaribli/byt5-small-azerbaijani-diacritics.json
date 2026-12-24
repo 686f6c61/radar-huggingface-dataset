@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nihatgaribli/byt5-small-azerbaijani-diacritics",
+  "slug": "nihatgaribli-byt5-small-azerbaijani-diacritics",
+  "author": "nihatgaribli",
+  "url": "https://huggingface.co/nihatgaribli/byt5-small-azerbaijani-diacritics",
+  "created_at": "2026-12-24T18:43:40.000Z",
+  "updated_at": "2026-12-24T18:46:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "az"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "diacritic-restoration",
+    "azerbaijani",
+    "az",
+    "base_model:google/byt5-small",
+    "base_model:finetune:google/byt5-small",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 299637760,
+  "parameters_human": "299.6M",
+  "storage_bytes": 1198571496,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "google/byt5-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

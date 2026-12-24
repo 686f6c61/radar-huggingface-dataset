@@ -2,92 +2,104 @@
 
 ## Resumen
 
-`nzgnzg73/n_priva_image_generator_lightweight_models` es un repositorio de adaptadores LoRA y pesos ligeros para edición de imagen generativa, publicado por el usuario nzgnzg73 bajo licencia Apache 2.0. El repositorio se presenta como un conjunto de modelos "lightweight" orientados a tareas de manipulación facial y corporal sobre imágenes (face-swap, head-swap, body-swap y selective-body-swap), construidos como adaptadores sobre modelos base de la familia Qwen-Image (Qwen-Image-2.1 y Qwen-Image-Edit-2511) y de la familia FLUX.2-klein (variantes de 4B y 9B, incluidas versiones fp8), además de Krea-2-Raw.
+`n_priva_image_generator_lightweight_models` es un repositorio de la familia N-Priva Image Generator publicado por el usuario `nzgnzg73` (marca Nzg73 AI) en Hugging Face. No es un modelo unico, sino un paquete de variantes ligeras y cuantizadas (INT4 e INT8) de modelos de difusion de generacion y edicion de imagen, orientado a ejecucion offline con poca VRAM. El pipeline declarado es `image-to-image`, la libreria `diffusers` y los pesos se distribuyen en formato `safetensors` con un tamano de repositorio de 13,0 GB.
 
-El paquete se distribuye en formato diffusers/safetensors con un tamaño de repositorio de 13,0 GB, lo que sugiere que incluye múltiples adaptadores y posiblemente componentes auxiliares más allá de los propios LoRA. El pipeline declarado es image-to-image, y el repositorio está etiquetado para su uso en ComfyUI. El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+El paquete declara derivar de varios modelos base de terceros: Qwen-Image-2.1, Qwen-Image-Edit-2511, la serie FLUX.2-klein (4B y 9B, tambien en variantes base y fp8) y Krea-2-Raw. Cubre tareas de generacion de imagen, edicion de imagen, image-to-image y reemplazo de cara y de cabeza (face swap, head swap). Se publica bajo licencia Apache 2.0 y esta marcado como acceso restringido (gated), por lo que requiere aceptar condiciones antes de descargarlo.
 
-Por su naturaleza de adaptadores sobre modelos base de terceros, el interés práctico del repositorio reside en la reutilización de checkpoints ya entrenados para edición selectiva de identidad y cuerpo sin necesidad de reentrenar desde cero, aunque la información pública disponible es muy limitada (0 descargas, 0 likes, sin model card detallada en la información proporcionada).
+Su relevancia ahora es de tipo practico: agrupa en un unico repositorio pesos comprimidos a INT4/INT8 pensados para escenarios de baja VRAM y sin conexion, con ficha en idiomas en, ur y hi. No obstante, la informacion disponible es muy limitada (0 descargas, 0 likes, sin model card detallada ni benchmarks), y las licencias de los modelos base condicionan el uso comercial real mas alla de la etiqueta Apache 2.0 del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre modelos base de difusión (Qwen-Image-2.1, Qwen-Image-Edit-2511, FLUX.2-klein 4B/9B, Krea-2-Raw); arquitectura del modelo base no disponible |
-| Parametros totales | No disponible (el repo ocupa 13,0 GB e incluye múltiples adaptadores; el número de parámetros por adaptador no está indicado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de imagen, no de texto) |
-| Tipos de cuantizacion | No disponible explícitamente; se referencian variantes fp8 de los modelos base FLUX.2-klein |
-| Idiomas soportados | en, ur, hi (según etiquetas del repositorio) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería diffusers) |
+| Arquitectura | Difusion (familia de modelos de generacion de imagen; arquitectura interna concreta no disponible) |
+| Parametros totales | no disponible (depende de la variante; modelos base de 4B y 9B en la serie FLUX.2-klein) |
+| Parametros activos | no aplica (no se declara arquitectura MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 e INT8, ademas de variantes fp8 en los modelos base |
+| Idiomas soportados | en, ur, hi |
+| Licencia | apache-2.0 (con condicionantes heredados de los modelos base) |
+| Formato de pesos | safetensors (libreria diffusers) |
+| Pipeline | image-to-image |
+| Tamano del repositorio | 13,0 GB |
+| Acceso | restringido (gated), requiere aceptar condiciones |
+| Fecha de creacion | 2026-12-20 |
+| Ultima actualizacion | 2026-12-22 |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no describe una arquitectura propia, sino un conjunto de adaptadores LoRA (Low-Rank Adaptation) que se aplican sobre modelos de difusión preentrenados. Los modelos base declarados son Qwen/Qwen-Image-2.1 y Qwen/Qwen-Image-Edit-2511 para las tareas de edición, y las variantes FLUX.2-klein de 4B y 9B (incluidas versiones fp8 y base) junto con krea/Krea-2-Raw como modelos de referencia o compatibles. La librería de carga es diffusers y el pipeline es image-to-image.
+El repositorio agrupa variantes ligeras derivadas de modelos de difusion directionales: Qwen/Qwen-Image-2.1 y Qwen/Qwen-Image-Edit-2511 para generacion y edicion, la familia black-forest-labs/FLUX.2-klein en configuraciones de 4B y 9B (incluidas base y fp8) y krea/Krea-2-Raw. La libreria de referencia es `diffusers` y el pipeline publicado es `image-to-image`, lo que encaja con un uso centrado en edicion y transformacion de imagenes a partir de una imagen de entrada, ademas de generacion.
 
-No se dispone de información sobre el número de tokens o imágenes de entrenamiento, la composición del dataset, el uso de técnicas de alineación (RLHF/DPO no aplican en modelos de difusión, pero tampoco se detalla el proceso de destilación o fine-tuning), ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco se especifica el rango (rank) de los LoRA, la tasa de aprendizaje ni el esquema de entrenamiento. Todos estos datos deben considerarse "no disponibles" en la información proporcionada.
+No se dispone de informacion sobre el proceso de cuantizacion aplicado (metodo, calibracion, perdida de calidad), el volumen de datos de entrenamiento, la composicion del dataset ni si hubo etapas de ajuste por preferencias (RLHF o DPO). Tampoco se documentan innovaciones tecnicas propias del autor; los sufijos del identificador (int4, int8, low-vram, offline-ai) indican que el foco del empaquetado es la reduccion de huella de memoria y la ejecucion local sin red.
 
 ## Capacidades
 
-- Generación y edición de imágenes en modo image-to-image.
-- Intercambio de rostro (face-swap) entre imágenes.
-- Intercambio de cabeza (head-swap) y de cuerpo (body-swap).
-- Intercambio selectivo de cuerpo (selective-body-swap), es decir, modificar solo regiones corporales concretas preservando el resto.
-- Edición de imagen guiada (image editing) sobre modelos base Qwen-Image-Edit.
-- Compatibilidad declarada con ComfyUI para flujos de trabajo nodales.
-- Soporte multilingüe declarado para inglés, urdu e hindi en las etiquetas del repositorio (relevante para prompts de texto).
-- No se declara soporte de tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
+- Generacion de imagen a partir de texto (tags `image-generation`), sujeta a las capacidades del modelo base concreto.
+- Edicion de imagen y transformacion image-to-image mediante el pipeline `diffusers` declarado.
+- Reemplazo de cara (face swap) y de cabeza (head swap) como capacidades anunciadas en las etiquetas y en el texto de la ficha de Hugging Face.
+- Cuantizacion INT4 e INT8 orientada a escenarios de baja VRAM (`low-vram`).
+- Funcionamiento offline (`offline-ai`), sin dependencia de APIs externas una vez descargados los pesos.
+- Cobertura linguistica declarada para en (ingles), ur (urdu) e hi (hindi).
+- Capacidades de tool calling, agentes, razonamiento multi-paso, video, audio o vision analitica: no disponible (no es un modelo de lenguaje y no se documentan).
 
 ## Casos de uso
 
-- Edición de retratos en flujos de postproducción: aplicar face-swap o head-swap sobre fotografías existentes mediante el pipeline image-to-image, manteniendo la iluminación y el encuadre originales gracias a que el adaptador opera sobre modelos de edición como Qwen-Image-Edit-2511.
-- Creación de variantes de personaje en proyectos creativos: generar múltiples versiones de un mismo personaje cambiando el cuerpo o la cabeza con selective-body-swap, útil en ilustración, cómic o previsualización de vestuario.
-- Prototipado en ComfyUI: integrar los LoRA en grafos de ComfyUI para construir pipelines de edición por lotes, aprovechando la compatibilidad declarada con esta herramienta.
-- Anonimización visual controlada: sustituir rostros en imágenes de conjuntos de datos antes de su publicación, reduciendo la exposición de datos personales en entornos de investigación.
-- Pruebas de concepto de edición selectiva: evaluar la calidad de los adaptadores sobre los modelos base FLUX.2-klein 4B/9B (incluidas variantes fp8) para decidir si conviene un despliegue en producción con cuantización de 8 bits.
-- Experimentación académica con LoRA de bajo rango: servir como punto de partida para investigaciones sobre edición de identidad y cuerpo, dado que el repositorio agrupa varios adaptadores en un único paquete de 13,0 GB.
-- Demostraciones interactivas en entornos con GPU de consumo: al apoyarse en variantes ligeras (FLUX.2-klein 4B), es posible ejecutar inferencias en GPUs de gama alta de consumo, aunque no se dispone de cifras de latencia.
+- Edicion de imagenes en local con hardware modesto: cargando una variante INT4 o INT8 en menos VRAM que el modelo base, se pueden aplicar retoques image-to-image sin enviar imagenes a servicios en la nube, lo que resulta adecuado para flujos con requisitos de privacidad.
+- Reemplazo de cara y cabeza en produccion audiovisual: las variantes declaradas para face swap y head swap permiten generar variantes de un retrato o fotograma de forma controlada, siempre que la licencia del modelo base concreto lo autorice.
+- Generacion de imagenes sin conexion para entornos aislados: el tag `offline-ai` y la distribucion en safetensors permiten desplegar el paquete en redes sin acceso a internet, por ejemplo en estaciones de trabajo de laboratorio.
+- Prototipado rapido de pipelines `diffusers`: al estar los pesos en safetensors y con la libreria declarada, se pueden integrar en scripts de `diffusers` con `pipe(prompt=..., image=...)` para pruebas de image-to-image.
+- Creacion de activos para comunidades en urdu o hindi: la ficha declara soporte para en, ur e hi, lo que abre la puerta a prompts y ediciones en esos idiomas, aunque el rendimiento real no esta documentado.
+- Evaluacion comparativa de cuantizacion: el repositorio incluye variantes INT4 e INT8 de varios modelos base, lo que permite medir la perdida de calidad frente a los pesos originales para decidir que compromiso usar en produccion.
+- Banco de pruebas para despliegues de baja VRAM: util para validar en hardware consumer que combinacion de variante y cuantizacion cabe en una GPU concreta antes de mover el flujo a un entorno gestionado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, los modelos base declarados incluyen FLUX.2-klein 4B y 9B (con variantes fp8), lo que sitúa el rango de VRAM necesario entre aproximadamente 8 GB y 24 GB según la variante y la cuantización, pero estos valores no están confirmados en la información proporcionada.
-- GPU recomendadas: no disponible. Por el tamaño de los modelos base, cabría esperar compatibilidad con GPUs de consumo de gama alta (por ejemplo, RTX 4090) para las variantes 4B y con GPUs de datacenter (A100, H100) para las variantes 9B, pero no hay datos oficiales en el repositorio.
-- Cabe en GPU de consumo: probablemente sí para las variantes 4B en fp8; no confirmado.
-- Opciones de despliegue: diffusers (librería declarada) y ComfyUI (etiqueta del repositorio). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que además no son aplicables a modelos de difusión.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, las variantes derivadas de modelos base de 4B y 9B en fp8 o INT8/INT4 reducen el peso de los pesos, pero el consumo real depende del pipeline, la resolucion y el modelo base elegido.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El etiquetado `low-vram` sugiere GPU consumer, pero no se especifica ningun modelo (A100, H100, RTX 4090 u otras).
+- Compatibilidad con GPU consumer: declarada de forma generica mediante los tags `low-vram` y `lightweight-models`; no se indica que tarjetas concretas estan soportadas.
+- Opciones de despliegue: `diffusers` (libreria declarada). No se mencionan vLLM, llama.cpp, Ollama, TGI ni otros motores; para modelos de difusion en safetensors el uso esperado es via `diffusers`.
+- Latencia y throughput: no disponible.
+- Almacenamiento: el repositorio ocupa 13,0 GB, por lo que hay que prever ese espacio en disco antes de descargar las variantes que se vayan a usar.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| nzgnzg73/n_priva_image_generator_lightweight_models | LoRA sobre modelos de difusión | No disponible (repo 13,0 GB) | No aplica | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen-Image-2.1 | Modelo base de difusión | No disponible | No aplica | No disponible en la información | Público en Hugging Face |
-| Qwen/Qwen-Image-Edit-2511 | Modelo base de edición | No disponible | No aplica | No disponible en la información | Público en Hugging Face |
-| black-forest-labs/FLUX.2-klein-4B / 9B | Modelos base de difusión | 4B / 9B (según nombre) | No aplica | No disponible en la información | Público en Hugging Face |
+| n_priva_image_generator_lightweight_models | Paquete de difusion cuantizado (INT4/INT8) | No disponible (bases de 4B y 9B) | No aplica | apache-2.0 (con condicionantes de los modelos base) | Hugging Face, gated |
+| Qwen/Qwen-Image-2.1 (modelo base declarado) | Difusion | No disponible | No aplica | No disponible en esta ficha | Hugging Face (referenciado como base) |
+| black-forest-labs/FLUX.2-klein (4B y 9B) | Difusion | 4B y 9B | No aplica | No disponible en esta ficha | Hugging Face (referenciado como base) |
+| krea/Krea-2-Raw | Difusion | No disponible | No aplica | No disponible en esta ficha | Hugging Face (referenciado como base) |
 
-La comparativa se limita a los modelos base referenciados, ya que no se dispone de datos de rendimiento ni de parámetros de los adaptadores. No se identifican alternativas LoRA comparables en la información proporcionada.
+La comparativa es limitada: no hay datos de rendimiento ni de licencia de los modelos base en la informacion proporcionada, por lo que no es posible establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es obligatorio aceptar las condiciones en Hugging Face antes de descargar los pesos, lo que puede bloquear pipelines automatizados.
-- Información muy escasa: 0 descargas y 0 likes en el momento de la consulta, sin model card detallada; no hay evidencia pública de calidad, estabilidad ni reproducibilidad.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar artefactos, identidades inconsistentes o detalles anatómicos incorrectos, especialmente en face-swap y body-swap.
-- Sesgos conocidos: no disponibles; los modelos base de terceros pueden heredar sesgos de sus datasets de entrenamiento.
-- Limitaciones de idioma: solo se declaran en, ur e hindi; el comportamiento con prompts en castellano no está verificado.
-- Restricciones de licencia: el repositorio declara Apache 2.0, pero los modelos base (Qwen-Image, FLUX.2-klein, Krea-2-Raw) tienen sus propias licencias que deben revisarse antes de uso comercial; la licencia del adaptador no exime de cumplir las del modelo base.
-- Caveat para producción: al ser adaptadores LoRA, su comportamiento depende críticamente de la versión exacta del modelo base; cambios de versión pueden degradar los resultados.
-- Uso ético y legal: las técnicas de face-swap y body-swap pueden emplearse para suplantación de identidad; es imprescindible obtener consentimiento y cumplir la normativa aplicable sobre datos personales e imagen.
-- No se dispone de información sobre latencia, throughput ni requisitos de VRAM verificados.
+- Acceso restringido: el repositorio esta marcado como gated y exige aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Licencias de los modelos base: aunque el repositorio figura como apache-2.0, los modelos base declarados (Qwen-Image, FLUX.2-klein, Krea-2-Raw) pueden tener condiciones propias que restrinjan el uso comercial o el reemplazo de caras. Conviene revisarlas por separado antes de produccion.
+- Face swap y head swap: estas funciones implican riesgos legales y eticos (suplantacion de identidad, contenido no consentido). No se documentan salvaguardas tecnicas ni filtros.
+- Sin benchmarks: no hay datos publicados sobre calidad de generacion, fidelidad de edicion ni perdida por cuantizacion INT4/INT8.
+- Sin model card detallada: no se describen datos de entrenamiento, sesgos conocidos, evaluaciones de robustez ni limitaciones especificas por idioma. El soporte declarado de en, ur e hi no garantiza rendimiento homogeneo.
+- Riesgo de alucinacion visual: como cualquier modelo de difusion, puede producir artefactos, anatomias incorrectas o texto ilegible en imagenes; no hay datos de evaluacion al respecto.
+- Reputacion del autor y del repositorio: 0 descargas y 0 likes en el momento de la consulta, y un identificador generico de autor; conviene verificar la procedencia antes de integrarlo en un flujo productivo.
+- Ambiguedad del paquete: al agrupar varios modelos base y varias cuantizaciones en un solo repositorio, es necesario identificar que ficheros concretos se van a usar y con que pipeline.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/nzgnzg73/n_priva_image_generator_lightweight_models
-- Modelo base Qwen/Qwen-Image-2.1: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Modelo base Qwen/Qwen-Image-Edit-2511: https://huggingface.co/Qwen/Qwen-Image-Edit-2511
-- Modelos base FLUX.2-klein: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B y https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
-- Modelo base Krea-2-Raw: https://huggingface.co/krea/Krea-2-Raw
-- No se han encontrado papers, blogs, repositorios adicionales ni demos en la información proporcionada.
+- Hugging Face: https://huggingface.co/nzgnzg73/n_priva_image_generator_lightweight_models
+- Modelos base declarados:
+  - https://huggingface.co/Qwen/Qwen-Image-2.1
+  - https://huggingface.co/Qwen/Qwen-Image-Edit-2511
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-9B
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-base-9B
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-9b-fp8
+  - https://huggingface.co/black-forest-labs/FLUX.2-klein-4b-fp8
+  - https://huggingface.co/krea/Krea-2-Raw
+- Libreria: https://github.com/huggingface/diffusers
+
+No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

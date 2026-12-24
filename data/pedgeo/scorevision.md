@@ -1,80 +1,66 @@
 # peDGeo/ScoreVision
 
 ## Resumen
+ScoreVision (repo `peDGeo/ScoreVision`) es un checkpoint experimental publicado en Hugging Face que la propia model card asocia con "SN44 beverage detection", una tarea de deteccion de objetos orientada a escenas con bevidas. Segun la documentacion del autor, el sistema "FullControl" emplea un unico modelo ONNX y una unica sesion de inferencia en CPU para todos los tipos de escena, devolviendo detecciones junto con valores de calibracion que se procesan en una etapa posterior.
 
-ScoreVision es un checkpoint experimental publicado por el usuario peDGeo en Hugging Face, identificado en su model card como "KG beverage detector" y descrito como un modelo ONNX unico para la pista publica de deteccion de bebidas de SN44. Segun la model card, una sola sesion de inferencia cubre todos los estilos de fotograma, lo que sugiere un unico grafo ONNX que procesa distintas variantes de imagen de entrada sin necesidad de cargar varios modelos.
+El modelo se distribuye exclusivamente como artefacto ONNX, lo que sugiere un enfoque de despliegue ligero en entornos sin GPU. La model card indica que este checkpoint experimental hereda el linaje historico "W5 y KG" y que no se concede ninguna licencia adicional, un caveat relevante para cualquier uso en produccion.
 
-El checkpoint se presenta explicitamente como experimental y emplea la "familia historica W5" junto con la "calibracion Q2", terminologia interna del autor que no se detalla en la informacion disponible. No se especifican arquitectura base, numero de parametros, resolucion de entrada, clases de salida ni datos de entrenamiento, por lo que la ficha se limita a lo que la model card declara de forma literal.
-
-Su relevancia actual es muy limitada: el repositorio no registra descargas ni likes, no declara licencia ni idiomas, y el tamano del repo aparece como 0.0 GB, lo que impide verificar que los pesos esten realmente alojados. Debe tratarse como un artefacto de investigacion o competicion, no como un modelo listo para produccion.
+La relevancia practica es limitada pero clara: puede servir como referencia para pipelines de vision integrados en CPU, aunque la ausencia de especificaciones de arquitectura, parametros, licencia y benchmarks obliga a tratar cualquier dato no documentado como no disponible.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ONNX de deteccion; familia "W5" segun la model card) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; la model card menciona "calibracion Q2" sin detallar el esquema |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible; la model card indica que no se concede licencia adicional alguna |
-| Formato de pesos | ONNX |
-| Pipeline | no disponible |
-| Tamano del repositorio | 0.0 GB (segun metadatos de Hugging Face) |
-| Descargas / likes | 0 / 0 |
+| Arquitectura | No disponible (el autor solo indica que se usa un modelo ONNX con una unica sesion de inferencia en CPU; no se describe el backbone) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica segun la informacion disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponibles |
+| Licencia | No disponible (la model card indica que el checkpoint hereda el linaje W5 y KG y que no se implica concesion adicional de licencia) |
+| Formato de pesos | ONNX (unico formato mencionado en los tags y en el README) |
 
 ## Arquitectura y entrenamiento
+La informacion publicada es minima. El README describe "FullControl" como un sistema que utiliza un unico modelo ONNX y una unica sesion de inferencia en CPU para todos los tipos de escena, devolviendo detecciones y valores de calibracion para postprocesado. No se detalla el backbone (transformer, CNN o hibrido), ni el numero de parametros, ni la resolucion de entrada, ni el esquema de anchor/box decoding.
 
-La informacion disponible solo indica que se trata de un modelo ONNX unico destinado a la deteccion de bebidas en la pista publica SN44, que una misma sesion de inferencia sirve para todos los estilos de fotograma y que el checkpoint pertenece a la "familia historica W5" con "calibracion Q2". No se documenta si la red subyacente es una CNN, un detector tipo YOLO, un transformer de vision o una combinacion, ni se aportan datos sobre resolucion de entrada, numero de clases, funcion de perdida, volumen de datos de entrenamiento, aumento de datos o tecnicas de calibracion.
-
-Tampoco hay informacion sobre procesos de ajuste fino, destilacion o cuantizacion posteriores al entrenamiento, mas alla de la mencion a la calibracion Q2. No se puede confirmar si el modelo fue entrenado desde cero o derivado de un checkpoint previo de la misma familia W5.
+Tampoco se documentan datos de entrenamiento: no hay numero de imagenes, composicion del dataset, proceso de anotacion, tecnicas de aumento de datos ni si existio fine-tuning, RLHF o destilacion. La unica referencia al origen es la mencion al linaje historico "W5 y KG", que no se explica en la model card. En consecuencia, todos estos apartados deben considerarse no disponibles.
 
 ## Capacidades
-
-- Deteccion de bebidas en imagenes, segun la descripcion de la model card ("beverage detector").
-- Inferencia mediante una unica sesion ONNX que, segun el autor, cubre todos los estilos de fotograma.
-- Ejecucion en entornos con runtime ONNX (ONNX Runtime, y potencialmente otros backends compatibles con ONNX).
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni generacion de texto.
-- No se documenta capacidad multilingue ni procesamiento de lenguaje natural.
-- No se documentan capacidades de vision mas alla de la deteccion de bebidas (segmentacion, clasificacion fina, OCR, etc.).
+- Deteccion de objetos en imagenes de escena, orientada segun el titulo a la deteccion de bevidas.
+- Salida conjunta de detecciones y valores de calibracion para su postprocesado posterior.
+- Inferencia en CPU mediante una unica sesion ONNX, valida para "todos los tipos de escena" segun el autor.
+- Compatibilidad con runtimes ONNX (se deduce del formato, no se especifica version de opset).
+- Capacidades multilingues, tool calling, razonamiento, generacion de texto, vision generativa, audio y modo agente: no disponibles o no aplicables a un modelo de deteccion.
 
 ## Casos de uso
-
-- Control de inventario en hosteleria: el modelo podria integrarse en un pipeline de vision por computador que procese fotogramas de estanterias o vitrinas para localizar y contar bebidas, aprovechando que una sola sesion ONNX cubre distintos estilos de fotograma.
-- Verificacion en cadenas de suministro: en un escenario de inspeccion de palets o cajas, el detector podria senalar la presencia de bebidas en imagenes capturadas por camaras fijas, siempre que se valide previamente su precision con datos propios.
-- Prototipado en competiciones o retos de vision: al tratarse de un checkpoint asociado a la pista publica SN44, encaja como linea base reproducible para participantes que necesiten un punto de partida ONNX.
-- Filtrado previo en aplicaciones moviles o embebidas: el formato ONNX permite desplegar el modelo en dispositivos con ONNX Runtime, usando la deteccion como primer filtro antes de un clasificador mas costoso.
-- Analisis de imagenes de punto de venta: el modelo podria emplearse para marcar regiones con bebidas en fotografias de lineal, como paso previo a un recuento manual o automatico.
-- Investigacion academica sobre deteccion de objetos en dominios acotados: sirve como ejemplo de un grafo ONNX unico que maneja varios estilos de fotograma, aunque su falta de documentacion limita su reproducibilidad.
+- Inspeccion visual en linea de produccion: la deteccion de bevidas con ONNX en CPU permite integrar el modelo en cintas de control de calidad donde no hay GPU disponible, usando la salida de calibracion para filtrar detecciones de baja confianza.
+- Analisis de inventarios de bebidas: en fotografias de estanterias o almacenes, el modelo puede devolver cajas delimitadoras que se agregan en conteos por referencia, siempre que el postprocesado aplique los valores de calibracion que emite el modelo.
+- Control de montaje de escenas: en entornos tipo "scene compliance" (por ejemplo, verificacion de una bandeja o expositor), el uso de una sola sesion ONNX para todos los tipos de escena simplifica el despliegue en dispositivos edge.
+- Prototipado rapido en portatiles: al no requerir GPU, el modelo puede ejecutarse en un portatil o mini-PC para validar pipelines de deteccion antes de escalar a un hardware mayor.
+- Integracion en aplicaciones de escritorio o moviles con runtime ONNX: el formato permite empaquetar el modelo en apps nativas sin dependencias de CUDA.
+- Evaluacion comparativa interna: como checkpoint experimental, sirve como linea base para medir cambios en el pipeline FullControl (mismo modelo, mismos tipos de escena) frente a versiones futuras del linaje W5/KG.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de precision, recall, mAP, latencia ni comparaciones con otros detectores.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye mAP, precision/recall, latencias por imagen, throughput ni comparaciones con modelos de deteccion de referencia.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; al no conocerse el numero de parametros ni la resolucion de entrada, no puede estimarse.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el formato ONNX es compatible con GPU de consumo mediante ONNX Runtime con proveedor CUDA, pero se desconoce si el modelo cabe o rinde adecuadamente.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU), y en general cualquier runtime que acepte grafos ONNX; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; el autor indica explicitamente inferencia en CPU con una unica sesion ONNX, por lo que la GPU no es requisito.
+- GPU recomendadas: no disponibles; al ser un modelo ONNX ejecutable en CPU, no se documenta soporte ni aceleracion en A100, H100 o RTX 4090.
+- Cabida en GPU de consumo: si, en principio cualquier GPU de consumo puede ejecutar un runtime ONNX, aunque no hay datos de rendimiento que lo confirmen.
+- Opciones de despliegue: ONNX Runtime (la unica sugerida por el formato y por el README). No hay informacion sobre vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de deteccion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. La informacion proporcionada no identifica la arquitectura subyacente ni el dominio exacto de clases, por lo que no es posible seleccionar alternativas comparables con rigor. Como referencia generica del ambito de deteccion de objetos en ONNX cabria citar familias como YOLO (Ultralytics) o RT-DETR, pero no se dispone de datos de ScoreVision para establecer una comparacion cuantitativa.
+No disponible. La informacion proporcionada no identifica arquitectura, parametros ni benchmarks, por lo que no es posible comparar con alternativas de deteccion de objetos como YOLO, DETR o RT-DETR sin inventar datos.
 
 ## Limitaciones y advertencias
-
-- La model card califica el checkpoint como experimental, por lo que no debe asumirse estabilidad ni calidad de produccion.
-- La licencia no esta declarada y el autor indica explicitamente que no se concede ninguna licencia adicional; el uso comercial queda en un limbo legal y requiere contactar con el autor.
-- El repositorio figura con 0.0 GB, 0 descargas y 0 likes, lo que impide verificar que los pesos esten disponibles o sean funcionales.
-- No hay documentacion sobre sesgos, clases soportadas, condiciones de iluminacion o resolucion de entrenamiento, lo que aumenta el riesgo de fallos silenciosos en dominios distintos al de entrenamiento.
-- La terminologia "familia W5" y "calibracion Q2" no se explica, lo que dificulta auditar el proceso de cuantizacion y sus posibles perdidas de precision.
-- No se documenta el origen de los datos de entrenamiento ni su licencia, un riesgo relevante si el modelo se reutiliza en productos comerciales.
-- Al ser un detector de vision, no tiene capacidades de lenguaje, razonamiento ni generacion; cualquier uso que requiera interpretar texto o mantener conversaciones queda fuera de su alcance.
+- Ambiguedad terminologica: el titulo de la model card dice "beverage detection" pero la descripcion habla de "bevidas"; conviene verificar el dominio real objetivo antes de reutilizarlo.
+- Checkpoint experimental: el propio autor lo etiqueta como experimental y heredado de un linaje historico W5/KG sin documentar, lo que sugiere baja madurez y alto riesgo de cambios incompatibles.
+- Licencia no disponible: la model card afirma que no se implica concesion adicional de licencia, por lo que el uso comercial no esta autorizado de forma explicita y requiere consulta al autor.
+- Sin datos de entrenamiento ni evaluacion: no se puede estimar sesgo, cobertura de clases ni fiabilidad de las detecciones.
+- Riesgo de falsos positivos y negativos: al no haber metricas publicadas, cualquier umbral de confianza debera calibrarse empiricamente con datos propios.
+- Repositorio de 0.0 GB en el momento de la consulta: el artefacto ONNX puede no estar disponible o estar pendiente de subida, lo que impediria la descarga.
+- Sin idiomas ni contexto aplicables: no es un modelo de lenguaje, por lo que no procede evaluar capacidades multilingues.
+- Dependencia de postprocesado: las salidas incluyen valores de calibracion que requieren una etapa de transformacion no documentada en detalle.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/peDGeo/ScoreVision
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

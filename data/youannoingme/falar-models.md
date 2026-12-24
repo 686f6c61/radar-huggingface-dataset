@@ -2,93 +2,87 @@
 
 ## Resumen
 
-`falar-models` no es un modelo de lenguaje entrenado desde cero, sino un repositorio de artefactos derivados para el traductor offline pt-BR ↔ ru de la aplicación Falar (antes AgentTranslator). El autor, `youannoingme`, publica aquí formatos listos para despliegue: exportaciones ONNX int8 de los modelos Helsinki-NLP OPUS-MT `opus-mt-tc-big-pt-zle` y `-zle-pt`, voces Piper para síntesis de voz, corpus de frases extraídos de Tatoeba y codificadores cuantizados para NPU de Snapdragon y MediaTek.
+`falar-models` es un repositorio de artefactos derivados del traductor sin conexión Falar (anteriormente AgentTranslator) para el par de idiomas portugués de Brasil y ruso. No contiene pesos propios: agrupa exportaciones ONNX int8 del modelo de traducción Helsinki-NLP opus-mt-tc-big-pt-zle y su inverso zle-pt, junto con voces Piper para síntesis de voz, un cuaderno de frases extraído de Tatoeba y encoders de reconocimiento automático del habla cuantizados para NPU de Snapdragon y MediaTek.
 
-El paquete resuelve un problema de ingeniería concreto: empaquetar un pipeline completo de traducción bidireccional portugués-ruso con voz, sin dependencia de servicios en la nube, en un formato que pueda consumirse desde una aplicación de escritorio o móvil. Incluye el tokenizador, los grafos ONNX con atención cruzada separada (`encoder_kv_model.onnx`, `decoder_with_past_model.onnx`) y un `manifest.json` que permite a la app y a la herramienta `tools/models_fetch.py` reconstruir el conjunto completo.
+El propósito del repositorio es servir de distribución empaquetada para la aplicación Falar, que descarga sus modelos mediante un `manifest.json` y un script `tools/models_fetch.py`. Con 15 GB de tamaño total, incluye formatos listos para inferencia en dispositivos móviles, no un modelo entrenado desde cero.
 
-La relevancia es acotada pero clara para quien necesite un traductor pt-BR↔ru embebido: los pesos base son de OPUS-MT (arquitectura transformer seq2seq de Marian), con licencia CC-BY-4.0, y el repositorio añade la capa de empaquetado, cuantización y voces que falta en los repositorios originales. El tamaño del repo es de 8,3 GB, aunque buena parte corresponde a duplicados de formatos y a las voces TTS.
+Su relevancia actual es de tipo operativo: documenta versiones concretas (0.23.0 para el cambio a `encoder_kv_model.onnx` y `decoder_with_past_model.onnx`, 0.38.0 para el abandono de las voces Piper en favor del TTS del teléfono) y las licencias heterogéneas de cada componente, un aspecto crítico para cualquiera que quiera reutilizar los artefactos fuera de la aplicación original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer seq2seq (Marian / OPUS-MT), exportado a ONNX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer encoder-decoder (OPUS-MT, familia Helsinki-NLP `opus-mt-tc-big`) exportado a ONNX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX int8 (optimum); QDQ w8a16 para NPU Snapdragon; A16W8 para NPU MediaTek |
-| Idiomas soportados | pt (pt-BR), ru |
-| Licencia | cc-by-4.0 (pesos OPUS-MT y codificador NVIDIA); CC0 (voces Piper); CC-BY 2.0 FR (Tatoeba); MIT (`nemo128.onnx`) |
-| Formato de pesos | ONNX (`encoder_kv_model.onnx`, `decoder_model.onnx`, `decoder_with_past_model.onnx`, `encoder-npu.onnx`, `encoder-mtk.onnx`, `nemo128.onnx`), zip de voces Piper, TSV/JSON/TXT de corpus |
+| Tipos de cuantización | ONNX int8 (exportación con `optimum`); encoder para NPU en QDQ w8a16 (Qualcomm) y A16W8 (MediaTek) |
+| Idiomas soportados | portugués de Brasil (pt) y ruso (ru) |
+| Licencia | CC-BY-4.0 (con componentes adicionales bajo CC0, CC-BY 2.0 FR, MIT y GPL-3.0 en datos derivados) |
+| Formato de pesos | ONNX (`encoder_kv_model.onnx`, `decoder_model.onnx`, `decoder_with_past_model.onnx`, `encoder-npu.onnx`, `encoder-mtk.onnx`, grafos QNN `.onnx` y `.bin`), ZIP (voces Piper), TSV, TXT, JSON |
 
 ## Arquitectura y entrenamiento
 
-Los modelos de traducción son los OPUS-MT `Helsinki-NLP/opus-mt-tc-big-pt-zle` y `Helsinki-NLP/opus-mt-tc-big-zle-pt`, basados en la arquitectura Marian (transformer encoder-decoder). El repositorio no entrena pesos nuevos: exporta los existentes a ONNX con `optimum` en int8 y añade una variante con la atención cruzada K/V separada del decodificador (`encoder_kv_model.onnx` + `decoder_with_past_model.onnx`), un patrón habitual para reutilizar la caché de atención cruzada entre pasos de decodificación y reducir coste de inferencia.
+El componente de traducción es una exportación ONNX int8 de los modelos `Helsinki-NLP/opus-mt-tc-big-pt-zle` y `Helsinki-NLP/opus-mt-tc-big-zle-pt`, ambos transformer encoder-decoder de traducción neuronal autoría de Helsinki-NLP dentro del proyecto OPUS-MT. La exportación se realizó con `optimum`, generando el conjunto de grafos que permite decodificar con caché de clave-valor; a partir de la versión 0.23.0 de la aplicación se usa `encoder_kv_model.onnx`, que integra el codificador con las K/V de la atención cruzada extraídas de `decoder_model.onnx`, junto con `decoder_with_past_model.onnx` para la decodificación incremental.
 
-El resto de artefactos son derivados de terceros: las voces Piper `dmitri` (ru) y `faber` (pt) provienen de los tarballs de sherpa-onnx y se repaquetan en zip; `phrasebook_tatoeba.tsv` y `common_words.txt` se extraen de Tatoeba; y los codificadores NPU son el `nvidia/parakeet-tdt-0.6b-v3` cuantizado con Qualcomm AI Hub (QDQ w8a16) y con un esquema A16W8 para MediaTek. No se documentan datos de entrenamiento propios, número de tokens ni etapas de RLHF/DPO.
+El resto del repositorio no es entrenamiento propio sino reempaquetado de artefactos de terceros: las voces Piper `dmitri` y `faber` provienen de tarros de `sherpa-onnx` y se usan solo hasta la versión 0.38.0; ambas están ajustadas a partir de `en_US-lessac`, y el corpus Lessac (Blizzard 2013) tiene restricción de uso exclusivamente investigador. El corpus de frases y el diccionario de frecuencias (`phrasebook_tatoeba.tsv`, `common_words.txt`) proceden de Tatoeba. Los encoders para NPU derivan de `nvidia/parakeet-tdt-0.6b-v3`, cuantizados mediante Qualcomm AI Hub y MediaTek, con los extractores de características NeMo (`nemo128.onnx`) de `istupakov/onnx-asr`.
 
 ## Capacidades
 
-- Traducción automática bidireccional pt-BR ↔ ru mediante modelos OPUS-MT.
-- Exportación ONNX int8 optimizada para inferencia en CPU y para aceleradores NPU (Snapdragon, MediaTek).
-- Pipeline de voz completo: reconocimiento (codificador Parakeet cuantizado + extracción de features NeMo) y síntesis (voces Piper dmitri y faber).
-- Frasebook y diccionario de frecuencias para consulta offline y arranque del traductor.
-- Ejecución totalmente offline, sin llamadas a servicios externos.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni modo thinking; es un pipeline de traducción y voz, no un LLM conversacional.
-- Capacidades multilingües limitadas estrictamente a portugués y ruso.
+- Traducción automática bidireccional pt-BR ↔ ru en modo offline mediante los grafos ONNX int8.
+- Decodificación con caché K/V precomputada para reducir el coste de generación autoregresiva.
+- Síntesis de voz para ruso y portugués mediante las voces Piper `dmitri` y `faber` (solo en versiones anteriores a 0.38.0).
+- Reconocimiento automático del habla acelerado por NPU en chips Snapdragon y MediaTek mediante los encoders cuantizados.
+- Fraseología de apoyo para el traductor: cuaderno de frases multilingüe y diccionario de frecuencias extraídos de Tatoeba.
+- Gestión de artefactos mediante manifiesto (`manifest.json`) para descarga selectiva de modelos por dispositivo.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible.
 
 ## Casos de uso
 
-- Traducción offline en aplicación de escritorio: la app consume `encoder_kv_model.onnx` y `decoder_with_past_model.onnx` para traducir texto pt-BR↔ru sin conexión, reutilizando la caché de atención cruzada entre pasos.
-- Traducción en dispositivos móviles con NPU: los grafos `encoder-npu.onnx` y `encoder-mtk.onnx` permiten descargar el codificador a la NPU de Snapdragon o MediaTek y reducir consumo energético en traducción de voz en tiempo real.
-- Interpretación de voz bidireccional: combinando el codificador Parakeet, los modelos de traducción y las voces Piper se construye un pipeline de habla a habla pt-BR↔ru íntegramente local.
-- Asistencia a viajeros y equipos bilingües: el `phrasebook_tatoeba.tsv` y `phrasebook.json` sirven como base de frases frecuentes para consulta rápida sin modelo.
-- Integración en herramientas de documentación: traducción por lotes de textos técnicos pt-BR↔ru con el modelo ONNX int8 en CPU, sin GPU.
-- Empaquetado reproducible en CI: `manifest.json` y `tools/models_fetch.py` permiten reconstruir el conjunto exacto de artefactos en pipelines de build y verificar versiones.
-- Investigación en cuantización: los esquemas QDQ w8a16 y A16W8 sirven como referencia para comparar precisión de traducción entre CPU int8 y NPU.
+- Traducción offline en móvil entre portugués de Brasil y ruso: los grafos ONNX int8 permiten ejecutar la inferencia sin red, con un coste de memoria reducido respecto a los pesos en punto flotante, ideal para conversaciones de viaje sin conectividad.
+- Integración en pipelines de accesibilidad con traducción y voz: combinando los archivos `mt/*` con los ZIP de Piper (`tts_ru.zip`, `tts_pt.zip`) se puede leer en voz alta la traducción generada en versiones anteriores a 0.38.0.
+- Transcripción de voz en dispositivos con NPU: el encoder `npu/encoder-npu.onnx` y el extractor `nemo128.onnx` permiten ejecutar ASR sobre Snapdragon o MediaTek con cuantización QDQ w8a16 o A16W8.
+- Emparejamiento de grafos QNN específicos por SoC: `npu/qnn-<versión QNN>/qnn-<soc>.onnx` y su `.bin` permiten desplegar el encoder en el NPU nativo del chip sin compilación en el dispositivo.
+- Construcción de un glosario o cuaderno de frases para una app de traducción: `phrasebook_tatoeba.tsv` y `common_words.txt` sirven como corpus inicial y diccionario de frecuencias.
+- Replicación del despliegue de Falar en otros proyectos: `manifest.json` y `tools/models_fetch.py` documentan cómo ensamblar el conjunto completo desde los repositorios de origen.
+- Evaluación comparativa de exportaciones OPUS-MT en int8: los grafos `mt/*` permiten medir latencia y calidad del par pt-zle frente a los pesos originales sin reexportar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al ser modelos ONNX int8 de traducción, se espera ejecución en CPU sin GPU dedicada.
-- GPU recomendadas: no especificadas; el foco del repositorio es CPU y NPU (Snapdragon, MediaTek), no GPU de datacenter.
-- GPU de consumo: no se documenta compatibilidad ni requisitos; el diseño apunta a inferencia en dispositivo.
-- Despliegue: ONNX Runtime con los grafos `encoder_kv_model.onnx` / `decoder_with_past_model.onnx`; sherpa-onnx para las voces Piper; Qualcomm AI Hub para el grafo NPU Snapdragon.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa 15 GB en disco y los grafos ONNX int8 de `mt/*` están pensados para inferencia en CPU y NPU móvil.
+- GPU recomendadas: no disponibles; el paquete está orientado a dispositivos con NPU Snapdragon o MediaTek y a ejecución en CPU.
+- Cabe en GPU de consumo: no disponible como dato explícito; la cuantización int8 y el tamaño de los grafos individuales lo hacen plausible en GPU de consumo, pero no se proporciona cifra de memoria.
+- Opciones de despliegue: `optimum`/ONNX Runtime para los grafos `mt/*`; `sherpa-onnx` para las voces Piper; Qualcomm AI Hub y MediaTek NPU para los encoders `npu/*`; carga selectiva mediante `tools/models_fetch.py`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| `falar-models` (este repo) | no disponible | no disponible | pt, ru | CC-BY-4.0 (pesos), CC0 (voces) | ONNX int8, zip, TSV |
-| `Helsinki-NLP/opus-mt-tc-big-pt-zle` | no disponible | no disponible | pt, ru (familia zle) | CC-BY-4.0 | safetensors / PyTorch |
-| `Helsinki-NLP/opus-mt-tc-big-zle-pt` | no disponible | no disponible | ru (familia zle), pt | CC-BY-4.0 | safetensors / PyTorch |
-| `nvidia/parakeet-tdt-0.6b-v3` | 0,6 B (codificador ASR) | no disponible | multilingüe (ASR) | CC-BY-4.0 | NeMo / ONNX |
-
-La diferencia principal frente a los repositorios originales es el empaquetado: cuantización int8, grafos con caché de atención cruzada separada, variantes NPU y voces TTS incluidas. En calidad de traducción no hay datos comparativos publicados en la información disponible.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| falar-models | no disponible | no disponible | pt-BR, ru | CC-BY-4.0 (y componentes con otras licencias) | ONNX int8, ZIP, TSV, JSON | Hugging Face (`youannoingme/falar-models`) |
+| Helsinki-NLP/opus-mt-tc-big-pt-zle | no disponible | no disponible | pt, zle | CC-BY-4.0 | safetensors/PyTorch y exportaciones ONNX | Hugging Face |
+| Helsinki-NLP/opus-mt-tc-big-zle-pt | no disponible | no disponible | zle, pt | CC-BY-4.0 | safetensors/PyTorch y exportaciones ONNX | Hugging Face |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | no disponible | multilingüe (ASR) | CC-BY-4.0 | NeMo / ONNX | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado por el autor: la calidad de traducción depende íntegramente de los modelos OPUS-MT de Helsinki-NLP y no se documenta evaluación propia.
-- Cobertura lingüística restringida a pt-BR y ru; no hay soporte para otras lenguas ni para variantes de portugués europeo documentadas.
-- Riesgo de alucinación y errores de traducción inherente a los modelos Marian, especialmente en terminología especializada y frases largas; no se reportan métricas BLEU/COMET.
-- El repositorio mezcla licencias: CC-BY-4.0 para pesos y codificador, CC0 para voces Piper, CC-BY 2.0 FR para Tatoeba y MIT para `nemo128.onnx`; el uso comercial exige respetar la atribución de cada componente.
-- El tamaño de 8,3 GB incluye duplicados de formatos y voces; conviene seleccionar los artefactos necesarios vía `manifest.json` en lugar de descargar el repo completo.
-- Sin datos de benchmarks, latencia ni throughput; no se recomienda para producción sin validación propia de calidad y rendimiento.
-- Las variantes NPU están atadas a hardware concreto (Snapdragon, MediaTek) y a versiones específicas de la app (desde 0.23.0).
-- No dispone de tool calling, agentes ni razonamiento multi-paso; no debe presentarse como un LLM general.
+- El repositorio no contiene pesos propios: la calidad de traducción depende íntegramente de los modelos OPUS-MT de Helsinki-NLP y sus limitaciones.
+- Riesgo de alucinación en traducción neuronal: sin datos de evaluación en el repositorio, no hay garantía de fidelidad en dominios especializados.
+- Las voces Piper `dmitri` y `faber` están ajustadas sobre `en_US-lessac`, cuyo corpus (Blizzard 2013) está restringido a uso investigador; además incluyen datos de eSpeak NG bajo GPL-3.0, lo que impone obligaciones de licencia adicionales.
+- Los encoders NPU y los grafos QNN solo funcionan en chips Snapdragon o MediaTek compatibles con la versión de QNN correspondiente; en otros dispositivos hay que usar el encoder genérico.
+- La licencia global del repositorio es CC-BY-4.0, pero cada artefacto arrastra su propia licencia (CC0, CC-BY 2.0 FR, MIT, GPL-3.0), por lo que el uso comercial requiere revisar componente por componente.
+- La app cambió el mecanismo de voz en la versión 0.38.0: los ZIP de Piper quedan obsoletos para versiones posteriores.
+- Solo se cubre el par pt-BR ↔ ru; no hay soporte para otras variantes de portugués ni para traducción a otros idiomas.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/youannoingme/falar-models
-- Helsinki-NLP OPUS-MT pt→zle: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-pt-zle
-- Helsinki-NLP OPUS-MT zle→pt: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zle-pt
-- NVIDIA Parakeet TDT 0.6B v3: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
-- Features NeMo ONNX (istupakov): https://huggingface.co/istupakov/onnx-asr
-- Tatoeba: https://tatoeba.org
-- sherpa-onnx (voces Piper): https://github.com/k2-fsa/sherpa-onnx
-- Optimum (exportación ONNX): https://github.com/huggingface/optimum
-- Qualcomm AI Hub: https://aihub.qualcomm.com
+- Repositorio en Hugging Face: https://huggingface.co/youannoingme/falar-models
+- Modelo base de traducción pt-zle: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-pt-zle
+- Modelo base de traducción zle-pt: https://huggingface.co/Helsinki-NLP/opus-mt-tc-big-zle-pt
+- Modelo base de ASR: https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+- Características NeMo ONNX: https://huggingface.co/istupakov/onnx-asr
+- Corpus Tatoeba: https://tatoeba.org

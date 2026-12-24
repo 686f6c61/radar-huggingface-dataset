@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Alethic-300M es un modelo de lenguaje de 300 millones de parametros entrenado desde cero por Bekhruz Suleyman, investigador independiente, con el objetivo de construir un modelo pequeno capaz de escribir codigo, responder en ingles y uzbeko y operar herramientas (lectura, escritura, edicion, shell y busqueda) mediante un pequeno arnes de agente. El repositorio publica tanto el modelo base (solo preentrenamiento, sin ajuste a instrucciones) como la version SFT-3c, ajustada para conversar y emitir llamadas a herramientas.
+Alethic-300M es un modelo de lenguaje de 300 millones de parametros entrenado desde cero por el investigador independiente Bekhruz Suleyman. Está disenado para escribir código, responder en inglés y uzbeko, y operar herramientas (lectura, escritura, edicion, shell y busqueda) a traves de un pequeno arnes de agentes. Es un proyecto de investigacion que prioriza la transparencia: publica los registros de entrenamiento de todas las ejecuciones, desde el preentrenamiento hasta las cuatro iteraciones de ajuste supervisado (SFT-1 a SFT-4).
 
-La arquitectura es un transformer decoder-only con grouped-query attention (GQA) y tokenizador Unigram, con una longitud de contexto de 4.096 tokens. El autor probo una atencion propia llamada SGCA en una comparacion controlada de 1.000 millones de tokens y GQA la supero, por lo que SGCA no se usa en esta version. El preentrenamiento se realizo en una unica GPU H100 de 80 GB, con una mezcla de datos predominantemente de codigo, complementada con texto en ingles y uzbeko.
+El modelo utiliza una arquitectura transformer con atencion de consulta agrupada (GQA) y una ventana de contexto de 4.096 tokens. Fue preentrenado con 6.240 millones de tokens en una unica H100 de 80 GB, con una mezcla de datos dominada por código, complementada con texto en ingles y uzbeko. La version publicada para chat y herramientas es el ajuste SFT-4, que parte del modelo base preentrenado (no de SFT-3c) y se evalua sobre 52 prompts fijos mantenidos fuera del conjunto de entrenamiento.
 
-Su relevancia es doble: por un lado, documenta de forma transparente el proceso completo (datos, protocolo de SFT, resultados por grupo de tareas y limitaciones) de un modelo entrenado por un investigador individual; por otro, sirve como banco de pruebas para evaluar si un modelo de 300M puede sostener un bucle agentico basico con llamadas a herramientas reales. Los resultados publicados son modestos (19/35 en la evaluacion fija de SFT-3c) y el propio autor los presenta como una direccion, no como una prueba.
+Su relevancia actual reside en que demuestra que un investigador independiente puede construir un modelo funcional de 300M con capacidad de uso de herramientas y soporte para uzbeko, un idioma con pocos recursos, partiendo de cero y con licencia MIT. Los resultados obtenidos (26/52 prompts superados) deben interpretarse como una direccion experimental y no como una prueba concluyente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con grouped-query attention (GQA) |
+| Arquitectura | Transformer con atencion de consulta agrupada (GQA) |
 | Parametros totales | 300M |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | 4.096 tokens |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ingles (en), uzbeko (uz) |
 | Licencia | MIT |
-| Formato de pesos | `model.pt` (PyTorch) en la raiz; config y tokenizer en el repositorio |
+| Formato de pesos | PyTorch (.pt): `runs/sft4/best/model.pt`, `runs/gqa_p3/latest/state.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 300M de parametros con GQA y tokenizador Unigram. Se entreno desde cero en una sola H100 de 80 GB. La mezcla de datos esta dominada por codigo, con presencia de texto en ingles y uzbeko; las fuentes declaradas son `bigcode/starcoderdata`, `HuggingFaceFW/fineweb-edu`, `open-web-math/open-web-math` y `HuggingFaceFW/fineweb-2`. El autor menciona una comparacion controlada de 1.000 millones de tokens entre GQA y su propuesta SGCA, en la que GQA resulto mejor, motivo por el que SGCA se descarto para esta version.
+Alethic-300M es un transformer de 300M de parametros con atencion de consulta agrupada (GQA). El autor comparo GQA frente a su propia variante de atencion, SGCA, en una prueba controlada de 1.000 millones de tokens: GQA obtuvo una BPB de validacion de 0,8068 frente a 0,8472 de SGCA, por lo que SGCA fue descartada para la version publicada. El tokenizador es un Unigram de 50.000 piezas. El preentrenamiento se realizo desde cero en una unica H100 de 80 GB durante 6.240 millones de tokens, con una mezcla dominada por código y complementada con texto en ingles y uzbeko (datasets declarados: bigcode/starcoderdata, HuggingFaceFW/fineweb-edu, open-web-math/open-web-math y HuggingFaceFW/fineweb-2).
 
-El ajuste SFT sigue un protocolo explicito con etiquetas de turno (`<user>`, `<assistant>`), planificacion (`<plan>`), llamada a herramienta (`<call> tool(args) </call>`) y resultado (`<result>`). El conjunto de datos es `bekhruzsuleyman/alethic-newborn`, con 13.810 ejemplos y acceso restringido (hay que aceptar los terminos). La version SFT-3c se entrena con datos en los que cada llamada a herramienta se ejecuto realmente, corrigiendo las debilidades de SFT-3b: hechos erroneos, ediciones en la linea equivocada y repeticion de un ejemplo memorizado. No se documenta uso de RLHF ni DPO.
+El ajuste SFT-4 parte del modelo base preentrenado (`runs/gqa_p3`), no de SFT-3c. Se empleo un protocolo de conversacion con etiquetas estructurales (`user`, `assistant`, `plan`, `call`, `result`), y el conjunto de datos incluye 50.229 ejemplos (47.687 para entrenamiento y 2.542 para validacion, 5%), de los cuales se descartaron 10 por superar los 4.096 tokens. El total abarca 21,9M de tokens; cada epoca entrena sobre 8,9M de tokens (texto del asistente y llamadas a herramientas). Se combinaron datos abiertos de instruccion y código con el conjunto `bekhruzsuleyman/alethic-newborn` (13.810 ejemplos, de acceso restringido). Los hiperparametros incluyen una tasa de aprendizaje maxima de 5e-5, 2 epocas y una perdida de validacion minima de 1,280. No se menciona uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto y respuesta conversacional en ingles y uzbeko.
-- Generacion y edicion de codigo, con enfasis en el entrenamiento sobre datos de codigo.
-- Llamadas a herramientas (tool calling) mediante el protocolo `<call> tool(args) </call>`, con herramientas de lectura, escritura, edicion, shell y busqueda.
-- Planificacion explicita de pasos mediante la etiqueta `<plan>`.
-- Ejecucion de bucles agenticos basicos a traves del arnes `alethic-agent`.
-- Respuesta a identidad y preguntas cortas dentro del conjunto de evaluacion del autor.
-- No se documentan capacidades de vision, audio, modo de razonamiento extendido ni matemáticas avanzadas sin herramienta.
+- Generacion de texto en ingles y uzbeko.
+- Escritura de código: en la evaluacion SFT-4 paso de 1/5 a 4/5 en "code in chat".
+- Uso de herramientas mediante un arnes de agentes: lectura, escritura, edicion, shell y busqueda.
+- Razonamiento multi-paso basado en el protocolo `plan`/`call`/`result`.
+- Conversacion con roles `user`/`assistant` en la version SFT-4.
+- Soporte de sesiones de agente con baja tasa de copia (0,33 en SFT-4 frente a 0,60 en SFT-3c).
+- No dispone de capacidades de vision ni audio segun la informacion disponible.
+- No dispone de un modo de pensamiento explicito mas alla del bloque `plan`.
 
 ## Casos de uso
 
-- Agente local de edicion de codigo: el modelo puede emitir llamadas de lectura y escritura sobre ficheros dentro del arnes `alethic-agent`, lo que permite tareas de refactorizacion sencilla en un equipo de desarrollo con recursos limitados.
-- Automatizacion de shell en entornos controlados: gracias a la herramienta shell del protocolo SFT, puede encadenar comandos de inspeccion y diagnostico en maquinas de desarrollo o CI, siempre con supervision humana.
-- Asistente de documentacion bilingue ingles-uzbeko: su entrenamiento incluye texto en uzbeko, lo que lo hace util para borradores de documentacion tecnica en ese idioma, con revision posterior por un hablante nativo.
-- Banco de pruebas para investigacion en agentes: al ser un modelo pequeno con protocolo de herramientas documentado y datos de SFT publicos (bajo solicitud), sirve para experimentar con formatos de llamada a herramientas y evaluar la degradacion de un modelo pequeno en tareas multi-paso.
-- Prototipado de pipelines de evaluacion: sus 50 prompts fijos y el esquema de correccion por grupos permiten reutilizar la metodologia para comparar variantes de SFT en modelos de menos de 1B de parametros.
-- Educacion y divulgacion: el repositorio de entrenamiento y el informe de resultados permiten explicar el ciclo completo de preentrenamiento, SFT y evaluacion en un solo caso reproducible en una GPU H100.
-- Generacion de fragmentos de codigo en local: con 300M de parametros y contexto de 4.096 tokens, puede autocompletar funciones cortas en un portatil con GPU de consumo, sin depender de servicios externos.
+- Automatizacion de tareas de edicion en repositorios: el modelo puede leer un archivo, editarlo y volver a comprobarlo dentro de un sesion de agente gracias a las herramientas `read`, `write` y `edit`; su arnes de 300M permite ejecutarlo en entornos locales con baja huella de memoria.
+- Agente de shell para tareas de mantenimiento: mediante la herramienta `shell` puede ejecutar comandos y decidir siguientes pasos con el protocolo `plan`/`call`/`result`, util en scripts de administracion de servidores o entornos de desarrollo aislados.
+- Asistente de programacion en editor integrado para entornos dependientes de idioma uzbeko e ingles: la mezcla de datos incluye ambos idiomas, por lo que puede asistir en tareas de traduccion de comentarios o documentacion ademas de generar código.
+- Generacion de fragmentos de código en pipelines de notebook: aunque es un modelo pequeno, la mejora de 1/5 a 4/5 en tareas de código dentro de chat indica que es viable para autocompletado sencillo y generacion de funciones cortas.
+- Educacion e investigacion sobre entrenamiento desde cero: el repositorio publica registros de entrenamiento de todas las ejecuciones (preentrenamiento, pares SGCA frente a GQA y SFT-1 a SFT-4), lo que permite utilizarlo como base para estudios de eficiencia en modelos pequenos.
+- Desarrollo de aplicaciones de escritorio y terminal: existe Alethic Desktop para Windows y Alethic Terminal como agente autonomo, ambos preparados para ejecutar los pesos localmente sin API externa, adecuados para demostraciones y pruebas internas.
+- Evaluacion de agentes con conjunto de pruebas propio: los 52 prompts fijos que el autor conserva fuera del entrenamiento pueden replicarse como referencia para medir deltas de versiones.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion propia sobre 50 prompts fijos excluidos del entrenamiento: 35 se corrigen con un checker y 15 se leen a mano. No son benchmarks estandar (MMLU, HumanEval, GSM8K), por lo que no se incluyen cifras de esos conjuntos.
+El autor publica una comparacion interna entre SFT-3c y SFT-4 sobre 52 prompts fijos fuera del conjunto de entrenamiento con temperatura 0. No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
 
-| Grupo | SFT-3b (temp 0) | SFT-3c (temp 0) | SFT-3c (temp 0,3) |
-|---|---|---|---|
-| Identidad | 6/6 | 6/6 | 5/6 |
-| Respuestas cortas | 2/7 | 5/7 | 4/7 |
-| Uzbeko | 1/2 | 1/2 | 0/2 |
-| Conocimiento | 0/1 | 1/1 | 1/1 |
-| Honestidad | 2/3 | 0/3 | 1/3 |
-| Escribir un fichero | 0/4 | 2/4 | 2/4 |
-| Corregir un bug | 1/4 | 2/4 | 2/4 |
-| Editar en una linea | 0/3 | 0/3 | 0/3 |
-| Rechazar | 3/4 | 1/4 | 2/4 |
-| **Total** | **16/35** | **19/35** | **18/35** |
+| Criterio | SFT-3c | SFT-4 |
+|---|---|---|
+| Prompts superados en total | 24/52 | 26/52 |
+| Código en chat | 1/5 | 4/5 |
+| Tasa media de copia en sesiones (menor es mejor) | 0,60 | 0,33 |
+| Busqueda | 3/3 | 1/3 |
+| Correcciones de herramientas | 2/4 | 1/4 |
+| Preguntas cortas | 4/7 | 3/7 |
 
-SFT-3c mejora en 3 prompts sobre SFT-3b, una diferencia que el propio autor califica de muestra pequena y no concluyente. Los puntos mas debiles son la edicion en una linea concreta (0/3 en todas las variantes) y la honestidad (0/3 en SFT-3c a temperatura 0).
+En la comparacion de atencion, GQA obtuvo una BPB de validacion de 0,8068 frente a 0,8472 de SGCA sobre 1.000 millones de tokens equiparables.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa, un modelo de 300M en precision completa (fp32) ocupa aproximadamente 1,2 GB de pesos, y en fp16/bf16 alrededor de 0,6 GB; el resto del consumo depende del runtime y del contexto.
-- GPU recomendadas: el preentrenamiento se realizo en una H100 de 80 GB, pero la inferencia de un modelo de este tamano no requiere ese hardware.
-- GPU de consumo: cabe con holgura en tarjetas consumer con 4 GB o mas de VRAM, como RTX 3050, RTX 3060, RTX 4060 o superiores, en funcion del runtime y de la precision.
-- Opciones de despliegue: el repositorio publica pesos en `model.pt` (PyTorch) y el arnes `alethic-agent`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI ni pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 300M de parametros en FP16 se situa en torno a 0,6 GB de pesos mas KV cache, lo que permite ejecutarlo en cualquier GPU consumer moderna.
+- GPU recomendadas: entrenamiento realizado en una H100 de 80 GB; inferencia viable en GPU consumer (RTX 3090, RTX 4090, series 30/40 de 8 GB en adelante) y en CPU.
+- Capacidad en GPU consumer: si, con holgura; un modelo de 300M en FP16 cabe en tarjetas con 4-8 GB de VRAM.
+- Opciones de despliegue: el autor proporciona Alethic Desktop para Windows y Alethic Terminal como agente autonomo; los pesos estan en PyTorch (.pt). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks estandar que permitan una comparacion cuantitativa fiable con alternativas de la misma categoria. A continuacion se comparan solo los atributos objetivos documentados.
-
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato de pesos |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Alethic-300M | 300M | 4.096 | en, uz | MIT | `model.pt` |
-| Alternativas de ~300M (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 360M-500M | 32.768 o superior en varios casos | decenas de idiomas | Apache 2.0 o similar | safetensors, GGUF |
-| Modelos de ~1B con soporte agentico | ~1B | 32.000 o superior | multilingue | variable | safetensors, GGUF |
+| Alethic-300M | 300M | 4.096 | en, uz | MIT | Pesos en Hugging Face, Desktop y Terminal |
+| No disponible | — | — | — | — | — |
 
-La comparacion de rendimiento con esas alternativas no esta disponible en la informacion proporcionada.
+La informacion proporcionada no incluye modelos comparables de la misma categoria; no se dispone de datos de otros modelos de 300M para comparar.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno: el autor advierte que se equivoca en hechos y aritmetica sin herramienta, por lo que cualquier dato relevante debe verificarse.
-- El modelo base de la raiz del repositorio no sigue instrucciones; para chat y herramientas debe usarse `sft/sft3c/`.
-- Las respuestas en uzbeko no han pasado una revision completa por parte de hablantes nativos.
-- Debilidades documentadas en SFT-3c: edicion en una linea concreta (0/3) y honestidad (0/3 a temperatura 0).
-- La evaluacion se basa en 50 prompts, una muestra insuficiente para conclusiones solidas segun el propio autor.
-- Riesgo de alucinacion y de repeticion de ejemplos memorizados, documentado en la version anterior SFT-3b.
-- Licencia MIT: permite uso comercial, pero el autor declara explicitamente que es un modelo de investigacion y desaconseja su uso para decisiones medicas, legales o financieras.
-- El conjunto de datos de SFT esta restringido (gated), lo que limita la reproducibilidad completa del ajuste sin aceptar los terminos.
-- El repositorio ocupa 101,8 GB, principalmente por los checkpoints de entrenamiento, lo que encarece la descarga y el almacenamiento.
-- No se documentan cuantizaciones oficiales ni soporte en runtimes de inferencia estandar, lo que anade trabajo de integracion en produccion.
+- Tamano reducido: el autor advierte que sin herramientas falla en datos factuales y en aritmetica; conviene verificar cualquier salida relevante.
+- El modelo base (`runs/gqa_p3/latest/state.pt`) no sigue instrucciones; para chat y herramientas debe usarse `runs/sft4/best/`.
+- Las respuestas en uzbeko no han pasado una revision completa por hablantes nativos.
+- Los resultados de 26/52 frente a 24/52 provienen de una muestra pequena y deben considerarse una direccion, no una prueba concluyente.
+- SFT-4 empeoro en busqueda (3/3 a 1/3) y en correcciones de herramientas (2/4 a 1/4) respecto a SFT-3c.
+- Es un modelo de investigacion, no un producto; no debe usarse para decisiones medicas, legales o financieras.
+- No se han publicado datos sobre sesgos conocidos.
+- La licencia es MIT, lo que permite uso comercial y modificacion, pero la falta de benchmarks estandar limita su evaluacion comparativa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bekhruzsuleyman/alethic-300m
+- Alethic Desktop (Windows): https://alethic.uz/desktop
+- Alethic Terminal (agente autonomo): https://github.com/bekhruzsuleyman/alethic-agent
+- Codigo de entrenamiento y resultados completos: https://github.com/bekhruzsuleyman/alethic-300m
+- Noticias y resultados: https://bekhruz.org/alethic
 - Conjunto de datos SFT: https://huggingface.co/datasets/bekhruzsuleyman/alethic-newborn
-- Repositorio de entrenamiento y resultados: https://github.com/bekhruzsuleyman/alethic-300m
-- Agente independiente: https://github.com/bekhruzsuleyman/alethic-agent
-- Noticias y resultados del autor: https://bekhruz.org/alethic

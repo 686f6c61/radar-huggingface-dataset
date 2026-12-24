@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Glyph Cluster es un modelo de generacion de texto publicado bajo el identificador `stealth-model/glyph-cluster` en Hugging Face. El autor lo presenta como un modelo "stealth", es decir, sin desarrollador identificado publicamente, y la propia model card especula con que podria estar relacionado con Microsoft y su modelo MAI Thinking 1, basandose en que el conteo de tokens coincide en 24 frases de prueba. Esta atribucion es una hipotesis del autor, no un dato confirmado.
+Glyph Cluster es un modelo de generacion de texto de acceso mediante vista previa gratuita, publicado en Hugging Face por la organizacion Stealth Models bajo el identificador `stealth-model/glyph-cluster`. El desarrollador real es desconocido: la model card indica explicitamente "Developer: unknown" y "Revealed: not yet". El modelo se presenta como un modelo de codigo, razonamiento, contexto largo y uso de herramientas (tags `coding`, `reasoning`, `long-context`, `tool-use`).
 
-El modelo esta orientado a tareas de codigo, razonamiento, contexto largo y uso de herramientas (tool calling). Segun la informacion disponible, soporta una ventana de contexto de 256K tokens, entrada exclusivamente de texto y llamadas a funciones. En las pruebas del autor alcanza una velocidad de aproximadamente 69 tokens por segundo.
+La informacion disponible situa su ventana de contexto en 256K tokens, con entrada solo de texto y soporte de llamadas a funciones (function calling). La model card declara que el modelo es debil frente a la competencia: segun el benchmark propietario StealthMark 1.10.3, obtiene una puntuacion global de 17.5 y queda cerca del final de la clasificacion. Su mejor resultado es en la tarea "Beach" (46.3), y en "Newton's Mirror" obtiene 12.8.
 
-La relevancia actual del modelo es limitada y dificil de verificar: el repositorio tiene 0 descargas y 0 likes, el tamano del repo es de 0.0 GB (lo que sugiere que no contiene pesos publicados o que estos no estan accesibles), y no se publican parametros, arquitectura ni resultados de benchmarks estandar. La licencia es CC BY 4.0.
+Es relevante ahora porque Stealth Models atribuye su tokenizador a la misma familia que el de MAI Thinking 1 de Microsoft, a partir de coincidencias en conteos de tokens en 24 frases de prueba y en fallos identicos en Newton's Mirror. La disponibilidad es una vista previa gratuita en la que, segun la model card, las peticiones pueden conservarse para entrenamiento.
 
 ## Especificaciones tecnicas
 
@@ -19,43 +19,44 @@ La relevancia actual del modelo es limitada y dificil de verificar: el repositor
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (el repositorio indica 0.0 GB) |
+| Formato de pesos | no disponible (el repositorio figura con 0.0 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo (transformer, MoE, SSM o hibrida), el numero de parametros, el volumen de tokens de entrenamiento ni la composicion del dataset. La model card no detalla si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento.
+No se dispone de datos sobre la arquitectura del modelo: la informacion proporcionada no especifica si se trata de un transformer denso, un modelo de mezcla de expertos (MoE) o una arquitectura hibrida. Tampoco hay informacion sobre el numero de parametros, el regimen de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni si se emplearon tecnicas de alineacion como RLHF o DPO.
 
-El unico dato tecnico concreto aportado por el autor es que el tokenizador del modelo produce conteos de tokens identicos a los de MAI Thinking 1 de Microsoft en 24 frases de prueba, lo que el autor interpreta como indicio de una familia de tokenizadores comun. No se aporta informacion sobre innovaciones como decodificacion especulativa o atencion lineal.
+El unico dato tecnico relevante disponible es el del tokenizador. Stealth Models afirma que, en las 24 frases de prueba de su analisis, Glyph Cluster dividio el texto en exactamente el mismo numero de tokens que MAI Thinking 1 de Microsoft, y que fallo Newton's Mirror de la misma forma. Ademas, una entrada posterior del 25 de octubre de 2026 senala que el contribuidor "Iceman" cuenta tokens exactamente igual que Glyph Cluster, lo que sugiere una misma familia de tokenizadores.
 
 ## Capacidades
 
-- Generacion de texto: el pipeline declarado es text-generation.
-- Razonamiento: etiquetado por el autor como capacidad del modelo.
-- Codigo: etiquetado por el autor como capacidad del modelo.
-- Contexto largo: ventana de 256K tokens.
-- Tool calling / function calling: soportado segun la model card.
-- Entrada multimodal: no, la entrada es exclusivamente de texto.
+- Generacion de texto en modo solo texto (la entrada no admite imagenes ni audio).
+- Razonamiento y resolucion de problemas, segun los tags `reasoning` y `coding`.
+- Generacion de codigo, declarada en los tags del modelo.
+- Llamadas a funciones (function calling): la ficha del caso indica "Tool calls: Yes (function calling)".
+- Contexto largo de 256K tokens, apto para documentos extensos y conversaciones de muchos turnos.
+- Composicion de escenas: es comparativamente su punto mas fuerte en StealthMark, con 46.3 en la tarea "Beach".
 - Capacidades multilingues: no disponibles.
-- Modo de razonamiento explicito (etiquetas think): no disponible.
+- Modo de razonamiento extendido o "thinking": no disponible.
 
 ## Casos de uso
 
-- Analisis de repositorios completos: con 256K tokens de contexto, el modelo podria procesar varios ficheros de codigo en una sola pasada para tareas de revision o refactorizacion, aunque no hay evidencia publica de su calidad en esta tarea.
-- Asistentes de programacion con tool calling: la funcion calling declarada permitiria integrarlo en entornos que consultan APIs, ejecutan tests o acceden a documentacion externa.
-- Procesamiento de documentos largos: resumen y extraccion de informacion de contratos, informes o transcripciones que superen la ventana tipica de 8K-32K tokens.
-- Pipelines de agentes multi-paso: el soporte de llamadas a funciones encaja con flujos de razonamiento encadenado, siempre que se valide su fiabilidad.
-- Prototipado e investigacion: util para experimentar con modelos de contexto largo en entornos de evaluacion, dado que el acceso es una vista previa gratuita.
-- Evaluacion comparativa de tokenizadores: el dato de coincidencia con MAI Thinking 1 permite usarlo como referencia en estudios sobre familias de tokenizadores.
+- Analisis de repositorios grandes: con 256K tokens de contexto, puede recibir varios modulos o ficheros completos en una sola peticion y responder preguntas sobre dependencias y estructura, sin trocear el codigo.
+- Automatizacion con herramientas: el soporte de function calling permite conectarlo a APIs internas (busqueda, calendarios, bases de datos) en flujos de agentes sencillos de un solo paso.
+- Asistente de documentacion tecnica: generar resumenes y explicaciones de documentacion extensa que exceda la ventana tipica de 8K-32K tokens de modelos pequenos.
+- Generacion de borradores de codigo: util como primera pasada en editor o en pipelines de revision, siempre con validacion humana o con tests automaticos posteriores.
+- Prototipado de agentes multi-paso: como modelo de bajo coste en entornos de prueba para validar el diseno de un flujo antes de migrar a un modelo de mayor calidad.
+- Clasificacion y extraccion sobre textos largos: por ejemplo, extraer campos estructurados de contratos o informes de decenas de miles de tokens en una sola llamada.
+- Evaluacion comparativa de tokenizadores: el modelo sirve como referencia practica para estudiar el comportamiento de la familia de tokenizadores asociada a MAI Thinking 1.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los de StealthMark 1.8.10, una evaluacion propia del autor del modelo, no un benchmark academico estandar:
+Resultados publicados por Stealth Models en StealthMark 1.10.3:
 
-| Prueba (StealthMark 1.8.10) | Resultado |
+| Metrica | Valor |
 |---|---|
-| Puntuacion global | 18.9 |
-| Inteligencia general | 12.0 |
-| Inteligencia visual | 29.8 |
+| StealthMark (global) | 17.5 |
+| General Intelligence | 11.5 |
+| Visual Intelligence | 27.9 |
 | Beach | 46.3 |
 | Raccoon | 35.7 |
 | Selfie | 32.4 |
@@ -64,43 +65,47 @@ Los unicos datos disponibles son los de StealthMark 1.8.10, una evaluacion propi
 | Mona Lisa | 11.7 |
 | Foresight | 6.4 |
 | Latch | 3.6 |
+| Stitchlight | sin finalizar |
+| Last Hour | no probado |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La velocidad medida por el autor es de aproximadamente 69 tokens por segundo.
+Velocidad medida por Stealth Models: aproximadamente 69 tokens por segundo. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al no conocerse el numero de parametros.
+- VRAM estimada para inferencia: no disponible, porque no se conocen el numero de parametros ni los formatos de cuantizacion.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable sin datos de tamano.
-- Opciones de despliegue: no disponibles; no se confirma la publicacion de pesos en formato safetensors, GGUF ni similar.
-- Latencia y throughput: aproximadamente 69 tokens por segundo segun las pruebas del autor, sin especificar el hardware utilizado.
+- Compatibilidad con GPU de consumo: no disponible; el modelo se ofrece como vista previa gratuita alojada, no como pesos descargables (el repositorio ocupa 0.0 GB).
+- Opciones de despliegue local (vLLM, llama.cpp, Ollama, TGI): no disponibles, al no haber pesos publicados.
+- Latencia y throughput: unos 69 tokens por segundo segun las pruebas de Stealth Models.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Glyph Cluster | no disponible | 256K | CC BY 4.0 | Vista previa gratuita, repositorio de 0.0 GB |
-| MAI Thinking 1 (Microsoft) | no disponible en la informacion | no disponible | no disponible | no disponible |
-| Iceman Contributor | no disponible | no disponible | no disponible | no disponible |
-
-La model card menciona MAI Thinking 1 e Iceman Contributor como referencias por similitud de tokenizador, pero no aporta datos de parametros, contexto ni rendimiento de esos modelos que permitan una comparacion tecnica real.
+| Glyph Cluster | 256K tokens | StealthMark 17.5; Beach 46.3; Newton's Mirror 12.8 | CC BY 4.0 | Vista previa gratuita; prompts pueden retenerse |
+| MAI Thinking 1 (Microsoft) | no disponible | Referencia de comparacion en StealthMark; mismo patron de fallo en Newton's Mirror | no disponible | no disponible |
+| Iceman Contributor | no disponible | no disponible | no disponible | no disponible; comparte familia de tokenizadores |
 
 ## Limitaciones y advertencias
 
-- Desarrollador no identificado: la autoria es desconocida y la atribucion a Microsoft es una hipotesis del autor sin confirmar.
-- Sin pesos publicados: el repositorio indica 0.0 GB, por lo que no se puede verificar el modelo ni ejecutarlo localmente.
-- Benchmarks no estandar: los resultados de StealthMark son una evaluacion propia del autor, no comparable con MMLU, HumanEval o GSM8K.
-- Idiomas no declarados: no hay informacion sobre cobertura linguistica.
-- Riesgo de alucinacion: no evaluado de forma independiente.
-- Privacidad: el acceso es una vista previa gratuita y los prompts pueden conservarse para entrenamiento, segun la propia model card.
-- Uso comercial: la licencia CC BY 4.0 permite uso comercial con atribucion, pero la falta de pesos y de documentacion tecnica limita su aplicabilidad en produccion.
-- Sin datos de sesgos, cuantizacion ni requisitos de hardware.
+- Calidad limitada: la propia model card afirma que "no es un modelo fuerte" y que queda cerca del final de StealthMark (17.5 global, 11.5 en inteligencia general).
+- Mal rendimiento en tareas de razonamiento y percepcion especificas: Foresight 6.4, Latch 3.6 y Newton's Mirror 12.8.
+- Entrada solo de texto: no procesa imagenes, audio ni video.
+- Alucinacion: no hay datos especificos, pero el bajo resultado en tareas de verdad factual (Ground Truth 19.9) aconseja validacion externa en produccion.
+- Idiomas: no disponibles en la ficha; no se puede garantir soporte multilingue.
+- Privacidad: la model card advierte de que es una vista previa activa y que las peticiones pueden conservarse para entrenamiento; no es adecuado para datos confidenciales.
+- Licencia CC BY 4.0: permite uso comercial con atribucion, pero no se publican pesos, por lo que el uso comercial se limita a la API de vista previa.
+- Procedencia incierta: desarrollador desconocido y sin revelar; la atribucion a Microsoft es solo una hipotesis de Stealth Models basada en el tokenizador.
+- Sin datos de parametros, cuantizacion ni formatos de pesos: no es posible planificar un despliegue propio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stealth-model/glyph-cluster
-- Sitio del autor: https://stealthmodels.com/
-- Comparativa con MAI Thinking 1: https://stealthmodels.com/compare/glyph-cluster-vs-mai-thinking-1
+- Hugging Face: https://huggingface.co/stealth-model/glyph-cluster
+- Guia del modelo: https://stealthmodels.com/glyph-cluster
 - Veredicto de identidad: https://stealthmodels.com/glyph-cluster#identity-verdict
+- Resultados de benchmarks: https://stealthmodels.com/benchmarks/models/glyph-cluster
+- Comparativa con MAI Thinking 1: https://stealthmodels.com/compare/glyph-cluster-vs-mai-thinking-1
+- Benchmark Newton's Mirror: https://stealthmark.ai/benchmarks/newtons-mirror
+- Probar el modelo en StealthMark: https://stealthmark.ai/models/glyph-cluster
 - Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
-- Imagen social: https://stealthmodels.com/glyph-cluster/assets/social-card-v2.png
+- Sitio del autor: https://stealthmodels.com/

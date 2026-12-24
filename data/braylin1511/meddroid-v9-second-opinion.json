@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "braylin1511/meddroid-v9-second-opinion",
+  "slug": "braylin1511-meddroid-v9-second-opinion",
+  "author": "braylin1511",
+  "url": "https://huggingface.co/braylin1511/meddroid-v9-second-opinion",
+  "created_at": "2026-12-24T19:52:49.000Z",
+  "updated_at": "2026-12-24T20:18:28.000Z",
+  "license": "health-ai-developer-foundations",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "medgemma",
+    "lora",
+    "text-generation",
+    "en",
+    "base_model:CryptoGod97/meddroid-v9",
+    "base_model:adapter:CryptoGod97/meddroid-v9",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3880263168,
+  "parameters_human": "3.88B",
+  "storage_bytes": 2489902912,
+  "storage_human": "2.5 GB",
+  "context_length": 131072,
+  "base_model": "CryptoGod97/meddroid-v9",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

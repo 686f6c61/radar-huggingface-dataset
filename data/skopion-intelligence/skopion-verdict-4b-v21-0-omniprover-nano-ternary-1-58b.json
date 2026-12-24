@@ -72,16 +72,5 @@
       "value": 100
     }
   ],
-  "sources": [
-    {
-      "title": "SKOPION Intelligence - GitHub",
-      "url": "https://github.com/SKOPION-Intelligence/",
-      "snippet": "Executive Summary (SKOPION Verdict v15.0 Native-Sovereign) SKOPION Intelligence develops SKOPION Verdict, a sovereign European family of deterministic decision, reward, and compliance judge models (4B, 9B, 27B, and System 1.5 Speculative Cascade Committee) engineered for:"
-    },
-    {
-      "title": "SKOPION-Intelligence/skopion-verdict-4b-v15.0-pico-int4 · Hugging Face",
-      "url": "https://huggingface.co/SKOPION-Intelligence/skopion-verdict-4b-v15.0-pico-int4",
-      "snippet": "1 Text Classification Transformers English German Polish skopion skopion-verdict llm-as-a-judge reward-model decision-model kritis nis2 eu-ai-act post-quantum-cryptography conformal-prediction edge-ai Eval Results (legacy) License:skopion-sovereign-kritis-audit-license-v1.0 Model card FilesFiles and versions xet Community Deploy Copy to bucket ..."
-    }
-  ]
+  "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "ternlabs",
   "url": "https://huggingface.co/ternlabs/tre-ocr",
   "created_at": "2026-11-18T10:47:16.000Z",
-  "updated_at": "2026-11-18T10:47:27.000Z",
+  "updated_at": "2026-12-23T07:09:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-to-text",

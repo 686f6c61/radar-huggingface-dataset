@@ -1,105 +1,87 @@
 # SynET-Bilab/tomolens-model
 
 ## Resumen
+TomoLens Models es un conjunto de paquetes de modelos desarrollado por SynET-Bilab para tareas de segmentación y análisis sobre volúmenes de criotomografía electrónica (cryo-ET), integrados en el ecosistema TomoLens / SynapseSeg. No es un modelo de lenguaje: agrupa modelos de visión 3D orientados a la detección y segmentación de estructuras celulares en tomogramas, incluyendo sinapsis, amiloide, retículo endoplásmico, mitocondrias, hendidura sináptica, vesículas, ribosomas, TRiC y gránulos. El repositorio ocupa 3,3 GB y combina modelos multihead, modelos derivados de nnInteractive y modelos de preprocesado (IsoNet1 en formato ONNX e IsoNet2 en checkpoint PyTorch).
 
-TomoLens Models es un conjunto de bundles de modelos de segmentacion y preprocesado para tomografia electronica criogenica (cryo-ET) mantenido por SynET-Bilab. No se trata de un modelo de lenguaje, sino de una coleccion de redes de vision 3D orientadas a la segmentacion de estructuras subcelulares en volumenes de celulas intactas y preparaciones FIB, asi como a tareas de preprocesado de tomogramas.
-
-El repositorio agrupa tres familias: modelos multihead (segmentacion de sinapsis en celulas intactas, sinapsis en preparacion FIB7 y amiloide en FIB), modelos de preprocesado (IsoNet1 en formato ONNX e IsoNet2 en checkpoint de PyTorch) y modelos derivados de nnInteractive para segmentacion interactiva (RoI de sinapsis, volumen de RE y mitocondrias, hendidura sinaptica y particulas como ribosomas, TRiC y granulos). Cada bundle incluye su propia descripcion, definiciones de etiquetas, configuracion de inferencia y sumas de comprobacion.
-
-Su relevancia radica en que estandariza en un unico repositorio de 2,9 GB el pipeline completo de analisis cryo-ET, desde la deconvolucion y el denoising hasta la segmentacion interactiva asistida por prompts, con licencias diferenciadas por bundle. La model card advierte explicitamente de que estos modelos requieren su runtime documentado y no se ofrece un pipeline generico de inferencia en Transformers.
+La relevancia del paquete reside en su cobertura de flujos completos de cryo-ET: preprocesado (deconvolución, denoising), segmentación de instancias guiada por prompts y clasificación multi-cabeza según escena (sinapsis o amiloide) y preparación de la muestra (célula intacta o FIB). Cada paquete incluye su propia configuración de inferencia, definiciones de etiquetas y sumas de verificación, y requiere su runtime documentado; no se ofrece un pipeline genérico de Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multihead (redes 3D de segmentacion), ONNX y PyTorch; arquitecturas concretas por bundle no disponibles |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision 3D, no de lenguaje) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
-| Licencia | tomolens-per-model-licenses; CC BY-NC 4.0 en bundles multihead e IsoNet, CC BY-NC-SA 4.0 en modelos nnInteractive |
-| Formato de pesos | ONNX (IsoNet1), checkpoint de PyTorch (IsoNet2), bundles multihead y nnInteractive con formato no especificado |
-| Tamano del repositorio | 2,9 GB |
-| Pipeline de inferencia | No disponible (requiere runtime propio; inference: false) |
+| Arquitectura | multihead (escenas sinapsis y amiloide) y modelos de segmentación derivados de nnInteractive; preprocesado IsoNet1 / IsoNet2 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelos de imagen/volumen; entrada definida por tamaño de cubo y voxel) |
+| Tipos de cuantizacion | no disponible; formatos nativos ONNX y PyTorch checkpoint |
+| Idiomas soportados | no disponible (modelos sin modalidad de texto) |
+| Licencia | tomolens-per-model-licenses: CC BY-NC 4.0 para bundles multihead e IsoNet; CC BY-NC-SA 4.0 para modelos nnInteractive |
+| Formato de pesos | ONNX (IsoNet1), PyTorch checkpoint (IsoNet2), pesos de bundles multihead y nnInteractive |
 
 ## Arquitectura y entrenamiento
+El paquete se organiza por familias. Los modelos "multihead" procesan tomogramas para segmentar estructuras según escena y preparación: "Multihead — Synapse / Intact Cell" (escena sinapsis, preparación célula intacta, preprocesado IsoNet1), "Multihead — Synapse / FIB (FIB7)" (escena sinapsis, preparación FIB) y "Amyloid FIB model" (escena amiloide, preparación FIB). Los modelos nnInteractive son modelos de segmentación interactiva por prompts derivados de nnInteractive, con resoluciones fijas: RoI de sinapsis a 68,57 Å/voxel con prompts de puntos y cajas 2D; volumen de ER y mitocondrias a 12,18 Å/voxel con puntos, cajas 2D, garabatos y lazo; hendidura sináptica a 17,14 Å/voxel; partículas (ribosoma, TRiC, gránulo) a 12,18 Å/voxel; y membrana de vesícula ("shell only") a 17,14 Å/voxel.
 
-La informacion disponible no detalla la arquitectura interna de las redes. Los bundles se organizan en tres grupos funcionales. Los modelos multihead cubren la segmentacion de sinapsis en celulas intactas (con preprocesado IsoNet1), sinapsis en preparacion FIB7 y amiloide en FIB. Los modelos de preprocesado incluyen IsoNet1, distribuido en ONNX y recomendado tras deconvolucion cuando el tamano de voxel es superior a 15 A/voxel o el grosor supera 200 nm, e IsoNet2, checkpoint de PyTorch con configuracion isonet2-n2n, unet-large y cube size 128 para un tamano de pixel de 12,18 A/voxel.
-
-Los modelos nnInteractive son redes de segmentacion interactiva derivadas de nnInteractive y adaptadas a resoluciones especificas: el modelo RoI de sinapsis opera a 68,57 A/voxel con prompts de puntos y cajas 2D; el modelo de volumen (RE y mitocondrias) y el de particulas (ribosoma, TRiC y granulo) operan a 12,18 A/voxel con puntos, cajas 2D, scribbles y lasso; el modelo de hendidura sinaptica opera a 17,14 A/voxel con puntos y cajas 2D. No se dispone de datos sobre volumen de entrenamiento, composicion del dataset ni uso de tecnicas de ajuste como RLHF o DPO.
+La familia de preprocesado incluye IsoNet1, recomendado tras deconvolución para voxel >15 Å/voxel o grosor >200 nm, e IsoNet2 (isonet2-n2n, unet-large, cube size 128) para voxel 12,18 Å/voxel. No se han publicado en la información disponible el número de parámetros, los datos de entrenamiento, los volúmenes de tomogramas ni si se emplearon técnicas de ajuste supervisado específicas más allá de los métodos referenciados (IsoNet, nnInteractive).
 
 ## Capacidades
-
-- Segmentacion 3D de sinapsis en tomogramas de celulas intactas y en preparaciones FIB (FIB7).
-- Segmentacion de depositos de amiloide en preparacion FIB.
-- Preprocesado de tomogramas: deconvolucion seguida de IsoNet1 (ONNX) e IsoNet2 (denoising n2n con U-Net large y cubos de 128).
-- Segmentacion interactiva guiada por prompts: puntos, cajas 2D, scribbles y lasso segun el bundle.
-- Segmentacion de instancias de region de interes (RoI) de sinapsis y de instancia seleccionada.
-- Segmentacion de volumen relleno de reticulo endoplasmico y mitocondrias.
-- Segmentacion de hendidura sinaptica.
-- Segmentacion de particulas: ribosomas, complejo TRiC y granulos.
-- No soporta generacion de texto, razonamiento, codigo, tool calling ni capacidades multilingues, al no ser un modelo de lenguaje.
+- Segmentación multi-cabeza de sinapsis y amiloide en tomogramas cryo-ET con distinción por preparación (célula intacta / FIB).
+- Segmentación interactiva por prompts: puntos y cajas 2D en todos los modelos nnInteractive; garabatos y lazo en el modelo de volumen (ER/mitocondrias) y el de partículas.
+- Segmentación de instancias de partículas: ribosomas, TRiC y gránulos a 12,18 Å/voxel.
+- Segmentación de hendidura sináptica (17,14 Å/voxel) y de membrana de vesícula ("shell only").
+- Preprocesado de tomogramas: deconvolución + IsoNet1 para voxel >15 Å/voxel o grosor >200 nm; IsoNet2 (n2n, unet-large) a 12,18 Å/voxel.
+- No es un modelo de lenguaje: no ofrece tool calling, agentes, razonamiento textual ni capacidades multilingües.
 
 ## Casos de uso
-
-- Analisis de conectividad sinaptica en celulas intactas: el bundle multihead de sinapsis con preprocesado IsoNet1 permite segmentar sinapsis sobre tomogramas de celulas intactas, un escenario donde la relacion senal-ruido es baja y el preprocesado previo mejora la deteccion.
-- Reconstruccion de circuitos en muestras FIB: el bundle multihead FIB7 segmenta sinapsis en preparaciones FIB, adecuado para volumenes laminares obtenidos por FIB-SEM o FIB milling donde la orientacion y el grosor son distintos a los de celulas intactas.
-- Caracterizacion de patologia amiloide: el modelo Amyloid FIB segmenta depositos de amiloide en tomogramas FIB, util en estudios de agregacion proteica y neurodegeneracion.
-- Curacion interactiva de segmentaciones: los modelos nnInteractive permiten al investigador corregir o refinar una segmentacion con puntos, cajas 2D, scribbles o lasso, reduciendo el tiempo de anotacion manual en volumenes grandes.
-- Segmentacion de organulos para analisis morfometrico: el modelo de volumen (RE y mitocondrias a 12,18 A/voxel) permite obtener instancias rellenas para medir volumen, superficie y distribucion espacial de organulos.
-- Analisis de la hendidura sinaptica: el modelo especifico a 17,14 A/voxel segmenta la hendidura, util para medir su anchura y clasificar tipos de sinapsis.
-- Cuantificacion de particulas macromoleculares: el modelo de particulas segmenta ribosomas, TRiC y granulos, permitiendo contar y localizar complejos en el volumen para estudios de traduccion y plegamiento de proteinas.
-- Integracion en pipelines de analisis cryo-ET: los bundles de preprocesado IsoNet1/IsoNet2 se encadenan antes de los modelos de segmentacion, formando un flujo reproducible con checksums y configuraciones documentadas.
+- Detección automática de sinapsis en datasets de célula intacta: aplicar el bundle multihead Synapse / Intact Cell tras preprocesado IsoNet1 para obtener máscaras de sinapsis en volumen completo.
+- Análisis de placas amiloides en muestras FIB: el modelo Amyloid FIB facilita la cuantificación de agregados amiloides en tomogramas de secciones FIB sin anotación manual densa.
+- Anotación asistida de retículo endoplásmico y mitocondrias: usar el modelo de volumen nnInteractive con puntos, garabatos o lazo a 12,18 Å/voxel para refinar instancias en regiones de interés.
+- Segmentación rápida de regiones sinápticas de bajo coste: el modelo RoI a 68,57 Å/voxel con puntos o cajas 2D permite preseleccionar subvolúmenes antes de análisis de mayor resolución.
+- Cuantificación de partículas (ribosomas, TRiC, gránulos): el modelo de partículas segmenta instancias individuales como paso previo a conteo o clasificación de subpoblaciones.
+- Análisis de hendidura sináptica y vesículas: los modelos de hendidura (17,14 Å/voxel) y de membrana de vesícula permiten medir geometría sináptica y distribución de vesículas.
+- Pipeline de preprocesado estandarizado: IsoNet1 (ONNX) o IsoNet2 según resolución del tomograma, antes de pasar a los modelos de segmentación.
+- Integración en flujos de anotación de laboratorio: combinar los modelos multihead con nnInteractive para generar datasets etiquetados reproducibles con checksums y licencias por bundle.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 2,9 GB en disco, pero el consumo en memoria depende del tamano de los cubos de entrada (IsoNet2 usa cubos de 128) y del volumen procesado.
-- GPU recomendadas: no disponible. Los modelos operan sobre volumenes 3D de cryo-ET, por lo que se requiere GPU con memoria suficiente para el cubo de inferencia; no se especifican modelos concretos.
-- Cabe en GPU consumer: no disponible.
-- Opciones de despliegue: runtime propio documentado en cada bundle; IsoNet1 en ONNX (compatible con runtimes ONNX), IsoNet2 como checkpoint de PyTorch. No se ofrece pipeline generico de Transformers ni integracion con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada: no disponible; el repo completo ocupa 3,3 GB, lo que sugiere requisitos modestos para cada bundle individual, pero no se documentan cifras de inferencia.
+- GPU recomendadas: no disponible. Al requerir runtime documentado y trabajar con volúmenes 3D, se espera uso de GPU con memoria suficiente para el tamaño de cubo configurado (IsoNet2 usa cube size 128), pero no hay especificación oficial.
+- Compatibilidad con GPU de consumo: no confirmada en la información proporcionada.
+- Despliegue: runtime propio documentado en cada bundle; IsoNet1 en ONNX (compatible con runtimes ONNX) e IsoNet2 en PyTorch checkpoint; no se ofrece pipeline de Transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Resolucion / contexto | Licencia | Disponibilidad |
+| Modelo | Categoria | Entrada / prompts | Licencia | Notas |
 |---|---|---|---|---|
-| TomoLens Models (SynET-Bilab) | Bundles de segmentacion y preprocesado cryo-ET | Multiples: 12,18 / 17,14 / 68,57 A/voxel segun bundle | CC BY-NC 4.0 y CC BY-NC-SA 4.0 por bundle | Hugging Face, runtime propio |
-| nnInteractive (original) | Segmentacion interactiva 3D | No disponible en la informacion proporcionada | CC BY-NC-SA 4.0 | Los modelos TomoLens derivan de el y retienen su licencia |
-| IsoNet (original) | Preprocesado y denoising de tomogramas cryo-ET | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Los bundles IsoNet1/IsoNet2 de TomoLens lo empaquetan |
-
-No se dispone de datos suficientes para comparar parametros, contexto ni rendimiento con alternativas concretas.
+| TomoLens Models (SynET-Bilab) | Segmentación cryo-ET (multihead + nnInteractive) | Volúmenes 3D; puntos, cajas 2D, garabatos, lazo | CC BY-NC 4.0 / CC BY-NC-SA 4.0 | Paquete multi-bundle con preprocesado incluido |
+| IsoNet | Preprocesado / reconstrucción cryo-ET | Tomogramas | no disponible en esta ficha | Referenciado como dependencia de preprocesado; TomoLens incluye IsoNet1 e IsoNet2 |
+| nnInteractive | Segmentación interactiva 3D | Puntos, cajas 2D, garabatos, lazo | CC BY-NC-SA 4.0 (licencia original referenciada) | Base de los modelos interactivos de TomoLens |
+| Otros pipelines de segmentación cryo-ET genéricos | Segmentación de estructuras | variable | variable | No disponibles como comparación directa en la información proporcionada |
 
 ## Limitaciones y advertencias
-
-- Licencias no comerciales: todos los bundles son CC BY-NC 4.0 o CC BY-NC-SA 4.0, por lo que no se permite uso comercial sin autorizacion.
-- Condicion ShareAlike: los modelos derivados de nnInteractive (RoI, volumen, hendidura sinaptica y particulas) obligan a compartir bajo la misma licencia las obras derivadas.
-- Licencia por bundle: la licencia aplica a cada bundle por separado; es necesario consultar la model card y el aviso de licencia incluido en cada uno.
-- Sin pipeline generico: la model card indica inference: false y que estos modelos requieren su runtime documentado; no funcionan con un pipeline generico de Transformers.
-- Resolucion fija: cada modelo nnInteractive esta entrenado para un tamano de pixel concreto (12,18, 17,14 o 68,57 A/voxel); usarlo con otra resolucion puede degradar la segmentacion.
-- Prompts limitados por bundle: el modelo RoI y el de hendidura sinaptica solo aceptan puntos y cajas 2D, no scribbles ni lasso.
-- Documentacion incompleta: los bundles de sinapsis FIB y amiloide FIB figuran como "Not yet documented" en cuanto a procesamiento de entrada.
-- Riesgo de alucinacion: no aplica como modelo generativo, pero si existe riesgo de falsos positivos y falsos negativos en la segmentacion, que debe validarse manualmente.
-- Sesgos: no disponibles; dependen de la composicion de los datasets de entrenamiento, no documentada.
-- Idiomas: no aplica.
-- Uso en produccion: verificar checksums, respetar la resolucion de pixel documentada y validar las segmentaciones antes de extraer conclusiones cuantitativas.
+- Licencias no comerciales: los bundles multihead e IsoNet son CC BY-NC 4.0; los derivados de nnInteractive son CC BY-NC-SA 4.0 con obligación de ShareAlike. Cualquier uso comercial requiere consultar la licencia por bundle.
+- Resoluciones de voxel fijas: cada modelo interactivo está restringido a una resolución concreta (68,57; 17,14; 12,18 Å/voxel), por lo que reescalar tomogramas es obligatorio si difieren.
+- Requiere runtime específico: no hay pipeline genérico de Transformers ni de `pipeline` estándar; el uso depende de cada bundle y su documentación.
+- Preprocesado condicionado: IsoNet1 se recomienda solo para voxel >15 Å/voxel o grosor >200 nm; IsoNet2 está documentado para 12,18 Å/voxel.
+- Modelos de sinapsis FIB y amiloide FIB sin preprocesado documentado ("Not yet documented"), lo que puede afectar a la reproducibilidad.
+- Riesgo de falsos positivos/negativos en segmentación de instancias densas (partículas, vesículas) no cuantificado en la información disponible.
+- No es un modelo de propósito general: no genera texto, no tiene capacidades multilingües ni de razonamiento textual.
+- Repositorio con 0 descargas y 2 likes en el momento de la consulta: poca validación comunitaria pública.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/SynET-Bilab/tomolens-model
-- Licencia del repositorio: https://huggingface.co/SynET-Bilab/tomolens-model/blob/main/README.md#license
+- Hugging Face: https://huggingface.co/SynET-Bilab/tomolens-model
+- Licencia (en README del repo): https://huggingface.co/SynET-Bilab/tomolens-model/blob/main/README.md#license
+- Multihead Synapse / Intact Cell: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/multihead/synapse_intact_cell
+- Multihead Synapse / FIB (FIB7): https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/multihead/synapse_fib
+- Amyloid FIB model: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/multihead/amyloid_fib
+- Preprocesado IsoNet1: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/preprocess/isonet1
+- Preprocesado IsoNet2: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/preprocess/isonet2
+- nnInteractive RoI: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/nninteractive/roi
+- nnInteractive Volume: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/nninteractive/volume
+- nnInteractive Synaptic cleft: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/nninteractive/synaptic%20cleft
+- nnInteractive Particle: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/nninteractive/particle
+- nnInteractive Memb: https://huggingface.co/SynET-Bilab/tomolens-model/tree/main/nninteractive/memb
 - CC BY-NC 4.0: https://creativecommons.org/licenses/by-nc/4.0/
 - CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
-- Bundle Multihead Synapse / Intact Cell: multihead/synapse_intact_cell/README.md (dentro del repositorio)
-- Bundle Multihead Synapse / FIB (FIB7): multihead/synapse_fib/README.md (dentro del repositorio)
-- Bundle Amyloid FIB: multihead/amyloid_fib/README.md (dentro del repositorio)
-- Preprocesado IsoNet1: preprocess/isonet1/README.md (dentro del repositorio)
-- Preprocesado IsoNet2: preprocess/isonet2/README.md (dentro del repositorio)
-- nnInteractive RoI: nninteractive/roi/README.md (dentro del repositorio)
-- nnInteractive Volume: nninteractive/volume/README.md (dentro del repositorio)
-- nnInteractive Synaptic cleft: nninteractive/synaptic%20cleft/README.md (dentro del repositorio)
-- nnInteractive Particle: nninteractive/particle/README.md (dentro del repositorio)

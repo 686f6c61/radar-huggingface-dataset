@@ -2,59 +2,61 @@
 
 ## Resumen
 
-SYMBEX-1 · MLP Digits es una red neuronal multicapa (MLP) completamente binaria publicada por el laboratorio symbex-lab, pensada para inferencia en microcontroladores. El modelo clasifica los dígitos manuscritos de 8×8 del dataset Digits de scikit-learn (10 clases) usando una topología 64 → 256 → 10 en la que entradas, pesos y activaciones están binarizados a 1 bit. No es un modelo de lenguaje: es un artefacto TinyML compilado por la herramienta SYMBEX-1 CDT a una cabecera C para la librería `lib_symbex`.
+SYMBEX-1 · MLP Digits es una red neuronal multicapa completamente binaria (BNN) desarrollada por symbex-lab para clasificar los dígitos manuscritos de 8×8 del conjunto scikit-learn Digits. La red tiene una arquitectura 64 → 256 → 10 con entradas, pesos y activaciones de 1 bit, y se compila mediante el compilador SYMBEX-1 CDT a cabeceras C (.h) para la biblioteca lib_symbex, pensadas para microcontroladores como ESP32, ESP32-S3, Raspberry Pi Pico 2 (Cortex-M33 y Hazard3 RISC-V) y Arduino Uno.
 
-Su relevancia es de ingeniería más que de escala: demuestra que la inferencia en chip es bit a bit idéntica a la simulación entera (360 de 360 imágenes de test, en todas las placas y semillas), con una huella de flash de 3,4 KB (cabecera XNOR) o 5,5 KB (cabecera AND) y latencias del orden de 0,1 a 5 ms según el microcontrolador. El repositorio de Hugging Face ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Su relevancia radica en la eficiencia extrema: el modelo ocupa entre 3,4 KB y 5,5 KB de flash y entre 0,21 KB y 2,07 KB de RAM, y garantiza que la inferencia en chip es idéntica, imagen por imagen, a la simulación entera (360 de 360 imágenes en todas las placas y semillas). Con 360 parámetros de entrada y una capa oculta de 256 neuronas binarias, ofrece una precisión en test del 94,54 ± 1,31 % y latencias de entre 0,109 ms y 5,345 ms por imagen según la placa y la aritmética binaria elegida (AND o XNOR), lo que lo hace apto para TinyML en microcontroladores sin acelerador de IA.
 
-El modelo se distribuye con tres semillas de entrenamiento (42, 43 y 44), la recomendada es la 42. Está liberado bajo licencia AGPL-3.0, lo que condiciona su uso en productos propietarios.
+Se publica bajo licencia Apache 2.0 con tres semillas (42, 43 y 44), pesos en PyTorch binario (`.pth`) y cabeceras C con checksums SHA-256, lo que permite reproducibilidad y despliegue directo en sistemas embebidos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP totalmente binaria (1-bit), topología 64 → 256 → 10 |
-| Parametros totales | no disponible (pesos de 1 bit; el autor no publica el recuento) |
+| Arquitectura | MLP completamente binaria (BNN), 64 → 256 → 10 |
+| Parametros totales | no disponible (64×256 + 256×10 = 18.944 en la capa binaria, no confirmado por el autor) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (clasificador de imágenes de 8×8 píxeles) |
-| Tipos de cuantizacion | binaria nativa (1 bit en pesos y activaciones); entrada binarizada con umbral píxel ≥ 8 |
-| Idiomas soportados | no aplica |
-| Licencia | AGPL-3.0 |
-| Formato de pesos | cabecera C (`model_symbex_and.h`, `model_symbex_xnor.h`) y checkpoint PyTorch (`model_binarized.pth`) |
+| Longitud de contexto | no aplica (clasificador de imágenes de 8×8; sin contexto de texto) |
+| Tipos de cuantizacion | Binarización total a 1 bit (entrada pixel ≥ 8, pesos y activaciones binarios); aritmética AND o XNOR |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Cabeceras C (`.h`) para lib_symbex y pesos PyTorch binarios (`.pth`) |
 
 ## Arquitectura y entrenamiento
 
-La red es un perceptrón multicapa de dos capas densas (64 entradas, 256 unidades ocultas, 10 salidas) con pesos y activaciones binarizados a 1 bit. La entrada son los 64 píxeles de cada imagen de 8×8, cada uno reducido a un bit mediante el umbral píxel ≥ 8. La inferencia se implementa con dos variantes aritméticas: AND y XNOR, de modo que el usuario elige la más rápida para su chip; por ejemplo, el ESP32-S3 con SIMD PIE rinde mejor con AND (0,109 ms) mientras que el ESP32 clásico rinde mejor con XNOR (0,234 ms).
+El modelo es un perceptrón multicapa de tres capas (64 entradas, 256 neuronas ocultas y 10 salidas) donde todos los tensores son binarios: la entrada es un bit por píxel (activo si el valor del píxel es ≥ 8), los pesos son ±1 y las activaciones intermedias también se binarizan. Se entrenó sobre el conjunto `scikit-learn-digits` (8×8, 10 clases) con tres semillas (42, 43 y 44) y una validación de 288 imágenes separada del conjunto de entrenamiento; el test de 360 imágenes se evaluó una sola vez.
 
-El entrenamiento se realizó sobre las etiquetas del dataset Digits de scikit-learn, con tres semillas (42, 43, 44) y una configuración CDT registrada en `config_used.toml`. La validación se hizo con 288 imágenes separadas del conjunto de entrenamiento y el test con 360 imágenes usadas una sola vez. La innovación destacable es la cadena de compilación SYMBEX-1 CDT, que genera código C determinista: el resultado en chip coincide exactamente con la simulación entera, lo que elimina la deriva numérica típica de la cuantización en despliegues TinyML.
+La innovación principal es el flujo SYMBEX-1 CDT, que traduce la red binaria entrenada en PyTorch a una cabecera C optimizada para lib_symbex, con dos variantes de aritmética (AND y XNOR) para adaptarse al mejor rendimiento de cada microcontrolador. El autor reporta exactitud 100 % entre la simulación entera y la ejecución en chip (360/360 imágenes en todas las placas y semillas), y el proceso de exportación registra precisión, flash, RAM y latencias por capa en ficheros JSON.
 
 ## Capacidades
 
-- Clasificación de imágenes de 8×8 en 10 clases (dígitos 0-9), con entrada binarizada por umbral.
-- Inferencia determinista y verificable: equivalencia bit a bit entre simulación entera y ejecución en chip.
-- Ejecución en microcontroladores de 8 bits (ATmega328P a 16 MHz) y de 32 bits (ESP32, ESP32-S3, RP2350 en Cortex-M33 y Hazard3 RISC-V).
-- Dos kernels aritméticos seleccionables (AND y XNOR) según la arquitectura del procesador.
-- Huella de memoria mínima: 3,4-5,5 KB de flash y entre 0,21 y 2,07 KB de RAM según placa y kernel.
-- No soporta tool calling, agentes, razonamiento multi-paso, generación de texto ni capacidades multilingües.
+- Clasificación de imágenes de dígitos manuscritos de 8×8 en 10 clases (0–9).
+- Inferencia determinista en microcontroladores: la salida en chip coincide bit a bit con la simulación entera.
+- Binarización de entrada configurable (umbral de píxel ≥ 8).
+- Dos modos aritméticos (AND y XNOR) seleccionables según la placa para maximizar la velocidad.
+- Despliegue mediante cabeceras C integrables en proyectos Arduino y lib_symbex.
+- No dispone de generación de texto, razonamiento, código, visión general, tool calling, agentes ni capacidades multilingües.
+- No dispone de modo de pensamiento ni de otras capacidades especiales más allá de la clasificación binaria.
 
 ## Casos de uso
 
-- Clasificación de dígitos en dispositivos de bajo consumo: el modelo cabe en 3,4 KB de flash y ejecuta en 0,109 ms en un ESP32-S3, lo que permite reconocimiento de dígitos manuscritos en sensores autónomos alimentados por batería.
-- Prototipado TinyML en placas de 8 bits: con 0,21 KB de RAM en un Arduino Uno a 16 MHz y 5,345 ms por imagen, sirve para validar pipelines de binarización antes de migrar a hardware mayor.
-- Docencia e investigación en redes binarias: los ficheros `train.json`, `export.json` y los JSON por placa permiten reproducir exactamente el entrenamiento y la medición con tres semillas documentadas.
-- Verificación de compiladores y toolchains: la garantía de igualdad 360/360 entre simulación y chip convierte al modelo en un test de referencia para validar cadenas de compilación C en microcontroladores.
-- Sistemas de lectura de formularios sencillos: con 94,54 % de accuracy en test, puede integrarse en dispositivos de digitalización de casillas numéricas donde el coste por inferencia y el consumo importan más que la precisión máxima.
-- Benchmark de kernels SIMD: las diferencias medidas entre AND y XNOR (por ejemplo, 0,109 ms frente a 0,206 ms en ESP32-S3) permiten caracterizar el rendimiento de instrucciones vectoriales en Cortex-M33 y Hazard3.
+- Reconocimiento de dígitos en dispositivos de bajo consumo: el modelo ocupa entre 3,4 KB y 5,5 KB de flash y menos de 2,1 KB de RAM, por lo que cabe en microcontroladores como el ATmega328P o el ESP32 para clasificar dígitos dibujados o capturados por sensores.
+- Sistemas de entrada táctil o de lápiz en pantallas pequeñas: clasificar trazos de 8×8 en tiempo real con latencias de 0,109 ms (ESP32-S3 con SIMD y aritmética AND) o 0,234 ms (ESP32 con XNOR).
+- Etiquetado automático de formularios o códigos postales en dispositivos aislados: el modelo puede ejecutarse íntegramente en placa sin conexión a la nube, con precisión de test del 94,54 ± 1,31 %.
+- Prototipos TinyML docentes o de investigación: la exactitud 100 % entre simulación y chip y los ficheros de configuración (`config_used.toml`, `train.json`, `export.json`) permiten reproducir el entrenamiento y auditar la inferencia.
+- Validación de compiladores o herramientas de despliegue: los ficheros `chip/<board>_<arith>.json` registran latencia por capa, RAM y coincidencia con la simulación, útiles para comparar placas como ESP32-S3 frente a Pico 2 en Cortex-M33 o RISC-V.
+- Sistemas de visión embebida con presupuesto energético mínimo: al no requerir acelerador de IA y emplear aritmética binaria (AND o XNOR), es adecuado para nodos de sensores que clasifican dígitos en flujo continuo.
+- Integración en proyectos Arduino mediante lib_symbex: basta copiar `model_symbex_*.h` como `model_symbex.h` y usar el ejemplo mínimo `Symbex1_PIO/src/main.cpp`.
 
 ## Benchmarks y rendimiento
 
-Precisión sobre el dataset Digits de scikit-learn (media ± desviación estándar muestral, 3 semillas):
+Precisión sobre el conjunto Digits (media ± desviación estándar sobre 3 semillas: 42, 43 y 44):
 
-| Split | Imágenes | Accuracy |
-|---|---|---|
-| Validación (separada del entrenamiento) | 288 | 92,25 ± 0,20 % |
-| Test (usado una vez) | 360 | 94,54 ± 1,31 % (95,56 / 95,00 / 93,06 por semilla) |
+| Split | Precisión |
+|---|---|
+| Validación (288 imágenes, separadas del entrenamiento) | 92,25 ± 0,20 % |
+| Test (360 imágenes, evaluado una vez) | 94,54 ± 1,31 % (por semilla: 95,56 %, 95,00 %, 93,06 %) |
 
-Latencia mediana por imagen sobre las 360 imágenes de test (3 semillas):
+Latencia por imagen (pesos en flash, mediana sobre las 360 imágenes de test, 3 semillas):
 
 | Placa | AND (ms) | XNOR (ms) | Más rápido | RAM (más rápido) |
 |---|---|---|---|---|
@@ -64,42 +66,40 @@ Latencia mediana por imagen sobre las 360 imágenes de test (3 semillas):
 | Raspberry Pi Pico 2, Cortex-M33 (150 MHz) | 0,396 ± 0,001 | 0,475 ± 0,002 | AND | 2,05 KB |
 | Raspberry Pi Pico 2, Hazard3 RISC-V (150 MHz) | 0,475 ± 0,003 | 0,378 ± 0,001 | XNOR | 1,13 KB |
 
-No se han publicado resultados comparativos con otros modelos (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un modelo de lenguaje.
+Flash: 3,4 KB (cabecera XNOR) / 5,5 KB (cabecera AND). Exactitud en chip frente a simulación: 360/360 imágenes en todas las placas y semillas.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo no se ejecuta en GPU para inferencia de producción, sino en microcontroladores.
-- Flash: 3,4 KB con la cabecera XNOR y 5,5 KB con la cabecera AND.
-- RAM: entre 0,21 KB (Arduino Uno, XNOR) y 2,07 KB (ESP32-S3, AND).
-- Placas validadas: Arduino Uno (ATmega328P, 16 MHz), ESP32 (240 MHz), ESP32-S3 (240 MHz con SIMD PIE), Raspberry Pi Pico 2 en Cortex-M33 (150 MHz) y en Hazard3 RISC-V (150 MHz).
-- Cabe en cualquier GPU consumer, pero no tiene sentido desplegarlo ahí: el entrenamiento y la exportación se hacen en PC con PyTorch y la herramienta SYMBEX-1 CDT.
-- Despliegue: `lib_symbex` con la cabecera C generada; el ejemplo mínimo está en `Symbex1_PIO/src/main.cpp`. Medición en placa con `python tools/chip_test.py seed_42 --board esp32 --port /dev/ttyUSB0`.
-- Throughput estimado: entre 187 y 9.174 imágenes por segundo según placa y kernel (inverso de las latencias medidas).
+- VRAM: no aplica; el modelo no usa GPU para inferencia, sino flash y RAM del microcontrolador (3,4–5,5 KB de flash y 0,21–2,07 KB de RAM según placa y aritmética).
+- GPU recomendadas: no aplica; el entrenamiento se realizó en PC (hardware no especificado).
+- Cabe en placas consumer y microcontroladores: Arduino Uno (ATmega328P), ESP32, ESP32-S3, Raspberry Pi Pico 2 (Cortex-M33 y Hazard3 RISC-V).
+- Opciones de despliegue: lib_symbex con cabeceras C, proyectos Arduino/PlatformIO y el script `tools/chip_test.py` para medir en placa.
+- Latencia y throughput: 0,109–0,234 ms en ESP32-S3 y ESP32; 0,396–0,475 ms en Pico 2; 5,345 ms en Arduino Uno. El throughput aproximado es de hasta ~9.174 imágenes/s en ESP32-S3 (AND) y ~4.274 imágenes/s en ESP32 (XNOR), calculado a partir de la latencia por imagen.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Precisión Digits | Licencia |
-|---|---|---|---|---|---|
-| SYMBEX-1 · MLP Digits | MLP binaria 64-256-10 | no disponible (1 bit/peso) | no aplica | 94,54 % (test) | AGPL-3.0 |
-| MLP float equivalente (referencia habitual) | MLP densa | ~19.000 | no aplica | no disponible | variable |
-| Redes TinyML cuantizadas a 8 bits | CNN/MLP int8 | variable | no aplica | no disponible | variable |
+No se han publicado comparativas con otros modelos BNN en la información disponible. A modo de referencia interna, la comparación natural es entre las propias variantes de despliegue:
 
-No se dispone de datos publicados de modelos comparables en la información proporcionada; la comparación con alternativas float o int8 requeriría mediciones propias sobre el mismo split.
+| Variante/placa | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SYMBEX-1 MLP Digits (XOR/XNOR, seed 42) | 64→256→10 binaria | no aplica | 94,54 ± 1,31 % test | Apache 2.0 | Hugging Face + GitHub |
+| Alternativas BNN de tipo MLP para Digits | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ámbito muy restringido: solo clasifica imágenes de 8×8 píxeles en 10 clases; no genera texto ni admite otras modalidades.
-- La binarización de entrada con umbral fijo (píxel ≥ 8) descarta información de intensidad y puede degradar la precisión con imágenes fuera de la distribución de Digits.
-- Precisión de test del 94,54 % con desviación de ±1,31 % entre semillas: la variabilidad entre entrenamientos es apreciable y conviene fijar la semilla 42, la recomendada por el autor.
-- No hay información publicada sobre sesgos del dataset ni sobre el equilibrio de clases; Digits es un conjunto pequeño y controlado.
-- Riesgo de sobreajuste al dominio: el modelo no está validado en dígitos reales capturados por cámara, solo en el dataset de scikit-learn.
-- Licencia AGPL-3.0: el uso en productos propietarios exige cumplir las obligaciones de copyleft del software combinado; revisar antes de integrar en firmware cerrado.
-- El repositorio no registra descargas ni likes y tiene un tamaño de 0,0 GB, lo que sugiere que los artefactos binarios pueden no estar alojados íntegramente en Hugging Face; verificar los checksums de `SHA256SUMS`.
-- Fechas de creación y actualización del repositorio (2026-12-09) posteriores a la fecha habitual de consulta: comprobar la integridad y procedencia de los ficheros antes de usarlos en producción.
+- Modelo específico para dígitos de 8×8 del conjunto scikit-learn Digits; no generaliza a otras tareas de visión ni a imágenes de mayor resolución.
+- Precisión limitada por la binarización: el error del 94,54 % en test deja un ~5,5 % de errores y la desviación entre semillas (93,06–95,56 %) indica variabilidad dependiente de la semilla; la semilla recomendada es 42.
+- La entrada se bina con un umbral fijo (píxel ≥ 8), por lo que la precisión puede degradarse con distribuciones de píxeles distintas a las del dataset original.
+- No es un modelo de lenguaje: no admite prompts, tool calling, agentes, razonamiento multietapa ni capacidades multilingües.
+- Riesgo de alucinación no aplica en el sentido de LLM, pero sí existen errores de clasificación sin medida de confianza calibrada publicada.
+- Licencia Apache 2.0 permite uso comercial y modificación, pero obliga a mantener los créditos en el fichero NOTICE si se redistribuye.
+- En Arduino Uno el modo AND no está disponible (solo XNOR) y la latencia es de 5,345 ms por imagen.
+- Los pesos PyTorch (`.pth`) son binarios y requieren el flujo SYMBEX-1 CDT para regenerar las cabeceras C; no se han publicado métricas de calibración ni de resistencia a ruido más allá de los datos citados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/symbex-lab/mlp-digits
-- Repositorio de código: https://github.com/Eden-sudo/Symbex-1 (ruta `benchmarks/mlp/mlp_digits`, commit `4953550`)
-- Ejemplo mínimo de integración: `Symbex1_PIO/src/main.cpp` dentro del repositorio anterior
-- Dataset: scikit-learn Digits (incluido en scikit-learn)
+- Hugging Face: https://huggingface.co/symbex-lab/mlp-digits
+- Código fuente y benchmarks: https://github.com/Eden-sudo/Symbex-1 (ruta `benchmarks/mlp/mlp_digits`, commit `4953550`)
+- Ejemplo mínimo de uso: `Symbex1_PIO/src/main.cpp` en el repositorio de GitHub
+- Script de medición en placa: `tools/chip_test.py` en el repositorio de GitHub
+- Otros enlaces (paper, blog, demo): no disponibles

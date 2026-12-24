@@ -2,92 +2,91 @@
 
 ## Resumen
 
-RK182X-ASR-SeaCo-Paraformer es una conversión a formato RKNN del modelo de reconocimiento automático de voz (ASR) `iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch`, desarrollado originalmente por el Instituto de Investigación de Alibaba (iic) y publicado en ModelScope. El repositorio, mantenido por UGREENDEV, distribuye los pesos ya compilados y cuantizados para su ejecución sobre las NPU de los SoC Rockchip RK1820 y RK1828, con runtime RKNN v1.1.0. No se trata, por tanto, de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue derivado del modelo original.
+RK182X-ASR-SeaCo-Paraformer es una distribucion del modelo de reconocimiento automatico del habla (ASR) chino SeaCo-Paraformer en formato RKNN, publicada por UGREENDEV para su ejecucion sobre los chips Rockchip RK1820 y RK1828. No es un modelo entrenado desde cero: se trata de una conversion y cuantizacion del modelo original `iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch` de ModelScope, orientado a audio en mandarin a 16 kHz con un vocabulario de 8404 tokens.
 
-El modelo origen es un Paraformer con extensión SeaCo (Seamless Context), una arquitectura de ASR no autorregresiva que incorpora un decoder adicional de contexto y un scorer ASF (Acoustic-Semantic Fusion), pensada para transcripción en streaming y en modo offline sobre audio en chino mandarín a 16 kHz con vocabulario de 8404 tokens. La conversión RKNN mantiene separados los componentes `paraformer_encoder`, `paraformer_decoder`, `paraformer_decoder_hotword`, `seaco_decoder` y `asf_scorer`, todos en fp16 y asignados a un núcleo NPU cada uno, mientras que los módulos CIF y BiasEncoder se ejecutan en CPU.
+La relevancia practica de esta ficha es que cubre el hueco de la inferencia ASR en hardware NPU de bajo consumo: en lugar de depender de GPU o de un servidor en la nube, permite ejecutar el reconocimiento en placas con RK1820/RK1828, con compilacion previa mediante el toolkit RKNN (version de runtime v1.1.0). La precision se mantiene en fp16 en todos los componentes, sin cuantizacion a int8, y cada subgrafo ocupa un nucleo NPU.
 
-La relevancia de esta ficha es acotada: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño total es de aproximadamente 0,5 GB y no se proporcionan resultados de benchmarks ni métricas de precisión o latencia. Su interés práctico reside en la integración de ASR en chino sobre hardware Rockchip de bajo consumo, no en la comparación con modelos ASR de gran escala.
+El repositorio no documenta numero de parametros, longitud de contexto ni metricas de calidad; la informacion disponible se limita a la arquitectura de despliegue (cinco subgrafos RKNN), los chips soportados, los ficheros de verificacion y la licencia Apache 2.0 heredada del modelo fuente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Paraformer con extensión SeaCo (encoder-decoder no autorregresivo + decoder de contexto + scorer ASF), convertida a RKNN |
+| Arquitectura | Paraformer (non-autoregressive) con prediccion de duracion CIF, componente SeACo y ASF scorer; en este repo, cinco subgrafos RKNN: `paraformer_encoder`, `paraformer_decoder`, `paraformer_decoder_hotword`, `seaco_decoder` y `asf_scorer` |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo ASR, no LLM; ventana de audio no especificada) |
-| Tipos de cuantizacion | fp16 en todos los componentes (encoder, decoder, decoder_hotword, seaco_decoder, asf_scorer) |
-| Idiomas soportados | chino mandarín (según el identificador del modelo origen `zh-cn`); no se detalla lista oficial |
-| Licencia | Apache 2.0 (modelo origen); se aplican además los términos de licencia de RKNN Toolkit y RKNN Runtime |
-| Formato de pesos | RKNN (runtime v1.1.0), con `config.json` y `SHA256SUMS` por configuración |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (audio de entrada a 16 kHz; duracion maxima no documentada) |
+| Tipos de cuantizacion | fp16 en los cinco subgrafos: encoder, decoder, decoder con hotword, seaco_decoder y asf_scorer |
+| Idiomas soportados | no disponible en la ficha de tags; el modelo fuente original esta orientado a chino (mandarin, `zh-cn`, 16k, vocab 8404) |
+| Licencia | apache-2.0 (licencia del modelo fuente, conservada; se aplican tambien los terminos de RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (modelos compilados para Rockchip RK182X, runtime v1.1.0), con `config.json`, `SHA256SUMS`, `LICENSE` y `Notice` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un Paraformer, un sistema ASR no autorregresivo que predice toda la secuencia de tokens en un solo paso mediante un predictor de duración (CIF, Continuous Integrate-and-Fire) que alinea el audio con los tokens objetivo. La variante SeaCo añade un decoder de contexto que permite condicionar la transcripción con contexto textual previo (por ejemplo, historial de conversación o vocabulario específico), y un scorer ASF que fusiona información acústica y semántica para mejorar la precisión en escenarios de streaming. El vocabulario es de 8404 tokens y la entrada es audio a 16 kHz en chino mandarín.
+Paraformer es un reconocedor no autoregresivo: predice el texto completo de una pasada sin decodificacion secuencial autoregresiva, y usa el componente CIF (Continuous Integrate-and-Fire) y un predictor de duracion para alinear frames de audio con tokens. La variante SeaCo (Search-augmented Contextual Paraformer) anade un modulo de contexto para reconocimiento sensible al contexto (hotwords y frases de dominio), y se complementa con el `asf_scorer`. En esta distribucion, el pipeline se parte en cinco subgrafos independientes compilados a RKNN: `paraformer_encoder`, `paraformer_decoder`, `paraformer_decoder_hotword` (decodificador con soporte de hotwords), `seaco_decoder` y `asf_scorer`.
 
-La conversión a RKNN reorganiza el grafo en cinco submodelos independientes, cada uno con un núcleo NPU asignado y precisión fp16. Los módulos CIF y BiasEncoder permanecen en CPU, lo que implica que el pipeline completo requiere orquestación entre NPU y CPU en el dispositivo. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o ajuste fino; estos datos corresponden al modelo origen y no se detallan en la model card del repositorio.
+Segun la model card, los componentes CIF y BiasEncoder no se ejecutan en la NPU, sino en la CPU del dispositivo. Cada subgrafo usa un nucleo NPU (1 core) y se compila en fp16. No hay informacion en el repositorio sobre dataset de entrenamiento, numero de tokens de audio, fases de fine-tuning, RLHF/DPO ni ajustes de decodificacion; todo ello corresponde al modelo fuente en ModelScope, cuyos detalles no se reproducen en la ficha. La conversion a RKNN se realizo con RKNN Runtime v1.1.0 y el repositorio publica checksums SHA-256 por fichero para verificar la integridad antes del despliegue.
 
 ## Capacidades
 
-- Reconocimiento automático de voz en chino mandarín sobre audio a 16 kHz.
-- Transcripción no autorregresiva con alineación temporal mediante CIF.
-- Decodificación con contexto (SeaCo) para aprovechar historial textual previo.
-- Soporte de hotwords mediante el componente `paraformer_decoder_hotword`, orientado a sesgar el reconocimiento hacia términos específicos.
-- Fusión acústico-semántica mediante el scorer ASF.
-- Ejecución sobre NPU Rockchip RK1820 y RK1828 con runtime RKNN v1.1.0.
-- No se documenta soporte de tool calling, agentes, visión, audio multimodal ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla (transcripcion de audio a texto) para audio de 16 kHz, segun el pipeline declarado `automatic-speech-recognition`.
+- Reconocimiento sensible al contexto mediante hotwords, gracias al subgrafo `paraformer_decoder_hotword` y al componente BiasEncoder (ejecutado en CPU).
+- Decodificacion no autoregresiva con prediccion de duracion (CIF), orientada a latencia baja y a evitar errores de acumulacion de un decodificador autoregresivo.
+- Vocabulario de 8404 tokens del modelo fuente chino (mandarin).
+- Ejecucion local en NPU Rockchip RK1820 y RK1828, sin GPU ni conexion a la nube.
+- No consta en la informacion disponible soporte de vision, audio streaming, diarizacion, puntuacion restaurada, traduccion, tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Transcripción de reuniones en chino en dispositivos embebidos: el modelo puede ejecutarse sobre SoC Rockchip RK1820/RK1828 integrados en equipos de videoconferencia, aprovechando los cinco submodelos en NPU y los módulos CIF/BiasEncoder en CPU para producir transcripciones en tiempo real sin depender de la nube.
-- Subtitulado automático en kioscos y paneles informativos: al ser un modelo no autorregresivo con alineación CIF, permite generar subtítulos con marcas temporales sobre audio de 16 kHz, adecuado para flujos de streaming en hardware de bajo consumo.
-- Dictado por voz en aplicaciones de productividad locales: la decodificación con hotwords permite adaptar el reconocimiento a vocabulario técnico o nombres propios de un dominio concreto, reduciendo errores en entradas específicas.
-- Asistentes de voz embebidos en electrodomésticos: la ejecución sobre NPU Rockchip permite integrar ASR en dispositivos domésticos con presupuesto térmico y energético limitado, sin GPU dedicada.
-- Transcripción de llamadas o atención al cliente en chino: la variante SeaCo con contexto textual puede aprovechar el historial de la conversación para mejorar la coherencia de la transcripción en diálogos multi-turno.
-- Digitalización de archivos de audio en entornos sin conectividad: al ser un artefacto local con pesos de aproximadamente 0,5 GB, puede desplegarse en equipos edge para procesar grabaciones de audio en chino sin enviar datos a servicios externos.
-- Integración en pipelines de verificación de integridad: el repositorio incluye `SHA256SUMS` por configuración, lo que permite validar los pesos antes de desplegarlos en producción.
+- Transcripcion offline en dispositivos empotrados: integracion del modelo RKNN en placas con RK1820/RK1828 para dictado o notas de voz sin salida a internet, usando los cinco subgrafos y `rknn-smi -v` para verificar la version del runtime antes de ejecutar.
+- Asistentes de voz locales en electrodomesticos o paneles de control: reconocimiento de comandos y frases con hotwords propias del producto (nombres de dispositivos, rutinas, ubicaciones) mediante `paraformer_decoder_hotword` y BiasEncoder en CPU.
+- Subtitulado y actas de reuniones en salas con hardware dedicado: transcripcion de audio de 16 kHz capturado por microfonos locales, con el modelo cargado una sola vez y los subgrafos repartidos en un nucleo NPU cada uno.
+- Automatizacion de atencion al cliente en kioscos: captura de la solicitud del usuario en chino y envio del texto a un motor de reglas o a un sistema de tickets; el modelo no necesita conexion externa y la verificacion SHA-256 del directorio de configuracion permite desplegar imagenes reproducibles.
+- Cumplimiento de privacidad y entornos aislados: hospitales, administraciones publicas o plantas industriales donde el audio no puede salir del dispositivo; el modelo corre integramente en local y la licencia Apache 2.0 facilita la auditoria.
+- Pipelines de evaluacion y prototipado: uso del modelo RKNN convertido para comparar calidad de transcripcion frente al modelo fuente en PyTorch, o para comprobar latencia de despliegue en un chip concreto antes de decidir la arquitectura de producto.
+- Integracion en firmware con NVIDIA/ARM/RISC-V SoC que incluyan NPU RK182X: el repositorio entrega `config.json`, manifiesto de ficheros y checksums para construir una imagen de sistema con las versiones de RKNN Toolkit y RKNN Runtime v1.1.0 alineadas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye CER/WER, latencia, throughput ni comparaciones numericas; solo describe la configuracion de compilacion (fp16, 1 nucleo NPU por subgrafo, runtime v1.1.0).
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828 (NPU integrada); no está pensado para GPU de escritorio ni para CPU genérica.
-- Runtime requerido: RKNN Runtime v1.1.0 y driver correspondiente; verificar la versión del dispositivo con `rknn-smi -v` antes de ejecutar.
-- Precisión: todos los submodelos en fp16; no se distribuyen variantes int8 ni GGUF.
-- Componentes en CPU: CIF y BiasEncoder, que deben orquestarse junto con los cinco submodelos en NPU.
-- VRAM estimada: no disponible; el consumo depende de la memoria compartida del SoC Rockchip, no de VRAM dedicada.
-- Cabe en GPU consumer: no aplicable; el artefacto es específico para NPU Rockchip.
-- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Ejecucion sobre NPU Rockchip RK1820 o RK1828; no se admite otra plataforma segun la model card.
+- RKNN Runtime v1.1.0 y driver compatible; comprobacion con `rknn-smi -v` antes de arrancar.
+- Reparto de recursos: un nucleo NPU para cada uno de los cinco subgrafos (`paraformer_encoder`, `paraformer_decoder`, `paraformer_decoder_hotword`, `seaco_decoder`, `asf_scorer`).
+- Precision fp16 en todos los subgrafos; no se publica una variante int8 en esta ficha.
+- Los componentes CIF y BiasEncoder se ejecutan en la CPU del dispositivo, por lo que se requiere CPU adicional y memoria para esas fases.
+- Tamano del repositorio: 0,5 GB, lo que acota el espacio de almacenamiento necesario para el conjunto de ficheros (revision `v1.1.0`).
+- No aplica VRAM de GPU; no hay datos de latencia ni throughput publicados.
+- Opciones de despliegue: inferencia propia via RKNN Runtime. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
+- Verificacion previa obligatoria en el directorio de configuracion: `sha256sum -c SHA256SUMS`, y desplegar solo si todas las entradas devuelven `OK`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato / plataforma | Cuantizacion | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| RK182X-ASR-SeaCo-Paraformer (este) | no disponible | no disponible | sin benchmarks publicados | Apache 2.0 + términos RKNN | Hugging Face y ModelScope, 0 descargas |
-| iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch (origen) | no disponible | no disponible | sin datos en esta ficha | Apache 2.0 | ModelScope |
-| Alternativas ASR en chino de gran escala (por ejemplo, Whisper large-v3) | no disponible en esta ficha | no disponible | sin datos en esta ficha | no disponible en esta ficha | no disponible en esta ficha |
+| RK182X-ASR-SeaCo-Paraformer (este repo) | RKNN, NPU RK1820/RK1828 | fp16 | chino (modelo fuente `zh-cn`) | Apache 2.0 | Hugging Face, revision `v1.1.0` |
+| `iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch` (modelo fuente) | PyTorch, GPU/CPU | no cuantizado en origen | chino (16k, vocab 8404) | Apache 2.0 segun el repo derivado | ModelScope |
+| Otras alternativas ASR en RKNN | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas; la comparación relevante es con el modelo origen, del que este repositorio es una conversión RKNN.
+La comparativa se limita al modelo fuente, ya que la informacion proporcionada no incluye otros reconocedores equivalentes en formato RKNN ni sus datos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto derivado, no un modelo entrenado: cualquier mejora o limitación de precisión proviene del modelo origen `iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch`.
-- Solo soporta chino mandarín según el identificador del modelo origen; no se documenta cobertura multilingüe.
-- Dependencia estricta del runtime RKNN v1.1.0 y del driver correspondiente; versiones distintas pueden impedir la ejecución.
-- Los cinco submodelos deben usarse conjuntamente desde el mismo directorio de configuración; mezclar archivos de configuraciones distintas no está soportado.
-- CIF y BiasEncoder se ejecutan en CPU, lo que introduce dependencia del rendimiento de la CPU del SoC y requiere orquestación explícita.
-- No se publican métricas de WER, latencia ni throughput, por lo que no es posible evaluar su precisión en producción a partir de la información disponible.
-- Riesgo de alucinación y sesgos: no evaluado ni documentado en el repositorio.
-- Licencia Apache 2.0 para el modelo origen, con términos adicionales de RKNN Toolkit y RKNN Runtime que deben revisarse antes de uso comercial.
-- El repositorio registra 0 descargas y 0 likes, y fue creado y actualizado en la misma fecha (2026-11-19), lo que sugiere ausencia de validación por parte de la comunidad.
+- El repositorio no publica parametros totales, contexto maximo de audio ni metricas de calidad, lo que impide estimar el rendimiento en produccion sin evaluaciones propias.
+- El modelo fuente esta entrenado para chino mandarin a 16 kHz con vocabulario de 8404 tokens; no hay evidencia de soporte de otros idiomas en la documentacion.
+- El uso de hotwords y sesgo contextual depende de `paraformer_decoder_hotword` y del BiasEncoder, que corre en CPU; el coste de esa fase no esta medido en la ficha.
+- Dependencia estricta de RKNN Runtime v1.1.0 y del driver correspondiente; versiones distintas pueden invalidar los ficheros compilados.
+- Los modelos RKNN de este repo no se reparten en una unica configuracion: hay que usar conjuntamente todos los ficheros del directorio `SeaCo-Paraformer-fp16-1/` (encoder, decoder, decoder_hotword, seaco_decoder, asf_scorer) y no mezclar versiones.
+- Riesgo de alucinacion y errores de transcripcion en audio con ruido, solapamiento de hablantes o fuera de dominio; no hay medidas de CER publicadas.
+- La licencia Apache 2.0 del modelo fuente se conserva, pero se aplican tambien los terminos de licencia de RKNN Toolkit y RKNN Runtime, que deben revisarse antes de distribuir el modelo en un producto.
+- No se documenta soporte de streaming, diarizacion ni puntuacion; conviene validar el comportamiento real de la conversion RKNN frente al modelo PyTorch original antes de sustituirlo en produccion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/UGREENDEV/RK182X-ASR-SeaCo-Paraformer
-- Modelo origen en ModelScope: https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch
-- Documentación de configuración: `SeaCo-Paraformer-fp16-1/README.md` (incluida en el repositorio)
-- Checksums: `SeaCo-Paraformer-fp16-1/SHA256SUMS` (incluido en el repositorio)
-- Licencia y atribución: `LICENSE` y `Notice` en la raíz del repositorio
+- Modelo en Hugging Face: https://huggingface.co/UGREENDEV/RK182X-ASR-SeaCo-Paraformer
+- Modelo fuente en ModelScope: https://modelscope.cn/models/iic/speech_seaco_paraformer_large_asr_nat-zh-cn-16k-common-vocab8404-pytorch
+- Ficheros de licencia y atribucion en el repo: `LICENSE` y `Notice` en el directorio raiz de la revision `v1.1.0`
+- Manifiesto y checksums: `SeaCo-Paraformer-fp16-1/config.json` y `SeaCo-Paraformer-fp16-1/SHA256SUMS`
+- Documentacion de configuracion en el repo: `SeaCo-Paraformer-fp16-1/README.md` y `SeaCo-Paraformer-fp16-1/README_CN.md`

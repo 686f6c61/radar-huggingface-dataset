@@ -2,85 +2,94 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43` es un checkpoint de unos 87,3 millones de parámetros publicado por el usuario cyttic en Hugging Face bajo licencia MIT. El identificador del repositorio sugiere un experimento de reconocimiento automático del habla (ASR) basado en CTC (Connectionist Temporal Classification), con variantes de aumento de datos ("unaug"), geometría de cabezas ("hhdgeom"), un esquema "byp" y un tamaño de conjunto de entrenamiento de 1.000 muestras con semilla 43. No obstante, la model card del autor es la plantilla por defecto de Hugging Face y no aporta ninguna confirmación explícita sobre la tarea, la arquitectura o los datos.
+`cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43` es un checkpoint de 87.279.756 parametros (aproximadamente 87,3 M) publicado por el usuario `cyttic` en Hugging Face el 26 de octubre de 2026 y actualizado el 17 de diciembre de 2026. El identificador sugiere un experimento de reconocimiento de voz con funcion de perdida CTC ("ctc"), probablemente entrenado sobre una variante de un corpus de habla ("human10uninoaug") con alguna geometria o aumento especifico ("hhdgeom") y una semilla concreta ("seed43"). Esta interpretacion es una hipotesis basada en el nombre del repositorio y no esta confirmada por el autor.
 
-El modelo se distribuye en formato safetensors, con un tamaño de repositorio de 0,3 GB, lo que es coherente con un checkpoint de tamaño medio orientado a experimentación más que a producción. No se han publicado resultados de benchmarks, idiomas soportados, longitud de contexto ni detalles de entrenamiento en la información disponible.
+La model card no aporta informacion sustantiva: es la plantilla generica de Hugging Face con todos los campos marcados como "[More Information Needed]". No se documentan arquitectura, datos de entrenamiento, idiomas, tarea exacta ni resultados de evaluacion. El unico dato tecnico verificable, ademas del numero de parametros, es que los pesos se distribuyen en formato safetensors y que el repositorio ocupa aproximadamente 0,3 GB.
 
-Por su naturaleza experimental y la ausencia de documentación, este checkpoint debe considerarse material de investigación reproducible (semilla fijada, configuración concreta) antes que un modelo listo para despliegue. Es relevante para quienes replican experimentos de ASR con CTC y quieren comparar variantes de aumento de datos y geometría de cabezas sobre un conjunto reducido de 1.000 muestras.
+Su relevancia actual es limitada fuera del contexto del propio autor: se trata de un artefacto experimental con 0 descargas y 0 likes en el momento de la consulta, sin pipeline declarado y con una licencia CC BY-NC-SA 4.0 que restringe el uso comercial. Resulta util unicamente como referencia para quien quiera reproducir o auditar los experimentos de la serie `exp39` del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere CTC para ASR; sin confirmar) |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (el nombre del repositorio sugiere un modelo con cabeza CTC, sin confirmar) |
+| Parametros totales | 87.279.756 (aproximadamente 87,3 M) |
+| Parametros activos | no aplica (no hay indicios de arquitectura MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Tipos de cuantizacion | no disponible (solo se publican pesos en safetensors; no hay GGUF ni cuantizaciones precalculadas) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
+| Tamano del repositorio | 0,3 GB |
+| Pipeline declarado en el Hub | no disponible |
+| Fecha de creacion | 2026-10-26 |
+| Ultima actualizacion | 2026-12-17 |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura interna. El nombre del repositorio incluye "ctc", lo que apunta a un modelo de reconocimiento de voz entrenado con la función de pérdida Connectionist Temporal Classification, y "hhdgeom" podría referirse a una configuración geométrica de las cabezas de atención o de las capas de salida, aunque esto es una inferencia a partir del identificador y no un dato confirmado. El sufijo "byp" y "unaug" sugieren variantes de aumento de datos, y "1k-seed43" indica un conjunto de entrenamiento de 1.000 muestras con semilla 43 para reproducibilidad.
+No hay informacion proporcionada sobre la arquitectura interna del modelo, el numero de capas, la dimension del modelo, el mecanismo de atencion ni la funcion objetivo. El identificador incluye el token "ctc", lo que apunta a una funcion de perdida Connectionist Temporal Classification, habitual en tareas de reconocimiento automatico del habla y en otros problemas de alineamiento secuencia-a-secuencia sin segmentacion previa. El resto del identificador contiene fragmentos que sugieren detalles experimentales ("human10uninoaug", "hhdgeom", "byp", "1k", "seed43"), pero no se dispone de documentacion que los desarrolle.
 
-Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, si hubo ajuste fino con RLHF/DPO ni innovaciones técnicas destacables. La model card es la plantilla estándar de Hugging Face con todos los campos marcados como "[More Information Needed]".
+Tampoco se documentan el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, la existencia de fases de ajuste fino supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card incluye el enlace a la referencia de Lacoste et al. (2019) sobre el calculo de emisiones de carbono, pero los campos de hardware, horas de uso, proveedor de nube, region y emisiones figuran como "[More Information Needed]".
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) basado en CTC: capacidad inferida del identificador del modelo, no confirmada en la documentación.
-- Generación de texto: no disponible.
-- Razonamiento, código y matemáticas: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): no disponible; el audio sería el dominio probable si se confirma la hipótesis ASR.
+- No hay capacidades documentadas por el autor en la informacion disponible.
+- El nombre del repositorio sugiere una tarea de transcripcion o alineamiento con decodificacion CTC, pero no esta confirmado.
+- Generacion de texto, razonamiento, codigo y matematicas: no disponible.
+- Vision, audio o multimodalidad: no disponible.
+- Soporte de tool calling o function calling: no disponible.
+- Soporte de agentes o razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Reproducción de experimentos de ASR con CTC: el checkpoint incluye una semilla fija (43) y un tamaño de conjunto (1.000 muestras), lo que permite replicar y comparar resultados de forma controlada en entornos de investigación.
-- Estudio de ablación de aumento de datos: la etiqueta "unaug" sugiere una variante sin aumento de datos, útil para medir el impacto de esta técnica frente a otras configuraciones del mismo autor.
-- Comparación de geometrías de cabezas de salida: la etiqueta "hhdgeom" permitiría, si se confirma, contrastar configuraciones alternativas de la capa de clasificación en tareas CTC.
-- Evaluación de estrategias de decodificación CTC: un modelo de este tamaño puede servir para probar decodificadores greedy, beam search o decodificación con modelo de lenguaje en un pipeline de investigación.
-- Prototipado rápido en entornos con recursos limitados: con 87 millones de parámetros y 0,3 GB de pesos, cabe en GPUs de consumo y permite iterar sin infraestructura dedicada.
-- Docencia y formación: útil como ejemplo didáctico de un pipeline CTC completo, desde la carga de pesos hasta la decodificación de secuencias.
-- Base para ajuste fino en dominios específicos: al ser un checkpoint pequeño y con licencia MIT, puede servir como punto de partida para adaptaciones a vocabularios o acentos concretos.
+Dado que no existe documentacion funcional, los casos de uso solo pueden plantearse de forma condicional. Cualquier aplicacion en produccion requeriria primero inspeccionar los archivos del repositorio, la configuracion del modelo y, en su caso, ejecutar una evaluacion propia.
+
+- Reproduccion de experimentos academicos: el checkpoint puede servir para replicar resultados de la serie `exp39` del autor si se dispone del codigo y los datos de entrenamiento originales, que no se enlazan en la model card.
+- Auditoria de artefactos publicados: analizar los safetensors permite comprobar el numero real de parametros, la precision de los pesos y la coherencia con el tamano del repositorio (0,3 GB) antes de decidir su uso.
+- Investigacion sobre decodificacion CTC: si el modelo emplea efectivamente CTC, podria utilizarse como base para experimentar con decodificadores greedy, beam search o decodificacion con modelo de lenguaje en tareas de alineamiento secuencia-a-secuencia.
+- Punto de partida para ajuste fino en tareas especificas: con 87,3 M de parametros, el coste de un fine-tuning en una unica GPU es bajo, aunque la ausencia de documentacion sobre datos de entrenamiento incrementa el riesgo de resultados impredecibles.
+- Referencia comparativa en un banco de pruebas propio: usar el modelo como baseline experimental frente a otros checkpoints del mismo autor o de la misma arquitectura.
+- Uso educativo: como ejemplo practico de publicacion de modelos pequenos en el Hub y de los problemas de trazabilidad que conlleva una model card sin completar.
+
+No se recomienda ningun caso de uso en produccion con la informacion actual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+No hay datos de MMLU, HumanEval, GSM8K, WER, CER ni de ninguna otra metrica, ni comparativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,35 GB en precisión completa (fp32) para 87,3 M de parámetros; en fp16 o bf16, alrededor de 0,18 GB; en int8, unos 0,09 GB. Estas cifras son estimaciones a partir del recuento de parámetros, no datos oficiales.
-- GPU recomendadas: cualquier GPU moderna con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior resulta holgada. Para lotes grandes, una A10 o L4 son opciones razonables.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer actual e incluso en iGPU con memoria compartida.
-- Opciones de despliegue: no hay información sobre compatibilidad con vLLM, llama.cpp, Ollama o TGI. Dado el formato safetensors, sería necesario cargar los pesos con PyTorch o la librería específica del modelo (probablemente transformers o speechbrain, sin confirmar). La conversión a GGUF no está documentada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no publicada. Como estimacion derivada del numero de parametros, en fp32 (4 bytes por parametro) los pesos ocuparian aproximadamente 0,35 GB; en fp16 o bf16, aproximadamente 0,17 GB; en int8, aproximadamente 0,09 GB. A esto habria que sumar la memoria de activaciones y del buffer de decodificacion, no cuantificada.
+- GPU recomendadas: no disponible. Por tamano, el modelo cabe en cualquier GPU con al menos 1 GB de VRAM libre en fp32, aunque no hay benchmark que lo confirme.
+- Compatibilidad con GPU de consumo: por tamano, cabe en cualquier GPU de consumo moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.), siempre que la carga concreta y las activaciones lo permitan.
+- Opciones de despliegue: no disponible. Los pesos estan en safetensors, formato compatible con `transformers`, pero no se ha confirmado que el repositorio incluya `config.json`, `tokenizer.json` ni el codigo del modelo. No hay versiones GGUF para llama.cpp ni Ollama, y la ausencia de pipeline declarado impide asumir compatibilidad con vLLM o TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no identifica la tarea exacta ni modelos comparables de la misma categoría y tamaño.
+No es posible identificar modelos comparables porque se desconocen la arquitectura exacta y la tarea objetivo. La siguiente tabla recoge unicamente los datos verificables de este checkpoint frente a lo que se sabe del resto de opciones, que se indican como no disponibles.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Estado |
 |---|---|---|---|---|
-| cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43 | 87,3 M | no disponible | MIT | Hugging Face |
-| Alternativa 1 | no disponible | no disponible | no disponible | no disponible |
-| Alternativa 2 | no disponible | no disponible | no disponible | no disponible |
+| `cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43` | 87.279.756 | no disponible | CC BY-NC-SA 4.0 | Experimental, 0 descargas |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía (plantilla por defecto), por lo que no hay información verificable sobre el propósito, los datos o el rendimiento del modelo.
-- El tamaño del conjunto de entrenamiento (1.000 muestras, según el identificador) es muy reducido, lo que probablemente limita la generalización y aumenta el riesgo de sobreajuste.
-- No se especifican sesgos conocidos, pero un modelo entrenado con datos limitados y posiblemente de un solo dominio tiende a heredar los sesgos de esos datos.
-- Riesgo de alucinación: no aplicable si se confirma que es un modelo ASR; en cualquier caso, no hay información sobre su comportamiento fuera de distribución.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: la licencia MIT permite uso comercial y modificación, pero el autor no ofrece garantías ni documentación sobre el origen de los datos de entrenamiento, lo que puede implicar riesgos legales si los datos no eran libres.
-- Para producción: no se recomienda su uso sin una evaluación previa exhaustiva, dada la ausencia de documentación y de resultados publicados.
+- Sesgos conocidos: no disponible. Al desconocerse los datos de entrenamiento, no se puede evaluar el sesgo por idioma, acento, sexo, edad o dominio.
+- Riesgo de alucinacion: no disponible; en una tarea discriminativa como CTC el concepto de alucinacion aplica de otro modo, pero no se ha evaluado la tasa de errores.
+- Limitaciones de contexto o idioma: no disponible. El nombre "human10uninoaug" sugiere un corpus concreto de habla humana, pero no se especifica ni el idioma ni la duracion.
+- Restricciones de licencia: la licencia CC BY-NC-SA 4.0 prohibe el uso comercial y obliga a atribuir al autor, compartir bajo la misma licencia y mantener la misma licencia en obras derivadas. No es apta para productos comerciales sin autorizacion expresa.
+- Trazabilidad: la model card esta sin completar; no hay enlaces a paper, demo, repositorio de codigo ni dataset.
+- Estado del artefacto: 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion externa.
+- Riesgo de compatibilidad: no se confirma la presencia de `config.json` ni de codigo de carga; cargar el checkpoint en `transformers` puede fallar sin una configuracion ad hoc.
+- Fecha de creacion (octubre de 2026) y numero "exp39" sugieren exitosamente un flujo de experimentacion en curso, con posibles cambios o retirada del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43
-- Paper de referencia citado en los tags (Machine Learning Impact calculator, Lacoste et al. 2019): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto medioambiental: https://mlco2.github.io/impact#compute
+- Modelo en Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10uninoaug-hhdgeom-byp-1k-seed43
+- Referencia sobre impacto medioambiental citada en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700

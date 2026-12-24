@@ -2,92 +2,91 @@
 
 ## Resumen
 
-exp42-crnn-real-aug-k1p es un modelo de reconocimiento óptico de caracteres (OCR) manuscrito basado en una red neuronal convolucional recurrente (CRNN) con función de pérdida CTC, publicado por el usuario cyttic en Hugging Face. Se trata de un experimento piloto (exp42, run `crnn_real_aug_k1_s42`) entrenado desde cero con semilla 42 sobre 12 líneas reales del dataset Pinkas, un corpus de manuscritos hebreos históricos procedentes de libros de registro comunitarios (pinkasim).
+exp42-crnn-real-aug-k1p es un modelo de reconocimiento óptico de caracteres sobre línea (line-level OCR) publicado por el usuario cyttic en Hugging Face. Se trata de un lector CRNN (red convolucional recurrente) con decodificación CTC, entrenado desde cero (finetune from scratch) sobre un subconjunto del dataset Pinkas de manuscritos hebreos históricos, correspondiente al experimento 42 del autor, ejecución `crnn_real_aug_k1_s42` con semilla 42.
 
-El modelo no es un modelo de lenguaje generativo, sino un lector de líneas de texto: recibe una imagen de una línea manuscrita y produce la transcripción de caracteres correspondiente mediante decodificación CTC. Su relevancia es acotada y experimental: se trata de un artefacto de investigación con un conjunto de entrenamiento mínimo (12 líneas reales de una única página de adaptación), pensado para validar una tubería de aumento de datos aplicada al reconocimiento de escritura hebrea histórica.
+El modelo se construye con una base muy reducida: 12 líneas reales de una única página adaptada, con aumento de datos activado en tiempo de entrenamiento (script `exp42_pinkas/pinkas_augment.py`). Es, por tanto, un artefacto de investigación de nicho, no un modelo generalista, y su utilidad está restringida a tareas de lectura de línea manuscrita en dominio Pinkas.
 
-Con 5.329.926 parámetros, es un modelo muy pequeño y ligero, distribuido en formato safetensors bajo licencia MIT. No dispone de pipeline declarado ni de idiomas especificados en los metadatos. Sus resultados de desarrollo (CER 0,6981 y WER 1,0465 sobre 108 líneas de 3 páginas) indican un rendimiento bajo, coherente con el reducido volumen de datos de entrenamiento.
+Su relevancia es limitada: cuenta con 0 descargas y 0 likes en el momento de la consulta, el repositorio ocupa 0.0 GB según los metadatos del Hub y los resultados propios reportados por el autor son modestos (CER 0.6981 y WER 1.0465 sobre 3 páginas de desarrollo con 108 líneas, aplicando estiramiento de contraste y decodificación greedy). Sirve como referencia reproducible de un experimento concreto de OCR histórico con licencia CC BY-NC-SA 4.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CRNN (convolucional + recurrente) con CTC |
-| Parametros totales | 5.329.926 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de vision, no de texto) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (orientado a hebreo manuscrito historico por el dataset Pinkas) |
-| Licencia | MIT |
+| Arquitectura | CRNN con decodificacion CTC (red convolucional recurrente) |
+| Parametros totales | 5.329.926 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo OCR por linea, no de texto generativo) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors sin cuantizaciones publicadas) |
+| Idiomas soportados | no disponibles (dominio: manuscrito hebreo Pinkas) |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una CRNN con CTC, el esquema clasico para reconocimiento de texto en imagen: un extractor convolucional de caracteristicas seguido de una capa recurrente que modela la secuencia horizontal de la linea y una cabeza de clasificacion de caracteres entrenada con la funcion de perdida Connectionist Temporal Classification, que permite alinear imagenes y transcripciones sin segmentacion previa a nivel de caracter.
+La model card describe el modelo como un "crnn CTC reader", es decir, una red neuronal convolucional recurrente que procesa la imagen de una línea de texto y emite una secuencia de logits de caracteres que se decodifica mediante CTC. El tamaño de 5.329.926 parámetros, coherente con el de un CRNN pequeño, corresponde a una arquitectura pensada para entrenar con pocos datos y ejecutar en hardware modesto.
 
-El entrenamiento se realizo desde cero (finetune from scratch) con semilla 42 sobre 12 lineas reales del dataset Pinkas, correspondientes a una unica pagina de adaptacion. Se aplico aumento de datos en tiempo de entrenamiento mediante el script `exp42_pinkas/pinkas_augment.py`. El dataset Pinkas procede de Rabaev, Kurar Barakat y El-Sana, *The Pinkas Dataset* (Zenodo, 2019), publicado bajo licencia CC-BY-4.0. El repositorio incluye, ademas de los pesos, el fichero `results.json`, las predicciones de desarrollo `dev_predictions.tsv` y el log de entrenamiento.
+El entrenamiento parte desde cero (finetune from scratch), con semilla 42, sobre 12 líneas reales extraídas de una página adaptada del dataset Pinkas. Se aplicó aumentado de datos durante el entrenamiento, implementado en `exp42_pinkas/pinkas_augment.py`. Los datos proceden de Rabaev, Kurar Barakat y El-Sana, *The Pinkas Dataset* (Zenodo, 2019, licencia CC-BY-4.0). El repositorio incluye `model.safetensors`, `results.json`, `dev_predictions.tsv` y el log de entrenamiento; no se documentan detalles adicionales sobre capas, optimizador, número de épocas ni composición exacta de las páginas.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito en imagenes de lineas completas (lectura de linea a transcripcion de caracteres).
-- Decodificacion CTC codiciosa (greedy) para la generacion de la secuencia de salida.
-- Entrenamiento con aumento de datos, lo que aporta cierta robustez frente a variaciones de contraste y presentacion de la imagen.
-- Orientado especificamente a escritura hebrea historica de libros de registro (pinkasim).
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No dispone de modo de pensamiento (thinking mode), vision general, audio ni generacion de texto libre.
-- Capacidades multilingues: no disponibles; el modelo esta especializado en el dominio del dataset Pinkas.
+- Reconocimiento de texto manuscrito a nivel de línea (line-level OCR) mediante decodificación CTC.
+- Salida de transcripción de una línea de imagen, sin generación de texto libre.
+- Evaluación sobre el conjunto de desarrollo del propio experimento (3 páginas, 108 líneas) con estiramiento de contraste y decodificación greedy.
+- Entrenado y adaptado al dominio Pinkas, manuscritos históricos en hebreo.
+- No dispone de soporte documentado de tool calling, function calling, agentes, visión general, audio, vídeo ni modo de razonamiento explícito (etiquetas think).
+- Capacidades multilingües no documentadas: la model card no enumera idiomas soportados.
 
 ## Casos de uso
 
-- Investigacion en OCR de manuscritos hebreos historicos: el modelo sirve como linea base reproducible (semilla fija, log y predicciones publicadas) para comparar tecnicas de aumento de datos en reconocimiento de escritura historica.
-- Validacion de tuberias de aumento de datos: al incluir el script de augmentacion y el log de entrenamiento, permite evaluar el efecto de la augmentacion sobre un corpus minimo de 12 lineas reales.
-- Prototipado de transcripcion asistida en proyectos de humanidades digitales: puede integrarse como primer paso de una cadena de transcripcion de lineas de pinkasim, siempre con revision humana dada su tasa de error.
-- Reproduccion de experimentos: el repositorio incluye `results.json` y `dev_predictions.tsv`, lo que facilita replicar la evaluacion de desarrollo (CER 0,6981, WER 1,0465 sobre 108 lineas).
-- Estudio comparativo de arquitecturas CRNN-CTC en dominios de bajo recurso: con solo 5,3 millones de parametros, es adecuado para analizar el comportamiento de este tipo de redes con datos escasos.
-- Docencia y formacion: por su tamano reducido y su licencia MIT, puede usarse como ejemplo didactico de entrenamiento CRNN-CTC con decodificacion greedy sobre imagenes de texto.
+- Digitalización de libros de actas y registros comunales (Pinkas) en archivos históricos: el modelo está entrenado específicamente sobre ese dominio, por lo que puede usarse como detector base en un pipeline de transcripción asistida de líneas de manuscrito hebreo.
+- Investigación en OCR histórico: verificar y reproducir el experimento `crnn_real_aug_k1_s42` con la semilla 42 y los artefactos `results.json`, `dev_predictions.tsv` y el log de entrenamiento incluidos en el repositorio.
+- Punto de partida para fine-tuning de bajo coste: con solo 5,3 M de parámetros, un investigador puede reentrenarlo sobre un subconjunto propio de líneas manuscritas sin necesitar GPUs de alta gama.
+- Evaluación de técnicas de aumentado de datos: el script `exp42_pinkas/pinkas_augment.py` permite reproducir y comparar la contribución del aug sobre 12 líneas reales.
+- Línea base mínima en benchmarks internos de lectura de líneas: por su tamaño y licencia, encaja como comparador de referencia en experimentos con recursos limitados.
+- Educación y demostraciones sobre OCR con CTC: el paquete es pequeño (0,0 GB según el Hub) y carga en safetensors, lo que facilita su uso en notebooks formativos sobre transcripción de líneas.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son los de desarrollo del propio autor:
+Los únicos resultados publicados son los del propio autor sobre el conjunto de desarrollo (3 páginas, 108 líneas, estiramiento de contraste, decodificación greedy):
 
-| Metrica | Conjunto | Valor |
-|---|---|---|
-| CER | Dev, 3 paginas, 108 lineas, contraste estirado, greedy | 0,6981 |
-| WER | Dev, 3 paginas, 108 lineas, contraste estirado, greedy | 1,0465 |
+| Conjunto | CER | WER | Notas |
+|---|---|---|---|
+| Dev (3 paginas, 108 lineas) | 0.6981 | 1.0465 | Evaluacion greedy con estiramiento de contraste |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks comparables (MMLU, HumanEval, GSM8K y otros no aplican ni aparecen en la informacion disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precision completa, dado el tamano de 5,3 millones de parametros (aproximadamente 21 MB en fp32).
-- GPU recomendadas: cualquier GPU moderna es suficiente; no se requiere hardware de datacenter (A100, H100) para la inferencia.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer (por ejemplo, RTX 3060, RTX 4090) e incluso en CPU para cargas moderadas.
-- Opciones de despliegue: al ser un modelo CRNN-CTC personalizado con pesos safetensors, requiere cargar la arquitectura definida por el autor; no es compatible de forma directa con vLLM, llama.cpp, Ollama o TGI, que estan orientados a modelos de lenguaje. El despliegue habitual seria mediante PyTorch y un script de inferencia propio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada. Con 5.329.926 parametros el modelo es lo bastante pequeno para ejecutarse en CPU, aunque no se documentan requisitos oficiales.
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la model card.
+- GPU de consumo: por el tamano de los pesos, es presumible que quepa en practicamente cualquier GPU de consumo, aunque este dato no esta publicado.
+- Opciones de despliegue: no se documenta ninguna (ni vLLM, ni llama.cpp, ni Ollama, ni TGI, ni servidor de inferencia especifico).
+- Latencia y throughput: no disponibles.
+- Nota: los metadatos del Hub indican un tamano de repositorio de 0.0 GB; conviene verificar el contenido real del repositorio antes de planificar el despliegue.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| exp42-crnn-real-aug-k1p | 5.329.926 | no aplica | CER 0,6981 / WER 1,0465 en dev propio | MIT | Hugging Face |
-| Alternativas CRNN-CTC para OCR historico | no disponible | no aplica | no disponible | no disponible | no disponible |
-| Modelos OCR generativos multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de modelos comparables documentados (mismo tamano, misma tarea de OCR de linea o mismo dominio Pinkas).
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| exp42-crnn-real-aug-k1p | 5.329.926 | no aplica | cc-by-nc-sa-4.0 | Hugging Face, 0 descargas |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Rendimiento bajo: CER de 0,6981 y WER superior a 1,0 en el conjunto de desarrollo indican que la mayoria de caracteres y palabras se transcriben incorrectamente; no es apto para produccion sin revision humana.
-- Entrenamiento extremadamente limitado: solo 12 lineas reales de una unica pagina de adaptacion, lo que limita severamente la generalizacion a otras paginas, escribanos o estilos.
-- Sesgo de dominio: el modelo esta ajustado al corpus Pinkas (manuscritos hebreos historicos); su comportamiento fuera de ese dominio es desconocido.
-- Riesgo de alucinacion de caracteres: la decodificacion CTC puede producir secuencias plausibles pero incorrectas, especialmente con imagenes de bajo contraste o ruido.
-- Limitaciones de idioma: no se declaran idiomas en los metadatos; no hay evidencia de soporte para otras escrituras o lenguas.
-- Restricciones de licencia: los pesos se distribuyen bajo MIT, pero el dataset Pinkas subyacente es CC-BY-4.0, por lo que debe respetarse la atribucion correspondiente al reutilizar datos derivados.
-- Estado experimental: se trata de un piloto (exp42) con 0 descargas y 0 likes en el momento de la consulta; no hay garantia de mantenimiento ni soporte.
-- Ausencia de pipeline declarado: no se puede cargar con `pipeline()` de forma estandar; requiere codigo propio para instanciar la arquitectura.
+- Rendimiento muy limitado: CER 0.6981 y WER 1.0465 en el propio conjunto de desarrollo segun el autor; no es un modelo apto para produccion sin un ajuste sustancial.
+- Entrenamiento con solo 12 lineas reales de una unica pagina adaptada: alto riesgo de sobreajuste y de generalizacion pobre a otras paginas, manos o condiciones de escaneo.
+- Dependencia del preprocesamiento: los resultados reportados exigen estiramiento de contraste y decodificacion greedy; sin ese preprocesado el rendimiento puede degradarse.
+- Sesgos conocidos: no documentados en la informacion disponible.
+- Riesgo de alucinacion: como todo lector CTC sobre datos escasos, existe riesgo de transcripciones incorrectas y de caracteres espurios; no se cuantifica.
+- Restricciones de licencia: CC BY-NC-SA 4.0 prohibe el uso comercial, exige atribucion y obliga a compartir derivados bajo la misma licencia (share-alike contra copyleft condicional). No apta para productos o servicios de pago sin permiso adicional.
+- Idiomas y contexto: no se lista ningun idioma soportado; no es un modelo de texto generativo, por lo que no admite prompts, tool calling ni ventana de contexto.
+- Repositorio sin actividad: 0 descargas, 0 likes y fechas de creacion (2026-12-04) y actualizacion (2026-12-17) recientes para un experimento de investigacion; no hay señal de mantenimiento.
+- Los datos de entrenamiento provienen de The Pinkas Dataset con licencia CC-BY-4.0; conviene verificar la compatibilidad de esa licencia con la relicencia CC BY-NC-SA 4.0 del modelo antes de usos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/cyttic/exp42-crnn-real-aug-k1p
-- Dataset Pinkas (Rabaev, Kurar Barakat, El-Sana, *The Pinkas Dataset*, Zenodo 2019, CC-BY-4.0): no disponible el enlace directo en la informacion proporcionada.
+- Dataset Pinkas: Rabaev, Kurar Barakat, El-Sana, *The Pinkas Dataset*, Zenodo 2019 (CC-BY-4.0); enlace directo no disponible en la informacion proporcionada.
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

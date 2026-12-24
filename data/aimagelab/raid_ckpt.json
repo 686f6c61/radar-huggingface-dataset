@@ -41,16 +41,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "aimagelab/RAID_ckpt · Hugging Face",
-      "url": "https://huggingface.co/aimagelab/RAID_ckpt",
-      "snippet": "Collection including aimagelab/RAID_ckpt RAID Collection A Dataset for Testing the Adversarial Robustness of AI-Generated Image Detectors • 2 items • Updated 26 days ago"
-    },
-    {
-      "title": "RAID - a aimagelab Collection - Hugging Face",
-      "url": "https://huggingface.co/collections/aimagelab/raid",
-      "snippet": "A Dataset for Testing the Adversarial Robustness of AI-Generated Image Detectors"
-    }
-  ]
+  "sources": []
 }

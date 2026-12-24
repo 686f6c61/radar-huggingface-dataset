@@ -2,89 +2,97 @@
 
 ## Resumen
 
-GaiaChess NNUE networks es un repositorio de redes neuronales de evaluación (NNUE, *Efficiently Updatable Neural Network*) para el motor de ajedrez UCI GaiaChess, desarrollado por el usuario jromanghf. No se trata de un modelo de lenguaje, sino de un conjunto de evaluadores posicionales especializados en ajedrez que el motor consulta para valorar posiciones durante la búsqueda. El repositorio agrupa cuatro generaciones de arquitectura incompatibles entre sí (T1, T2b, T7 y T9), cada una con su propio formato binario y su propio hash de arquitectura.
+GaiaChess NNUE networks es el repositorio de redes neuronales de evaluación (NNUE) del motor de ajedrez UCI GaiaChess, desarrollado por jromanghf. A diferencia de un modelo de lenguaje, se trata de un conjunto de ficheros de pesos diseñados para ser cargados por el motor GaiaChess con el fin de evaluar posiciones de ajedrez de forma rápida y precisa durante la búsqueda. El repositorio agrupa cuatro generaciones de arquitectura incompatibles entre sí (T1, T2b, T7 y T9) y constituye un caso interesante de gestión de versiones de pesos en un proyecto de IA de dominio específico.
 
-La relevancia de este repositorio reside en su enfoque de ingeniería: los ficheros son *append-only* (un fichero publicado nunca se modifica), cada red incluye un pie de integridad de 16 bytes con hash de arquitectura y de contenido, y el motor rechaza explícitamente cualquier red cuya arquitectura no coincida con la esperada. Esto convierte al repositorio en un registro reproducible de la evolución del evaluador, con redes de entre 87 MB y 142 MB por fichero y un tamaño total de 1,3 GB.
+Las redes combinan un feature transformer de entrada dispersa con una red densa posterior, siguen el paradigma NNUE (evaluación eficiente con actualizaciones incrementales) y están entrenadas con datos generados por el propio motor. La generación más reciente, GaiaNet T9, tiene 67.584 entradas, una pila de salida de 192 buckets y tres salidas (evaluación más dos valores auxiliares sobre el sesgo de búsqueda superficial), con un tamaño de 142 MB por fichero.
 
-Las redes se entrenaron con Bullet (T1) y con entrenadores propios construidos sobre Bullet (T2b, T7 y T9). La generación más reciente, T9, amplía la arquitectura T7 con 67.584 entradas, 192 pilas de salida y tres valores de salida (evaluación más dos valores auxiliares de sesgo de búsqueda).
+La relevancia práctica radica en su política de publicación append-only y en la incorporación de un pie de integridad de 16 bytes (hash de arquitectura y hash de contenido) que impide cargar redes de una generación en un motor construido para otra. El repositorio pesa 1,3 GB y se distribuye bajo licencia GPL-3.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NNUE (red neuronal de evaluación incremental con *feature transformer* y capas densas/gated), cuatro generaciones: T1, T2b, T7, T9 |
-| Parametros totales | No disponible (el repositorio publica tamaños de fichero: 87 MB por fichero en T2b, 113 MB en T7, 142 MB en T9) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (evaluador de posiciones de ajedrez, no modelo de lenguaje) |
-| Tipos de cuantizacion | Inferencia entera de extremo a extremo en T7 y T9; filas del *feature transformer* en i8 en T2b, T7 y T9, y en i16 en T2b; no se documentan formatos de cuantizacion adicionales |
-| Idiomas soportados | No disponible (no es un modelo de lenguaje; el dominio es el ajedrez) |
+| Arquitectura | NNUE (feature transformer disperso + red densa); cuatro generaciones incompatibles: T1, T2b, T7 y T9 |
+| Parametros totales | No disponible (el autor publica tamaño de fichero por red, no recuento de parámetros) |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No aplica; es una función de evaluación estática de posiciones de ajedrez |
+| Tipos de cuantizacion | Redes ya cuantizadas para inferencia entera: T2b con filas i16 (PST) e i8 (auxiliares); T7 y T9 con filas i8 y inferencia entera extremo a extremo |
+| Idiomas soportados | No disponible (dominio ajedrez, sin procesamiento de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | Ficheros binarios `.bin` propietarios del motor, con pie de integridad de 16 bytes (hash de arquitectura + hash de contenido) |
+| Formato de pesos | Ficheros binarios propios con extensión `.bin` y pie de integridad de 16 bytes (hash de arquitectura + hash de contenido) |
+
+Tamaños por fichero indicados por el autor: T2b, 87 MB; T7, 113 MB; T9, 142 MB. Tamaño total del repositorio: 1,3 GB.
 
 ## Arquitectura y entrenamiento
 
-Las cuatro generaciones comparten el esquema NNUE: un *feature transformer* que transforma características de la posición en una capa ancha, seguido de capas estrechas que producen un único valor de evaluación. T1 usa 12 *king buckets* × 768 entradas PST más características filtradas de amenazas (~41.000 entradas) hacia una capa de 640, CReLU más producto por pares, 16 → 32 → 1, con 8 *buckets* de salida. T2b añade 64.368 características auxiliares en filas i8 (4.560 pares de peones y 59.808 características de interacción de piezas filtradas), acumuladas en una capa de 1024, SCReLU por pares, 16 → 32 → 1, con 8 *buckets* de salida por material y una cabeza PSQT.
+GaiaNet T1 usa 12 buckets de rey × 768 entradas PST más características filtradas de amenazas (unos 41.000 inputs), con capas 640 → CReLU + pairwise → 16 → 32 → 1 y 8 buckets de salida. GaiaNet T2b (releases 4.3.0 a 4.4.2) toma 12 buckets de rey × 768 entradas PST en filas i16 más 64.368 características auxiliares en filas i8 (4.560 pares de peones y 59.808 características filtradas de interacción entre piezas), acumuladas en una capa de 1024 neuronas, seguidas de SCReLU emparejada → 16 → 32 → 1, con 8 buckets de salida basados en material y una cabeza PSQT.
 
-T7 reorganiza las entradas: las características pieza-casilla se indexan por la casilla del rey (plegada a las columnas a–d, 32 casillas) y por si el rival tiene dama, con 45.056 entradas y ambos reyes compartiendo un plano. El *feature transformer* es i8 en todas sus filas, se acumula en una capa de 1024 por perspectiva, producto por pares, 1024 dispersa → 32 → [x², x] → 64 → capa con puerta (32 puertas × 32 valores, h = relu(g)² · v) → 96 → 1, con conexión residual desde la primera capa y 32 pilas de salida elegidas por número de piezas y damas. T9 amplía T7 a 67.584 entradas (tres estados de material pesado por perspectiva) y 192 pilas de salida (número de piezas, damas, disposición de peones y si un bando tiene dos oficiales o más), con tres salidas finales: la evaluación y dos valores auxiliares que estiman cuánto tiende a quedarse corta o pasarse una búsqueda superficial respecto a esa evaluación.
+GaiaNet T7 (releases 4.4.3 a 4.5.1) indexa las entradas pieza-casilla por la casilla del rey (plegada a las columnas a–d, 32 casillas) y por si el oponente conserva dama, con 45.056 entradas y ambos reyes compartiendo un único plano. Sumadas a las 64.368 características auxiliares de T2b, todas las filas del feature transformer son i8 y se acumulan en una capa de 1024 neuronas por perspectiva; después, producto pairwise → 1024 dispersa → 32 → [x², x] → 64 → capa con compuertas (32 compuertas × 32 valores, h = relu(g)² · v) → 96 → 1, más una conexión skip desde la primera capa, con 32 pilas de salida seleccionadas por número de piezas y damas. Sin cabeza PSQT. Inferencia entera extremo a extremo.
 
-El entrenamiento se realizó con Bullet (T1) y con entrenadores propios derivados de Bullet (T2b, T7, T9). Se documentan recetas concretas: T2b e013 y e017 usan 60 *superbatches* con lr 1e-4 coseno y WDL 0,4 y 0,3 respectivamente; e044 añade un filtro más estricto (90 % de omisión aleatoria de posiciones frente a 5 %, y posiciones desde la jugada 18 en lugar de la 8); t5 se entrenó desde cero con receta nueva y t6 la repitió a mayor longitud sobre más posiciones. T7 se entrenó desde cero con 560 *superbatches* más 40 a mitad de tamaño de lote, ya con neuronas reordenadas para la primera capa dispersa. La variante `t6-ftperm` reordena las neuronas del *feature transformer* para que los ceros caigan en los mismos grupos de 4 bytes, lo que reduce un 24 % los grupos leídos en la primera capa y acelera el motor un 1,3 % en Zen 5 y un 2 % en ARM sin cambiar ninguna evaluación.
+GaiaNet T9 (releases 4.5.2 y posteriores) amplía entradas y salidas de T7: las entradas pieza-casilla se indexan por la casilla del rey y por uno de tres estados de material pesado de la perspectiva (el oponente tiene dama; no la tiene pero queda torre o dama en el tablero; ninguno de los dos casos), lo que da 67.584 entradas. La pila de salida es una de 192, elegida por número de piezas, damas, configuración de peones (peones en ambas alas, en una, ninguno) y si un bando tiene dos oficiales o más. La última capa produce tres salidas en lugar de una: la evaluación y dos valores auxiliares que estiman cuánto tiende a quedarse la búsqueda superficial por debajo y por encima de esa evaluación.
+
+El entrenamiento se realizó con Bullet (para T1) y con entrenadores propios construidos sobre Bullet (T2b, T7, T9). Los datos de entrenamiento proceden en parte del propio motor: por ejemplo, `gaianet-t1-1000.bin` generó parte de los datos usados por sus sucesores. Se usaron objetivos WDL con distintos pesos (0,4; 0,3; 0,1 según la red), fine-tunes con decaimiento coseno de learning rate (por ejemplo, 60 superbatches a lr 1e-4), filtros estrictos de posiciones (90 % de omisión aleatoria de posiciones y posiciones desde la jugada 18 en e044) y, en T7, weight decay sobre el feature transformer. Las redes T7 y posteriores incluyen reordenación de neuronas del feature transformer para que los ceros caigan en los mismos grupos de 4 bytes, de modo que la capa dispersa lea aproximadamente un 24 % menos de grupos y el motor gane un 1,3 % de velocidad en Zen 5 y un 2 % en ARM.
 
 ## Capacidades
 
-- Evaluación posicional de posiciones de ajedrez para búsqueda alfa-beta en motor UCI.
-- Evaluación incremental (*efficiently updatable*): actualización de la acumulación del *feature transformer* a partir de los cambios de la jugada.
-- Cuantización entera de extremo a extremo en T7 y T9, lo que permite inferencia rápida en CPU sin punto flotante.
-- Capa dispersa en la primera transformación con reordenación de neuronas para saltar grupos de ceros.
-- Salidas múltiples en T9: evaluación más dos valores auxiliares de sesgo de búsqueda.
-- Control de integridad y de compatibilidad de arquitectura mediante pie de 16 bytes.
-- Selección de pila de salida por contexto de material (número de piezas, damas, estructura de peones, oficiales).
-- No dispone de generación de texto, *tool calling*, capacidades de agente ni multilingüismo: es un evaluador numérico de dominio cerrado.
+- Evaluación estática de posiciones de ajedrez para búsqueda alfa-beta dentro de un motor UCI.
+- Inferencia entera incremental (actualizaciones NNUE) optimizada para CPU, sin necesidad de GPU.
+- Selección de red por arquitectura mediante pie de integridad: el motor rechaza explícitamente una red de una generación distinta.
+- Reordenación de pesos para acelerar la primera capa dispersa (red `gaianet-t2b-t6-ftperm.bin`, evaluaciones idénticas a t6).
+- Tres salidas en T9: evaluación más dos valores auxiliares sobre el sesgo de búsqueda superficial.
+- No dispone de generación de texto, tool calling, capacidades multilingües, visión ni audio: no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Motor de ajedrez UCI en producción: el fichero correspondiente a la versión del motor se carga al arrancar y se consulta en cada nodo de la búsqueda; la inferencia entera y la actualización incremental permiten millones de evaluaciones por segundo en CPU.
-- Análisis de partidas y estudio de posiciones: el evaluador sirve de base para analizar partidas completas y detectar errores posicionales, con la ventaja de que la evaluación es determinista y reproducible entre ejecuciones.
-- Reproducibilidad de resultados históricos: los ficheros *append-only* permiten reconstruir exactamente qué red usaba cada versión del motor (por ejemplo, `gaianet-t2b-e017.bin` para 4.3.1 o `gaianet-t7-t8.bin` para 4.5.0–4.5.1).
-- Generación de datos de entrenamiento: el propio repositorio documenta que `gaianet-t1-1000.bin` generó parte de los datos usados por sus sucesores, un caso de uso real de autoetiquetado con el evaluador.
-- Investigación en arquitecturas NNUE: las cuatro generaciones ofrecen un conjunto controlado de variantes (cambios de entradas, *buckets*, funciones de activación y recetas de entrenamiento) para estudiar el impacto de cada decisión de diseño.
-- Optimización de rendimiento en CPU: la variante `t6-ftperm` demuestra una técnica de reordenación de neuronas que reduce lecturas de memoria y acelera el motor sin alterar la evaluación, aplicable a otros evaluadores NNUE.
-- Integración en herramientas de ajedrez por línea de comandos o interfaces gráficas: al ser un motor UCI con licencia GPL-3.0, puede empaquetarse en distribuciones de software libre de ajedrez.
+- Integración en el motor GaiaChess para juego en motor UCI: se descarga el fichero `.bin` correspondiente a la versión del motor (por ejemplo `gaianet-t9.bin` para 4.5.2) y se carga al iniciar; el pie de integridad evita mezclar generaciones.
+- Análisis de partidas y estudio de posiciones: la evaluación NNUE proporciona puntuaciones estables para informes de análisis, con la ventaja de que las redes están cuantizadas para CPU y funcionan sin acelerador.
+- Torneos y pruebas de fuerza en CPU: al ser inferencia entera y con primera capa dispersa optimizada, la red T2b con permutación de neuronas reduce lecturas de memoria un 24 % y mejora la velocidad del motor, lo que afecta directamente al número de nodos por segundo en competición.
+- Reproducibilidad y auditoría de versiones: la política append-only y el mapeo fichero–versión de motor documentado en la model card permiten reconstruir qué red usaba cada release (por ejemplo, 4.3.2–4.3.3 con `gaianet-t2b-e044.bin`).
+- Aprendizaje y experimentación con entrenamiento de NNUE: el repositorio documenta recetas (superbatches, WDL, filtros, weight decay) y ofrece la cadena Bullet más entrenadores propios como referencia para reproducir el pipeline.
+- Generación de datos de entrenamiento con auto-búsqueda: el caso documentado de `gaianet-t1-1000.bin` muestra cómo una red sirve para producir datos que entrenan a sus sucesoras; trasladable a un flujo propio de mejora iterativa.
+- Investigación sobre optimización de kernels dispersos en CPU: los tres buckets de material de T9 y la reordenación en grupos de 4 bytes son un ejemplo concreto de co-diseño pesos–hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de fuerza (Elo, SPRT, resultados de torneos) ni comparativas cuantitativas con otras redes; solo se mencionan dos medidas de rendimiento del motor asociadas al reordenamiento de neuronas de `t6-ftperm`: aproximadamente un 1,3 % más rápido en Zen 5 y un 2 % más rápido en ARM.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El autor solo aporta mediciones de rendimiento relativo del motor: aproximadamente un 1,3 % más de velocidad en Zen 5 y un 2 % en ARM con la red `gaianet-t2b-t6-ftperm.bin` frente a `gaianet-t2b-t6.bin`, gracias a leer un 24 % menos de grupos en la primera capa dispersa.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es en CPU y los ficheros de red ocupan entre 87 MB (T2b) y 142 MB (T9) en disco y en memoria.
-- GPU recomendadas: no aplica; el motor no usa GPU.
-- Cabe en cualquier CPU de consumo: el requisito real es soporte de instrucciones SIMD (AVX2 en x86-64 y NEON en ARM, según las referencias a Zen 5 y ARM de la model card); no se detallan requisitos mínimos exactos.
-- Opciones de despliegue: el motor GaiaChess (repositorio en GitHub) como binario UCI; no se documentan servidores de inferencia tipo vLLM, llama.cpp, Ollama o TGI, que no son aplicables a un evaluador NNUE.
-- Latencia y throughput: no disponibles de forma absoluta; solo las mejoras relativas del 1,3 % (Zen 5) y del 2 % (ARM) de `t6-ftperm` frente a `t6`.
+- VRAM estimada: no aplica; inferencia en CPU. Requisito de memoria RAM condicionado por el tamaño de la red cargada: 87 MB (T2b), 113 MB (T7) o 142 MB (T9), más el consumo del propio motor.
+- GPU recomendadas: no disponibles; no se menciona soporte GPU. Con el objetivo de IK de velocidade 1,3–2 %.你列一下GPU. no disponible.
+- Cabe en consumer GPU: no disponible (la inferencia es de CPU; no se documenta ruta GPU).
+- Opciones de despliegue: motor GaiaChess (repositorio https://github.com/jromang/gaiachess) con carga del fichero `.bin`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, por no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles de forma absoluta; solo los porcentajes relativos de velocidad del motor citados arriba. El caso `gaianet-t2b-t6-ftperm.bin` reduce la lectura de grupos de la primera capa dispersa un 24 %.
+- Comando auxiliar relevante: `gaiachess ftperm` para permutar neuronas del feature transformer.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros / tamano | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GaiaChess NNUE (T2b/T7/T9) | Evaluador NNUE para motor UCI | 87–142 MB por fichero | No aplica | GPL-3.0 | Hugging Face y GitHub |
-| Stockfish NNUE | Evaluador NNUE para motor UCI | No disponible en la informacion proporcionada | No aplica | GPL-3.0 | Repositorio oficial de Stockfish |
-| Lc0 (Leela Chess Zero) | Red neuronal de política y valor para MCTS | No disponible en la informacion proporcionada | No aplica | GPL-3.0 | Repositorio oficial de Lc0 |
+El repositorio no menciona otros proyectos de redes NNUE en la información disponible, por lo que no se dispone de datos comparativos verificados. Se resume a continuación el estado interno de las cuatro generaciones del propio proyecto:
 
-La comparación se limita a la categoría (evaluadores o redes para motores de ajedrez); no se dispone de datos de fuerza relativa ni de parámetros detallados de las alternativas en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa.
+| Generacion | Entradas | Capas destacadas | Buckets de salida | Salidas | Tamano por fichero | Releases |
+|---|---|---|---|---|---|---|
+| GaiaNet T1 | ~41.000 | 640 → CReLU + pairwise → 16 → 32 → 1 | 8 | 1 | no disponible | 4.2.0 – 4.2.5 |
+| GaiaNet T2b | 12 × 768 PST + 64.368 auxiliares | 1024 → SCReLU emparejada → 16 → 32 → 1 | 8 (material) | 1 + PSQT | 87 MB | 4.3.0 – 4.4.2 |
+| GaiaNet T7 | 45.056 + 64.368 auxiliares | 1024 → pairwise → 1024 dispersa → 32 → 64 → compuertas 32×32 → 96 → 1 | 32 (piezas y damas) | 1 | 113 MB | 4.4.3 – 4.5.1 |
+| GaiaNet T9 | 67.584 + auxiliares | igual que T7 | 192 (piezas, damas, peones, oficiales) | 3 | 142 MB | 4.5.2+ |
+
+Comparativa con modelos externos: no disponible.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad entre generaciones: un fichero T1, T2b, T7 o T9 solo carga en un motor construido para esa arquitectura; el motor lo rechaza explícitamente si no coincide.
-- Nomenclatura confusa en las redes T1: el sufijo indica generación de datos, no arquitectura (`gaianet-t3b-1000.bin` es T1 y `gaianet-t2b-t3b.bin` es T2b, y no cargan en el mismo motor).
-- Licencia GPL-3.0: cualquier distribución que incluya estos ficheros o el motor debe cumplir las obligaciones de copyleft de la GPL, lo que condiciona su uso en productos propietarios.
-- Sin datos de fuerza publicados: no hay evidencia en la model card de Elo, resultados de torneos ni comparativas frente a otras redes, por lo que la calidad relativa no puede verificarse con la información disponible.
-- Dominio estrictamente cerrado: el modelo no procesa lenguaje natural ni otras tareas; cualquier uso fuera de la evaluación de posiciones de ajedrez no está soportado.
-- Sesgos y alucinación: no aplican en el sentido habitual de un modelo de lenguaje, pero la evaluación puede estar sesgada por la distribución de los datos de entrenamiento (posiciones generadas por versiones anteriores del propio motor), un riesgo de realimentación que la model card no cuantifica.
-- Dependencia de la CPU: el rendimiento depende de las instrucciones SIMD disponibles; en hardware sin AVX2 o NEON el motor puede no funcionar o ser mucho más lento.
-- Ficheros grandes: el repositorio completo ocupa 1,3 GB, lo que puede ser relevante para descargas en entornos con ancho de banda limitado.
+- Incompatibilidad estricta entre generaciones: T1, T2b, T7 y T9 no cargan en el mismo motor; un fichero de una generación es rechazado por un motor construido para otra, y las releases hasta 4.5.1 rechazan `gaianet-t9.bin`.
+- Confusión de nombres en la serie T1: `gaianet-t3b-1000.bin` (T1) y `gaianet-t2b-t3b.bin` (T2b) son redes no relacionadas; los prefijos antiguos usaban la segunda parte para identificar la generación de datos, no la arquitectura.
+- Licencia GPL-3.0: cualquier distribución o producto derivado que incorpore estas redes queda sujeto a obligaciones de copyleft; conviene revisar la compatibilidad antes de integrar en software propietario.
+- Dominio exclusivamente ajedrez: no es utilizable para tareas de lenguaje, visión ni razonamiento general.
+- Sesgos y alucinación: no aplican en el sentido habitual de un modelo de lenguaje; el comportamiento depende de los datos generados por el propio motor y de los filtros de entrenamiento, que introducen sesgo hacia los estilos de posición presentes en esos datos.
+- Política append-only: los ficheros publicados no se modifican nunca; un error en una red solo puede corregirse publicando un fichero nuevo con otro nombre.
+- Uso en producción: fijar el nombre exacto de fichero en cada release del motor; no asumir que un `.bin` reciente es compatible con un binario antiguo.
+- No se documentan requisitos de entorno, versión de compilador ni instrucciones de instalación en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jromanghf/gaiachess-networks
+- Repositorio en Hugging Face: https://huggingface.co/jromanghf/gaiachess-networks
 - Motor GaiaChess (GitHub): https://github.com/jromang/gaiachess
-- Bullet (entrenador NNUE): https://github.com/jw1912/bullet
+- Bullet, framework de entrenamiento usado por el autor: https://github.com/jw1912/bullet

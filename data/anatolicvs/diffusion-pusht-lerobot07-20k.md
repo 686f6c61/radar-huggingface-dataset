@@ -2,92 +2,92 @@
 
 ## Resumen
 
-`anatolicvs/diffusion-pusht-lerobot07-20k` es una política de imitación basada en Diffusion Policy, entrenada con la receta de LeRobot 0.7.0 sobre el conjunto de demostraciones `lerobot/pusht` durante 20.000 pasos. Lo publica el usuario `anatolicvs` como parte de un estudio de reproducibilidad que entrenó 26 semillas con la misma configuración en 2 GPU H100, evaluando cada una sobre 500 episodios. El checkpoint publicado corresponde a la primera semilla (seed 100000) y es el único que conserva los pesos; del resto solo se guardaron las evaluaciones.
+Diffusion Policy aplicada a la tarea PushT del entorno de simulacion de LeRobot. Es un modelo de aprendizaje por imitacion (behavior cloning) que predice secuencias de acciones a partir de observaciones visuales y de estado, entrenado sobre las demostraciones del dataset `lerobot/pusht`. Lo publica el usuario `anatolicvs` como parte de un estudio de reproducibilidad con 26 semillas del mismo receta de entrenamiento de LeRobot 0.7.0 durante 20.000 pasos, y corresponde al checkpoint conservado de la primera semilla (seed 100000).
 
-El modelo resuelve una tarea concreta de robótica: predecir secuencias de acciones para empujar un objeto en forma de T (PushT) a partir de observaciones visuales y del estado del entorno. Su relevancia es metodológica más que de rendimiento: sirve como referencia reproducible para comparar la receta oficial `lerobot/diffusion_pusht` (63,6 % de éxito [59,3, 67,7]) frente a una reimplementación que obtiene 33,1 % [31,6, 34,5] de media en las 26 semillas.
-
-El repositorio ocupa 1,1 GB e incluye 7 checkpoints de entrenamiento, un `summary.json` con las evaluaciones de las 26 semillas y el log de entrenamiento. No es un modelo de lenguaje: no tiene parámetros de lenguaje, contexto textual ni capacidades multilingües.
+Su relevancia no radica en el rendimiento bruto, sino en el metodo: el estudio demuestra que una unica ejecucion de entrenamiento puede ser enganosa. Las 26 politicas alcanzan un 33,1 % de exito [31,6; 34,5] en 500 episodios cada una, mientras que la politica de referencia `lerobot/diffusion_pusht` alcanza un 63,6 % [59,3; 67,7] en la misma evaluacion. Es, por tanto, un artefacto util para investigacion sobre varianza de entrenamiento en politicas de difusion, no para despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Policy (política de difusión condicionada por observación, implementada en LeRobot 0.7.0) |
+| Arquitectura | Diffusion Policy (modelo de difusion condicionado por observaciones para prediccion de acciones) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (política de robótica; ventana de observación definida por la config de LeRobot, no disponible) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes cuantizadas) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje; opera sobre ventanas de observacion de la tarea) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documenta cuantizacion) |
+| Idiomas soportados | no disponible (modelo de robotica, sin capacidades linguisticas) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (checkpoints de LeRobot; subcarpeta `train/checkpoints/020000/pretrained_model`) |
+| Formato de pesos | safetensors (via `lerobot`, subcarpeta `train/checkpoints/020000/pretrained_model`) |
 
 ## Arquitectura y entrenamiento
 
-Diffusion Policy modela la distribución de acciones futuras mediante un proceso de difusión condicionado por las observaciones (imágenes y estado del entorno en PushT). La política genera trayectorias de acción denoising iterativo, lo que permite representar distribuciones multimodales de comportamiento, algo relevante en demostraciones humanas de manipulación. La implementación concreta corresponde a la clase `DiffusionPolicy` de `lerobot.policies.diffusion.modeling_diffusion` en LeRobot 0.7.0.
+Diffusion Policy es un modelo generativo de acciones: un modelo de difusion aprende a denoise una secuencia de acciones condicionado por la observacion actual (imagen de la tarea y estado del entorno), y en inferencia se muestrea la accion aplicando el proceso inverso. No es un transformer de lenguaje ni un MoE; la model card no detalla el backbone exacto ni el numero de parametros, solo la receta (`LeRobot 0.7.0 diffusion recipe`).
 
-El entrenamiento siguió la receta de LeRobot 0.7.0 durante 20.000 pasos sobre `lerobot/pusht`, ejecutado en 2 GPU H100 (job de Slurm 26245194). Se lanzaron 26 semillas; cada una se evaluó en 500 episodios, con un éxito medio de 33,1 % [31,6, 34,5]. La receta oficial `lerobot/diffusion_pusht` alcanza 63,6 % [59,3, 67,7] en la misma evaluación, según `results/summary.json`. El checkpoint publicado es el de la semilla 100000 en el paso 20.000; el resto de semillas no conservan pesos. No se documentan detalles sobre aumentos de datos, hiperparámetros de difusión (número de pasos de denoising, schedule de ruido) ni composición exacta del dataset más allá de la referencia a `lerobot/pusht`.
+El entrenamiento se realizo sobre el dataset `lerobot/pusht` (demonstraciones de la tarea PushT con licencia MIT) durante 20.000 pasos, en un job Slurm (26245194) sobre 2 GPU H100, como parte de una campana de 26 semillas. Cada semilla se evaluo en 500 episodios. No se documenta RLHF, DPO, augmentacion de datos ni innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, etc.). El autor indica explicitamente que la politica publicada de referencia entreno durante mas pasos y por eso obtiene mejor resultado en el mismo test.
 
 ## Capacidades
 
-- Generación de trayectorias de acción para control robótico en la tarea PushT a partir de observaciones visuales y de estado.
-- Aprendizaje por imitación (imitation learning) a partir de demostraciones del dataset `lerobot/pusht`.
-- Política de difusión con modelado multimodal de acciones (múltiples modos de comportamiento válidos).
-- Integración con el ecosistema LeRobot: carga mediante `DiffusionPolicy.from_pretrained` y evaluación con los scripts de LeRobot.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión general, audio ni capacidades multilingües: es una política específica de robótica, no un modelo de propósito general.
-- No dispone de modo de razonamiento ni de etiquetas think.
+- Aprendizaje por imitacion (behavior cloning) sobre demostraciones de la tarea PushT.
+- Generacion de secuencias de acciones continuas condicionadas por observacion visual y de estado.
+- Muestreo estocastico via proceso de difusion (multimodalidad de acciones).
+- No soporta tool calling, function calling, agentes de proposito general ni razonamiento multi-paso.
+- No tiene capacidades linguisticas, de vision generalista, audio ni thinking mode.
+- Inferencia mediante la API de `lerobot` (`DiffusionPolicy.from_pretrained`).
 
 ## Casos de uso
 
-- Reproducción de experimentos de imitación en robótica: el repositorio incluye `summary.json` con las 26 semillas y el log de entrenamiento, lo que permite replicar la comparación frente a `lerobot/diffusion_pusht` y analizar la varianza entre semillas en una tarea estándar.
-- Línea base para investigación en Diffusion Policy: sirve como punto de partida para estudiar por qué la receta reimplementada obtiene 33,1 % frente al 63,6 % de la oficial (cambios en hiperparámetros, preprocesado o evaluación).
-- Evaluación comparativa de políticas de manipulación: al estar entrenada sobre `lerobot/pusht`, puede compararse directamente con otras políticas publicadas en el mismo benchmark usando los mismos 500 episodios.
-- Desarrollo de pipelines de evaluación en LeRobot: el checkpoint se carga con `DiffusionPolicy.from_pretrained` y se integra en los scripts de evaluación de la librería para medir tasa de éxito en entornos simulados PushT.
-- Docencia y formación en aprendizaje por imitación: el repositorio documenta la receta, el job de Slurm y los artefactos, lo que facilita usarlo como ejemplo completo de un flujo de entrenamiento reproducible.
-- Estudio de robustez entre semillas: aunque solo se conserva un checkpoint, el `summary.json` con 26 semillas y 500 episodios cada una permite analizar intervalos de confianza y variabilidad del entrenamiento.
-- Punto de partida para fine-tuning en tareas de empuje: al compartir arquitectura y formato con LeRobot, puede adaptarse a variantes de PushT o tareas de manipulación similares con nuevas demostraciones.
+- Investigacion de reproducibilidad en aprendizaje por imitacion: replica o analiza la varianza entre semillas de una misma receta de entrenamiento (esta ficha documenta la semilla 100000). El modelo es el artefacto de apoyo de ese estudio.
+- Educacion y tutoriales sobre Diffusion Policy: sirve como ejemplo funcional de como cargar un checkpoint de LeRobot 0.7.0 con la API de `lerobot`.
+- Comparacion de recetas: se puede usar como linea base para evaluar cambios en la receta de entrenamiento (pasos, semillas, hiperparametros) frente al 33,1 % de exito del conjunto de 26 semillas.
+- Reproduccion de evaluaciones: el paquete incluye `results/summary.json` (136,1 KB) con los resultados de 500 episodios por semilla, util para verificar evaluaciones propias contra el estudio original.
+- Pruebas de pipeline de simulacion: validar integraciones de robotica (simulador PushT, sensores, actuadores) antes de escalar a politicas con mayor tasa de exito.
+- Analisis de fallos con Rerun: el autor documenta un modelo hermano con logs de Rerun (`anatolicvs/diffusion-pusht-rerun-20k`) para inspeccionar el comportamiento de la politica.
+- No es adecuado para despliegue en produccion robótica real: el 33,1 % de exito es demasiado bajo para tareas con tolerancia al fallo.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Semillas | Episodios por semilla | Tasa de éxito | Intervalo |
-|---|---|---|---|---|
-| `anatolicvs/diffusion-pusht-lerobot07-20k` (media de 26 semillas) | 26 | 500 | 33,1 % | [31,6, 34,5] |
-| `lerobot/diffusion_pusht` (referencia oficial) | no disponible | 500 | 63,6 % | [59,3, 67,7] |
+| Metrica | Este modelo (26 semillas) | `lerobot/diffusion_pusht` (referencia) |
+|---|---|---|
+| Tasa de exito (PushT) | 33,1 % [31,6; 34,5] | 63,6 % [59,3; 67,7] |
+| Episodios de evaluacion | 500 (por semilla) | 500 |
+| Pasos de entrenamiento | 20.000 | no disponible en la documentacion |
 
-Los datos provienen de `results/summary.json` incluido en el repositorio. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que no aplican a este tipo de modelo.
+El resto de datos de benchmarks (MMLU, HumanEval, GSM8K, etc.) no aplican a este tipo de modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 1,1 GB e incluye 7 checkpoints, por lo que el tamaño de un checkpoint individual es sustancialmente menor; no se detalla la cifra exacta.
-- GPU recomendadas: el entrenamiento se realizó en 2 GPU H100. Para inferencia de una política de difusión de este tamaño, una GPU consumer moderna (por ejemplo, RTX 4090) es plausible, aunque no hay datos publicados que lo confirmen.
-- Cabe en GPU consumer: no confirmado en la información disponible.
-- Opciones de despliegue: carga mediante la librería LeRobot (`lerobot.policies.diffusion.modeling_diffusion.DiffusionPolicy.from_pretrained`). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de política.
-- Latencia y throughput estimados: no disponibles. La inferencia de Diffusion Policy implica múltiples pasos de denoising por acción, pero no se publican tiempos medidos.
+- VRAM estimada para inferencia: no disponible. El repo ocupa 1,1 GB (7 checkpoints de `train/checkpoints`), pero la model card no indica el tamano de un checkpoint individual ni el pico de memoria en inferencia.
+- GPU de entrenamiento documentadas: 2 x H100 (job Slurm 26245194).
+- GPU recomendadas para inferencia: no disponibles de forma explicita; por el tamano del repo (1,1 GB en 7 checkpoints) es probable que quepa en GPU consumer modernas, aunque no se confirma.
+- Opciones de despliegue: `lerobot` con `DiffusionPolicy` (metodo oficial). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion de robotica).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Tasa de éxito (500 episodios) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `anatolicvs/diffusion-pusht-lerobot07-20k` | Diffusion Policy (LeRobot 0.7.0) | PushT | 33,1 % [31,6, 34,5] (media de 26 semillas) | Apache-2.0 | Hugging Face, 1 checkpoint de 26 semillas |
-| `lerobot/diffusion_pusht` | Diffusion Policy (receta oficial LeRobot) | PushT | 63,6 % [59,3, 67,7] | no disponible en la información proporcionada | Hugging Face (referencia oficial) |
-| Otras políticas de LeRobot sobre PushT (ACT, etc.) | no disponible | PushT | no disponible | no disponible | no disponible |
+| Modelo | Tasa de exito (PushT) | Licencia | Disponibilidad |
+|---|---|---|---|
+| `anatolicvs/diffusion-pusht-lerobot07-20k` | 33,1 % [31,6; 34,5] (media de 26 semillas) | Apache-2.0 | Hugging Face y Kaggle |
+| `lerobot/diffusion_pusht` (referencia) | 63,6 % [59,3; 67,7] | no disponible en la informacion | no disponible en la informacion |
+| `anatolicvs/diffusion-pusht-rerun-20k` | no disponible | no disponible | Hugging Face |
 
-La única comparación con datos numéricos es frente a `lerobot/diffusion_pusht`, que duplica la tasa de éxito del modelo publicado. No se dispone de datos de parámetros ni de contexto para ninguno de los dos, al no ser modelos de lenguaje.
+La diferencia clave es que el modelo de referencia entreno durante mas pasos y el de este repositorio documenta la varianza entre 26 semillas de 20.000 pasos. El autor recomienda usar el de referencia como objeto de comparacion en el mismo test.
 
 ## Limitaciones y advertencias
 
-- Rendimiento inferior a la referencia oficial: 33,1 % frente a 63,6 % de éxito en PushT, una diferencia de más de 30 puntos porcentuales que sugiere divergencias en la receta de entrenamiento o en el protocolo de evaluación.
-- Solo se conserva un checkpoint (semilla 100000); las otras 25 semillas no tienen pesos publicados, lo que limita la reproducibilidad completa del estudio.
-- Modelo específico de una única tarea (PushT): no generaliza a otras tareas de robótica sin reentrenamiento o fine-tuning.
-- No es un modelo de lenguaje: no tiene capacidades de texto, código, razonamiento, visión general ni multilingües.
-- Sin datos de sesgos, alucinación o comportamiento fuera de distribución más allá de la tasa de éxito reportada en el entorno simulado.
-- Licencia Apache-2.0 para el modelo; el dataset `lerobot/pusht` tiene licencia MIT y el código de LeRobot 0.7.0 es Apache-2.0, según la model card. El uso comercial está permitido por la licencia, pero el rendimiento limitado en la tarea debe tenerse en cuenta antes de desplegarlo en producción.
-- No se documentan requisitos de hardware para inferencia ni tiempos de latencia, lo que dificulta planificar un despliegue en tiempo real.
-- Los intervalos de confianza reportados corresponden a la media de 26 semillas; el checkpoint individual publicado puede desviarse de esa media.
+- Rendimiento bajo y documentado como limitacion: 33,1 % de exito frente al 63,6 % de la referencia, pese a ser la media del conjunto de 26 semillas.
+- No es un modelo de proposito general: no entiende lenguaje, no razona y no ejecuta tool calling; solo genera acciones para PushT.
+- No se documenta la varianza por semilla ni el intervalo por semilla; solo la media agregada.
+- Sesgos y alucinacion: el riesgo de alucinacion como tal no aplica. El riesgo principal es el sobreajuste a las demostraciones de `lerobot/pusht` y la baja generalizacion fuera del simulador.
+- Restricciones de licencia: el modelo es Apache-2.0, pero el dataset `lerobot/pusht` es MIT y el codigo de LeRobot 0.7.0 es Apache-2.0; conviene verificar la atribucion en usos derivados.
+- Caveat de produccion: no debe usarse en robotica real sin una evaluacion exhaustiva propia; el estudio del que surge esta pensado para medir reproducibilidad, no para desplegar.
+- El repositorio incluye 7 checkpoints (1,1 GB) y `backup.json` con SHA-256 de cada archivo; el checkpoint usado en la carga documentada es `train/checkpoints/020000/pretrained_model`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/anatolicvs/diffusion-pusht-lerobot07-20k
-- Código del experimento: https://github.com/anatolicvs/intelligentmachinevision/tree/main/imitation_learning/diffusion_pusht_rerun/lerobot07
-- LeRobot (código, Apache-2.0): https://github.com/huggingface/lerobot
-- Dataset `lerobot/pusht` (MIT): https://huggingface.co/datasets/lerobot/pusht
-- Modelo de referencia `lerobot/diffusion_pusht`: https://huggingface.co/lerobot/diffusion_pusht
+- Modelo en Hugging Face: https://huggingface.co/anatolicvs/diffusion-pusht-lerobot07-20k
+- Dataset: https://huggingface.co/datasets/lerobot/pusht
+- Repositorio de LeRobot: https://github.com/huggingface/lerobot
+- Codigo del estudio (GitHub): https://github.com/anatolicvs/intelligentmachinevision/tree/main/imitation_learning/diffusion_pusht_rerun/lerobot07
+- Leccion y codigo: https://github.com/anatolicvs/intelligentmachinevision/tree/main/imitation_learning/diffusion_pusht_rerun
+- Version en Kaggle: https://www.kaggle.com/models/aytacozkan/diffusion-pusht-lerobot07-20k
+- Modelo hermano con logs de Rerun: https://huggingface.co/anatolicvs/diffusion-pusht-rerun-20k

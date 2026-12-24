@@ -2,78 +2,79 @@
 
 ## Resumen
 
-FoxlightAI/qwen3-8-27b-mtp es un artefacto auxiliar de decodificación especulativa, no un modelo de lenguaje independiente. Se trata de un "sidecar" MTP (multi-token prediction) extraído del modelo base Qwen/Qwen3.8-27B, que contiene las cabezas de predicción multi-token utilizadas por el framework Skulk para acelerar la inferencia del modelo objetivo mediante decodificación especulativa. El artefacto se publica en precisión bf16 sin cuantizar, ya que la precisión de estas cabezas determina directamente la tasa de aceptación de los tokens especulados.
+FoxlightAI/qwen3-8-27b-mtp es un sidecar de decodificacion especulativa por prediccion multi-token (MTP) extraido del modelo Qwen/Qwen3.8-27B y publicado por FoxlightAI. No es un modelo autonomo: contiene unicamente las cabezas MTP que el runtime Skulk carga junto al modelo objetivo para acelerar la generacion mediante decodificacion especulativa. El repositorio ocupa 0,8 GB y se distribuye en precision completa bf16 sin cuantizar, ya que la precision del borrador determina la tasa de aceptacion.
 
-El modelo base del que deriva, Qwen3.8-27B, es un modelo denso de 27 000 millones de parámetros con arquitectura híbrida Gated Delta Networks (GDN) y capacidades multimodales (visión y lenguaje), desarrollado por Alibaba Cloud. Este sidecar no aporta capacidades propias de generación; su función es exclusivamente acelerar el modelo base cuando se ejecuta a través de Skulk. Es relevante para desarrolladores que despliegan Qwen3.8-27B en entornos de producción y buscan reducir la latencia de inferencia sin degradar la calidad.
+El artefacto se extrajo con skulk-weights-publisher 0.1.0 a partir de la revision 37561816e66b5b9153b1b64c10968c18c1e6f4a0 de Qwen/Qwen3.8-27B y se publica bajo licencia Apache 2.0, heredada sin cambios del modelo fuente. Su relevancia practica es que existe un unico sidecar por modelo base y sirve para todas las cuantizaciones del objetivo (GGUF, AWQ, GPTQ, etc.), lo que simplifica el despliegue de decodificacion especulativa en cualquier variante cuantizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cabezas de prediccion multi-token (MTP) extraidas de Qwen/Qwen3.8-27B |
-| Parametros totales | No disponible (el repo ocupa 0.8 GB en bf16, pero el numero exacto de parametros no se publica) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No disponible (depende del modelo base Qwen3.8-27B) |
-| Tipos de cuantizacion | No cuantizado; se distribuye en bf16 de precision completa |
-| Idiomas soportados | No disponible (hereda los del modelo base, no declarados en la ficha) |
-| Licencia | Apache-2.0 (misma que el modelo base) |
-| Formato de pesos | safetensors (archivo `mtp.safetensors`) |
+| Arquitectura | Cabezas de prediccion multi-token (MTP) para decodificacion especulativa sobre Qwen/Qwen3.8-27B |
+| Parametros totales | No disponible (el repo ocupa 0,8 GB en bf16; el desglose de parametros de las cabezas no se publica) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo objetivo Qwen/Qwen3.8-27B) |
+| Tipos de cuantizacion | Solo bf16 sin cuantizar; sirve para todas las cuantizaciones del modelo objetivo |
+| Idiomas soportados | No disponibles (heredados del modelo objetivo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (`mtp.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El sidecar contiene las cabezas de prediccion multi-token del modelo Qwen3.8-27B, extraidas mediante la herramienta `skulk-weights-publisher` version 0.1.0. Estas cabezas son el componente "drafter" del esquema de decodificacion especulativa MTP: predicen varios tokens futuros en paralelo a partir de la representacion interna del modelo base, y el modelo principal (target) verifica y acepta o rechaza esas predicciones. Al mantenerlas en bf16 sin cuantizar, se maximiza la tasa de aceptacion de los tokens especulados, lo que reduce el numero de pasos de autodecodificacion del modelo grande.
+El artefacto es un sidecar MTP, es decir, un conjunto de cabezas de prediccion multi-token que actuan como modelo borrador (drafter) en un esquema de decodificacion especulativa. El runtime Skulk carga `mtp.safetensors` junto con Qwen/Qwen3.8-27B y propone tokens que el modelo objetivo verifica en paralelo, reduciendo el numero de pasos secuenciales de decodificacion. Las cabezas se extraen del propio modelo base, por lo que comparten su representacion interna y su vocabulario.
 
-No se dispone de informacion sobre el proceso de entrenamiento de estas cabezas, ni sobre el dataset utilizado ni si hubo ajuste fino adicional. El artefacto se publica como un componente fijo, asociado a una revision concreta del modelo base (`1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`), y esta disenado para servir a todas las cuantizaciones de Qwen3.8-27B, ya que la precision de las cabezas es independiente de la cuantizacion del modelo principal.
+No se dispone de informacion sobre el entrenamiento del modelo base Qwen/Qwen3.8-27B en la informacion proporcionada (composicion del dataset, numero de tokens, RLHF/DPO), ni sobre si las cabezas MTP recibieron un entrenamiento especifico adicional. El sidecar se genero mediante la herramienta skulk-weights-publisher 0.1.0 a partir de una revision concreta del modelo fuente.
 
 ## Capacidades
 
-- No es un modelo generativo autonomo; no genera texto, codigo ni respuestas por si mismo.
-- Proporciona prediccion multi-token (MTP) para decodificacion especulativa del modelo Qwen3.8-27B.
-- Acelera la inferencia del modelo base al reducir el numero de pasos autoregresivos secuenciales.
-- Compatible con el framework Skulk, que lo carga junto al modelo objetivo para habilitar la decodificacion especulativa.
-- No soporta tool calling, agentes, vision ni otras capacidades directamente; todas las funcionalidades dependen del modelo base.
+- Generacion de tokens borrador para decodificacion especulativa sobre Qwen/Qwen3.8-27B.
+- Aceleracion de la inferencia del modelo objetivo sin modificar sus pesos ni su calidad de salida.
+- Compatible con todas las cuantizaciones del modelo objetivo, al mantener las cabezas en bf16.
+- Integracion automatica con el runtime Skulk y su descargador de shards.
+- No es un modelo autonomo: no genera texto por si solo, no soporta tool calling, agentes, vision ni capacidades multilingues propias.
 
 ## Casos de uso
 
-- Despliegue de Qwen3.8-27B en entornos de baja latencia: al integrar este sidecar con Skulk, se reduce el tiempo de generacion de tokens en aplicaciones de chat o agentes que requieren respuestas rapidas.
-- Servicios de inferencia en produccion con GPUs limitadas: la decodificacion especulativa permite obtener mayor throughput con la misma VRAM, al disminuir el numero de pasos del modelo grande.
-- Sistemas de generacion de codigo asistida: Qwen3.8-27B destaca en tareas de programacion; el sidecar acelera la autocompletacion de codigo en editores o pipelines CI/CD.
-- Automatizacion de oficina y procesamiento de documentos: tareas de resumen, extraccion de informacion o generacion de informes se benefician de una menor latencia.
-- Agentes de largo horizonte (long-horizon agentic tasks): la menor latencia permite ejecutar mas pasos de razonamiento en el mismo tiempo, mejorando la fiabilidad en tareas multi-paso.
-- Evaluacion y pruebas de modelos: investigadores pueden medir la aceleracion obtenida con MTP frente a la autodecodificacion estandar sin modificar el modelo base.
+- Servicio de inferencia de alto rendimiento con Qwen/Qwen3.8-27B: Skulk carga el sidecar junto al modelo objetivo para reducir la latencia por token en decodificacion autoregresiva.
+- Despliegue de variantes cuantizadas (GGUF, AWQ, GPTQ): un mismo sidecar en bf16 sirve para todas las cuantizaciones, evitando mantener un borrador distinto por formato.
+- Generacion de codigo interactiva en IDE: la decodificacion especulativa reduce el tiempo hasta el primer token util en completaciones largas.
+- Chat multi-turno de baja latencia: acelera respuestas largas en atencion al cliente o asistentes conversacionales donde el modelo objetivo ya es capaz.
+- Pipelines de generacion por lotes en produccion: mejora el throughput al verificar varios tokens borrador por paso del modelo objetivo.
+- Evaluacion comparativa de runtimes: permite medir la tasa de aceptacion de los borradores MTP frente a otros esquemas de speculative decoding sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El sidecar no tiene metricas propias de calidad (como MMLU o HumanEval) porque no es un modelo de lenguaje; su rendimiento se mide en terminos de tasa de aceptacion de tokens especulados y factor de aceleracion, datos que no se proporcionan en la ficha del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible. Tampoco se publican tasas de aceptacion ni metricas de aceleracion del sidecar.
 
 ## Requisitos de hardware
 
-- El sidecar ocupa 0.8 GB en disco (bf16), por lo que su carga en memoria es reducida en comparacion con el modelo base.
-- La VRAM necesaria para la inferencia depende del modelo base Qwen3.8-27B. Segun la busqueda web, el modelo base puede ejecutarse en unos 17 GB de VRAM con cuantizacion, lo que lo hace compatible con GPUs de consumo como la RTX 4090 (24 GB) o la RTX 4080 (16 GB, con cuantizacion mas agresiva).
-- Para el sidecar en si, cualquier GPU con al menos 1 GB de VRAM adicional es suficiente.
-- El despliegue se realiza a traves de Skulk, que gestiona la carga del sidecar y la decodificacion especulativa. No se mencionan otros frameworks compatibles (como vLLM o llama.cpp) en la documentacion disponible.
-- No se proporcionan datos de latencia o throughput especificos para este sidecar.
+- El sidecar ocupa 0,8 GB en bf16 y debe residir junto al modelo objetivo; la VRAM total depende de Qwen/Qwen3.8-27B y de su cuantizacion (no disponible en la informacion proporcionada).
+- Al ser cabezas MTP ligeras, la sobrecarga de memoria del sidecar es de aproximadamente 0,8 GB sobre el presupuesto del modelo objetivo.
+- GPU recomendadas: no disponibles para el sidecar en concreto; dependen del modelo objetivo.
+- Opciones de despliegue: runtime Skulk (carga `mtp.safetensors` y lo obtiene desde el catalogo de Skulk Weights Publisher). No se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No hay modelos directamente comparables en la informacion disponible, ya que los sidecars MTP son artefactos especificos de un framework concreto (Skulk) y no se comercializan como alternativas independientes. Se podria comparar con otros metodos de decodificacion especulativa (como los drafter de Medusa o EAGLE), pero no se dispone de datos publicos de rendimiento relativo para este artefacto concreto.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FoxlightAI/qwen3-8-27b-mtp | Sidecar MTP (bf16) | No disponible | Depende del objetivo | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
+| Qwen/Qwen3.8-27B | Modelo base completo | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Otros borradores de decodificacion especulativa | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+No se dispone de datos comparativos de rendimiento entre este sidecar y alternativas como borradores independientes (draft models) o medusas de decodificacion especulativa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo standalone: no se puede cargar ni ejecutar de forma independiente; requiere el modelo base Qwen3.8-27B y el framework Skulk.
-- Esta vinculado a una revision especifica del modelo base; si se actualiza Qwen3.8-27B, el sidecar podria dejar de ser compatible.
-- No se proporcionan garantias de aceleracion: la ganancia de rendimiento depende de la tasa de aceptacion de los tokens especulados, que varia segun la tarea y el prompt.
-- El artefacto se distribuye bajo Apache-2.0, permitiendo uso comercial, pero debe respetarse la licencia del modelo base (tambien Apache-2.0).
-- No hay informacion sobre sesgos, alucinaciones o limitaciones de idioma, ya que estas corresponden al modelo base y no al sidecar.
-- El repositorio no tiene descargas ni likes, lo que sugiere que es un artefacto reciente o poco utilizado; se recomienda validar su funcionamiento en el entorno objetivo antes de usarlo en produccion.
+- No es un modelo autonomo: cargarlo sin el runtime Skulk y sin Qwen/Qwen3.8-27B no produce generacion de texto.
+- Vinculado a una revision concreta del modelo fuente (37561816e66b5b9153b1b64c10968c18c1e6f4a0); cambios en el modelo objetivo pueden invalidar la compatibilidad de las cabezas.
+- No se publican tasas de aceptacion ni garantias de aceleracion; el beneficio real depende de la carga de trabajo y de la precision del modelo objetivo.
+- Sin datos de sesgos, alucinacion, idiomas o limitaciones de contexto propios; todas esas propiedades dependen del modelo base.
+- Licencia Apache 2.0 heredada del modelo fuente; se recomienda revisar la model card de Qwen/Qwen3.8-27B para los terminos completos.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema muy incipiente y sin validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face del sidecar: https://huggingface.co/FoxlightAI/qwen3-8-27b-mtp
-- Modelo base Qwen3.8-27B (Hugging Face): https://huggingface.co/Qwen/Qwen3.8-27B
-- Repositorio de Skulk (GitHub): https://github.com/Foxlight-Foundation/Skulk
-- Ficha de Qwen3.8-27B en LM Studio: https://lmstudio.ai/models/qwen/qwen3.8-27b
-- Repositorio oficial de Qwen3.8-27B (GitHub): https://github.com/AlibabaCloud-Official/Qwen3.8-27B
-- Guia de Qwen3.8-27B en Jetson AI Lab: https://www.jetson-ai-lab.com/models/qwen3-8-27b/
-- Resena en Geeky Gadgets: https://www.geeky-gadgets.com/qwen-3-8-27b-local-ai-review/
-- Documentacion de SGLang para Qwen3.8-27B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen3.8-27B
+- Hugging Face: https://huggingface.co/FoxlightAI/qwen3-8-27b-mtp
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Runtime Skulk: https://github.com/Foxlight-Foundation/Skulk

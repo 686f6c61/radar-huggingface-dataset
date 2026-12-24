@@ -2,91 +2,99 @@
 
 ## Resumen
 
-Hissyfilter es un post-filtro de audio de 237 000 parámetros desarrollado por el usuario mcnameface, diseñado específicamente para eliminar el siseo característico que introduce el decodificador de audio del modelo ACE-Music-V1-Flash. No es un modelo generativo de música, sino una red de corrección espectral que opera sobre la salida ya decodificada a 48 kHz, aplicando una ganancia compleja por celda en el dominio de la STFT (4096/480) sobre los canales mid y side.
+Hissyfilter es un post-filtro de 237 000 parámetros publicado por el usuario mcnameface, derivado del modelo base ACE-Music/ACE-Music-V1-Flash (desarrollado por ACE Music). Su función es eliminar el siseo y la distorsión ("hiss") que introduce el decodificador de audio de ACE Music v1 Flash en las frecuencias altas de sus generaciones, como voces rasposas y colas de reverberación con crepitatciones.
 
-El problema que resuelve es técnico y bien delimitado: el decodificador de ACE Music v1 Flash, por encima de aproximadamente 1 kHz, solo puede colocar fase en su rejilla de tramas de 25 Hz, lo que produce un artefacto audible de siseo crujiente en voces rasposas y colas de reverberación. Ningún latente evita ese error, por lo que el filtro actúa a posteriori sobre el audio generado o sobre audio no latente que haya pasado por el codificador.
+El modelo opera como audio-to-audio: recibe audio de 48 kHz a la salida del decodificador y devuelve una versión filtrada, procesando la señal mediante una STFT de 4096/48 sobre los canales mid y side, aplicando una ganancia compleja por celda y reconstruyendo con iSTFT. Es relevante para cualquiera que use ACE Music v1 Flash para generar canciones, porque elimina un artefacto del decodificador que no puede evitarse a nivel de latente.
 
-Es relevante para desarrolladores que integren ACE-Music-V1-Flash en pipelines de generación musical, ya que ofrece una corrección ligera (0,9 MB de pesos en safetensors), ejecutable en CPU o GPU, con control de intensidad y procesamiento por bloques para archivos de cualquier duración.
+El repo es muy pequeño (0,9 MB de pesos en `hissyfilter.safetensors`), con 8 likes y 0 descargas en el momento de la consulta, y la licencia de los pesos es la ACE Music v1 Flash Community License, restringida a uso de investigación, aprendizaje y personal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red de post-filtrado espectral sobre STFT 4096/480 (mid/side), ganancia compleja por celda; detalles internos de capas no disponibles |
-| Parametros totales | 237 000 (237k) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesamiento de audio por bloques; chunk_s configurable, 30 s por defecto) |
-| Tipos de cuantizacion | No disponible; pesos en safetensors de 0,9 MB, ejecución en float32 (CPU) o bfloat16 (CUDA) |
-| Idiomas soportados | No disponible (modelo de audio, no de texto) |
-| Licencia | Código: Apache 2.0; pesos: ACE Music v1 Flash Community License (uso solo para investigación y aprendizaje) |
-| Formato de pesos | safetensors (0,9 MB); también lee checkpoints de laboratorio .pt mediante tools/export_weights.py |
+| Arquitectura | Red neuronal de filtrado espectral (ganancia compleja por celda sobre STFT 4096/48, canales mid/side); detalles internos de capas no disponibles en la model card |
+| Parametros totales | 237 000 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (procesa audio por chunks; `--chunk` por defecto 30 s, mínimo 3 s, con solapamiento de 2 s) |
+| Tipos de cuantizacion | float32 en CPU, bfloat16 en CUDA (no se documentan otras cuantizaciones) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
+| Licencia | ACE Music v1 Flash Community License (pesos y audio de ejemplo); Apache 2.0 para el código; uso permitido: investigación, aprendizaje y personal |
+| Formato de pesos | safetensors (`hissyfilter.safetensors`); el repo incluye herramientas para exportar desde `.pt`/checkpoint de laboratorio |
 
 ## Arquitectura y entrenamiento
 
-Hissyfilter es una red de 237 000 parámetros que transforma el audio de entrada mediante una STFT con ventana de 4096 y salto de 480, separa mid y side y estima una ganancia compleja por celda tiempo-frecuencia. La corrección se aplica en forma polar (ganancia y fase escaladas), y la señal se reconstruye con iSTFT. El modelo carga pesos en safetensors y es compatible con la primera release (run pf4, con capas GroupNorm). El procesamiento es por bloques con solapamiento de 2 s y cross-fade entre bloques adyacentes, de modo que la memoria GPU depende de `chunk_s` y no de la duración del archivo.
+La model card describe el flujo: el latente pasa al decodificador Flash, que produce audio a 48 kHz; a continuación se aplica una STFT de 4096/48 y los canales mid y side entran en Hissyfilter, que estima una ganancia compleja por celda; finalmente la iSTFT reconstruye el audio filtrado. El origen del artefacto es el propio decodificador: por encima de aproximadamente 1 kHz solo puede colocar fase en su rejilla de frames de 25 Hz, y ningún latente evita ese comportamiento. El código del modelo está en `hissyfilter/model.py`, con `Hissyfilter.apply(audio, strength, chunk_s)` para audio de cualquier duración.
 
-El entrenamiento se realizó en dos etapas sobre una carpeta de archivos pareados (audio con siseo y audio de referencia), con un bucle de entrenamiento en `train.py` y funciones de pérdida en `hissyfilter/losses.py`. Los pesos publicados corresponden al run de laboratorio pf11e, paso 10 000 de 10 000. La receta completa, con mediciones del error del decodificador y detalles del entrenamiento, está en `RECIPE.md`. No se dispone de datos sobre número de horas de audio, composición del dataset ni uso de técnicas de alineamiento tipo RLHF.
+El entrenamiento es en dos etapas sobre una carpeta de pares de archivos (`train.py`) y usa las pérdidas definidas en `hissyfilter/losses.py`; el detalle de las mediciones y la receta está en `RECIPE.md`, del que la model card extrae el resumen. Los pesos publicados corresponden a la ejecución de laboratorio `pf11e` en el paso 10 000 de 10 000. `load()` también acepta los pesos de la primera release (ejecución `pf4`, con capas GroupNorm). No se indica el número de tokens ni el volumen de datos de entrenamiento (no aplica en audio, pero no se especifica el tamaño del dataset), ni si hubo etapas de RLHF/DPO.
 
 ## Capacidades
 
-- Eliminación de siseo de alta frecuencia introducido por el decodificador de ACE Music v1 Flash (voces rasposas, colas de reverberación crujientes).
-- Funciona tanto sobre canciones generadas como sobre audio no latente que haya pasado por el codificador.
-- Control de intensidad mediante `--strength`: 0 (sin cambio), 0.5 (corrección a mitad, escalando ganancia y fase en forma polar), 1.0 (tal como se entrenó), 1.5 (más fuerte, extremo superior del rango previsto) y 2.0 o más (solo para sonidos robóticos persistentes; el canal side queda entre 3 y 9 dB demasiado alto respecto al mid a 2.0).
-- Procesamiento de audio de cualquier duración mediante bloques con solapamiento de 2 s y cross-fade.
-- Ejecución en CPU (float32) o GPU (bfloat16); la GPU es opcional.
-- Interfaz de línea de comandos (`python -m hissyfilter in.wav out.wav --weights hissyfilter.safetensors`) y API Python (`hissyfilter.load(...)` y `net.apply(audio, strength, chunk_s)`).
-- No dispone de generación de texto, razonamiento, código, visión, tool calling ni capacidades multilingües: es exclusivamente un filtro de audio.
+- Filtrado post-decodificador de audio de 48 kHz: elimina el siseo y la distorsión de altas frecuencias generados por el decodificador de ACE Music v1 Flash.
+- Audio-to-audio: funciona tanto sobre canciones generadas como sobre audio no latente pasado por un encoder.
+- Control de intensidad: el parámetro `--strength` escala la corrección (0 sin cambio, 0.5 la mitad en forma polar, 1.0 como entrenado, 1.5 el extremo superior del rango previsto, 2.0 o más solo para sonidos robóticos persistentes).
+- Procesado por chunks con solapamiento y crossfade de 2 s entre bloques adyacentes, de modo que la memoria no depende de la duración del archivo.
+- Ejecución en CPU (float32) y en GPU CUDA (bfloat16).
+- Conservación del balance estéreo: en la model card se menciona que el entrenamiento mantuvo el balance estéreo en strength 1.0 (el nivel side-mid varía como máximo 0.3 dB por banda).
+- No dispone de generación de texto, visión, tool calling ni capacidades multilingües.
 
 ## Casos de uso
 
-- Limpieza de canciones generadas con ACE Music v1 Flash: aplicar el filtro a la salida de 48 kHz del decodificador antes de exportar el máster, eliminando el siseo en voces y reverberaciones sin alterar el balance estéreo (a strength 1.0 el nivel side-mid varía como máximo 0,3 dB por banda).
-- Post-procesado en pipelines de producción musical: integrar `net.apply()` como etapa final tras la decodificación, con `chunk_s` ajustado al presupuesto de VRAM disponible (0,52 GiB con chunks de 3 s en una RTX 3090 en bfloat16).
-- Procesado por lotes en CPU: al ser un modelo de 237k parámetros y 0,9 MB, puede ejecutarse en servidores sin GPU en float32 para limpiar catálogos completos de audio generado.
-- Restauración de audio no latente pasado por el codificador: el filtro aprendió los errores del decodificador en su rejilla 4096/480, por lo que también corrige material que haya atravesado el encoder.
-- Ajuste fino de la corrección en material problemático: usar strength 0.5 para una corrección parcial en mezclas donde el siseo no es dominante, o 1.5 para casos más agresivos manteniendo el balance estéreo dentro del rango previsto.
-- Evaluación e investigación sobre artefactos de decodificadores de audio: el repositorio incluye `RECIPE.md` con mediciones del error de fase del decodificador y clips antes/después, útil como referencia para estudiar artefactos de decodificación latente.
-- Integración en herramientas de edición de audio: la API Python acepta tensores float `[2, n]` a 48 kHz y devuelve el audio filtrado, lo que facilita su inclusión en DAWs o scripts de masterización.
+- Limpieza de canciones generadas con ACE Music v1 Flash: aplicar el filtro a la salida de 48 kHz del decodificador en un pipeline de producción musical para eliminar voces rasposas y reverberaciones crepitantes antes de masterizar.
+- Procesamiento batch de catálogos: `python -m hissyfilter in.wav out.wav --weights hissyfilter.safetensors` permitiría recorrer un directorio de generaciones y filtrarlas sin intervención manual; el consumo de memoria está acotado por `--chunk`.
+- Integración en un DAW o backend de audio: usar la API Python (`hissyfilter.load` y `net.apply(audio, strength=1.0, chunk_s=30.0)`) para incorporar la limpieza como paso final en un servicio de generación musical.
+- Investigación en calidad de audio generado: el modelo sirve para estudiar el artefacto de fase del decodificador (rejilla de 25 Hz por encima de 1 kHz) y comparar métricas antes y después del filtrado.
+- Post-procesado de audio no latente: la model card indica que el filtro también se aplica a audio no latente pasado por un encoder, por lo que podría usarse en cadenas que compartan ese decodificador.
+- Ajuste fino de intensidad en material problemático: con `strength` entre 1.0 y 1.5 se puede corregir material persistente manteniendo el balance estéreo; los valores de 2.0 o más se reservan para sonidos robóticos obstinados.
+- Experimentación con la arquitectura de filtrado: al ser un modelo pequeño (237k parámetros, 0.9 MB) y con código Apache 2.0, es viable reentrenarlo con el loop de `train.py` sobre pares propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye mediciones cualitativas (clips antes y después en `samples/` y `examples/`) y datos de memoria VRAM por tamaño de chunk, pero no métricas objetivas como PESQ, SI-SDR o comparativas numéricas con otros filtros.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card no incluye métricas numéricas de calidad (PESQ, SDR, MOS, etc.); remite a `RECIPE.md` para las mediciones del artefacto. Como datos operativos sí se proporciona el pico de memoria VRAM en una RTX 3090 en bfloat16:
+
+| `--chunk` | Pico de VRAM |
+|---|---|
+| 3 s (mínimo) | 0.52 GiB |
+| 5 s | 0.84 GiB |
+| 10 s | 1.65 GiB |
+| 30 s (por defecto) | 4.86 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (medida en una RTX 3090 en bfloat16, memoria pico por encima del modelo cargado): 0,52 GiB con `--chunk 3` (mínimo), 0,84 GiB con `--chunk 5`, 1,65 GiB con `--chunk 10` y 4,86 GiB con `--chunk 30` (valor por defecto).
-- La memoria depende del tamaño de bloque (`chunk_s`), no de la duración del archivo.
-- GPU recomendadas: cualquier GPU CUDA con al menos ~1 GiB libre para chunks pequeños; una RTX 3090 es la referencia medida. No se han publicado datos para A100, H100 u otras.
-- Cabe en GPU de consumo: sí, con chunks de 3 a 10 s el consumo es inferior a 2 GiB, por lo que funciona en GPUs de gama media y baja con CUDA.
-- Ejecución en CPU: soportada en float32, sin GPU; no se han publicado cifras de latencia en CPU.
-- Opciones de despliegue: script de línea de comandos (`python -m hissyfilter`) y API Python con PyTorch, numpy, soundfile y safetensors; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un filtro de audio).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 0.52 GiB (`--chunk 3`) y 4.86 GiB (`--chunk 30`) por encima del modelo en una RTX 3090 en bfloat16; en CPU funciona en float32 sin VRAM.
+- GPU recomendadas: cualquier GPU CUDA con al menos 1 GiB libre para chunks pequeños (por ejemplo, RTX 3060 o superior); la model card solo documenta mediciones en RTX 3090. No se mencionan A100 ni H100, pero el modelo es trivial para ellas.
+- Cabe en GPU de consumo: sí, con mucho margen; los pesos ocupan 0.9 MB y el pico de VRAM depende únicamente de `--chunk`.
+- Opciones de despliegue: paquete Python `hissyfilter` con CLI (`python -m hissyfilter`) y API; requiere Python 3.10+ y las dependencias torch, numpy, soundfile y safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son herramientas de LLM y no aplican a este filtro).
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables en la información disponible. Hissyfilter es un post-filtro específico para los artefactos del decodificador de ACE Music v1 Flash, no un modelo generativo de música ni un denoiser genérico, por lo que no hay alternativas directas documentadas en la información proporcionada.
+No se han identificado modelos comparables en la información disponible más allá del propio ACE-Music/ACE-Music-V1-Flash, que es el modelo base y no un filtro. Se puede aportar esta comparación directa entre ambos:
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Rol | Parametros | Entrada/salida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hissyfilter (este modelo) | 237k | No aplica (chunks de audio) | Sin benchmarks publicados | Código Apache 2.0; pesos ACE Music v1 Flash Community (solo investigación) | Hugging Face |
-| Alternativas | No disponible | No disponible | No disponible | No disponible | No disponible |
+| ACE-Music/ACE-Music-V1-Flash | Generador de música (decodificador que produce el audio con siseo) | no disponible | latente a audio 48 kHz | ACE Music v1 Flash Community License | Hugging Face |
+| mcnameface/ACE-Music-v1-Flash-hissyfilter | Post-filtro sobre la salida del anterior | 237 000 | audio 48 kHz a audio 48 kHz | ACE Music v1 Flash Community License (pesos), Apache 2.0 (código) | Hugging Face (0 descargas, 8 likes) |
+
+No hay más alternativas de filtrado documentadas en la información proporcionada, por lo que la comparativa con otros post-filtros queda no disponible.
 
 ## Limitaciones y advertencias
 
-- La entrada debe ser salida de decodificador a 48 kHz: el filtro aprendió los errores de este decodificador concreto en su rejilla 4096/480; sobre audio de otras fuentes o sample rates su comportamiento no está garantizado.
-- Licencia de pesos restrictiva: la ACE Music v1 Flash Community License limita el uso a investigación y aprendizaje, lo que impide el uso comercial de los pesos y del audio de ejemplo sin autorización adicional. El código sí es Apache 2.0.
-- A strength 2.0 o superior la corrección crece de forma no lineal y el canal side queda entre 3 y 9 dB demasiado alto respecto al mid; solo debe usarse para sonidos robóticos persistentes.
-- A strength 1.5 se alcanza el extremo superior del rango previsto; por encima, el balance estéreo se degrada.
-- No es un modelo generativo: no crea música ni corrige otros tipos de artefactos (clipping, distorsión armónica, problemas de mezcla).
-- No se han publicado evaluaciones objetivas de calidad ni comparativas con otros filtros, por lo que la eficacia solo está respaldada por los clips de ejemplo del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB, lo que sugiere que la información de despliegue es mínima; conviene verificar los archivos reales antes de integrarlo en producción.
-- No hay información sobre sesgos, alucinación (no aplica a un filtro de audio) ni cobertura idiomática.
+- La entrada debe ser audio de 48 kHz de salida del decodificador de ACE Music v1 Flash; el filtro aprendió los errores concretos de ese decodificador, por lo que su eficacia fuera de ese dominio no está garantizada.
+- El uso de `strength` por encima de 1.5 no está respaldado por el entrenamiento: a 2.0 la corrección crece como una potencia y el canal side queda entre 3 y 9 dB demasiado alto respecto al mid, con distorsión del balance estéreo; solo debe usarse para sonidos robóticos persistentes.
+- La model card describe el modelo explícitamente como de investigación, aprendizaje y uso personal; la ACE Music v1 Flash Community License restringe el uso comercial de los pesos y del audio de ejemplo, mientras que el código es Apache 2.0.
+- Riesgo de alterar el contenido musical: el filtro aplica ganancias complejas en todo el espectro vía mid/side y puede modificar timbre o fase de la señal; no se documentan estudios perceptuales ni métricas de fidelidad.
+- La documentación e idioma del modelo no constan; la model card está en inglés y no se especifica comportamiento para material no generado por este decodificador más allá de la mención a audio no latente con encoder.
+- Es un modelo muy pequeño (237k parámetros) y una release temprana (8 likes, 0 descargas); el respaldo de la comunidad es mínimo y la API podría cambiar entre releases (se menciona compatibilidad con pesos de `pf4` y `pf11e`).
+- No se documentan sesgos específicos ni límites de contexto aplicables, pero al ser un filtro de audio el concepto de "contexto" se limita al tamaño de chunk (`--chunk`), con solapamiento de 2 s; chunks muy pequeños reducen la calidad del crossfade.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter
+- Repositorio en Hugging Face: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter
 - Modelo base: https://huggingface.co/ACE-Music/ACE-Music-V1-Flash
-- Sitio de ACE Music: https://acemusic.ai
-- Licencia de pesos: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/blob/main/LICENSE-ACE-Music-v1-Flash
-- Receta de entrenamiento (RECIPE.md): https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/blob/main/RECIPE.md
-- Ejemplos de audio: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/tree/main/examples
-- Muestras de audio: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/tree/main/samples
+- Web de ACE Music: https://acemusic.ai
+- Licencia de los pesos: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/blob/main/LICENSE-ACE-Music-v1-Flash
+- Ejemplos de audio: https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/tree/main/examples y https://huggingface.co/mcnameface/ACE-Music-v1-Flash-hissyfilter/blob/main/examples/README.md
+- Receta y mediciones: `RECIPE.md` dentro del repositorio
+- Diagrama de flujo de datos: `assets/flow.svg` dentro del repositorio

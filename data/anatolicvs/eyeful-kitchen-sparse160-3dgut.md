@@ -2,84 +2,94 @@
 
 ## Resumen
 
-`anatolicvs/eyeful-kitchen-sparse160-3dgut` no es un modelo de lenguaje, sino un checkpoint de reconstruccion de escena 3D mediante Gaussian splatting entrenado con la tecnica 3DGUT (3D Gaussian Unscented Transform) sobre el codigo 3DGRUT-ArtiFixer. Lo publica el usuario `anatolicvs` y representa la cocina del dataset Eyeful Tower de Meta, reconstruida a partir de 160 fotos de cinco camaras de un rig. El modelo sirve como base del benchmark ArtiFixer dentro de un testbed real2sim2real.
+`anatolicvs/eyeful-kitchen-sparse160-3dgut` es un checkpoint de entrenamiento de 3DGUT, una variante de 3D Gaussian Splatting desarrollada sobre el codigo 3DGRUT-ArtiFixer, que reconstruye una escena 3D de la cocina del dataset Eyeful Tower a partir de 160 fotografias tomadas por cinco camaras de un rig. Lo publica el usuario anatolicvs como modelo base del benchmark ArtiFixer dentro de un entorno de pruebas real2sim2real.
 
-El artefacto principal es `ckpt_10000.pt` (708 MB), el checkpoint final tras 10.000 pasos de entrenamiento, junto con el fichero de resultados `results/artifixer_bench_eyeful_kitchen.json` (610 KB). El modelo alcanza un PSNR de 25,44 dB en las 318 fotos retenidas de la camara 17 del rig, lo que lo convierte en una referencia reproducible para evaluar pipelines de reconstruccion y renderizado de vistas novedosas.
+No es un modelo de lenguaje ni una red neuronal generativa de texto: es una representacion de escena (un conjunto de gaussianas 3D con parametros aprendidos) entrenada para sintesis de vistas noveles (novel-view synthesis). Su interes practico radica en que sirve como punto de partida reproducible para estudiar tecnicas de reparacion de escenas 3D generadas con pocas vistas, ya que 160 fotos son escasas para cubrir una cocina completa y la reconstruccion presenta errores visibles.
 
-Su relevancia actual radica en que 3DGUT es una variante reciente de Gaussian splatting que modela la distorsion de la camara mediante transformadas unscented, y este checkpoint permite reproducir el benchmark ArtiFixer sin reentrenar. La licencia Apache-2.0 y el tamano moderado del repositorio (0,7 GB) facilitan su uso en investigacion.
+El checkpoint se entrena durante 10.000 pasos con resolucion de 576 x 864 y alcanza 25,44 dB de PSNR en 318 fotos de test retenidas de la camara 17 del rig. El repositorio ocupa 0,7 GB y se distribuye bajo licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | 3D Gaussian Splatting con 3DGUT (3D Gaussian Unscented Transform) |
-| Parametros totales | no disponible (es una escena de gaussianas, no una red neuronal con parametros fijos) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no aplica |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica |
+| Arquitectura | 3D Gaussian Splatting con 3DGUT (3DGRUT-ArtiFixer); no es un transformer |
+| Parametros totales | No disponible (escena gaussiana; el checkpoint `ckpt_10000.pt` ocupa 708,0 MB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | No disponible; el checkpoint es `torch.save` en precision de entrenamiento |
+| Idiomas soportados | No disponible (no aplica) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | checkpoint PyTorch (`torch.save`, fichero `ckpt_10000.pt`, 708 MB) |
+| Formato de pesos | Checkpoint PyTorch (`torch.save`), fichero `ckpt_10000.pt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una escena de gaussianas 3D entrenada con 3DGUT, implementada en el repositorio 3DGRUT-ArtiFixer de NVIDIA Labs. A diferencia del Gaussian splatting clasico, 3DGUT aplica una transformada unscented para proyectar las gaussianas a traves del modelo de camara, lo que mejora la fidelidad en camaras con distorsion y en configuraciones de rig. El entrenamiento se realizo durante 10.000 pasos usando el script `real2sim2real/experiments/artifixer_bench.py` del repositorio `anatolicvs/intelligentmachinevision`.
+La escena se representa mediante 3D Gaussian Splatting y se entrena con el metodo 3DGUT implementado en el codigo 3DGRUT-ArtiFixer (Apache-2.0, de nv-tlabs). El entrenamiento se ejecuta con `real2sim2real/experiments/artifixer_bench.py`, que prepara 160 fotografias de la cocina de Eyeful Tower tomadas con cinco camaras del rig, a resolucion 576 x 864 con modelo de camara pinhole. Las poses y la nube dispersa provienen del conjunto COLMAP publicado en `anatolicvs/eyeful-kitchen-sparse160-colmap`.
 
-Los datos de entrada son 160 fotos de la cocina de Eyeful Tower (Meta), tomadas por cinco camaras de un rig, con una camara pinhole de 576 x 864 pixeles. La reconstruccion de poses se preparo con COLMAP y se publica como el dataset `anatolicvs/eyeful-kitchen-sparse160-colmap`. El resultado del entrenamiento es un checkpoint de `torch.save` que debe cargarse con el codigo 3DGRUT-ArtiFixer (playground o script de render). No se menciona uso de RLHF, DPO ni tecnicas de alineacion, al no tratarse de un modelo generativo de texto.
+El proceso de optimizacion se extiende durante 10.000 pasos y finaliza en estado "finished". El checkpoint resultante (`ckpt_10000.pt`) es la instantanea final del entrenamiento. La escena del autor incluye tambien un fichero de resultados de evaluacion, `results/artifixer_bench_eyeful_kitchen.json` (609,8 KB), que documenta la metrica en el conjunto de test. Los inputs empleados tienen licencia MIT (fotos de Eyeful Tower, de Meta) y Apache-2.0 (codigo 3DGRUT-ArtiFixer y el codigo de preparacion del benchmark, obra del propio autor).
 
 ## Capacidades
 
-- Reconstruccion y renderizado de vistas novedosas (novel view synthesis) de la cocina de Eyeful Tower.
-- Representacion implicita de una escena 3D con gaussianas, apta para renderizado en tiempo real con el pipeline 3DGRUT.
-- Evaluacion reproducible del benchmark ArtiFixer mediante el fichero de resultados incluido.
-- Integracion en pipelines real2sim2real para generar entornos simulados a partir de capturas reales.
-- No soporta generacion de texto, codigo, matematicas, vision por lenguaje, tool calling, agentes ni capacidades multilingues.
-- No dispone de modo de razonamiento ni etiquetas think.
+- Sintesis de vistas noveles (novel-view synthesis) de la cocina de Eyeful Tower desde poses de camara arbitrarias.
+- Representacion 3D implicita mediante gaussianas 3D optimizadas con 3DGUT.
+- Renderizado desde el codigo 3DGRUT-ArtiFixer (playground o script de render).
+- Actua como modelo base del benchmark ArtiFixer para experimentos de reparacion de escenas real2sim2real.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision por lenguaje, tool calling, soporte de agentes ni capacidades multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Evaluacion de metodos de Gaussian splatting: el checkpoint sirve como referencia fija para comparar nuevas variantes de 3DGUT o 3DGS midiendo PSNR frente a los 25,44 dB publicados en las 318 fotos retenidas.
-- Reproduccion del benchmark ArtiFixer: cargando `ckpt_10000.pt` con 3DGRUT-ArtiFixer se obtienen las mismas condiciones de evaluacion que el autor, lo que permite verificar resultados de forma independiente.
-- Generacion de entornos simulados para robotica (real2sim2real): la escena reconstruida puede usarse como entorno sintetico para entrenar o validar politicas de manipulacion en interiores de cocina.
-- Renderizado de vistas novedosas para aumentar datos: a partir de la escena se pueden sintetizar imagenes desde poses no capturadas para ampliar datasets de vision por computador.
-- Investigacion en reconstruccion con pocas vistas: con solo 160 fotos de cinco camaras se obtiene una escena completa, lo que permite estudiar la degradacion de calidad con menor numero de imagenes.
-- Docencia y demostraciones de 3DGUT: el repositorio de 0,7 GB y la licencia Apache-2.0 facilitan su uso en cursos y talleres sobre splatting y reconstruccion 3D.
-- Punto de partida para fine-tuning: el checkpoint puede servir como inicializacion para adaptar la escena a nuevas capturas o a otras tareas de renderizado.
+- Benchmark reproducible de reparacion 3D: el checkpoint sirve como escena degradada de referencia sobre la que evaluar tecnicas de refinado o ArtiFixer, comparando la PSNR de test contra la salida reparada publicada en `artifixer-eyeful-kitchen-outputs`.
+- Generacion de demostraciones para simulacion robotica (real2sim2real): la escena puede renderizarse desde nuevas poses para producir datos sinteticos de camara y comparar demostraciones generadas frente a reales, como en el conjunto `so101-robosplat-mujoco`.
+- Investigacion en reconstruccion con pocas vistas: permite analizar el impacto de usar solo 160 fotos y cinco camaras de rig frente a capturas densas, midiendo errores estructurales y de textura visibles.
+- Validacion de pipelines de 3DGRUT/3DGUT: sirve para comprobar que un entorno con `third_party/3DGRUT-ArtiFixer` carga correctamente el checkpoint y reproduce el render, verificando el SHA-256 listado en `backup.json`.
+- Visualizacion interactiva de una escena de interior en herramientas de render de 3DGRUT, util para inspectar la calidad geométrica antes y despues de un proceso de reparacion.
+- Punto de partida para tecnicas de refinado especulativo (holisticos, anti-artifactos) sobre escenas gaussianas entrenadas con datos escasos y ruido de poses.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto de evaluacion |
+| Metrica | Valor | Conjunto |
 |---|---|---|
 | PSNR | 25,44 dB | 318 fotos retenidas de la camara 17 del rig |
+| Estado de entrenamiento | finished, 10.000 pasos | Checkpoint `ckpt_10000.pt` |
 
-No se han publicado resultados de benchmarks adicionales (SSIM, LPIPS, tiempo de render) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo SSIM, LPIPS o comparativas con otros metodos) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el checkpoint ocupa 708 MB en disco y la escena de gaussianas requiere memoria adicional en GPU para renderizado.
-- GPU recomendadas: no disponible; 3DGRUT-ArtiFixer esta pensado para GPUs NVIDIA con CUDA, pero no se especifican modelos concretos.
+- VRAM estimada: no disponible. El checkpoint ocupa 708,0 MB y los datos de escena se cargan en memoria de GPU para render; no se indica cantidad exacta de VRAM.
+- GPU recomendadas: no disponibles. El codigo 3DGRUT se asocia tipicamente a GPUs NVIDIA con CUDA, pero la model card no especifica modelos concretos.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: carga del checkpoint `ckpt_10000.pt` con el codigo 3DGRUT-ArtiFixer (playground o script de render); descarga mediante `hf download anatolicvs/eyeful-kitchen-sparse160-3dgut --local-dir eyeful_3dgut`.
-- Latencia y throughput estimados: no disponible.
+- Opciones de despliegue: carga directa con PyTorch y el codigo `third_party/3DGRUT-ArtiFixer` (playground o script de render). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. En la informacion proporcionada no se incluyen otros checkpoints de Gaussian splatting comparables con los que contrastar parametros, contexto o rendimiento.
+| Modelo / escena | Categoria | Contexto / tamano | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `anatolicvs/eyeful-kitchen-sparse160-3dgut` | 3D Gaussian Splatting (3DGUT) de la cocina Eyeful | 708,0 MB, 160 fotos de entrada, 10.000 pasos | PSNR 25,44 dB en 318 fotos de test | Apache-2.0 | HF, Kaggle |
+| `anatolicvs/artifixer-eyeful-kitchen-outputs` | Salida reparada de la misma escena | No disponible | No disponible | No disponible | HF (dataset) |
+| `anatolicvs/so101-robosplat-mujoco` | Demostraciones generadas vs. reales (real2sim2real) | No disponible | No disponible | No disponible | HF |
+| `anatolicvs/eyeful-kitchen-sparse160-colmap` | Poses y nube COLMAP de entrada | No disponible | No disponible | No disponible | HF (dataset) |
+
+No se identifican en la informacion disponible otros checkpoints de 3DGUT comparables para esta escena.
 
 ## Limitaciones y advertencias
 
-- El checkpoint es un pickle de `torch.save`: debe cargarse unicamente con codigo de confianza, ya que la deserializacion de pickles puede ejecutar codigo arbitrario.
-- La escena esta limitada a la cocina de Eyeful Tower y a las poses y camaras del rig; no generaliza a otras escenas sin reentrenar.
-- El PSNR de 25,44 dB corresponde a una camara concreta (la 17) y a 318 fotos retenidas; el rendimiento en otras camaras del rig no se detalla.
-- La reconstruccion se preparo con COLMAP y una camara pinhole de 576 x 864; resoluciones o modelos de camara distintos pueden degradar la calidad.
-- No es un modelo de lenguaje: no tiene sesgos linguisticos, riesgo de alucinacion textual ni limitaciones de contexto o idioma aplicables.
-- La licencia Apache-2.0 del checkpoint es compatible con uso comercial, pero las fotos de entrada de Eyeful Tower tienen licencia MIT y el codigo 3DGRUT-ArtiFixer es Apache-2.0; conviene revisar ambas antes de redistribuir derivados.
-- El repositorio no incluye pipeline, idiomas ni metricas de rendimiento adicionales; la ausencia de descargas y likes indica que no hay validacion comunitaria publicada.
+- La escena presenta errores visibles: 160 fotos son pocas para cubrir una cocina completa, segun el propio autor.
+- El checkpoint es un pickle de `torch.save`: solo debe cargarse con codigo de confianza, por el riesgo de ejecucion de codigo arbitrario al deserializar.
+- No aporta funcionalidad de generacion de texto, vision por lenguaje ni agentes; no debe emplearse fuera de tareas de renderizado y reconstruccion 3D.
+- No se proporcionan datos de cuantizacion, requisitos de VRAM ni tiempos de inferencia, por lo que el despliegue en produccion requiere medir en el entorno concreto.
+- El rendimiento (25,44 dB) corresponde solo a un conjunto de prueba restringido (318 fotos de la camara 17) y no garantiza calidad en otras poses o camaras fuera de esa distribucion.
+- Licencia Apache-2.0 para el checkpoint y el codigo, pero las fotos de origen de Eyeful Tower tienen licencia MIT de Meta: conviene revisar las condiciones de las entradas si se redistribuyen derivados.
+- No se dispone de evaluacion multilingue ni sesgos aplicables, al no existir componentes linguisticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/anatolicvs/eyeful-kitchen-sparse160-3dgut
-- Dataset COLMAP asociado: https://huggingface.co/datasets/anatolicvs/eyeful-kitchen-sparse160-colmap
-- Codigo de preparacion y entrenamiento: https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real/experiments
-- Repositorio 3DGRUT-ArtiFixer: https://github.com/nv-tlabs/3DGRUT-ArtiFixer
+- Mismo modelo en Kaggle: https://www.kaggle.com/models/aytacozkan/eyeful-kitchen-sparse160-3dgut
+- Dataset de fotos y poses COLMAP: https://huggingface.co/datasets/anatolicvs/eyeful-kitchen-sparse160-colmap
+- Salida reparada del benchmark: https://huggingface.co/datasets/anatolicvs/artifixer-eyeful-kitchen-outputs
+- Demostraciones generadas vs. reales: https://huggingface.co/anatolicvs/so101-robosplat-mujoco
+- Codigo de experimentos y preparacion del benchmark: https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real/experiments
+- Repositorio del autor: https://github.com/anatolicvs/intelligentmachinevision
+- Codigo 3DGRUT-ArtiFixer: https://github.com/nv-tlabs/3DGRUT-ArtiFixer
 - Dataset Eyeful Tower (Meta): https://github.com/facebookresearch/EyefulTower

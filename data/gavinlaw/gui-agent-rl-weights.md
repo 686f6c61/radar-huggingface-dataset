@@ -2,94 +2,96 @@
 
 ## Resumen
 
-`gavinlaw/gui-agent-rl-weights` es una coleccion de checkpoints publicados por el usuario gavinlaw que recogen el resultado de un proyecto de ajuste por refuerzo (RL) sobre el modelo base `Qwen/Qwen3-VL-4B-Instruct`. El entrenamiento emplea GRPO (Group Relative Policy Optimization) sobre el split de entrenamiento del entorno MobileGym, un banco de tareas de interaccion con interfaces moviles, y el trainer recibe las capturas de pantalla como entrada visual. El objetivo es producir un agente de interfaz grafica (GUI agent) capaz de operar pantallas moviles a partir de observaciones visuales.
+`gavinlaw/gui-agent-rl-weights` es un conjunto de checkpoints publicados en Hugging Face que recogen el resultado de un proyecto de ajuste fino con aprendizaje por refuerzo (RL) sobre el modelo base multimodal `Qwen/Qwen3-VL-4B-Instruct`. El autor, identificado como `gavinlaw`, ha entrenado tres variantes con GRPO (Group Relative Policy Optimization) sobre el split de entrenamiento de MobileGym, un entorno de tareas de interaccion con interfaces moviles. El modelo esta pensado para actuar como agente GUI: recibe capturas de pantalla y decide acciones sobre la interfaz.
 
-El repositorio contiene dos ejecuciones con recompensas distintas (`binary` y `outcome`), ambas con bonus de entropia 0, coeficiente KL 0,001, semilla 0 y 29 pasos de entrenamiento, finalizadas el 14 de diciembre de 2026. Cada checkpoint es un modelo ya fusionado (merged) en dos shards de safetensors, acompanado del tokenizer y de los ficheros de procesador del modelo base. La licencia declarada es Apache 2.0, heredada del modelo original.
+La relevancia de esta publicacion es metodologica mas que de producto: se liberan los pesos fusionados (merged) de cada ejecucion junto con las definiciones de recompensa y los scripts de entrenamiento en un repositorio de codigo asociado. Esto permite reproducir y comparar tres esquemas de recompensa distintos (binaria, de resultado y con penalizacion por cambios destructivos en datos del usuario) sobre el mismo modelo base de 4.000 millones de parametros.
 
-Su relevancia es acotada pero clara: sirve como referencia reproducible de un pipeline de RL para agentes GUI con Qwen3-VL-4B, incluyendo definiciones de recompensa y scripts de entrenamiento y fusion en un repositorio de codigo asociado. No es un modelo generalista pulido, sino material de investigacion con 0 descargas y 0 likes en el momento de la consulta.
+El repositorio ocupa 29,0 GB y contiene tres subdirectorios de checkpoint (`binary_ent0_s0`, `outcome_ent0_s0` y `fcip_c1_ent0_s0`), cada uno con dos shards de safetensors, tokenizer y configuraciones del processor heredadas del modelo base. No se han publicado metricas de evaluacion ni detalles sobre el volumen de datos de entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (vision-lenguaje) del modelo base Qwen3-VL-4B-Instruct; ajuste via GRPO |
-| Parametros totales | 4B (heredados del modelo base) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio (pesos en safetensors sin cuantizar) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible en detalle; heredada de Qwen/Qwen3-VL-4B-Instruct (modelo multimodal de vision-lenguaje) |
+| Parametros totales | 4.000 millones (indicado en el nombre del modelo base: 4B) |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en el repo; los pesos se distribuyen en safetensors (presumiblemente bfloat16 o float16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (dos shards por checkpoint) |
-| Modelo base | Qwen/Qwen3-VL-4B-Instruct (revision `ebb281ec70b05090aa6165b016eac8ec08e71b17`) |
-| Tamano del repositorio | 19,3 GB |
-| Libreria | transformers |
-| Pipeline | reinforcement-learning |
-| Tags | gui-agent, reinforcement-learning, grpo, mobilegym, endpoints_compatible |
+| Formato de pesos | safetensors (dos shards por checkpoint, pesos fusionados) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la del modelo Qwen3-VL-4B-Instruct, un transformer multimodal de 4.000 millones de parametros que procesa imagenes (capturas de pantalla) y texto. Sobre esa base se aplica un ajuste por refuerzo con GRPO, un algoritmo de optimizacion de politica sin modelo critico que estima ventajas relativas dentro de grupos de muestras generadas. El entorno de entrenamiento es MobileGym, y el trainer observa las capturas de pantalla como parte de la observacion.
+El modelo parte de `Qwen/Qwen3-VL-4B-Instruct` (revision `ebb281ec70b05090aa6165b016eac8ec08e71b17`), una arquitectura multimodal de vision-lenguaje de 4.000 millones de parametros que procesa imagenes y texto. Sobre esa base se aplica aprendizaje por refuerzo con el algoritmo GRPO, una variante de policy gradient sin critic que estima ventajas a partir de un grupo de muestras por prompt.
 
-Se publican dos ejecuciones completas de 29 pasos cada una, diferenciadas por la funcion de recompensa: `binary` (recompensa binaria) y `outcome` (recompensa por resultado). En ambos casos el bonus de entropia es 0, el coeficiente KL es 0,001 y la semilla es 0. Los checkpoints son fusiones (merges) generadas con `code/radix/mg_merge.sh` a partir del entrenamiento lanzado con `code/radix/mg_rl_train.sh`; las definiciones de recompensa estan en `code/mgrl/rewards.py`. Cada directorio incluye un `MANIFEST.sha256` con los checksums SHA-256 de sus ficheros. No se informa del numero de tokens de entrenamiento, de la composicion del dataset ni de si hubo etapas adicionales de RLHF o DPO.
+Se han publicado tres ejecuciones, todas con bonus de entropia 0, coeficiente KL 0,001, semilla 0 y 29 pasos de entrenamiento:
+
+| Directorio | Recompensa | Inicio |
+|---|---|---|
+| `mobilegym/grpo-sighted-20261214/binary_ent0_s0/step_29/` | `binary` | 2026-12-14 |
+| `mobilegym/grpo-sighted-20261214/outcome_ent0_s0/step_29/` | `outcome` | 2026-12-14 |
+| `mobilegym/grpo-sighted-20261214/fcip_c1_ent0_s0/step_29/` | `fcip_c1` (exito 1, fallo limpio 0, fallo que modifica datos del usuario -1) | 2026-12-22 |
+
+El entrenador observa las capturas de pantalla ("sighted"), es decir, la politica no es ciega a la observacion visual. Las definiciones de recompensa se encuentran en `code/mgrl/rewards.py` y el lanzamiento del entrenamiento en `code/radix/mg_rl_train.sh`; la fusion de pesos se realiza con `code/radix/mg_merge.sh`. Cada directorio incluye un `MANIFEST.sha256` con los checksums de sus ficheros. No se documenta el numero de tokens, la composicion del dataset ni si se aplico RLHF o DPO adicional.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre el modelo base Qwen3-VL-4B-Instruct.
-- Percepcion visual: procesamiento de capturas de pantalla como entrada del agente.
-- Interaccion con interfaces graficas moviles (GUI agent) en el entorno MobileGym.
-- Aprendizaje por refuerzo con dos variantes de recompensa: binaria y por resultado.
-- Soporte de tool calling y function calling: no disponible explicitamente en la informacion proporcionada (depende de las capacidades del modelo base).
-- Soporte de agentes y razonamiento multi-paso: orientado a agentes GUI, aunque el numero de pasos y el protocolo no se detallan.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento explicito (etiquetas think), vision o audio adicionales: no disponible en la informacion proporcionada.
+- Control de interfaces graficas moviles a partir de capturas de pantalla (entorno MobileGym).
+- Razonamiento visual y toma de decisiones secuenciales sobre observaciones de imagen.
+- Politica entrenada con refuerzo para optimizar una recompensa explicita: exito binario, resultado final o balance exito/fallo destructivo.
+- Herencia de las capacidades del modelo base Qwen3-VL-4B-Instruct: comprension de imagen, generacion de texto y probablemente soporte multilingue y de tool calling, aunque no se detallan en la model card.
+- Distincion entre fallos limpios y fallos que alteran datos del usuario en la variante `fcip_c1`, lo que permite entrenar politicas mas conservadoras.
+- No se documenta modo de razonamiento explicito ni etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion en RL para agentes GUI: reproducir el pipeline GRPO sobre MobileGym usando los scripts y definiciones de recompensa publicados, y comparar las dos variantes (`binary` frente a `outcome`) para estudiar el efecto de la senal de recompensa en el comportamiento del agente.
-- Automatizacion de tareas en moviles: el modelo puede recibir capturas de pantalla y generar acciones sobre la interfaz; es adecuado como punto de partida para prototipos de agentes que navegan menus o formularios en entornos controlados.
-- Evaluacion de tecnicas de RL sin critico: sirve como caso de estudio de GRPO aplicado a modelos vision-lenguaje de 4B, con hiperparametros concretos (KL 0,001, bonus de entropia 0, 29 pasos) que facilitan la replicacion.
-- Generacion de datos sinteticos de interaccion: un agente GUI entrenado puede producir trayectorias de acciones y observaciones para ampliar datasets de entrenamiento de otros modelos.
-- Pruebas de regresion de agentes visuales: los checkpoints fusionados con checksums SHA-256 permiten fijar una version exacta del modelo para comparar cambios en el entorno o en las recompensas.
-- Base para ajuste posterior: al estar en formato transformers con safetensors y tokenizer/processor del modelo base, puede cargarse para continuar el entrenamiento o aplicar SFT sobre tareas especificas de interfaz movil.
-- Analisis de robustez visual: evaluar como un modelo de 4B entrenado con RL responde a variaciones de capturas de pantalla (resolucion, temas, estados de la interfaz) en entornos simulados.
+- Automatizacion de pruebas de aplicaciones moviles: el agente puede ejecutar flujos de navegacion sobre capturas y registrar si completa la tarea o falla, util para generar pruebas end-to-end sin scripting manual.
+- Agentes de asistencia en dispositivos moviles: el modelo interpreta la pantalla actual y decide el siguiente toque o entrada de texto, adecuado para asistentes que ayudan a usuarios con tareas repetitivas dentro de apps.
+- Investigacion en aprendizaje por refuerzo para agentes GUI: los tres checkpoints permiten comparar el efecto de distintas funciones de recompensa (binaria, de resultado y con penalizacion destructiva) sobre el mismo modelo base y semilla.
+- Evaluacion de seguridad de agentes: la variante `fcip_c1`, que penaliza con -1 los fallos que modifican datos del usuario, sirve para estudiar politicas mas prudentes en entornos donde una accion erronea puede borrar o alterar informacion.
+- Generacion de datos de entrenamiento: un agente capado con estos pesos puede etiquetar trayectorias de exito sobre tareas de MobileGym para ampliar datasets de imitacion.
+- Prototipado de agentes multimodales en local: al ser un modelo de 4B con licencia Apache 2.0, puede ejecutarse en GPUs de consumo para experimentar con politicas GUI antes de escalar a modelos mayores.
+- Analisis comparativo de recompensas en RL: util para investigadores que quieran reproducir el pipeline GRPO con los scripts liberados (`rewards.py`, `mg_rl_train.sh`, `mg_merge.sh`) y extenderlo a otros entornos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tasas de exito en MobileGym ni metricas comparativas entre los tres checkpoints.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 4B en safetensors sin cuantizar se situa en torno a 8-10 GB en FP16/BF16, y en torno a 3-4 GB en cuantizacion de 4 bits (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria en GPUs consumer de gama alta (RTX 4090, RTX 3090) y en aceleradores de datacenter (A100, H100) para entrenamiento o inferencia por lotes.
-- Cabe en GPU consumer: si, previsiblemente en GPUs con 8 GB o mas en cuantizacion de 4 bits; no confirmado por el autor.
-- Opciones de despliegue: transformers (libreria declarada); compatibilidad con vLLM, llama.cpp, Ollama o TGI no se indica en la informacion disponible, aunque el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados de Hugging Face.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bfloat16/float16: alrededor de 8-9 GB para los 4.000 millones de parametros mas el overhead de activaciones y del codificador visual.
+- En cuantizacion de 8 bits: aproximadamente 4-5 GB; en 4 bits, en torno a 2,5-3 GB (estimaciones basadas en el tamano del modelo, no publicadas por el autor).
+- GPU recomendadas: A100 40GB, H100 80GB o L40S para entrenamiento y lotes grandes; para inferencia son suficientes RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) o incluso GPUs de 12 GB con cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas en precision completa y en 8 GB o menos con cuantizacion de 4 bits.
+- Opciones de despliegue: al estar en formato transformers con safetensors, es compatible con vLLM, TGI, transformers y, tras conversion, con llama.cpp y Ollama (no se ha publicado GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gavinlaw/gui-agent-rl-weights | 4B | no disponible | Agente GUI con RL (GRPO) sobre Qwen3-VL-4B | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen/Qwen3-VL-4B-Instruct | 4B | no disponible | Vision-lenguaje generalista (modelo base) | Apache 2.0 | Hugging Face, ampliamente usado |
-| Otros agentes GUI de 4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| gavinlaw/gui-agent-rl-weights | 4B | No disponible | Agente GUI entrenado con GRPO sobre Qwen3-VL-4B | Apache 2.0 | Hugging Face (repo de 29 GB, 3 checkpoints) |
+| Qwen/Qwen3-VL-4B-Instruct | 4B | No disponible | Vision-lenguaje generalista, base del anterior | Apache 2.0 | Hugging Face |
+| Otros agentes GUI open source | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa directa con alternativas de la misma categoria (agentes GUI ajustados con RL) no esta disponible en la informacion proporcionada. El unico punto de referencia claro es el modelo base Qwen3-VL-4B-Instruct, del que este repositorio hereda arquitectura, tamano y licencia.
+La comparativa directa con otros agentes GUI open source no esta documentada en la informacion proporcionada; el unico punto de referencia claro es el modelo base Qwen3-VL-4B-Instruct, del que este proyecto hereda arquitectura y licencia y sobre el que aplica ajuste por refuerzo especifico para MobileGym.
 
 ## Limitaciones y advertencias
 
-- Es material de investigacion con 0 descargas y 0 likes: no hay evidencia publica de calidad ni de generalizacion fuera de MobileGym.
-- El entrenamiento se limita a 29 pasos sobre el split de entrenamiento de MobileGym; el alcance del ajuste es reducido y puede no transferir a otras interfaces o aplicaciones.
-- No se informa de sesgos conocidos, tasas de alucinacion ni evaluaciones de seguridad.
-- No se especifica la longitud de contexto ni los idiomas soportados; el comportamiento multilingue depende del modelo base y no esta verificado.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento (MobileGym) pueden tener sus propias condiciones que conviene revisar antes de produccion.
-- Los pesos se publican en safetensors sin cuantizar (19,3 GB en total para dos ejecuciones), lo que exige recursos de almacenamiento y memoria considerables.
-- Al ser checkpoints fusionados de un proceso de RL, no se garantiza estabilidad de formato de salida ni de protocolo de acciones del agente; habria que validar el esquema de observacion-accion antes de integrarlo.
-- No hay benchmarks publicados que permitan comparar el rendimiento frente al modelo base ni frente a otros agentes GUI.
+- No hay metricas publicadas: se desconoce la tasa de exito real de los tres checkpoints en MobileGym o en otros entornos, por lo que no puede asumirse rendimiento en produccion.
+- El ajuste se limita al split de entrenamiento de MobileGym con 29 pasos de GRPO; la generalizacion a otras apps o tareas no esta validada.
+- Entrenamiento con solo 29 pasos y semilla unica (s0): los resultados pueden ser sensibles a la semilla y no se ha explorado varianza entre ejecuciones.
+- Riesgo de alucinacion visual y de acciones erroneas sobre la interfaz: al ser un agente que actua sobre pantallas, un error puede traducirse en toques o entradas no deseadas.
+- La variante `fcip_c1` penaliza fallos destructivos, pero no se documenta que elimine por completo el riesgo de modificar datos del usuario.
+- El repositorio pesa 29 GB con tres checkpoints duplicados en formato completo; no se ofrecen versiones cuantizadas ni GGUF.
+- No se detallan sesgos ni cobertura idiomatica del modelo base en esta ficha; conviene revisar la model card de Qwen3-VL-4B-Instruct.
+- Licencia Apache 2.0: permite uso comercial, pero los pesos derivados del modelo base quedan sujetos tambien a la licencia y condiciones de Qwen.
+- No es un modelo listo para producto: se presenta como material de investigacion y reproduccion de experimentos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/gavinlaw/gui-agent-rl-weights
+- Hugging Face: https://huggingface.co/gavinlaw/gui-agent-rl-weights
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct
-- Repositorio de codigo del proyecto (referenciado en la model card, sin URL): scripts `code/mgrl/rewards.py`, `code/radix/mg_rl_train.sh` y `code/radix/mg_merge.sh`
-- Entorno MobileGym: no se proporciona URL en la informacion disponible
-- Paper, blog o demo: no disponible
+- Repositorio de codigo del proyecto (mencionado en la model card, sin URL directa): `code/mgrl/rewards.py`, `code/radix/mg_rl_train.sh`, `code/radix/mg_merge.sh`
+- Paper o demo de MobileGym: no disponible en la informacion proporcionada

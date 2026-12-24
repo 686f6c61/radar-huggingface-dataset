@@ -1,0 +1,121 @@
+{
+  "schema": 2,
+  "id": "alexanderyw/DFM-mimir-v1.8-agent-tools-v1",
+  "slug": "alexanderyw-dfm-mimir-v1-8-agent-tools-v1",
+  "author": "alexanderyw",
+  "url": "https://huggingface.co/alexanderyw/DFM-mimir-v1.8-agent-tools-v1",
+  "created_at": "2026-12-24T14:37:05.000Z",
+  "updated_at": "2026-12-24T14:39:06.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "da",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "hrm_text",
+    "text-generation",
+    "hrm-text",
+    "prefix-lm",
+    "tool-calling",
+    "function-calling",
+    "agentic",
+    "danish",
+    "english",
+    "sft",
+    "trl",
+    "apache-2.0",
+    "conversational",
+    "da",
+    "en",
+    "dataset:jensjepsen/danish-tool-dialogues-v9",
+    "dataset:birgermoell/openeurollm-tool-use-v1",
+    "base_model:danish-foundation-models/DFM-Mimir-v1.8",
+    "base_model:finetune:danish-foundation-models/DFM-Mimir-v1.8",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1786775040,
+  "parameters_human": "1.79B",
+  "storage_bytes": 3605736302,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": "danish-foundation-models/DFM-Mimir-v1.8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "BFCL v3 (AST)",
+      "dataset": "Berkeley Function Calling Leaderboard v3",
+      "metric": "Overall",
+      "value": 84.18
+    },
+    {
+      "task": "BFCL v3 (AST)",
+      "dataset": "Berkeley Function Calling Leaderboard v3",
+      "metric": "Non-live AST",
+      "value": 90.56
+    },
+    {
+      "task": "BFCL v3 (AST)",
+      "dataset": "Berkeley Function Calling Leaderboard v3",
+      "metric": "Live AST",
+      "value": 71.72
+    },
+    {
+      "task": "BFCL v3 (AST)",
+      "dataset": "Berkeley Function Calling Leaderboard v3",
+      "metric": "Hallucination (irrelevance)",
+      "value": 74.43
+    },
+    {
+      "task": "BFCL v3 (AST)",
+      "dataset": "Berkeley Function Calling Leaderboard v3",
+      "metric": "Relevance",
+      "value": 100
+    },
+    {
+      "task": "Danish Tool Dialogues Held-out",
+      "dataset": "jensjepsen/danish-tool-dialogues-v9 (eval)",
+      "metric": "Seen tools turn accuracy",
+      "value": 94.94
+    },
+    {
+      "task": "Danish Tool Dialogues Held-out",
+      "dataset": "jensjepsen/danish-tool-dialogues-v9 (eval)",
+      "metric": "Seen tools exact call",
+      "value": 92.75
+    },
+    {
+      "task": "Danish Tool Dialogues Held-out",
+      "dataset": "jensjepsen/danish-tool-dialogues-v9 (eval)",
+      "metric": "Unseen tools turn accuracy",
+      "value": 93.85
+    },
+    {
+      "task": "Danish Tool Dialogues Held-out",
+      "dataset": "jensjepsen/danish-tool-dialogues-v9 (eval)",
+      "metric": "Unseen tools exact call",
+      "value": 92.3
+    }
+  ],
+  "sources": []
+}

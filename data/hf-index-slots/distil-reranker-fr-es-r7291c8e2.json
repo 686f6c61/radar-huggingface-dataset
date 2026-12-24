@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "hf-index-slots/distil-reranker-fr-es-r7291c8e2",
+  "slug": "hf-index-slots-distil-reranker-fr-es-r7291c8e2",
+  "author": "hf-index-slots",
+  "url": "https://huggingface.co/hf-index-slots/distil-reranker-fr-es-r7291c8e2",
+  "created_at": "2026-12-24T16:39:45.000Z",
+  "updated_at": "2026-12-24T16:39:48.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "fr",
+    "es"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "cross-encoder",
+    "reranker",
+    "knowledge-distillation",
+    "fr",
+    "es",
+    "base_model:BAAI/bge-reranker-v2-m3",
+    "base_model:finetune:BAAI/bge-reranker-v2-m3",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 13106689,
+  "parameters_human": "13.1M",
+  "storage_bytes": 52437172,
+  "storage_human": "52 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-reranker-v2-m3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

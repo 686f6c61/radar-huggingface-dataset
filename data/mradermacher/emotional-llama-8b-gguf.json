@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Emotional-llama-8B-GGUF",
+  "slug": "mradermacher-emotional-llama-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Emotional-llama-8B-GGUF",
+  "created_at": "2024-12-29T14:35:11.000Z",
+  "updated_at": "2026-12-24T14:36:33.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:OEvortex/Emotional-llama-8B",
+    "base_model:quantized:OEvortex/Emotional-llama-8B",
+    "license:llama3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 451,
+  "trending_score": 0,
+  "parameters": 8030277632,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820389504,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "OEvortex/Emotional-llama-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

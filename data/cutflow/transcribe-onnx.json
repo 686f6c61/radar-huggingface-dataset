@@ -40,31 +40,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "CutFlow AI — Studio de montage vidéo local, sans abonnement",
-      "url": "https://cutflow-ai.com/",
-      "snippet": "Le Studio Autonome à 179 € vous donne le logiciel CutFlow AI et tous nos 18 styles prêts à l’emploi (13 en 16:9 et 5 en 9:16), à …Read more"
-    },
-    {
-      "title": "Cutflow",
-      "url": "https://cutflow.app/",
-      "snippet": "Connect with the Cutflow team Whether you're exploring embedded payments, operational infrastructure or distributor partnerships, …Read more"
-    },
-    {
-      "title": "Cutflow - AI Short-form Drama Studio | Character-Perfect",
-      "url": "https://www.cutflow.so/en",
-      "snippet": "Scroll The Problem with AI Drama Production Every AI creator hits the same walls. Cutflow breaks through all of them. Same …Read more"
-    },
-    {
-      "title": "Sign in | CutFlow",
-      "url": "https://cutflow.io/login",
-      "snippet": "Sign in to your CutFlow business dashboard or customer account to manage bookings."
-    },
-    {
-      "title": "GitHub - hamzaabika/cutflow: Cutflow — free, open-source desktop …",
-      "url": "https://github.com/hamzaabika/cutflow",
-      "snippet": "Cutflow is a free, open-source desktop video editor and covers what people actually open an editor for: multi-track cutting, transitions …Read more"
-    }
-  ]
+  "sources": []
 }

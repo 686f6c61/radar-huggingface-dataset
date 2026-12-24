@@ -2,89 +2,90 @@
 
 ## Resumen
 
-`hongcoding/perch-gpu` no es un modelo de lenguaje, sino una biblioteca de utilidades escrita en Rust para acelerar la inferencia local de LLM a través de Ollama. Forma parte del ecosistema del proyecto Perch, un espacio de trabajo de IA local para macOS, y se distribuye con licencia MIT. Su propósito es resolver tres problemas concretos que degradan la experiencia de inferencia local: la especificación manual de capas GPU (`num_gpu`), que provoca recargas del runner; la descarga silenciosa del modelo de la VRAM tras periodos de inactividad; y la contención de memoria cuando se ejecutan varias peticiones concurrentes en una sola GPU.
+perch-gpu es una caja de herramientas escrita en Rust para acelerar la inferencia local de modelos de lenguaje sobre GPU mediante Ollama. No es un modelo de lenguaje: es una librería de código (con el repositorio vacío en cuanto a pesos, 0,0 GB) que resuelve tres problemas habituales al ejecutar LLM en local, como el reajuste forzado de capas GPU, la descarga silenciosa del modelo de la VRAM y la contención de memoria entre inferencias concurrentes.
 
-La biblioteca se organiza en tres módulos —`status`, `warmup` y `scheduler`— que respectivamente consultan el estado real de residencia en VRAM mediante el endpoint `/api/ps` de Ollama, realizan una precarga con `keep_alive` para mantener el modelo caliente, y serializan las peticiones locales para evitar competencia por la memoria de vídeo. Según las mediciones del autor en Apple Silicon con backend Metal, el tiempo hasta el primer token pasa de 3-5 segundos en frío a 0,04-0,18 segundos con el modelo residente.
+La librería se extrae del entorno de producción de la aplicación 栖木 Perch, un banco de trabajo de IA local para macOS, y se distribuye bajo licencia MIT. Se integra como dependencia de Cargo mediante tres módulos: `status`, que consulta el endpoint `/api/ps` de Ollama para informar de la residencia real en VRAM; `warmup`, que realiza un precalentamiento con `keep_alive` para evitar la recarga en frío; y `scheduler`, que serializa la inferencia local para no competir por la memoria de la GPU.
 
-Es relevante para desarrolladores que despliegan LLM en hardware de consumo y necesitan latencias predecibles sin recurrir a infraestructura en la nube. No incluye pesos de modelo, tokenizador ni arquitectura de red neuronal alguna: es infraestructura de orquestación.
+Su relevancia radica en que, según las mediciones del autor sobre Apple Silicon con backend Metal, el precalentamiento y la permanencia del modelo reducen la latencia del primer token de 3–5 segundos a 0,04–0,18 segundos, con un coste de unos 0,4 GB de VRAM para un modelo de 0,6B de parámetros. Está orientado a desarrolladores que despliegan modelos locales en Ollama y necesitan un control fiable de la memoria y la concurrencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo neuronal; biblioteca Rust de orquestación para Ollama) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (depende del modelo servido por Ollama; en el ejemplo de la model card, 4096 tokens) |
-| Tipos de cuantizacion | no disponible (delegado en Ollama y en el modelo cargado) |
-| Idiomas soportados | zh, en (documentación y etiquetas del repositorio) |
+| Arquitectura | No disponible (es una libreria de software en Rust, no un modelo de lenguaje) |
+| Parametros totales | No disponible (repositorio de 0,0 GB; sin pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (se documenta un ejemplo con contexto de 4096 tokens en el modelo qwen3-06b) |
+| Tipos de cuantizacion | No disponible (la libreria no gestiona cuantizaciones propias; delega en Ollama) |
+| Idiomas soportados | zh, en (documentacion y ejemplos) |
 | Licencia | MIT |
-| Formato de pesos | no disponible (no contiene pesos; el ejemplo usa un modelo `qwen3-06b:latest` servido por Ollama) |
+| Formato de pesos | No disponible (no incluye pesos; interactua con modelos servidos por Ollama) |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: `perch-gpu` es una caja de herramientas en Rust, no una red neuronal entrenada. Su arquitectura software se compone de tres módulos con responsabilidades separadas. `status` consulta el endpoint `/api/ps` de Ollama en `http://127.0.0.1:11434` y calcula el porcentaje de residencia en GPU a partir de los bytes reales reportados por el servidor, no de estimaciones. `warmup` envía una petición de precarga con un parámetro `keep_alive` configurable (por ejemplo `"30m"`) y deliberadamente omite `num_gpu` para no forzar la recarga del runner. `scheduler` implementa un control de concurrencia que limita a 1 las inferencias locales simultáneas y deja la concurrencia configurable para despliegues en la nube.
+perch-gpu no tiene arquitectura de modelo ni datos de entrenamiento, ya que es una librería de software. Su diseño se organiza en tres módulos que actúan sobre la API de Ollama: `status` lee `/api/ps` para obtener el porcentaje de residencia real en VRAM a partir de los bytes reportados por el servidor; `warmup` lanza una petición de precalentamiento con `keep_alive` configurable (el ejemplo usa 30 minutos) sin enviar nunca el parámetro `num_gpu`; y `scheduler` implementa adquisición de permisos con concurrencia local limitada a 1 y concurrencia controlada en la nube, junto con una caché de metadatos.
 
-El diseño declara cuatro "líneas rojas": nunca enviar `num_gpu`, basar el diagnóstico en bytes reales de `/api/ps`, no alterar la semántica de las peticiones (modelo, prompt, nivel de razonamiento o longitud de respuesta) al programar, y restringir los prompts de precarga a la interfaz loopback sin incorporarlos al historial de conversación. El autor indica que la suite `cargo test` incluye 7 pruebas unitarias y 1 prueba de documentación, que cubren el cálculo de residencia real, la caída a CPU, el caso sin modelos cargados, la ausencia de `num_gpu` en el cuerpo de precarga, la serialización de la concurrencia y la invalidación de caché.
+Las decisiones tecnicas destacan por evitar suposiciones: la libreria no intenta adivinar la asignación de capas GPU, sino que deja que Ollama elija backend (Metal o CUDA) y consulta la residencia real. Las pruebas de cargo cubren siete tests unitarios y uno de documentación, con casos de residencia real, caída a CPU, ausencia de modelos, precalentamiento sin `num_gpu`, serialización de concurrencia e invalidación de caché. Se documenta que las peticiones de precalentamiento nunca salen de loopback y no se registran en el historial de conversación.
 
 ## Capacidades
 
-- Consulta del estado real de VRAM ocupada por cada modelo cargado en Ollama, con porcentaje de residencia calculado sobre bytes reportados por `/api/ps`.
-- Precarga de modelos con `keep_alive` configurable para evitar la descarga por inactividad y reducir el tiempo hasta el primer token.
-- Serialización de inferencias locales mediante un semáforo (concurrencia 1 por defecto) para prevenir contención de VRAM y errores OOM.
-- Control de concurrencia diferenciado para despliegues locales y remotos.
-- Caché de metadatos con invalidación, según las pruebas descritas en la model card.
-- Integración como dependencia de Cargo mediante referencia Git al repositorio de Hugging Face.
-- Compatibilidad con backends Metal y CUDA a través de la selección automática que realiza Ollama.
-- No ofrece generación de texto, razonamiento, código, visión ni tool calling por sí misma: esas capacidades dependen del modelo servido por Ollama.
+- Diagnóstico de la residencia real en VRAM de los modelos activos en Ollama mediante el endpoint `/api/ps`, con porcentaje y bytes utilizados.
+- Precalentamiento de modelos y configuración de `keep_alive` para mantenerlos cargados en memoria.
+- Serialización de inferencias locales para evitar contención de VRAM entre peticiones concurrentes.
+- Control de concurrencia diferenciado entre entorno local (concurrencia 1) y nube (concurrencia configurable).
+- Caché de metadatos para consultas repetidas del estado de GPU.
+- Integración en proyectos Rust mediante Cargo como dependencia desde el repositorio de Hugging Face.
+- Uso sobre backends Metal (Apple Silicon) y CUDA mediante la selección automática de Ollama.
+- No incorpora capacidades de generación, razonamiento, tool calling ni visión propias; todas ellas dependen del modelo servido por Ollama.
 
 ## Casos de uso
 
-- Asistentes de escritorio con latencia interactiva: en una aplicación macOS que conversa con un modelo local, `warmup` mantiene el modelo residente y reduce el primer token a 0,04-0,18 s, lo que hace viable la sensación de respuesta inmediata sin llamadas a la nube.
-- Diagnóstico de despliegues locales: `status` permite verificar si Ollama está ejecutando realmente en GPU o si ha caído a CPU, leyendo la residencia real en lugar de inferirla, lo que acelera la resolución de problemas de rendimiento.
-- Servicios de un solo usuario con GPU de consumo: `scheduler` con concurrencia 1 evita que dos peticiones simultáneas compitan por la VRAM de una única tarjeta y provoquen OOM o ralentizaciones mutuas.
-- Backends de herramientas de desarrollo: integrado en un IDE o CLI que invoca el modelo de forma intermitente, la combinación de `keep_alive` y cola de peticiones mantiene la latencia estable durante toda la sesión de trabajo.
-- Prototipado de agentes locales: al garantizar que el modelo permanece cargado entre pasos, se reducen las pausas de varios segundos que rompen los flujos multi-paso ejecutados en bucle.
-- Evaluación comparativa de modelos en local: la consulta de residencia y el control de concurrencia permiten medir latencias de forma reproducible al alternar entre modelos sin que la descarga por inactividad contamine los resultados.
-- Automatización de pruebas de regresión de latencia: los valores de primer token en frío y en caliente pueden registrarse en CI para detectar regresiones de rendimiento tras cambios en la configuración de Ollama.
+- Diagnóstico de rendimiento en equipos locales: consultar `status::query_status` permite verificar si un modelo está realmente cargado en GPU o ha caído a CPU, y presenta la residencia real en lugar de una estimación.
+- Reducción de la latencia de la primera token en aplicaciones interactivas: invocar `warmup_model` al inicio de la sesión deja el modelo residente y reduce el primer token de 3–5 segundos a 0,04–0,18 segundos según las mediciones del autor.
+- Servicios de chat local con sesiones largas: el parámetro `keep_alive` (por ejemplo, 30 minutos) evita que Ollama descargue el modelo entre turnos y mantiene un rendimiento estable.
+- Coordinación de múltiples usuarios o procesos sobre una misma GPU: `scheduler::acquire(false)` serializa las inferencias locales para impedir que dos peticiones compitan por la VRAM o provoquen un error de memoria.
+- Automatización de pipelines de desarrollo: integrar la librería en herramientas de pruebas y benchmarks ayuda a medir la ocupación real de GPU y la estabilidad del servicio entre ejecuciones.
+- Despliegues híbridos local-nube: el scheduler permite mantener concurrencia 1 en local y un número mayor de peticiones en servicios remotos, con una planificación coherente entre ambos entornos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son mediciones de latencia hasta el primer token en Apple Silicon con backend Metal, usando un modelo de 0,6B (`qwen3-06b:latest`) con 0,37 GB de residencia en VRAM y contexto de 4096 tokens.
+No se han publicado resultados de benchmarks de modelos en la información disponible. El autor ofrece las siguientes mediciones de latencia del primer token en Apple Silicon con backend Metal:
 
-| Estado | Tiempo hasta el primer token |
+| Estado | Latencia del primer token |
 |---|---|
-| Carga en frío (modelo descargado de VRAM) | 3 - 5 s |
-| Residente en caliente (precarga + keep_alive) | 0,04 - 0,18 s |
+| Carga en frío (modelo descargado) | 3–5 s |
+| Carga caliente (precalentamiento y permanencia) | 0,04–0,18 s |
 
-El autor cifra la mejora en 20-70 veces, con un coste de aproximadamente 0,4 GB de VRAM ocupada por el modelo de 0,6B. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) porque la biblioteca no es un modelo de lenguaje.
+La mejora documentada es de 20 a 70 veces, con un coste de aproximadamente 0,4 GB de VRAM retenida para el modelo de ejemplo `qwen3-06b`. No se proporcionan datos de throughput ni de otros modelos o hardware.
 
 ## Requisitos de hardware
 
-- VRAM: la biblioteca no consume VRAM por sí misma; el consumo corresponde al modelo servido por Ollama. En el ejemplo documentado, un modelo de 0,6B ocupa 0,37 GB.
-- GPU: compatible con cualquier backend que Ollama seleccione automáticamente, incluidos Metal (Apple Silicon) y CUDA (NVIDIA). No se especifican modelos concretos de GPU.
-- GPU de consumo: sí, siempre que el modelo cargado quepa en la VRAM disponible; el ejemplo de 0,6B cabe en cualquier iGPU o dGPU moderna.
-- Despliegue: requiere un servidor Ollama accesible (por defecto en `http://127.0.0.1:11434`) y un proyecto Rust con Cargo. No se documentan integraciones con vLLM, llama.cpp directo, TGI ni Ollama como imagen independiente.
-- Latencia y throughput: primer token de 0,04-0,18 s en caliente y 3-5 s en frío según el autor; no se publican cifras de tokens por segundo.
+- La propia librería no consume GPU de forma directa; el consumo depende del modelo servido por Ollama.
+- Según la documentación, con un modelo de 0,6B de parámetros se retienen alrededor de 0,4 GB de VRAM cuando se mantiene en caliente.
+- Apple Silicon con backend Metal: entorno probado por el autor, con resultados de latencia documentados.
+- GPU NVIDIA con CUDA: soportado por Ollama, aunque no se documentan pruebas específicas.
+- GPU de consumo: no se especifican modelos concretos ni requisitos mínimos; la ocupación depende del modelo elegido.
+- Despliegue: el cliente se distribuye como dependencia de Cargo y se conecta por defecto al servidor local de Ollama en `http://127.0.0.1:11434`.
+- No se publican datos de throughput ni de latencia para hardware distinto al Apple Silicon del ejemplo.
 
 ## Comparativa con modelos similares
 
-No disponible. `perch-gpu` es una biblioteca de utilidades y no un modelo de lenguaje, por lo que no existen alternativas equivalentes documentadas en la información proporcionada. Las herramientas del mismo espacio problemático (gestión de `keep_alive` y concurrencia en Ollama) no se detallan en la model card.
+No disponible. perch-gpu es una librería de cliente para Ollama y no existe información sobre alternativas comparables en el material proporcionado.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni ofrece capacidades cognitivas; cualquier evaluación de calidad debe hacerse sobre el modelo que sirva Ollama.
-- Dependencia fuerte de la API de Ollama (`/api/ps` y el parámetro `keep_alive`); cambios en esa API pueden romper el comportamiento de `status` y `warmup`.
-- Las mediciones de latencia proceden de un único entorno (Apple Silicon con Metal) y de un modelo de 0,6B; no hay datos para CUDA, GPU discretas ni modelos de mayor tamaño.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (2026-11-05), lo que indica ausencia de validación por parte de la comunidad.
-- La documentación está mayoritariamente en chino, con etiquetas en inglés; no hay documentación en castellano.
-- Licencia MIT: permite uso comercial y modificación con atribución, sin restricciones adicionales conocidas.
-- No se documentan sesgos, riesgos de alucinación ni limitaciones idiomáticas propias, al no tratarse de un modelo generativo.
-- El ejemplo de instalación usa una referencia Git a Hugging Face en lugar de un paquete publicado en crates.io, lo que implica que no hay versionado semántico ni garantías de estabilidad de la API.
+- No es un modelo de lenguaje: no genera texto ni incluye pesos; su utilidad depende por completo de un servidor Ollama operativo.
+- Las mediciones de latencia proceden de Apple Silicon con Metal y de un modelo de 0,6B; no se han publicado resultados en CUDA ni con modelos de mayor tamaño.
+- La concurrencia local está limitada a 1 por diseño; los escenarios que requieran paralelismo local necesitarán servicios externos o colas gestionadas por la aplicación.
+- El repositorio tiene un tamaño de 0,0 GB y no incluye artefactos de modelo; la integración se realiza por git como dependencia de Cargo, no mediante descarga de un binario versionado.
+- La documentación y los ejemplos están en chino e inglés; no hay traducción al castellano.
+- El autor anuncia la adaptación para Windows como trabajo en curso, por lo que en ese sistema operativo la compatibilidad no está confirmada.
+- Licencia MIT: permite uso comercial y modificación con atribución; no impone restricciones adicionales.
+- No se han publicado resultados de benchmarks de modelos ni comparativas formales frente a otras herramientas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/hongcoding/perch-gpu
-- Aplicación Perch (macOS): https://huggingface.co/datasets/hongcoding/perch
-- Framework perch-ultrafast: https://huggingface.co/hongcoding/perch-ultrafast
-- Colección completa del proyecto: https://huggingface.co/collections/hongcoding/perch-ai-workbench-and-ultrafast-framework
+- [Repositorio perch-gpu en Hugging Face](https://huggingface.co/hongcoding/perch-gpu)
+- [Aplicacion 栖木 Perch](https://huggingface.co/datasets/hongcoding/perch)
+- [Framework perch-ultrafast](https://huggingface.co/hongcoding/perch-ultrafast)
+- [Coleccion Perch en Hugging Face](https://huggingface.co/collections/hongcoding/perch-ai-workbench-and-ultrafast-framework)

@@ -5,7 +5,7 @@
   "author": "tekneenes",
   "url": "https://huggingface.co/tekneenes/RaceOfTech-Bilge-9B-Thinking-v1-GGUF",
   "created_at": "2026-12-24T05:36:54.000Z",
-  "updated_at": "2026-12-24T05:59:27.000Z",
+  "updated_at": "2026-12-24T06:49:29.000Z",
   "license": "bilge-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",

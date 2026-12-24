@@ -2,119 +2,137 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-HexagonV81 es una cuantización especializada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario MidhatN, orientada a la ejecución en el NPU Hexagon v81 de los SoC Qualcomm Snapdragon SM8850, SM8845 y SM8750 (Adreno 840, 829 y 830) mediante Vulkan y el motor propio "Harmony". El modelo mantiene la arquitectura MoE del Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos) y añade capacidades multimodales de visión y generación de imágenes ("image-text-to-text", con soporte para Ming-Image y FireRed-Edit).
+Qwen4-35B-A3B-HexagonV81 es una distribucion cuantizada y adaptada para dispositivos moviles del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario MidhatN bajo la familia de herramientas "Harmony" (vinculo harmony-hexagon-v81). El modelo base es un transformer de mezcla de expertos (MoE) de unos 35.000 millones de parametros totales, de los que A3B indica unos 3.000 millones activos por token. El paquete no se limita a los pesos de texto: el autor anade una suite multimodal "todo en uno" que integra subtitulos de imagen (ming-image), reconocimiento de voz (cohere-transcribe), sintesis de voz (audar-tts) y OCR en arabe (waraqa-ocr), todo orientado a ejecucion en el SoC Snapdragon SM8850 (Adreno 840) con Android 16.
 
-El interés de esta ficha radica en que documenta un caso poco habitual: un modelo de 35B comprimido para ejecutarse íntegramente en un móvil Android (16 GB LPDDR5X, sin root) con resultados medidos en silicio real, incluyendo prefill de 211,87 tok/s y decodificación sostenida de 23,9 tok/s. Es relevante para desarrolladores que evalúan inferencia on-device de modelos MoE grandes, cuantización agresiva (q4img, q4state, FITQ) y aceleración NPU en Android.
+La propuesta de valor concreta es la compresion: el repositorio ocupa 158,1 GB, pero la variante principal V6-B con cuantizacion Q4E2 pesa 22,74 GB frente a los aproximadamente 111 GB del BF16 original, y segun el autor conserva el 99,81 % de la media macro de nueve tareas de evaluacion. Ademas, se anuncia decodificacion especulativa (DFlash2/Dfly2) y un mecanismo denominado Engram (EG-B9) para acelerar la generacion en el Neural Processing Unit del movil.
 
-La licencia declarada es Apache 2.0, heredada del modelo base, y los idiomas soportados son inglés, árabe (con atención específica a RTL), chino y multilingüe.
+Es relevante ahora porque el movimiento "edge AI" esta llevando modelos MoE de decenas de miles de millones de parametros a telefonos de gama alta: aqui se documentan rendimientos medidos en silicio real (hasta 673,2 tok/s de prefill y 36,0 tok/s de decode en el NPU) en lugar de solo resultados en densidad de bits. La ficha se basa en la model card publicada el 13 de diciembre de 2026 y actualizada el 22 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (base Qwen4-35B-A3B); runtime propietario Harmony Hexagon v81 |
-| Parametros totales | 35B (según nomenclatura del modelo base) |
-| Parametros activos | 3B (MoE, según nomenclatura del modelo base) |
-| Longitud de contexto | No disponible (evaluado hasta 8K en la suite strat60) |
-| Tipos de cuantizacion | FITQ, q4img, q4state, dflash2, engram (cuantización propia del autor) |
-| Idiomas soportados | en, ar, zh, multilingual |
-| Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repo de 122,3 GB; runtime harmony-hexagon-v81) |
+| Arquitectura | Transformer MoE (maestro Qwen4-35B-A3B), cuantizacion "trellis" / FITQ (Q4E2), con decodificacion especulativa DFlash2 y modulo Engram EG-B9 |
+| Parametros totales | ~35.000 millones (heredados del modelo base Qwen4-35B-A3B) |
+| Parametros activos | ~3.000 millones (según nomenclatura A3B del modelo base) |
+| Longitud de contexto | No disponible (el modelo base Qwen4-35B-A3B la define; no se detalla en la informacion proporcionada) |
+| Tipos de cuantizacion | Q4E2 (22,74 GB, variante principal V6-B), Q4RF, W2 (LMHEAD), Q4/Q8 en los componentes auxiliares (Cohere Nano C11 294 MB, Cohere 2B Pro C11 1,28 GB), v2-int8 para el NPU |
+| Idiomas soportados | en, ar, zh, ja, es, fr, de, pt y multilingue |
+| Licencia | apache-2.0-mit-audarai-open-1.0 (combinada de varios terminos; ver NOTICE) |
+| Formato de pesos | No disponible de forma explicita; el repo emplea la herramienta harmony-hexagon-v81 con artefactos por cuantizacion (Q4E2, Q4RF, W2) |
+| Tamano del repositorio | 158,1 GB |
+| Modelo base | Qwen/Qwen4-35B-A3B (relacion: quantized) |
+| Pipeline | image-text-to-text |
+| Descargas / likes | 0 descargas / 2 likes |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y 3B activos por token. Sobre esa base, el autor aplica un pipeline de cuantización propio denominado FITQ (con variantes q4img y q4state) y un runtime llamado Harmony (versiones v1.3.0 a v1.5.0) que compila y ejecuta las capas en el NPU Hexagon v81 mediante Vulkan. La model card menciona componentes técnicos como "dflash2", "engram", "alphacentauri" y "wave-13c", así como un modo de decodificación especulativa o de atención con "AL=3.00" en la prueba de needle de 1.843 tokens.
+El autor no entrena un modelo nuevo: parte de los pesos de Qwen4-35B-A3B, una arquitectura de mezcla de expertos con unos 35.000 millones de parametros totales y 3.000 millones activos por token, y los somete a un pipeline propio de cuantizacion y adaptacion ("Harmony v3.0.0", con variantes denominadas V6-B, Hexagon V79, V81 y V85). La cuantizacion emplea esquemas denominados FITQ y "trellis quantization", y se publica en dos formatos principales: Q4E2 (22,74 GB) y Q4RF. El resultado comprime los aproximadamente 111 GB del BF16 hasta una quinta parte sin degradar la evaluacion mas alla del 0,19 % de la macro media.
 
-No se dispone de información sobre el dataset de entrenamiento original de Qwen4-35B-A3B ni sobre si el autor realizó ajuste fino adicional; la model card describe únicamente el proceso de cuantización y evaluación. La evaluación de calidad de cuantización se realizó contra el profesor BF16 sin tocar ("Untouched BF16 Teacher") en 40/40 capas, con una KL forward macro de 0,08828 en 7 dominios y 0,09261 en 6 dominios a 2K, una concordancia Top-1 del 90,90 % y Top-5 del 99,28 %.
+La innovacion clave del paquete es el offload por hardware: se generan kernels especificos para el NPU Hexagon v81 y la GPU Adreno 840 del Snapdragon SM8850 (Vulkan v2-int8), se injerta un cabezal de salida cuantizado a 2 bits (W2_LMHEAD) y se activa decodificacion especulativa con modelos borrador DFlash2 "soup" y el modulo Engram EG-B9. El autor informa de que la ejecucion puede hacerse con cero "fallbacks" desde el NPU, y que en el peor caso el 60 % del prompt se derrama a almacenamiento UFS. Junto al modelo de texto se empaquetan modulos auxiliares para imagen (ming-image), ASR (cohere-transcribe), TTS (audar-tts) y OCR en arabe (waraqa-ocr). No se publican datos sobre el dataset de entrenamiento, uso de RLHF/DPO ni procedimiento de alineamiento, dado que el modelo base no se re-entrena.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso (evaluado con 93,33 % en razonamiento dentro de strat60).
-- Generación de código (100 % en el subconjunto de coding de strat60, 15/15).
-- Matemáticas (100 % en el subconjunto de math, 15/15).
-- Contexto largo: evaluado con precisión del 100 % en 2K-8K y prueba de needle de 1.843 tokens con 23,9 tok/s.
-- Tool calling / function calling: 100 % en BFCL v4 (6/6).
-- Multimodal: pipeline image-text-to-text, con soporte de visión, generación de imágenes (Ming-Image-0.2) y edición (FireRed-Edit).
-- Multilingüe con soporte específico de árabe RTL (66,67 % en el grader automático estricto).
-- Ejecución on-device en Android sobre NPU Hexagon v81 (SM8850/SM8845/SM8750) con suspensión/reanudación sin OOM.
-- Modo de cuantización con estado (q4state) y decodificación con prefetch (12 GB D0.5, +11,2 % de velocidad).
+- Generacion de texto multilingue en 8 idiomas declarados (en, ar, zh, ja, es, fr, de, pt) con enfasis especial en arabe (MSA y dialectos).
+- Razonamiento y preguntas de conocimiento (MMLU 57 materias, ARC-Challenge, TruthfulQA, WinoGrande), con resultados de laboratorio cuando el NPU esta libre y resultados en muro cuando hay derrame a UFS.
+- Procesamiento de imagen y texto (pipeline image-text-to-text), con el modulo ming-image empaquetado en la suite.
+- Reconocimiento automatico del habla bilingue ingles/arabe en modo offline (cohere-transcribe, con variantes Nano C11 de 294 MB y 2B Pro de 1,28 GB).
+- Sintesis de voz (audar-tts) y OCR para arabe (waraqa-ocr) como componentes auxiliares del paquete.
+- Decodificacion especulativa (DFlash2/Dfly2) y aceleracion por Engram EG-B9: el propio autor reporta 36,0 tok/s de decode y 673,2 tok/s de prefill en el SM8850.
+- Ejecucion en el Neural Processing Unit de Snapdragon SM8850 con kernels Hexagon v81 y en la GPU Adreno 840 via Vulkan.
+- Aptitudes de "tool calling", function calling, agentes y razonamiento multi-paso: no disponible explicitamente en la informacion proporcionada (son capacidades heredadas del modelo base Qwen4-35B-A3B, no documentadas en esta ficha).
 
 ## Casos de uso
 
-- Asistente conversacional on-device en Android: el modelo puede ejecutarse íntegramente en un Redmagic 11 Pro (SM8850, 16 GB LPDDR5X) sin root, gestionando conversaciones multi-turno con contexto de hasta 8K tokens y decodificación sostenida de ~24 tok/s, lo que permite asistentes privados sin conexión a la nube.
-- Generación de código en movilidad: con 100 % en el subconjunto de coding y soporte de tool calling (BFCL v4 al 100 %), puede integrarse en editores móviles o pipelines de CI/CD locales para autocompletado y generación de tests.
-- Automatización de agentes con function calling: el 100 % en BFCL v4 lo hace adecuado para orquestar herramientas locales (calendario, ficheros, APIs del dispositivo) en flujos multi-paso sin depender de servidores externos.
-- Atención al cliente en árabe y multilingüe: el soporte RTL y la evaluación específica en árabe (66,67 %) permiten desplegar chatbots en mercados de Oriente Medio, aunque con verificación humana en produccion por la tasa de acierto moderada.
-- Generación y edición de imágenes en dispositivo: el runtime Harmony ejecuta Ming-Image-0.2 y FireRed-Edit con aceleración NPU (S3-DiT Block 0 con speedup de 18,91x frente a CPU y similitud coseno de 0,9999925), útil para edición de fotos local sin subir datos a la nube.
-- Evaluación de cuantización y research de inferencia móvil: el modelo sirve como banco de pruebas para medir KL forward, acuerdo Top-1/Top-5 y delta de perplejidad frente a BF16 en un MoE de 35B comprimido a ~4 bits.
-- Procesamiento de documentos largos en movilidad: la prueba de needle de 1.843 tokens sin fallos y el 100 % en 2K-8K permiten resumir o consultar documentos extensos directamente en el teléfono.
+- **Asistentes de voz offline en movil**: el paquete integra ASR (Cohere Nano C11, 294 MB) y TTS (audar-tts) junto a un LLM de 35B-A3B cuantizado a Q4E2 (22,74 GB). Un telefono con SM8850 y suficiente UFS puede mantener conversaciones de voz como asistente local sin red.
+- **OCR y traduccion de documentos arabes en dispositivos de campo**: waraqa-ocr extrae el texto de imagenes y el modelo traduce y resume ese texto en arabes MSA o dialectal. Aprovecha los buenos resultados en AlGhafa (79,44 % MSA, 64,20 % dialectos).
+- **Accesibilidad en Android 16**: descripciones de imagenes y lectura en voz alta para personas con discapacidad visual mediante ming-image + audar-tts, sin necesidad de conexion a internet.
+- **Transcripcion multilingue de reuniones o notas de voz**: Cohere 2B Pro obtiene 3,58 % WER en ingles y 5,62 % en arabe; util para actas en equipos que trabajen en ambos idiomas con un requisito de 1,28 GB de peso adicional.
+- **Asistencia a desarrolladores en entorno movil**: con 673,2 tok/s de prefill en el NPU y decodificacion especulativa, el modelo puede autocompletar y explicar codigo en un editor Android sin salir del telefono.
+- **Evaluacion comparativa de cuantizacion antes de desplegar**: su JSON de resultados (KL 0,084 sobre 420 documentos de 7 dominios, 90,86 % de acuerdo top-1 con BF16) sirve para decidir si Q4E2 es una alternativa valida al modelo original en un despliegue concreto.
+- **Base para desarrolladores de IA en el borde con Android 16**: los kernels Hexagon v81 y Vulkan v2-int8 y los datos de latencia/throughput publicados permiten estimar el presupuesto energetico y de memoria de aplicaciones que integren un MoE de este tamano.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false` en el model-index):
+Resultados declarados por el autor sobre lm-evaluation-harness 0.4.13 (0-shot, variante V6-B + Q4E2 de 22,74 GB frente al original de ~111 GB):
 
-| Benchmark | Metrica | Valor |
+| Tarea | Variante Q4E2 | Original BF16 | Retencion |
+|---|---|---|---|
+| MMLU 57 materias (EN) | 81,44 % | 81,96 % | 99,36 % |
+| WinoGrande (EN, 1.267 preguntas) | 71,35 % | 71,19 % | 100,22 % |
+| ARC-Challenge (EN, acc_norm) | 59,64 % | 60,67 % | 98,31 % |
+| TruthfulQA MC2 (EN, 817 preguntas) | 51,80 % | 54,20 % | 95,57 % |
+| INCLUDE-44 (AR, 552 preguntas) | 67,03 % | 66,85 % | 100,27 % |
+| ARC-Challenge ar (acc_norm) | 82,93 % | 83,28 % | 99,59 % |
+| Arabic-MMLU (57 materias) | 59,47 % | 61,93 % | 96,03 % |
+| AlGhafa MSA (895 preguntas) | 79,44 % | 76,42 % | 103,95 % |
+| AlGhafa dialectos (500 preguntas) | 64,20 % | 62,00 % | 103,55 % |
+| Media macro 9 tareas | 68,59 % | 68,72 % | 99,81 % |
+| Perplejidad WikiText-2 | 12,3656 | 12,2247 | — |
+
+Fidelidad frente al BF16 en un conjunto retenido de 420 documentos (1.148.260 tokens) y 26 documentos arabes (66.503 tokens):
+
+| Metrica | Valor |
+|---|---|
+| Divergencia KL media agrupada (7 dominios) | 0,083868 |
+| Acuerdo top-1 frente a BF16 | 90,86 % |
+| KL media en arabe (PPL 20,74 → 20,14) | 0,178708 |
+
+ASR (fleurs, 1.075 WAV reales) con las variantes C11 cuantizadas Q4/Q8:
+
+| Modelo | WER EN normalizado | WER AR normalizado |
 |---|---|---|
-| strat60 (59/60) | Precision micro y macro (%) | 98,33 |
-| strat60 Coding (15/15) | Precision (%) | 100,00 |
-| strat60 Long-Context 2K-8K (15/15) | Precision (%) | 100,00 |
-| strat60 Math (15/15) | Precision (%) | 100,00 |
-| strat60 Reasoning (14/15) | Precision (%) | 93,33 |
-| BFCL v4 Tool Calling (6/6) | Precision (%) | 100,00 |
-| arabic_rtl grader estricto (8/12) | Precision (%) | 66,67 |
-| Prefill P=2000 (V5-A Wave-13C, SM8850) | tok/s | 211,87 |
-| Prefill P=2000 solo NPU Hexagon v81 | tok/s | 191,86 |
-| Decode con prefetch 12 GB D0.5 | Speedup (%) | 11,2 |
-| Needle 1.843 tokens (AL=3.00) | tok/s | 23,9 |
-| Gate-3 suspend/resume 10x sin OOM | Tasa de exito (%) | 100,0 |
-| Memoria recuperada por ciclo de suspension | MiB | 6.657,3 |
-| S3-DiT Block 0 (Ming-Image) vs CPU | Speedup (x) | 18,91 |
-| S3-DiT Block 0 similitud coseno vs CPU-ref | Cosine | 0,9999925 |
-| WanVAE 256x256 vs CPU | Speedup (x) | 5,54 |
-| WanVAE 256x256 PSNR vs BF16 | dB | 56,73 |
-| 512x512 12 pasos, 3 etapas | Tiempo (s) | 391,95 |
-| RAM pico de staging 512x512 | MiB | 168,91 |
-| KL forward macro 7 dominios (V5-A Base) | KL | 0,08828 |
-| KL forward macro 6 dominios 2K (vs V4 0,11002) | KL | 0,09261 |
-| Acuerdo Top-1 vs BF16 | % | 90,90 |
-| Contencion Top-5 vs BF16 | % | 99,28 |
-| Delta de perplejidad relativo vs BF16 | % | 0,854 |
-| Flips de alta confianza p>=0,9 | % | 0,364 |
+| Cohere Nano C11 (294 MB) | 4,64 % (FP16: 4,66 %) | 6,69 % (FP16: 5,05 %) |
+| Cohere 2B Pro C11 (1.280 MB) | 3,58 % (FP16: 3,64 %) | 5,62 % (FP16: 3,95 %) |
+
+Rendimiento en silicio (SM8850, Redmagic 11 Pro NX809J a 2.112 MHz, P=2000, K_super=2048, 0 fallbacks):
+
+| Escenario | Prompt prefill | Decode (codigo) |
+|---|---|---|
+| NPU libre ("zero-miss") | 673,2 tok/s | 36,0 tok/s |
+| 60 % de prompt en UFS ("wall") | 384,8 tok/s | 24,3 tok/s |
+
+La mayor caida se observa en TruthfulQA MC2 (-5,42 % de retencion); todo lo demas se mantiene por encima del 95 % respecto al modelo original. Los resultados por hardware se declaran medidos en un dispositivo concreto y no estan verificados de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el runtime está diseñado para 16 GB LPDDR5X en un Redmagic 11 Pro (SM8850). El repo de pesos ocupa 122,3 GB, por lo que la ejecución requiere staging por capas (RAM pico de staging de 168,91 MiB en la generación 512x512).
-- GPU/NPU recomendados: NPU Hexagon v81 en Snapdragon SM8850, SM8845 y SM8750; GPU Adreno 840, 829 y 830 vía Vulkan.
-- Consumer GPU: no hay datos de ejecución en GPU de escritorio; el runtime Harmony está orientado a Android y NPU.
-- Despliegue: motor Harmony (v1.3.0 a v1.5.0) sobre Android; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 211,87 tok/s (P=2000) y decode de 23,9 tok/s en la prueba de needle de 1.843 tokens; generación de imagen 512x512 en 391,95 s (12 pasos, 3 etapas).
-- Suspensión/reanudación: 100 % de exito en 10 ciclos sin OOM, recuperando 6.657,3 MiB por ciclo.
+- VRAM/RAM minima para la variante principal: 22,74 GB en Q4E2 (variante V6-B). El formato Q4RF y otros cuantizados no publican tamano exacto en la ficha.
+- Sobra memoria para los modulos auxiliares: Cohere Nano C11 294 MB o Cohere 2B Pro C11 1,28 GB; TTS y OCR no concretan.
+- GPU/NPU objetivo: Snapdragon SM8850, NPU Hexagon v81 con kernels dedicados y GPU Adreno 840 via Vulkan v2-int8. El autor publica datos de silicio concretos sobre Redmagic 11 Pro NX809J (2.112 MHz).
+- No cabe en GPUs de consumo de 24 GB si se carga en memoria junto con el contexto y los modulos auxiliares; en una RTX 4090 de 24 GB con 22,74 GB de pesos el margen para KV cache es muy ajustado y no se documenta.
+- En A100/H100 de 40 u 80 GB se puede ejecutar el Q4E2, pero sin decodificacion especulativa ni los kernels Hexagon que justifican este paquete; en esos entornos conviene usar las herramientas estandar de inferencia.
+- Opciones de despliegue: el repo usa el runtime "harmony-hexagon-v81"; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la ficha publicada.
+- Latencia/throughput medidos: prefill 673,2 tok/s (NPU libre) o 384,8 tok/s (con derrame a UFS) y decode 36,0 tok/s o 24,3 tok/s con el borrador DFlash2 + EG-B9.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros / activos | Contexto | Rendimiento clave | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-HexagonV81 | 35B totales / 3B activos | No disponible (evaluado hasta 8K) | Apache 2.0 | Hugging Face (0 descargas, 2 likes) | Cuantización on-device para NPU Hexagon v81 |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Modelo original sin cuantización móvil |
-| Qwen3-30B-A3B (referencia de la familia) | 30B totales / 3B activos | No disponible | Apache 2.0 | Hugging Face | Alternativa MoE de tamaño similar; sin runtime NPU específico |
+| Qwen4-35B-A3B (original) | ~35B / ~3B | No disponible | MMLU 81,96 %, macro 9 tareas 68,72 % | No disponible en la ficha | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Qwen4-35B-A3B-HexagonV81 (V6-B, Q4E2) | ~35B / ~3B | No disponible | MMLU 81,44 %, macro 9 tareas 68,59 %; 22,74 GB | apache-2.0-mit-audarai-open-1.0 | Hugging Face (este repo) |
+| Qwen4-35B-A3B-HexagonV85 | No disponible | No disponible | Variante declarada en las etiquetas, sin datos de evaluacion en esta ficha | No disponible | Referenciada por etiquetas, no enlazada |
+| Cohere Nano C11 / 2B Pro C11 | No disponible | No disponible | WER EN 4,64 % / AR 6,69 % (Nano); EN 3,58 % / AR 5,62 % (2B Pro) | No disponible | Empaquetado dentro de este repositorio |
 
-No se dispone de datos de benchmarks comparativos directos entre estos modelos en la información proporcionada.
+El paquete no se puede comparar con otras distribuciones de Qwen4-35B-A3B "cuantizadas de forma ligera" por que el autor no publica datos de terceros. La referencia util es el BF16 original: se reduce el almacenamiento a ~20 % con una perdida inferior al 0,2 % en la macro media de nueve tareas.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks declarados tienen `verified: false`; no han sido verificados de forma independiente.
-- La precisión en árabe RTL es del 66,67 % (8/12), insuficiente para producción sin revisión humana.
-- El modelo está fuertemente acoplado al runtime Harmony y al NPU Hexagon v81; no hay evidencia de ejecución en GPU de escritorio ni en otros backends.
-- El repo pesa 122,3 GB y requiere staging por capas; no es un checkpoint convencional de safetensors/GGUF.
-- La licencia Apache 2.0 se hereda del modelo base, pero el runtime Harmony y los formatos propietarios (FITQ, q4img, q4state, dflash2, engram) pueden tener restricciones adicionales no detalladas.
-- Riesgo de alucinación no cuantificado en la información disponible; el delta de perplejidad relativo frente a BF16 es del 0,854 % y los flips de alta confianza del 0,364 %, lo que indica degradación menor pero no nula por cuantización.
-- El modelo tiene 0 descargas y 2 likes en Hugging Face, lo que sugiere una validación comunitaria muy limitada.
-- No se especifica la longitud de contexto máxima soportada por el runtime; las evaluaciones solo cubren hasta 8K.
+- Todo el contenido tecnico (benchmarks, throughput, exactitud) proviene del propio autor. Los resultados de silicio se han obtenido en un Redmagic 11 Pro concreto, por lo que la latencia puede variar en otros dispositivos con SM8850.
+- La cuantizacion Q4E2 provoca caidas puntuales: TruthfulQA MC2 baja de 54,20 % a 51,80 % (-5,42 % de retencion); ARC-Challenge EN baja 1,03 puntos; Arabic-MMLU 2,46 puntos. En tareas de veracidad y matematicas finas, conviene validar contra el BF16 antes de desplegar.
+- El conjunto de evaluacion es de 0-shot y el numero de preguntas totales (12.063) es pequeno: no es representativo de dominios especializados ni de contextos muy largos.
+- Licencia combinada (apache-2.0-mit-audarai-open-1.0): el uso comercial puede requerir revision del fichero NOTICE enlazado; no se garantiza que el uso comercial de todos los componentes (audar-tts, ming-image, waraqa-ocr, cohere-transcribe) cumpla la misma licencia. Por defecto, trate como "otro" y no como Apache 2.0 puro.
+- El pipeline es de tipo image-text-to-text, pero no se documentan capacidades de vision en benchmarks; no hay resultado concreto de VQA ni de tareas de descripcion de imagen.
+- No se documentan ni la longitud de contexto ni los datos de entrenamiento (no hay informacion sobre RLHF/DPO ni sobre el corpus), dado que se trata de un reempaquetado del modelo base.
+- No se describe soporte de tool calling, function calling ni agentes multi-paso, si bien el modelo base Qwen4-35B-A3B puede ofrecerlos. Es un aspecto a verificar antes de usarlo en pipelines agenticos.
+- El modelo esta etiquetado como "qwen4-35b-a3b" heredando 35B totales; el propio autor no verifica el recuento efectivo de parametros activos en la version cuantizada.
+- El campo de descargas del repositorio es 0 y el numero de likes es 2: no hay evidencia de uso en produccion; considere este paquete como experimental.
+- Se mencionan "etiquetas think" pero no se documenta en la ficha publicada un modo de razonamiento explicito, por lo que no se puede asumir un comportamiento de cadena de pensamiento.
+- Existe riesgo de alucinacion por cuantizacion aunque los KL (0,084 general y 0,179 en arabe) son moderados; en aplicaciones de alto riesgo (legal, salud, financiero) conviene usar el BF16 original o salvaguardas adicionales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81
-- Informe de evaluación: https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81/blob/main/harmony_eval_report.json
-- Release del motor Harmony v1.5.0: https://github.com/midhatn/harmony-hexagon-v81/releases/tag/v1.5.0
-- Repositorio del motor: https://github.com/midhatn/harmony-hexagon-v81
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio en Hugging Face: https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81
+- Aviso de licencia (NOTICE): https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81/blob/main/NOTICE
+- Resultados de la suite "Harmony v3.0.0 Intelligence Benchmark": https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81/blob/main/eval_results/intelligence_benchmark_v300.json
+- Resultados de fidelidad KL (420 documentos): https://huggingface.co/MidhatN/Qwen4-35B-A3B-HexagonV81/blob/main/eval_results/eval_v6b_ac_420doc.json
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B

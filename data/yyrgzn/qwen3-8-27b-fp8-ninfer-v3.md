@@ -1,107 +1,93 @@
 # yyrgzn/Qwen3.8-27B-FP8-NInfer-v3
 
 ## Resumen
+Qwen3.8-27B-FP8-NInfer-v3 es un artefacto de pesos empaquetados en formato nativo de NInfer (fichero `Qwen3.8-27B-FP8-v3-full.ninfer`, 28,20 GiB) derivado del checkpoint oficial cuantizado `Qwen/Qwen3.8-27B-FP8`, a su vez construido sobre `Qwen/Qwen3.8-27B`. Lo publica el usuario `yyrgzn` y no es un modelo nuevo: es una reconversión de formato y de esquema de escalado para que el motor de inferencia NInfer pueda ejecutar el modelo sin descomprimir a BF16 en cada paso. El resultado es un único artefacto que integra las torres de texto, visión, MTP y DFlash2 más los recursos de frontend.
 
-Qwen3.8-27B-FP8-NInfer-v3 es un artefacto de inferencia empaquetado por el usuario yyrgzn para el motor NInfer, derivado del checkpoint oficial cuantizado Qwen/Qwen3.8-27B-FP8 de Qwen (Alibaba). No es un modelo nuevo: es una conversión del checkpoint block-wise FP8 oficial a un formato nativo propio del motor NInfer (fichero único `.ninfer` de 28,20 GiB), pensado para ejecutar el modelo multimodal de 27B en GPUs con soporte FP8 como la RTX 4090 o la RTX Pro 6000.
+El interés es de ingeniería de despliegue: el checkpoint original almacena las proyecciones lineales en E4M3 con una rejilla de escalas BF16 `weight_scale_inv` por bloque de 128×128, mientras que NInfer trabaja con almacenamiento por fila (una escala BF16 por fila de salida, `fp8_row_maxabs`). El autor documenta que la conversión entre ambos esquemas alcanza el límite de precisión del formato (L2 relativa global del 2,6 %, sin NaN) y que todas las proyecciones grandes de texto quedan en el banco FP8, de modo que prefill y decodificación usan las rutas de tensor cores con activaciones FP8 en lugar de dequantizar a BF16.
 
-La relevancia de este artefacto es de infraestructura: el checkpoint oficial almacena las proyecciones lineales de texto en E4M3 con una rejilla BF16 `weight_scale_inv` por bloque de 128×128, mientras que NInfer almacena un único scale BF16 por fila de salida (`fp8_row_maxabs`). El conversor decodifica bloque a bloque en FP32 (exacto, sin redondeo) y recodifica por fila, de modo que las rutas de tensor cores con activaciones FP8 pueden ejecutarse directamente en prefill y decode sin de-cuantizar a BF16.
-
-El repositorio tiene 176 descargas y 1 like, licencia Apache-2.0, pipeline `image-text-to-text` y arquitectura declarada `Qwen3_5ForCausalLM`. La model card advierte explícitamente que el artefacto solo sirve para NInfer y no es un checkpoint de Transformers, ni Safetensors, ni GGUF.
+Es relevante ahora porque el artefacto incluye las rutas FP8 A8 para arquitecturas sm_89 (RTX 4090), que aterrizaron en NInfer en diciembre de 2026, y porque el propio autor reporta medidas sobre un RTX 4090 de 48 GB con peticiones de 115-117K tokens: prefill medio de 2,48k tokens por segundo con la ruta activada. El repositorio acumula 106 descargas y 1 like.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `Qwen3_5ForCausalLM` (transformer multimodal con torre de texto, torre de visión, MTP y DFlash2) |
-| Parametros totales | 27B (según el nombre del modelo base Qwen/Qwen3.8-27B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la información proporcionada |
-| Tipos de cuantizacion | FP8 E4M3 row-scaled (258 tensores de texto), Q8 group-32 FP16 (28 tensores MTP), Q4/Q5/Q6 group-64 FP16 (55/54/1 tensores DFlash2), BF16 (627 tensores: visión, gating GDN `a`/`b`, control), FP32/INT32 (96/1) |
+| Arquitectura | `Qwen3_5ForCausalLM` (declarada en el artefacto); multimodal texto-imagen con torre de visión, MTP y DFlash2 |
+| Parametros totales | no disponible (el nombre del modelo indica 27B; la model card no publica el desglose) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como dato oficial; la model card reporta pruebas con peticiones de 115-117K tokens |
+| Tipos de cuantizacion | FP8 E4M3 por fila con escala BF16 (258 tensores: embeddings, head y proyecciones de texto); Q8 group-32 en FP16 para MTP (28 tensores); Q4/Q5/Q6 group-64 en FP16 para DFlash2 (55/54/1 tensores); BF16 completo para visión, gating GDN `a`/`b` y control (627 tensores); FP32/INT32 (96/1 tensores) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | `.ninfer` (contenedor propietario NInfer v3, fichero único `Qwen3.8-27B-FP8-v3-full.ninfer`) |
-
-Datos adicionales del artefacto:
-
-| Campo | Valor |
-|---|---|
-| Tamano del fichero | 30.275.067.136 bytes (28,20 GiB) |
-| Tamano del repo | 30,3 GB |
+| Licencia | Apache 2.0 |
+| Formato de pesos | NInfer v3 (contenedor propio, no Transformers, no safetensors, no GGUF); texto FP8 E4M3 con escala por fila |
+| Pipeline | image-text-to-text |
+| Tamano del artefacto | 30.275.067.136 bytes (28,20 GiB) |
 | SHA-256 | `437d1d1aaeb16e20c252fa194471e6d869edab68d04d78198c9b2cf146d31c43` |
-| Version de contenedor | 3 |
-| Artifact id | `66ef2afa4acd42cfb55dfea28daadb96` |
-| Nombre publico del modelo | `qwen3.8-27b-fp8` |
 | Objetos almacenados | 1.126 (1.120 tensores y 6 recursos) |
-| Plantilla de chat | `qwen3_8.jinja` (por defecto: thinking activado, esfuerzo `xhigh`, razonamiento de turno cerrado retenido) |
+| Version de contenedor | 3 |
+| Id de artefacto | `66ef2afa4acd42cfb55dfea28daadb96` |
+| Nombre publico | `qwen3.8-27b-fp8` |
+| Plantilla de chat | `qwen3_8.jinja` (sobreescribible con `--chat-template FILE`); por defecto thinking activado, effort `xhigh`, razonamiento de turno cerrado retenido |
 
 ## Arquitectura y entrenamiento
+El artefacto no documenta el entrenamiento del modelo base; hereda la arquitectura `Qwen3_5ForCausalLM` del checkpoint `Qwen/Qwen3.8-27B` y del cuantizado `Qwen/Qwen3.8-27B-FP8`. Lo que sí describe la model card es la cirugía de formato y precisión aplicada. El lector `compressed-tensors` de NInfer amplía su firma para resolver matrices `F8_E4M3` acompañadas de un `weight_scale_inv` por bloque de 128×128, con la rejilla tomada de `quantization_config.weight_block_size` o derivada por divisibilidad. Cada código E4M3 se decodifica en FP32, donde mantisa E4M3 por escala BF16 se representa sin redondeo, y se recodifica con una única escala BF16 por fila de salida. La decodificación se verificó bit a bit contra un oráculo independiente (tabla E4M3 × rejilla BF16) sobre tensores reales como el gate/up del MLP, `q_proj` de atención completa y `o_proj` de MTP, incluidas filas que cruzan fronteras de bloque.
 
-El modelo subyacente es un transformer multimodal de 27B de la familia Qwen3.8, con torre de texto y torre de visión completa en BF16. El artefacto incluye además pesos MTP (multi-token prediction) en Q8 group-32 y DFlash2 en Q4/Q5/Q6 group-64, que solo se cargan si se seleccionan al arranque. Las proyecciones de atención y MLP estándar de texto, más el embedding de tokens y el output head, van en FP8 E4M3 con un scale BF16 por fila; las proyecciones de gating GDN `a`/`b` se mantienen en BF16 directo porque no son aptas para FP8 por fila.
-
-No se dispone de información sobre datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) en la documentación proporcionada. La model card del artefacto cita que la tarjeta oficial reporta un rendimiento del checkpoint block-wise FP8 casi idéntico al original BF16.
-
-El proceso de conversión es la innovación técnica principal: el lector de compressed-tensors de NInfer resolvía antes solo FP8 por fila (`weight_scale`) y NVFP4, por lo que los checkpoints block-wise fallaban la resolución de firma. Ahora una matriz `F8_E4M3` con `weight_scale_inv` hermano se resuelve como fuente de valores block-wise, tomando la rejilla de `quantization_config.weight_block_size` o derivándola por divisibilidad. La decodificación se verificó bit-exacta contra un oráculo independiente de tabla E4M3 por rejilla BF16 sobre tensores reales (MLP gate/up, `q_proj` de atención completa, `o_proj` de MTP, incluyendo filas que cruzan fronteras de bloque). El error relativo L2 global es de ~2,6% (2,62–2,65% en las familias de proyecciones muestreadas), atribuido al ruido inherente de E4M3 con distinta granularidad de escala; el objeto `a_projection` de GDN es BF16 bit-exacto y el artefacto no contiene NaN.
+La selección de operadores es deliberada mediante el override `qwfp8ovr.py`: solo intercepta el embedding de tokens, la output head y las proyecciones estándar de atención y MLP de texto. Las proyecciones de gating `a`/`b` del bloque GDN se mantienen en BF16 directo por no ser adecuadas para FP8 por fila, y visión, MTP y DFlash2 caen en la receta base con selección groupwise Q4-Q8. La torre de visión procede del propio tower visual BF16 completo del checkpoint; los pesos de visión y los especulativos solo se cargan si se seleccionan al arrancar. Los objetos descomprimidos (gate/up del MLP, q/k/gate/v de atención con selección por cabeza intercalada, filas de embedding) cumplen el límite teórico de medio ulp de la escala por fila, con L2 relativa global de ~2,6 % (2,62-2,65 % en las familias de proyección muestreadas), atribuible al ruido inherente de E4M3 con distinta granularidad de escala; `a_projection` del GDN es BF16 bit a bit y el artefacto no contiene NaN. La model card oficial del checkpoint FP8 por bloques reporta un rendimiento casi idéntico al original en BF16.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno (pipeline `image-text-to-text`).
-- Comprensión de imagen y texto combinados (torre de visión en BF16 completo).
-- Modo de razonamiento con etiquetas think activado por defecto y nivel de esfuerzo `xhigh`, con retención del razonamiento en turnos cerrados.
-- Decodificación especulativa mediante pesos MTP (Q8 group-32) y DFlash2 (Q4/Q5/Q6 group-64), cargables opcionalmente al arranque.
-- Ejecución nativa con activaciones FP8 en rutas de tensor cores para prefill y decode, con `--kv-dtype fp8` para mantener las matrices de atención en el mismo dtype que los pesos.
-- Soporte de plantilla de chat configurable (`--chat-template FILE`).
-- Soporte de tool calling, function calling, agentes y multi-step reasoning: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generación de texto conversacional multi-turno con pipeline `image-text-to-text`.
+- Entrada multimodal de imagen y texto (torre de visión BF16 completa incluida en el artefacto).
+- Modo de razonamiento activado por defecto con nivel de esfuerzo `xhigh` y retención del razonamiento de turnos cerrados, según la plantilla `qwen3_8.jinja`.
+- Decodificación especulativa mediante las cabezas MTP (Q8 group-32) y DFlash2 (Q4/Q5/Q6 group-64), cargables de forma opcional al inicio.
+- Ejecución de atención con `--kv-dtype fp8` para mantener las matrices KV en el mismo tipo que los pesos.
+- Rutas de tensor cores FP8 con activaciones A8 en sm_89 mediante compilación con `-DCMAKE_CUDA_ARCHITECTURES=89` y `-DNINFER_SM89_FP8=ON` (desactivado por defecto) y arranque con `--ada-fp8`.
+- Tool calling, uso como agente, matemáticas y capacidades multilingües: no disponibles como datos explícitos en la información proporcionada.
 
 ## Casos de uso
-
-- Inferencia multimodal local en estación de trabajo: el artefacto permite ejecutar un modelo de 27B con visión en una RTX 4090 de 48 GB o una RTX Pro 6000, con pesos FP8 por fila que evitan de-cuantizar a BF16 antes de las rutas de tensor cores FP8.
-- Procesado de documentos con imagen y texto: la torre de visión en BF16 completo más la ventana de contexto del modelo base permiten extraer información de capturas, escaneos o diagramas y continuar la conversación sobre el contenido extraído.
-- Asistentes conversacionales con razonamiento visible: el modo thinking activado por defecto con esfuerzo `xhigh` y retención del razonamiento en turnos cerrados encaja en asistentes técnicos que deben justificar sus respuestas.
-- Aceleración de prefill en prompts largos: en RTX 4090 48 GB con prompts de 115–117K tokens y la ruta FP8 A8 activa, el prefill promedia 2,48k tokens/s según la medición citada en la model card (issue #794 de ninfer-all).
-- Despliegue con decodificación especulativa: activando los pesos MTP o DFlash2 al arranque se reduce la latencia de decode en cargas interactivas donde el throughput por usuario importa más que la memoria disponible.
-- Integración en pipelines de servidor con NInfer: el fichero único `.ninfer` con SHA-256 verificable simplifica el aprovisionamiento reproducible de un checkpoint FP8 en infraestructura CUDA con sm_89 o superior.
+- Atención al cliente automatizada: el modelo puede sostener conversaciones multi-turno con historial largo; el autor reporta pruebas con peticiones de 115-117K tokens en un RTX 4090 de 48 GB, lo que permite arrastrar contexto de cliente extenso sin truncar.
+- Asistentes sobre documentación con imágenes: al ser un artefacto `image-text-to-text` con torre visual BF16 completa, sirve para extraer datos de capturas, diagramas o informes escaneados dentro de un flujo de pregunta-respuesta.
+- Razonamiento complejo por lotes en servidor propio: la plantilla fija thinking on con effort `xhigh`, adecuado para tareas de análisis donde interesa conservar el razonamiento de turnos cerrados como contexto.
+- Despliegue en estación de trabajo con RTX 4090: el artefacto está optimizado para sm_89 con la ruta FP8 A8 activada por `--ada-fp8`; con 28,20 GiB de pesos cabe en tarjetas de 32 GB o más sin dequantizar durante la ejecución.
+- Servicio de prefill largo: con peticiones de decenas o cientos de miles de tokens, la ruta FP8 evita convertir a BF16 en cada paso; el autor mide 2,48k tokens/s de prefill medio en RTX 4090 de 48 GB con prompts de 115-117K.
+- Aprovechamiento de decodificación especulativa: al cargar MTP y DFlash2 al arranque se puede reducir la latencia de decodificación en tareas de generación larga, como resúmenes extensos o generación de informes.
+- Validación de integridad en pipelines de despliegue: el SHA-256 publicado permite comprobar el artefacto en un paso de CI antes de servirlo con NInfer, evitando pesos corruptos en producción.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks en la información disponible. La única medida de rendimiento aportada es de inferencia en hardware concreto: en un RTX 4090 de 48 GB, con la ruta FP8 A8 activada y prompts de 115-117K tokens (issue #794 del repositorio `iamwavecut/ninfer-all`), el prefill promedio alcanza 2,48k tokens/s. No se detallan cifras de decodificación ni resultados de MMLU, HumanEval, GSM8K u otras pruebas.
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-El único dato de rendimiento numérico proporcionado es una medición de prefill: en una RTX 4090 48 GB con prompts de 115–117K tokens y la ruta FP8 A8 activa, el prefill promedia 2,48k tokens/s (issue #794 de ninfer-all). No se indican cifras de decode ni comparativas con otros modelos.
+La model card aporta además métricas de fidelidad de la conversión: L2 relativa global de ~2,6 % (2,62-2,65 % en las familias muestreadas), coincidencia dentro del medio ulp de la escala por fila en cada fila analizada y ausencia de NaN en el artefacto.
 
 ## Requisitos de hardware
-
-- VRAM estimada: el fichero pesa 28,20 GiB; se necesita al menos esa cantidad más overhead de KV cache y activaciones. Con `--kv-dtype fp8` el coste de atención se reduce respecto a BF16.
-- GPU recomendadas: RTX 4090 de 48 GB y RTX Pro 6000 (ambas citadas en los tags del repositorio). El artefacto está orientado a GPUs con soporte FP8 (sm_89 en adelante).
-- Cabe en GPU de consumo: sí, en una RTX 4090 de 48 GB (versión modificada de 48 GB, no la de 24 GB estándar). En una RTX 4090 de 24 GB no cabe el fichero completo de 28,20 GiB.
-- Rutas FP8 A8 en sm_89: requieren compilar el motor con `-DCMAKE_CUDA_ARCHITECTURES=89` y `-DNINFER_SM89_FP8=ON` (opción desactivada por defecto, por lo que una build estándar de sm_89 es solo A16) y arrancar con `--ada-fp8`. Necesita una build del motor posterior a diciembre de 2026, cuando llegaron las unidades FP8 A8 para sm_89.
-- Opciones de despliegue: exclusivamente NInfer (librería `ninfer`). No es compatible con vLLM, llama.cpp, Ollama, TGI ni Transformers, ya que el formato `.ninfer` es propietario y la model card indica `inference: false` para el pipeline estándar.
-- Latencia y throughput: solo se conoce el dato de prefill de 2,48k tokens/s en RTX 4090 48 GB con prompts de 115–117K tokens y ruta FP8 A8 activa. El throughput de decode no está disponible.
+- VRAM estimada para inferencia: el artefacto ocupa 28,20 GiB en disco; con la caché KV en FP8 (`--kv-dtype fp8`) el margen mínimo práctico apunta a tarjetas de 32 GB, y el autor mide sobre un RTX 4090 de 48 GB.
+- GPU recomendadas por el autor: RTX 4090 y RTX Pro 6000 (etiquetas `rtx-4090` y `rtx-pro-6000` del repositorio).
+- Cabe en GPU consumer: sí, en RTX 4090; para aprovechar las unidades FP8 A8 en sm_89 hay que compilar con `-DCMAKE_CUDA_ARCHITECTURES=89` y `-DNINFER_SM89_FP8=ON` (opción desactivada por defecto; una build sm_89 estándar es solo A16) y arrancar con `--ada-fp8`.
+- Opciones de despliegue: exclusivamente el motor NInfer v3; el artefacto no es un checkpoint de Transformers, ni safetensors, ni GGUF, por lo que no es directamente compatible con vLLM, llama.cpp, Ollama o TGI sin reconversión desde el checkpoint oficial.
+- Latencia y throughput estimados: prefill medio de 2,48k tokens/s en RTX 4090 48 GB con prompts de 115-117K tokens; sin datos de decodificación.
+- Selección de pesos al arranque: visión y especulativos (MTP, DFlash2) solo se cargan si se eligen, lo que reduce el consumo cuando no se usan.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Motor |
+| Modelo | Formato / cuantizacion | Tamano | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| yyrgzn/Qwen3.8-27B-FP8-NInfer-v3 | 27B | no disponible | `.ninfer` (FP8 row-scaled + Q8/Q4-Q6/BF16) | Apache-2.0 | NInfer |
-| Qwen/Qwen3.8-27B | 27B | no disponible | Safetensors BF16 | Apache-2.0 (según modelo base) | Transformers y otros |
-| Qwen/Qwen3.8-27B-FP8 | 27B | no disponible | Safetensors FP8 block-wise (E4M3 + `weight_scale_inv` 128×128) | Apache-2.0 | Transformers, vLLM y otros con soporte compressed-tensors |
+| yyrgzn/Qwen3.8-27B-FP8-NInfer-v3 | Artefacto NInfer v3, FP8 E4M3 por fila, Q4-Q8 groupwise, BF16 en visión y gating GDN | 28,20 GiB | No disponible | Apache 2.0 | Hugging Face, solo motor NInfer |
+| Qwen/Qwen3.8-27B-FP8 | Checkpoint oficial con FP8 E4M3 por bloques de 128×128 (compressed-tensors) | no disponible | no disponible | Apache 2.0 | Hugging Face; consume con puntuaciones distribuidas/pesadas |
+| Qwen/Qwen3.8-27B | BF16 original | no disponible | no disponible | Apache 2.0 | Hugging Face; motor estándar (Transformers y otros) |
 
-La diferencia frente a los dos checkpoints oficiales no está en capacidades ni en parámetros, sino en el formato y el motor: el artefacto NInfer reorganiza la cuantización a escala por fila para ejecutar rutas FP8 nativas en NInfer, mientras que los oficiales usan Safetensors y cuantización block-wise. No se dispone de comparativas de rendimiento entre los tres.
+Las diferencias clave frente al checkpoint oficial FP8 son el esquema de escalado (por fila en lugar de por bloque de 128×128), el empaquetado en un contenedor único con visión, MTP, DFlash2 y recursos de frontend, y la orientación específica a las rutas FP8 A8 de NInfer en sm_89. No hay datos comparativos de rendimiento entre el artefacto NInfer y el checkpoint oficial más allá de la afirmación de la model card oficial de que el FP8 por bloques rinde de forma casi idéntica al BF16.
 
 ## Limitaciones y advertencias
-
-- El artefacto solo es utilizable con NInfer; no es un checkpoint de Transformers, ni Safetensors, ni GGUF. Cualquier pipeline que espere esos formatos fallará.
-- La ruta FP8 A8 en sm_89 (RTX 4090) está desactivada por defecto en la compilación y requiere flags específicos (`-DNINFER_SM89_FP8=ON`, `--ada-fp8`) y una build del motor posterior a diciembre de 2026; sin ellos se ejecuta en modo A16.
-- El error relativo L2 de ~2,6% frente al checkpoint oficial es ruido de cuantización E4M3 con distinta granularidad de escala; en tareas sensibles a precisión numérica conviene validar contra el modelo BF16.
-- Las proyecciones de gating GDN `a`/`b` se mantienen en BF16 por decisión deliberada del conversor; no son aptas para FP8 por fila.
-- La plantilla de chat por defecto activa thinking con esfuerzo `xhigh` y retiene el razonamiento en turnos cerrados, lo que aumenta el consumo de tokens de salida y el coste de contexto.
-- Sesgos conocidos, riesgo de alucinación, idiomas soportados y restricciones adicionales de licencia: no disponible en la información proporcionada. La licencia es Apache-2.0, que permite uso comercial.
-- El repositorio tiene muy poca tracción (176 descargas, 1 like) y fue creado en octubre de 2026; no hay evidencia de validación comunitaria extensa.
-- Los pesos de visión y especulativos solo se cargan si se seleccionan al arranque, por lo que el consumo de VRAM real depende de la configuración.
+- No es un checkpoint portable: solo lo carga NInfer v3. Ni Transformers, ni safetensors, ni GGUF, ni vLLM, llama.cpp, Ollama o TGI lo consumen directamente.
+- La ruta rápida FP8 A8 en sm_89 está desactivada por defecto en las builds de NInfer; sin `-DNINFER_SM89_FP8=ON` y `--ada-fp8` se ejecuta en modo A16 más lento.
+- Requiere una build reciente del motor: las unidades sm_89 FP8 A8 aterrizaron en diciembre de 2026 según el autor.
+- Las proyecciones de gating `a`/`b` del bloque GDN no pueden ir en FP8 por fila y quedan en BF16 directo; cualquier despliegue que asuma FP8 en toda la red debe revisar esa excepción.
+- La cuantización introduce ruido inherente de E4M3: L2 relativa global de ~2,6 % frente a la decodificación fuente, aunque el autor verifica que es el límite matemático del formato.
+- El artefacto está creado el 2026-10-01 y actualizado el 2026-12-24, con 106 descargas y 1 like; el ecosistema de usuarios que lo han validado es muy pequeño.
+- No se publican idiomas soportados, número de parámetros desglosado, longitud de contexto oficial ni resultados de benchmarks; toda evaluación de calidad tendría que hacerse por cuenta propia.
+- Sesgos conocidos, riesgo de alucinación y restricciones adicionales de licencia: no disponibles en la información proporcionada (la licencia es Apache 2.0, sin cláusulas adicionales descritas).
+- La verificación de integridad del fichero está documentada con SHA-256; conviene ejecutarla antes de servir el artefacto, dado que es un único fichero de 28,20 GiB sin distribución estándar.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/yyrgzn/Qwen3.8-27B-FP8-NInfer-v3
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Checkpoint FP8 oficial: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Hugging Face: https://huggingface.co/yyrgzn/Qwen3.8-27B-FP8-NInfer-v3
+- Modelo base BF16: https://huggingface.co/Qwen/Qwen3.8-27B
+- Checkpoint oficial FP8: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
 - Plantilla de chat `qwen3_8.jinja`: https://github.com/Neroued/ninfer/blob/98dada0e03cb073fd07f905400b5904bc6e82759/tools/chat_templates/qwen3_8.jinja
-- Issue con medición de prefill en RTX 4090: https://github.com/iamwavecut/ninfer-all/issues/794#issuecomment-7676797054
+- Issue con las medidas de prefill en RTX 4090: https://github.com/iamwavecut/ninfer-all/issues/794#issuecomment-7676797054

@@ -5,7 +5,7 @@
   "author": "vbtronic",
   "url": "https://huggingface.co/vbtronic/vaclav-ai",
   "created_at": "2026-12-23T16:10:55.000Z",
-  "updated_at": "2026-12-23T16:15:30.000Z",
+  "updated_at": "2026-12-23T17:30:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 8953801728,
   "parameters_human": "8.95B",

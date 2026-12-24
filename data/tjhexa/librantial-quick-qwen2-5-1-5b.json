@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "coddit64/librantial-quick-qwen2.5-1.5b",
+  "renamed_at": "2026-12-24T14:18:37.927Z",
   "benchmarks": [],
   "sources": []
 }

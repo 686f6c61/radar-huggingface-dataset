@@ -1,90 +1,80 @@
 # geomslayer/zils-d3-lite-v2
 
 ## Resumen
+`geomslayer/zils-d3-lite-v2` es un modelo de 0,8 mil millones de parametros derivado de `Qwen/Qwen3.5-0.8B` mediante un ajuste fino realizado en el contexto de Bittensor Subnet 127 (Zils, pool `d3-lite`). El autor lo publica como un "cuerpo de decisiones tipadas" (`Typed Decision Body`) conforme a los requisitos del validador de dicha subred, e incluye tanto el modulo de lenguaje (`language_model.*`) como el modulo visual (`visual.*`) del modelo base, todo en BF16.
 
-`geomslayer/zils-d3-lite-v2` es un ajuste fino (fine-tune) del modelo base `Qwen/Qwen3.5-0.8B` publicado por el usuario `geomslayer` en Hugging Face. Su proposito declarado es servir como "cuerpo de decisiones tipadas" (`typed decision body`) para el pool `d3-lite` de la subred 127 (`Zils`) de la red Bittensor, una red descentralizada de incentivos para modelos de IA. El modelo conserva tanto el modulo de lenguaje (`language_model.*`) como el modulo visual (`visual.*`) del modelo base, lo que indica que mantiene capacidades multimodales heredadas de Qwen3.5-0.8B.
+El entrenamiento declarado utiliza `Mistake-Focused Soft-Target KL Anchoring` sobre un conjunto de datos doble: NLP general y resultados multilingues de `zils.current` no excluidos. Se trata de un "soup" (mezcla de pesos) con una caja SHA-256 publicada para verificacion y un cambio relativo de norma de Frobenius de 0,04432 frente a `Qwen/Qwen3.5-0.8B`, muy por debajo del limite de 0,15 exigido por el validador.
 
-El ajuste se realizo mediante una tecnica denominada por el autor "Mistake-Focused Soft-Target KL Anchoring" sobre un dataset dual de NLP general y resultados multilingues de `zils.current` (excluyendo ciertos idiomas). El checkpoint se presenta como una "soup" (media de pesos) de un modelo anterior (`d3-lite-2026-12-20`), con un brazo campeon seleccionado (`Arm2_AttnMLP_r64_lr7.0e5_a1.15`) y una deriva relativa de Frobenius de 0.04434 respecto al modelo base, por debajo del limite de 0.15 impuesto por el pool.
-
-Su relevancia es acotada: se trata de un modelo de nicho orientado a una competicion concreta de Bittensor, con 0 descargas y 0 likes en el momento de la consulta, y sin resultados de benchmarks publicados. Resulta util principalmente para participantes o evaluadores del subnet 127 que necesiten reproducir o auditar el cuerpo de decisiones tipadas dentro de ese ecosistema.
+Su relevancia es reducida fuera de la subred de Bittensor: no tiene descargas ni "likes" en el Hub, no publica benchmarks y la información sobre contexto, idiomas y cuantizaciones es escasa o inexistente. Su interes es principalmente como artefacto verificable de un proceso de ajuste delegado en una red descentralizada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (hereda `language_model.*` + `visual.*` de Qwen3.5-0.8B) |
-| Parametros totales | 852.985.920 (aprox. 0,85B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en BF16 segun la model card) |
-| Idiomas soportados | no disponibles (la model card menciona "multi-language" sin listar idiomas) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer derivado de Qwen3.5 (con modulo de lenguaje `language_model.*` y modulo visual `visual.*`) |
+| Parametros totales | 852.985.920 (metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | No disponible (se menciona entrenamiento con resultados multilingues `zils.current`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (BF16) |
 
 ## Arquitectura y entrenamiento
+El modelo parte de `Qwen/Qwen3.5-0.8B` y conserva su estructura completa, incluyendo el modulo visual. El autor documenta que es un "soup" obtenido sobre el punto de partida `d3-lite-2026-12-21`, con el brazo campeon `Arm2_Teacher8B_WeeklyW52_r64_a1.10`, un esquema de denominacion que sugiere coaching destilado desde un modelo profesor de 8B con rango 64 y factor alfa 1.10.
 
-El modelo parte de `Qwen/Qwen3.5-0.8B`, un transformer de aproximadamente 0,85B de parametros con modulo de lenguaje y modulo visual. El ajuste se aplica como una "soup" de pesos BF16 que cubre ambos modulos (`language_model.*` y `visual.*`), partiendo de la soup `d3-lite-2026-12-20` y seleccionando el brazo `Arm2_AttnMLP_r64_lr7.0e5_a1.15`, lo que sugiere un ajuste LoRA con rango 64 sobre atencion y MLP, tasa de aprendizaje 7.0e-5 y un coeficiente `a` de 1.15 (probablemente el peso del termino de anclaje KL).
-
-El entrenamiento emplea "Mistake-Focused Soft-Target KL Anchoring", una variante de destilacion con objetivos suaves que prioriza los ejemplos donde el modelo se equivoca, combinada con una penalizacion KL hacia el modelo base para limitar la deriva. El dataset combina NLP general con resultados de `zils.current` en varios idiomas (con algunos excluidos). La deriva relativa de Frobenius respecto a Qwen3.5-0.8B es de 0.04434, dentro del limite de 0.15 del pool. No se especifican el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO.
+El ajuste se realizo con `Mistake-Focused Soft-Target KL Anchoring`, una tecnica de destilacion que ancla la salida del estudiante a las probabilidades del profesor con enfasis en las muestras donde el estudiante falla, usando distribuciones suaves (soft targets). El dataset combina NLP general con resultados de `zils.current` en varios idiomas no excluidos. Se publica la huella SHA-256 del cuerpo para validacion: `99931745f1a2c3cd83552701a69aa5f5b2b717398461c061d0138a9d85839733`.
 
 ## Capacidades
-
-- Generacion de texto y razonamiento heredados de Qwen3.5-0.8B (capacidades no verificadas en la model card).
-- Capacidades visuales potenciales, ya que se conserva el modulo `visual.*` del modelo base.
-- Decisiones tipadas (`typed-decisions`) orientadas al protocolo del subnet 127 de Bittensor.
-- Soporte multilingue parcial segun la model card ("multi-language `zils.current` outcomes"), sin lista de idiomas.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Modo thinking: no disponible.
+- Generacion de texto y modelado de lenguaje general, heredado de Qwen3.5-0.8B y ajustado sobre NLP general.
+- Tareas de decision tipadas (`typed-decisions`) integradas en la subred Zils, orientadas a la validacion de respuestas del validador de SN127.
+- Capacidad multimodal potencial derivada del modulo `visual.*` del modelo base, aunque no se documenta su funcionamiento tras el ajuste.
+- Soporte multilingue parcial segun los datos `zils.current` usados en el entrenamiento.
+- Sin soporte documentado de tool calling, agentes, modo pensamiento o razonamiento multi-paso.
+- Sin documentacion de capacidades de audio o de function calling.
 
 ## Casos de uso
-
-- Participacion en el subnet 127 (Zils) de Bittensor: el modelo esta disenado como cuerpo de decisiones tipadas para el pool `d3-lite`, por lo que su uso principal es servir como candidato en la competicion de validacion de ese subnet.
-- Auditoria de derivas de fine-tuning: la metrica de Frobenius (0.04434) y el SHA-256 del cuerpo permiten verificar reproducibilidad y cumplimiento del limite de 0.15 en pipelines de evaluacion.
-- Experimentos de destilacion con KL anchoring: el checkpoint sirve como referencia para estudiar el efecto de "Mistake-Focused Soft-Target KL Anchoring" frente al modelo base Qwen3.5-0.8B.
-- Prototipado multimodal ligero: al conservar el modulo visual, puede emplearse en pruebas de clasificacion o descripcion de imagenes en entornos con poca VRAM (menos de 2 GB en BF16).
-- Evaluacion comparativa de soups: util para comparar el brazo `Arm2_AttnMLP_r64_lr7.0e5_a1.15` frente a otras soups del pool `d3-lite`.
-- Investigacion sobre decisiones tipadas: permite estudiar como un modelo de 0,85B estructura salidas tipadas en tareas de clasificacion o enrutamiento.
+- Validacion de modelos dentro de Bittensor SN127: el modelo esta disenado para cumplir los requisitos del validador de la subred (cuerpo completo, BF16, caja SHA-256 y delta de norma de Frobenius acotado), por lo que su uso natural es como participante de la pool `d3-lite`.
+- Destilacion como servicio local ligero: gracias a su tamano de 0,85B puede servir respuestas de texto en entornos aislados donde no se puede desplegar un modelo de mayor tamano.
+- Experimentacion academica en tecnicas de "mistake-focused soft-target KL anchoring": el autor expone el factor `a1.10` y el rango `r64` del brazo campeon, utiles para reproducir experimentos.
+- Prototipos rapido de clasificacion y decision tipada: el tag `typed-decisions` indica que las salidas estan pensadas para elegir entre opciones predefinidas, encajando con validadores de decisiones que no requieren texto libre.
+- Modelo base para fine-tuning posterior en tareas concretas donde se quiera partir de un modelo ya ajustado con datos multilingues.
+- Benchmark interno de eficacia de destilacion 8B -> 0.8B comparando el cuerpo "soup" con el `Qwen/Qwen3.5-0.8B` original.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada en BF16: aproximadamente 1,7 GB para los pesos (tamano del repo 1.7 GB), mas overhead de activaciones; en torno a 2-3 GB en inferencia.
-- VRAM estimada en cuantizacion de 8 bits: aproximadamente 1 GB; en 4 bits: aproximadamente 0,5-0,7 GB (estimaciones, no confirmadas por el autor).
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090); tambien cabe en CPU.
-- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna.
-- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son compatibles en teoria con arquitecturas Qwen; no hay confirmacion especifica para este checkpoint.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada en BF16: aproximadamente 1,7 GB para los pesos mas overhead de activaciones y KV cache; en FP16 igual.
+- En cuantizacion 8 bits (int8) el modelo cabe en torno a 0,9 GB y en 4 bits alrededor de 0,5 GB, aunque el autor no publica cuantizaciones listas para usar.
+- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM (RTX 3050 6 GB, RTX 4060, RTX 4090) para BF16; en cuantizaciones de 4 bits puede ejecutarse en portatiles con 8 GB de RAM compartida.
+- Despliegue: el repositorio es safetensors y el autor no proporciona pesos en GGUF ni plantillas para vLLM, TGI u Ollama. La via documentada es PyTorch o Transformers, cargando el checkpoint y ejecutando el tokenizador de Qwen3.5.
+- Latencia y throughput: no disponibles.
+- Requisito adicional: verificar la huella SHA-256 del cuerpo tras descargar, ya que es un artefacto de una red con incentivos economicos (Bittensor).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| geomslayer/zils-d3-lite-v2 | 0,85B | no disponible | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen3.5-0.8B (base) | 0,85B | no disponible | Apache-2.0 (heredada) | Hugging Face |
-| Qwen3-0.6B | 0,6B | 32K (segun documentacion publica de Qwen3) | Apache-2.0 | Hugging Face |
-| Llama 3.2 1B | 1,2B | 128K (segun documentacion publica de Meta) | Llama 3.2 Community License | Hugging Face |
+| `geomslayer/zils-d3-lite-v2` | 0,85B | No disponible | Apache 2.0 | Hub, sin descargas |
+| `Qwen/Qwen3.5-0.8B` | 0,8B | No disponible | Apache 2.0 (heredada) | Hub publico |
+| Otros cuerpos de la pool `d3-lite` de SN127 | No disponible | No disponible | No disponible | Hub no enlazado |
 
-La comparativa se limita al modelo base y a alternativas de tamano similar; no hay datos de rendimiento del checkpoint ajustado para contrastar.
+Frente a `Qwen/Qwen3.5-0.8B`, el presente modelo anade el ajuste por destilacion con KL anclada sobre datos de la subred, pero no publica mejoras cuantificadas. No hay datos para comparar con otros modelos de la pool `d3-lite` ni con modelos de tamano equivalente de otras familias (p. ej. TinyLlama, Gemma 2 2B, Phi-3 mini).
 
 ## Limitaciones y advertencias
-
-- Modelo de nicho: orientado exclusivamente al subnet 127 de Bittensor; su utilidad fuera de ese ecosistema no esta documentada.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de mejora sobre Qwen3.5-0.8B.
-- Sin descargas ni likes: no existe validacion comunitaria del checkpoint.
-- Idiomas no listados: la model card menciona "multi-language" pero no especifica cuales, y algunos quedan excluidos del dataset.
-- Riesgo de alucinacion: inherente a modelos de 0,85B; no se han publicado evaluaciones de fidelidad.
-- Sesgos: no disponibles; el dataset de entrenamiento no esta descrito en detalle.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-0.8B tambien debe cumplir su licencia (Apache-2.0 segun los tags).
-- Contexto no documentado: se desconoce la ventana efectiva tras el ajuste.
-- El modelo conserva el modulo visual, pero no hay evidencia de que el ajuste haya preservado o mejorado las capacidades visuales.
+- Es un modelo derivado de una subred con incentivos de mineria: no hay garantia independiente de que el ajuste no degrade capacidades generales.
+- No publica resultados de benchmarks; el unico numero verificable es el delta de norma de Frobenius (0,04432), que indica cercania de pesos, no calidad.
+- La longitud de contexto e idiomas no estan documentados en la ficha; hay que asumir los del modelo base o comprobarlos manualmente.
+- No dispone de pesos cuantizados: el despliegue en entornos con poca memoria exige cuantizar manualmente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de la pool `d3-lite` de Bittensor SN127 si se va a usar como cuerpo validado de la subred.
+- La huella SHA-256 y la caja hacen del archivo un objeto verificable; usar siempre el commit exacto y no una rama en movimiento.
+- Riesgo de alucinacion tipico de modelos por debajo de 1B de parametros, especialmente en tareas de razonamiento complejo.
+- El sistema multimodal (`visual.*`) esta incluido pero no hay documentacion de que el ajuste haya preservado su calidad.
+- Cero interaccion en el Hub: no hay comunidad que haya reportado incidencias ni aciertos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/geomslayer/zils-d3-lite-v2
+- Modelo en Hugging Face: https://huggingface.co/geomslayer/zils-d3-lite-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Bittensor (red): https://bittensor.com
-- Subnet 127 (Zils): no disponible (no se proporciona enlace directo en la informacion)
+- Bittensor Subnet 127 (Zils): no se proporciona enlace directo en la informacion disponible.
+- Paper, blog o demo: no disponibles.

@@ -2,93 +2,93 @@
 
 ## Resumen
 
-inkling-2-mini es un paquete de despliegue publicado por el usuario raahemnabeel que sirve el modelo thinkingmachines/Inkling-2-Mini de Thinking Machines Lab sobre hardware Tenstorrent (p150, p150x2, p150x4, p300 y p300x2). No es un modelo nuevo: los pesos son los originales sin modificar, empaquetados con tt-model-manager 0.1.0 (esquema de manifiesto 5.1) para ejecutarse mediante vLLM con un plugin específico de Tenstorrent.
+`raahemnabeel/inkling-2-mini` es un paquete de despliegue publicado en Hugging Face que sirve, sin modificar, el modelo `thinkingmachines/Inkling-2-Mini` de Thinking Machines Lab sobre aceleradores Tenstorrent. No se trata de un modelo entrenado por el autor del repositorio: es un empaquetado generado con `tt-model-manager` 0.1.0 (esquema de manifiesto 5.1) que incluye perfiles de servicio, contenedor Docker, plugin de vLLM y soporte para decodificación especulativa mediante el borrador DSpark del propio checkpoint (`mtp.safetensors`).
 
-El modelo subyacente es un mixture-of-experts con bucles (looped MoE) de 26.400 millones de parámetros totales y 3.400 millones activos por token. Consta de 24 capas, de las cuales 12 se ejecutan tres pasadas, con 128 expertos enrutados y top-8, atención con ventana deslizante y global con sesgo de posición relativa, y entrada de imagen. El contexto máximo alcanza 1.048.576 tokens en los perfiles de 4 dies.
-
-Su relevancia radica en que demuestra la portabilidad de un modelo MoE de gran tamaño a aceleradores Tenstorrent con decodificación especulativa nativa (borrador DSpark del propio checkpoint), caché de prefijos, muestreo en dispositivo, razonamiento y tool calling, todo expuesto a través de una API compatible con OpenAI.
+El modelo subyacente es un mixture-of-experts "looped" de 26,4B parámetros totales con 3,4B activos por token, 24 capas (12 de ellas ejecutadas tres veces), 128 expertos enrutados con top-8, atención de ventana deslizante y global con sesgo de posición relativa, y entrada de imagen. Su relevancia inmediata es de infraestructura: demuestra que un MoE de este tamaño puede servirse con contexto de hasta 1.048.576 tokens sobre hardware Tenstorrent (p100, p150, p150x2, p150x4, p300, p300x2) a través de una API compatible con OpenAI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped MoE), 24 capas (12 con tres pasadas), 128 expertos enrutados top-8, atención sliding-window y global con sesgo de posición relativa |
+| Arquitectura | Mixture-of-experts "looped" con atención de ventana deslizante y global y sesgo de posición relativa; 24 capas, de las cuales 12 se ejecutan tres pasadas; 128 expertos enrutados top-8 |
 | Parametros totales | 26,4B |
-| Parametros activos | 3,4B |
-| Longitud de contexto | 1.048.576 tokens (perfiles p300x2 y p150x4); 491.520 (p300 y p150x2); 32.768 (p150); 57.344 (p150-long) |
-| Tipos de cuantizacion | Expertos enrutados en bfp8 (decuantizados desde NVFP4/MXFP8 del checkpoint); KV cache en bf16 |
-| Idiomas soportados | no disponible (la model card menciona chat en tres idiomas en la evaluación) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint original de thinkingmachines/Inkling-2-Mini, commit ed40e7da625f594fc9c4990f5f66be24873c22d7); borrador mtp.safetensors |
+| Parametros activos | 3,4B por token |
+| Longitud de contexto | Hasta 1.048.576 tokens (perfil p300x2/p150x4); 491.520 en p300/p150x2; 131.072 en p100; 32.768 en p150; 57.344 en p150-long |
+| Tipos de cuantizacion | bfp8 para expertos en p150/p300/p150x2/p150x4/p300x2; bfp4 en p100 (bfp8 no cabe en 28 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (incluye `mtp.safetensors` con el borrador DSpark); empaquetado como contenedor Docker con `tt-model-cache`/`tt-model-catalog` |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Pipeline | text-generation |
+| Entrada multimodal | Imagen (hasta 4.095 tokens por imagen, 1 token por parche de 40x40 píxeles); solo texto en el perfil p150-long |
 
 ## Arquitectura y entrenamiento
 
-Inkling-2-Mini es un modelo MoE con una peculiaridad estructural: de sus 24 capas, 12 se ejecutan tres veces, lo que introduce capacidad de cómputo recurrente sin aumentar el número de capas. Cada token activa 3,4B de parámetros de un total de 26,4B, repartidos entre 128 expertos enrutados con top-8. La atención combina ventana deslizante con atención global y utiliza sesgo de posición relativa en lugar de codificaciones posicionales absolutas. El modelo admite entrada de imagen además de texto.
+La arquitectura es un MoE con capas reutilizadas: 24 capas en total, de las cuales 12 se aplican en tres pasadas sucesivas, con 128 expertos enrutados y top-8 por token. Combina atención de ventana deslizante con atención global y un sesgo de posición relativa. El checkpoint incorpora un borrador DSpark (`mtp.safetensors`) pensado para decodificación especulativa con tres borradores por paso, aceptados con la regla estándar `min(1, p/q)` de modo que las muestras conservan la distribución del modelo objetivo.
 
-El entrenamiento y la evaluación del modelo original corresponden a Thinking Machines Lab; esta ficha describe el empaquetado de raahemnabeel, que no altera los pesos. El paquete incluye un borrador de decodificación especulativa DSpark (mtp.safetensors) con 3 borradores por pasada cuando un único usuario está decodificando, con aceptación bajo la regla estándar min(1, p/q) para preservar la distribución del modelo objetivo. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF o DPO.
+El entrenamiento no está documentado en la información disponible: la model card remite explícitamente a la del modelo original (`thinkingmachines/Inkling-2-Mini`) para detalles de entrenamiento y evaluación. Tampoco se detalla el número de tokens, la composición del dataset ni si se empleó RLHF o DPO. En el plano de inferencia, el paquete aporta paralelismo tensorial en atención y expertos vía vLLM, caché de prefijos con instantáneas en fronteras de 64 tokens (16 instantáneas en 2 y 4 dies, 1 en un die, política LRU), muestreo en dispositivo, parsers separados de razonamiento y de tool calling (`--reasoning_parser inkling`, `--tool-call-parser inkling`).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento activado por defecto (effort 0.9), que puede consumir entre 10.000 y 50.000 tokens en preguntas difíciles; desactivable mediante `chat_template_kwargs` con `reasoning_effort` a "none" o un valor entre 0.0 y 0.99.
-- Generación de código y resolución de problemas de programación competitiva, según los textos de evaluación mencionados en la model card.
-- Entrada de imágenes en mensajes de chat como partes `image_url`, varias por mensaje e intercaladas con texto, hasta 4.095 tokens de imagen por imagen (un token por parche de 40x40 píxeles); las imágenes mayores se rechazan con HTTP 400. El perfil p150-long es solo texto.
-- Tool calling habilitado con el parser `--tool-call-parser inkling`: las peticiones con `tools` devuelven `tool_calls` y `finish_reason: tool_calls`.
-- Separación del razonamiento mediante `--reasoning_parser inkling`: el texto de pensamiento llega en el campo `reasoning`, aparte de `content`.
-- Decodificación especulativa con el borrador DSpark cuando hay un único usuario decodificando; con más peticiones simultáneas se decodifica un token por paso para todas.
-- Caché de prefijos: prompts de 512 tokens o más dejan una instantánea en su último límite de 64 tokens, reutilizable en peticiones posteriores con el mismo prefijo (16 instantáneas en 2 y 4 dies, 1 en un die, expulsión LRU).
-- Servidor compatible con la API de OpenAI en el puerto 20000 (chat completions, completions y /v1/models), con el identificador de modelo `thinkingmachines/Inkling-2-Mini`.
-- Concurrencia máxima según perfil: 32 secuencias en 4 dies, 16 en 2 dies y 8 en 1 die.
+- Generación de texto y razonamiento: razona antes de responder por defecto con `reasoning_effort` de 0,9, con salidas de razonamiento de entre 10.000 y 50.000 tokens en preguntas difíciles; el esfuerzo es ajustable por petición (`"reasoning_effort": "none"` o un valor de 0,0 a 0,99).
+- Código y agentes: soporte de tool calling activado mediante el parser `inkling`; una petición con `tools` devuelve `tool_calls` y `finish_reason: tool_calls`.
+- Entrada de imagen en mensajes de chat como partes `image_url`, varias por mensaje e intercaladas con texto, hasta 4.095 tokens por imagen; las imágenes mayores se rechazan con HTTP 400. No disponible en el perfil p150-long.
+- Decodificación especulativa con el borrador DSpark cuando la petición es la única en decodificación; con más peticiones concurrentes se decodifica un token por paso para todas.
+- Caché de prefijos: un prompt de 512 tokens o más deja una instantánea y una petición posterior con el mismo prefijo reanuda desde ella.
+- API compatible con OpenAI en `/v1` (chat completions, completions y `/v1/models`), con el identificador de pesos `thinkingmachines/Inkling-2-Mini`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de chat y razonamiento de largo alcance: el modelo razona antes de responder y puede consumir decenas de miles de tokens en preguntas complejas, por lo que encaja en escenarios donde se requiere análisis profundo con `max_tokens` amplio (la evaluación usa 65.536).
-- Análisis de documentos largos: con hasta 1.048.576 tokens de contexto en los perfiles de 4 dies y caché de prefijos, varias preguntas sucesivas sobre el mismo documento reutilizan la instantánea del prefijo sin reprocesarlo.
-- Generación de código en pipelines de desarrollo: el soporte de tool calling y la salida separada de razonamiento permiten integrarlo en flujos de CI/CD o asistentes de IDE que necesitan invocar herramientas y registrar el razonamiento aparte.
-- Agentes multi-paso: la combinación de `tool_calls` con `finish_reason: tool_calls`, contexto de un millón de tokens y razonamiento configurable lo hace adecuado para agentes que encadenan llamadas a herramientas sobre estado acumulado.
-- Atención al cliente multimodal: admite imágenes intercaladas con texto (hasta 4.095 tokens por imagen) y hasta 32 usuarios concurrentes en 4 dies, lo que permite gestionar conversaciones multi-turno con capturas o documentos adjuntos.
-- Evaluación y desarrollo sobre hardware Tenstorrent: el paquete permite probar un MoE de 26,4B en aceleradores p150 y p300 mediante `tt serve`, sin necesidad de GPUs, con perfiles que escalan desde un die (32.768 tokens de contexto) hasta cuatro dies (1.048.576).
-- Despliegue en entornos con requisitos de licencia permisiva: la licencia apache-2.0 del paquete y del modelo base facilita su uso comercial y su redistribución.
+- Atención al cliente con conversaciones de varios turnos: el perfil p300x2 admite 32 secuencias concurrentes compartiendo un pool de KV de 1,7M tokens y hasta 1.048.576 tokens por petición, lo que permite arrastrar historiales e hilos documentales completos sin truncar.
+- Análisis de documentos largos sobre p100: con 131.072 tokens de contexto y 4 secuencias, un único p100 puede procesar contratos o informes extensos con un coste de infraestructura reducido.
+- Asistentes de programación con tool calling: el servidor devuelve `tool_calls` estructurados y separa el razonamiento en el campo `reasoning`, lo que permite integrarlo en flujos tipo ReAct contra herramientas de build, repositorios o APIs internas.
+- Pipelines de agentes de múltiples pasos: la combinación de tool calling, razonamiento configurable y salida de razonamiento separada facilita orquestaciones con trazas auditables; conviene fijar `max_tokens` en el entorno de 65.536, ya que con 16.384 aproximadamente 1 de cada 6 respuestas sobre documentos largos se corta antes de contestar.
+- Procesamiento de documentos con imágenes (facturas, formularios, capturas): la entrada multimodal con hasta 4.095 tokens por imagen cubre documentos de tamaño moderado; con varias imágenes intercaladas con texto se construyen flujos de extracción guiada.
+- Evaluación y prototipado sobre Tenstorrent: los perfiles p150 y p100 permiten validar el modelo en un solo die (8 y 4 secuencias respectivamente) antes de escalar a p300x2.
+- Repetición de consultas sobre el mismo corpus: la caché de prefijos reanuda desde la última frontera de 64 tokens, útil para preguntas sucesivas sobre un mismo documento o para el siguiente turno de un chat.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación de precisión mediante teacher forcing contra el modelo de Hugging Face (transformers 5.24, CPU) sobre 8 textos reservados (chat en tres idiomas, código, documentación y programación competitiva), con métricas de acuerdo top-1, acuerdo top-1 en tokens confiables y KL sobre el top 32 de la referencia, pero la tabla de resultados aparece truncada en la información proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la del modelo base `thinkingmachines/Inkling-2-Mini` para datos de evaluación. El único dato de rendimiento explícito es el del perfil p100: aproximadamente 30 tok/s de decodificación y 145 tok/s de prefill.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: aceleradores Tenstorrent p150, p150x2, p150x4, p300 y p300x2. No se indican requisitos de GPU convencional.
-- Perfil p150 (1 die): 8 secuencias, contexto de 32.768 tokens; los expertos en bfp8 ocupan 27 de los 31,5 GiB del die. Decodificación especulativa en todas las longitudes.
-- Perfil p150-long (1 die): 8 secuencias, contexto de 57.344 tokens, solo texto, sin decodificación especulativa.
-- Perfil p300 (2 dies, tensor parallel 2): 16 secuencias compartiendo 491.520 tokens de contexto.
-- Perfil p150x2 (2 dies): misma configuración que p300.
-- Perfil p300x2 (4 dies, tensor parallel 4): 32 secuencias compartiendo un pool de KV de 1,7M tokens, hasta 1.048.576 tokens por petición; es el perfil más rápido.
-- Perfil p150x4 (4 dies): misma configuración que p300x2.
-- Despliegue: `tt serve raahemnabeel/inkling-2-mini` (requiere Tenstorrent CLI y Docker) o `tt-model serve raahemnabeel/inkling-2-mini`. El arranque inicial compila kernels para el dispositivo y tarda varios minutos.
-- Latencia y throughput: no disponible. La model card solo indica que p300x2 es el perfil más rápido y que la decodificación especulativa solo se aplica cuando hay un único usuario decodificando.
+- Hardware objetivo: Tenstorrent p300x2 (4 dies, tensor parallel 4), p150x4 (4 dies), p300 (2 dies, tensor parallel 2), p150x2 (2 dies), p150 (1 die) y p100 (1 die, 7 bancos DRAM).
+- Memoria y cuantización: en p150 los expertos en bfp8 ocupan 27 de los 31,5 GiB del die; en p100 los expertos bajan a bfp4 porque bfp8 no cabe en 28 GB.
+- Concurrencia y contexto por perfil: p300x2 y p150x4 con 32 secuencias y 1.048.576 tokens; p300 y p150x2 con 16 secuencias y 491.520 tokens; p150 con 8 secuencias y 32.768 tokens con decodificación especulativa; p150-long con 8 secuencias, 57.344 tokens, solo texto y sin especulativa; p100 con 4 secuencias y 131.072 tokens con soporte de imagen y sin especulativa.
+- No cabe en GPU de consumo: el paquete está construido sobre plataformas Tenstorrent y no incluye rutas de despliegue para CUDA.
+- Despliegue: `tt serve raahemnabeel/inkling-2-mini` (requiere Tenstorrent CLI `tt`, Docker y GPU Tenstorrent) o `tt-model serve` sin el CLI; en p100 hay que añadir `--profile p100`. El servidor OpenAI-compatible escucha en el puerto 20000 o en el siguiente libre.
+- Puesta en marcha: la primera ejecución compila kernels para el dispositivo y tarda varios minutos; el servidor está listo cuando registra `Application startup complete`.
+- Latencia y throughput: solo disponibles para p100 (unos 30 tok/s de decodificación y 145 tok/s de prefill); para el resto de perfiles, no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la información proporcionada, por lo que la comparación se limita a características estructurales frente a otros MoE de tamaño similar.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| raahemnabeel/inkling-2-mini (paquete Tenstorrent) | 26,4B totales / 3,4B activos | Hasta 1.048.576 tokens | No disponible (solo ~30 tok/s decode y 145 tok/s prefill en p100) | Apache-2.0 | Hugging Face; requiere hardware Tenstorrent |
+| thinkingmachines/Inkling-2-Mini (modelo base) | 26,4B totales / 3,4B activos | No disponible en la información proporcionada | No disponible | Apache-2.0 | Hugging Face (referenciado como modelo base) |
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Inkling-2-Mini (paquete raahemnabeel) | 26,4B / 3,4B | hasta 1.048.576 | apache-2.0 | Looped MoE, entrada de imagen, orientado a Tenstorrent |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | No se han proporcionado datos de modelos comparables |
+No se identifican en la información proporcionada otros modelos comparables de la misma categoría (MoE de ~26B con contexto de millón de tokens y despliegue sobre aceleradores no GPU); el resto de comparativas queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo razona por defecto con effort 0.9 y puede consumir entre 10.000 y 50.000 tokens en preguntas difíciles; con `max_tokens` de 16.384 aproximadamente 1 de cada 6 respuestas sobre documentos largos se corta antes de responder. Es necesario ampliar `max_tokens` o reducir `reasoning_effort`.
-- El perfil p150-long es solo texto: no admite entrada de imagen.
-- En el perfil p150 (un die) el contexto se limita a 32.768 tokens y los expertos en bfp8 ocupan 27 de los 31,5 GiB disponibles, lo que restringe el margen de memoria.
-- La decodificación especulativa solo se activa cuando hay un único usuario decodificando; con concurrencia se pierde esa aceleración.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: es un empaquetado recién publicado, sin validación de terceros documentada.
+- La ficha no documenta el entrenamiento (datos, tokens, RLHF/DPO); cualquier evaluación de calidad o sesgos debe hacerse sobre la model card del modelo base.
+- El razonamiento por defecto consume entre 10.000 y 50.000 tokens en preguntas difíciles: con `max_tokens` de 16.384 se truncan aproximadamente 1 de cada 6 respuestas largas. Es imprescindible dimensionar `max_tokens` o reducir `reasoning_effort`.
+- La temperatura de muestreo por defecto del checkpoint es 1.
+- Hardware exclusivo de Tenstorrent: no hay ruta de despliegue documentada con CUDA, vLLM convencional sobre GPU, llama.cpp u Ollama.
+- La decodificación especulativa solo se aplica cuando hay una única petición en decodificación; con concurrencia se pierde la ganancia.
+- Restricciones de memoria fuertes en p150 (expertos en bfp8 ocupan 27 de 31,5 GiB) y en p100 (expertos en bfp4), lo que condiciona contexto, concurrencia y calidad numérica.
+- El perfil p150-long no admite entrada de imagen ni decodificación especulativa.
 - Las imágenes de más de 4.095 tokens (parches de 40x40 píxeles) se rechazan con HTTP 400.
-- Los expertos se decuantizan desde NVFP4/MXFP8 a bfp8, lo que introduce una pérdida de precisión respecto al checkpoint original; la magnitud de esa pérdida no está cuantificada en la información disponible.
-- No hay datos publicados sobre sesgos, tasas de alucinación ni cobertura de idiomas.
-- El paquete depende de hardware Tenstorrent, la CLI `tt`, Docker y un plugin de vLLM; no es un despliegue estándar sobre GPU.
-- La licencia apache-2.0 es permisiva para uso comercial, pero conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini en su propia model card.
+- Advertencia de uso de API: hay que pasar `"model": "thinkingmachines/Inkling-2-Mini"`, no el nombre del paquete.
+- Licencia Apache-2.0: permite uso comercial según los términos de la licencia; no obstante, el modelo base y sus posibles condiciones adicionales deben verificarse en su propia model card.
+- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe más allá de lo que documente el modelo base.
 
 ## Enlaces
 
-- Paquete en Hugging Face: https://huggingface.co/raahemnabeel/inkling-2-mini
+- Repositorio del paquete: https://huggingface.co/raahemnabeel/inkling-2-mini
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - tt-model-manager: https://github.com/tenstorrent/tt-model-manager
-- Tenstorrent CLI (prerrequisitos): https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md
+- Requisitos previos de Tenstorrent CLI: https://github.com/tenstorrent/tt-cli/blob/main/docs/prerequisites.md

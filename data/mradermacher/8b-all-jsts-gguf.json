@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/8b-all-JSTS-GGUF",
+  "slug": "mradermacher-8b-all-jsts-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/8b-all-JSTS-GGUF",
+  "created_at": "2025-01-20T00:44:45.000Z",
+  "updated_at": "2026-12-24T19:16:56.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:sparkle1111/8b-all-JSTS",
+    "base_model:quantized:sparkle1111/8b-all-JSTS",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 165,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820226560,
+  "storage_human": "71.8 GB",
+  "context_length": 8192,
+  "base_model": "sparkle1111/8b-all-JSTS",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

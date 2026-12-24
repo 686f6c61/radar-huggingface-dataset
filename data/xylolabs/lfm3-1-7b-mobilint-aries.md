@@ -2,110 +2,110 @@
 
 ## Resumen
 
-LFM3-1.7B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo LiquidAI/LFM3-1.7B, preparado específicamente para ejecutarse en las NPU Mobilint ARIES (MLA100). El trabajo lo firma Xylolabs Inc. como proyecto comunitario independiente, no afiliado a Mobilint, y se apoya en su cadena de herramientas abierta (`aries-open-compiler`, `aries-open-runtime`, `aries-open-driver`) para compilar y ejecutar el modelo sobre el acelerador `/dev/aries0`.
+LFM3-1.7B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo LiquidAI/LFM3-1.7B, preparado por Xylolabs para ejecutarse en la NPU Mobilint ARIES (MLA100). El modelo base es un transformer de 1.700 millones de parametros de la familia LFM3 de Liquid AI, con arquitectura que combina atencion y capas ShortConv, y ha sido cuantizado a W8A16/O16 y empaquetado para el runtime propietario de ARIES.
 
-El modelo base, LFM3-1.7B de Liquid AI, es un transformer de 1.700 millones de parámetros con capa de convolución corta (`shortconv`), orientado a generación de texto multilingüe (12 idiomas, incluido español). Esta variante concreta convierte el checkpoint original en BF16 a precisión W8A16/O16 y lo empaqueta en un único fichero de 2,30 GB con un DRAM de NPU de 1,63 GiB.
+El paquete resuelve un problema muy concreto: permite desplegar un modelo de lenguaje de 1,7B en hardware NPU de Mobilint con un rendimiento medido de 30,41 tok/s, un TTFT de 140,8 ms y un consumo de 24,06 W (0,791 J/tok) en una MLA100 conectada por PCIe 4.0 x8. Es relevante ahora porque demuestra que la cuantizacion W8A16 con compilador abierto (aries-open-compiler) mantiene una calidad muy cercana al modelo FP32 original, con una divergencia KL de 0,0023 en WikiText-2 y del 96,48% de coincidencia top-1 en prompts de chat EN+KO.
 
-Su relevancia radica en que ofrece una ruta de despliegue en hardware de bajo consumo (23,76 W activos, 0,781 J/token) con una degradación de calidad muy contenida frente al modelo FP32 (KL de 0,0023 en WikiText-2 y 0,0031 en chat EN+KO, con retención de top-1 superior al 96 %). Es, por tanto, una opción para inferencia local en NPU con requisitos energéticos reducidos.
+Al tratarse de una cuantizacion específica para NPU, no es un modelo de proposito general para GPU: solo funciona con el driver y runtime de ARIES, y la licencia LFM Open License v1.0 impone restricciones comerciales a entidades con ingresos anuales iguales o superiores a 10 millones de dolares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con convolución corta (`shortconv`), derivada de LiquidAI/LFM3-1.7B |
-| Parametros totales | 1.700 millones (modelo base) |
-| Parametros activos | No disponible (no es MoE) |
+| Arquitectura | Transformer con capas ShortConv (familia LFM3) |
+| Parametros totales | 1,7 mil millones (base LFM3-1.7B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W8A16/O16 (Global8, 8 núcleos, prefill batcheado M=64) en formato `.mxqpack` |
+| Tipos de cuantizacion | W8A16/O16 (pesos INT8, activaciones y salida 16 bits), empaquetado en `.mxqpack` |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th |
-| Licencia | LFM Open License v1.0 (`lfm1.0`); uso comercial por entidades con ingresos anuales ≥ 10 M USD requiere licencia separada de Liquid AI, Inc. |
-| Formato de pesos | `.mxqpack` (bundle propietario para NPU Mobilint ARIES); checkpoint base original en BF16 |
+| Licencia | LFM Open License v1.0 (licencia "other") |
+| Formato de pesos | `.mxqpack` (formato propietario de Mobilint ARIES) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM3-1.7B emplea una arquitectura transformer con una capa de convolución corta (`shortconv`) que reduce el coste de atención en secuencias largas. Esta variante no ha sido reentrenada: Xylolabs ha tomado el checkpoint BF16 publicado por Liquid AI (commit `f72dfe953f`) y lo ha cuantizado a W8A16/O16, empaquetándolo con el compilador `aries-open-compiler` (commit `aa00f0a`) para el runtime `aries-open-runtime` (≥ `ac6bfd3`) y el driver `aries-open-driver` (`13c3856`).
+El modelo base LiquidAI/LFM3-1.7B es un transformer de la tercera generacion de Liquid AI que incorpora capas ShortConv, un mecanismo de convolucion de corto alcance que reduce el coste computacional de la atencion estandar. La ficha no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
-La cuantización utiliza una estrategia `Global8` con prefill batcheado de 8 núcleos (M=64) sobre la NPU MLA100. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica destacable de este paquete es la cadena de compilación abierta que traduce el grafo del transformer a instrucciones ejecutables en la NPU, con métricas de fidelidad publicadas frente al modelo FP32.
+La innovacion principal de esta version es el proceso de cuantizacion y empaquetado: Xylolabs (Jiyong Youn, hletrd) convirtio el checkpoint BF16 original a W8A16/O16 y lo compilo con aries-open-compiler (`aa00f0a`) para el runtime aries-open-runtime (`>= ac6bfd3`) y el driver aries-open-driver (`13c3856`). El paquete resultante ocupa 2,30 GB y requiere 1,63 GiB de DRAM en la NPU. Se utiliza un esquema Global8 con prefill por lotes de 8 nucleos y M=64.
 
 ## Capacidades
 
-- Generación de texto en 12 idiomas (inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita y tailandés).
-- Conversación multi-turno con plantilla de chat (invocable mediante `--chat` en `aries-rt`).
-- Razonamiento y generación de código: capacidades heredadas del modelo base LFM3-1.7B, aunque no se documentan métricas específicas en esta ficha.
-- Ejecución en NPU Mobilint ARIES (MLA100) con decodificación greedy y prefill batcheado.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles (pipeline `text-generation`).
+- Generacion de texto en 12 idiomas (ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita y tailandes).
+- Razonamiento y generacion de codigo (capacidades heredadas del modelo base LFM3-1.7B).
+- Soporte de plantilla de chat: el runtime `aries-rt` v0.2.1 o superior aplica automaticamente la plantilla de chat con la opcion `--chat`.
+- Decodificacion greedy optimizada para NPU con lotes de prefill de 8 nucleos (Global8).
+- No se documentan capacidades de vision, audio, tool calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo con NPU: el modelo puede atender diálogos multi-turno en los 12 idiomas soportados ejecutándose en una MLA100 con 1,63 GiB de DRAM de NPU y 23,76 W activos, lo que lo hace apto para equipos de escritorio o edge con presupuesto térmico limitado.
-- Generación de texto en tiempo real con baja latencia: con un TTFT de 140,8 ms a 128 tokens y 30,41 tok/s en `tg128`, es adecuado para autocompletado y respuestas interactivas en aplicaciones locales.
-- Procesamiento multilingüe en entornos con restricciones de conectividad: al cubrir español, árabe, chino, japonés, coreano y vietnamita, sirve para traducción y resumen en escenarios offline donde no se puede recurrir a APIs en la nube.
-- Prototipado de pipelines de IA en NPU: los repositorios `aries-open-compiler`, `aries-open-runtime` y `aries-open-driver` permiten a desarrolladores integrar el modelo en flujos de compilación y despliegue reproducibles sobre `/dev/aries0`.
-- Evaluación de fidelidad de cuantización: las métricas publicadas (KL 0,0023 en WikiText-2, 97,27 % top-1; KL 0,0031 en chat EN+KO, 96,48 % top-1) permiten usar este paquete como referencia para comparar estrategias de cuantización W8A16/O16 frente al modelo FP32.
-- Investigación en eficiencia energética: el consumo medido (0,781 J/token, 20,47 W de media completa) lo convierte en una plataforma útil para estudios de coste energético por token en inferencia local.
-- Despliegue en entornos con requisitos de licencia controlada: al heredar la LFM Open License v1.0, encaja en organizaciones por debajo del umbral de 10 M USD de ingresos anuales que necesitan uso comercial sin licencia adicional.
+- Inferencia de bajo consumo en borde: el modelo consume 24,06 W y 0,791 J/tok en la MLA100, lo que lo hace adecuado para dispositivos con restricciones termicas y de bateria que necesitan generacion de texto local.
+- Asistentes multilingues en dispositivos: con soporte para 12 idiomas, puede gestionar conversaciones en espanol, ingles, arabe, chino, japones o coreano sin depender de la nube, usando la plantilla de chat integrada en `aries-rt`.
+- Generacion de texto en tiempo real: con un TTFT de 140,8 ms para 128 tokens y 30,41 tok/s en greedy, es viable para interfaces conversacionales con latencia interactiva.
+- Procesamiento de documentos en entornos aislados: al ejecutarse sobre una NPU local sin conexion a servicios externos, encaja en escenarios con requisitos de privacidad o cumplimiento normativo.
+- Investigacion en cuantizacion de LLM: el paquete incluye metricas reproducibles (KL 0,0023 en WikiText-2, 96,48% top-1 en chat) y hashes SHA-256, util para validar pipelines de compilacion NPU.
+- Prototipado de aplicaciones sobre hardware ARIES: el comando `aries-rt pack-llm` permite lanzar prompts de prueba directamente, lo que facilita la evaluacion antes de integrar el modelo en produccion.
 
 ## Benchmarks y rendimiento
 
-Métricas del bundle `lfm3_1p7b_w8a16o16_global8.mxqpack` medidas en Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificación greedy) frente al modelo FP32 de Hugging Face:
+Medido en Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificacion greedy, Global8 con prefill M=64), evaluado sobre WikiText-2 de 256 tokens y prompts de chat EN+KO frente a Hugging Face FP32:
 
 | Metrica | Valor |
 |---|---|
-| Precision | W8A16 (Global8) |
-| Tamano del fichero | 2,30 GB |
-| DRAM de NPU | 1,63 GiB |
-| WikiText-2 KL (256 tokens) | 0,0023 (97,27 % top-1) |
-| Chat EN+KO KL | 0,0031 (96,48 % top-1) |
-| Throughput (`tg128`) | 30,41 tok/s |
+| Precisión | W8A16 (Global8) |
+| Tamano del archivo | 2,30 GB |
+| DRAM de la NPU | 1,63 GiB |
+| Calidad WikiText-2 | KL 0,0023 (97,27% top-1) |
+| Calidad chat EN+KO | KL 0,0031 (96,48% top-1) |
+| Velocidad | 30,41 tok/s (`tg128`) |
 | TTFT a 128 tokens | 140,8 ms |
-| Consumo activo | 23,76 W (20,47 W media completa) |
-| Eficiencia | 0,781 J/token |
+| Consumo | 24,06 W |
+| Eficiencia | 0,791 J/tok |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- NPU objetivo: Mobilint ARIES (MLA100), accesible como `/dev/aries0`.
-- DRAM de NPU requerida: 1,63 GiB para el bundle W8A16/O16.
-- Tamano en disco: 2,30 GB para el fichero `.mxqpack`.
-- Entorno de referencia medido: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, PCIe 4.0 x8, firmware 1.2.8.
-- GPU consumer (RTX 4090, etc.): no aplica; el bundle está compilado exclusivamente para la NPU MLA100 y no se distribuye en formatos GGUF, safetensors ni similares.
-- Opciones de despliegue: `aries-rt` (runtime `aries-open-runtime` ≥ `ac6bfd3`) con `aries-open-driver` (`13c3856`) y el compilador `aries-open-compiler` (`aa00f0a`). No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 30,41 tok/s en `tg128` y TTFT de 140,8 ms a 128 tokens, con decodificación greedy y prefill batcheado Global8 (M=64).
+- NPU obligatoria: Mobilint ARIES (MLA100) con 1,63 GiB de DRAM disponible.
+- Interfaz: PCIe 4.0 x8.
+- Firmware: 1.2.8.
+- Software: `aries-open-driver` y `aries-rt` v0.2.1 o superior en `/dev/aries0`; compilado con aries-open-compiler (`aa00f0a`).
+- No es compatible con GPU consumer (RTX 4090, etc.) ni con runtime estandar como vLLM, llama.cpp, Ollama o TGI, ya que el formato `.mxqpack` es propietario de la NPU.
+- Rendimiento medido en un sistema con Ryzen 5 9600X y 64 GB DDR5: 30,41 tok/s y 140,8 ms de TTFT a 128 tokens.
+- Descarga: 2,3 GB de tamano de repositorio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Mobilint-ARIES (este) | 1,7 B | No disponible | `.mxqpack` (NPU MLA100) | LFM Open License v1.0 | Hugging Face, 0 descargas |
-| LiquidAI/LFM3-1.7B (base) | 1,7 B | No disponible | BF16 (safetensors) | LFM Open License v1.0 | Hugging Face |
-| Alternativas de ~1,7 B en GGUF (p. ej. Llama, Qwen) | ~1,7 B | No disponible | GGUF | Variable | Hugging Face |
+| LFM3-1.7B-Mobilint-ARIES | 1,7B (W8A16) | No disponible | LFM Open License v1.0 | NPU Mobilint MLA100 | Hugging Face (Xylolabs) |
+| LiquidAI/LFM3-1.7B | 1,7B (BF16) | No disponible | LFM Open License v1.0 | GPU/CPU estandar | Hugging Face (LiquidAI) |
+| Alternativas de 1,7B | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa con modelos de terceros no está disponible en la información proporcionada; no se han publicado métricas comparativas frente a otros modelos de tamaño similar.
+No se dispone de datos comparativos con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia de hardware propietario: el bundle solo se ejecuta en la NPU Mobilint ARIES (MLA100) mediante los drivers y el runtime de Xylolabs; no es portable a GPU ni CPU sin recompilación.
-- Licencia: la LFM Open License v1.0 exige una licencia separada de Liquid AI, Inc. para entidades con ingresos anuales de 10 M USD o más; conviene revisar el fichero `LICENSE` antes de uso comercial.
-- Proyecto comunitario no oficial: no está afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad factual ni de seguridad en la información disponible.
-- Sesgos: no se han publicado análisis de sesgos del modelo base ni de la variante cuantizada.
-- Contexto: la longitud máxima de contexto no está disponible, lo que impide garantizar el comportamiento en conversaciones largas.
-- Idiomas: aunque se listan 12 idiomas, no hay métricas por idioma; el único benchmark de chat publicado es EN+KO.
-- Métricas de benchmarks estándar (MMLU, HumanEval, GSM8K): no disponibles.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema y soporte comunitario limitados.
+- Dependencia total de hardware propietario: solo funciona en la NPU Mobilint ARIES (MLA100) con el driver y runtime especificos; no se puede ejecutar en GPU ni CPU convencionales.
+- Licencia restrictiva: LFM Open License v1.0 exige una licencia comercial separada de Liquid AI, Inc. para entidades con ingresos anuales iguales o superiores a 10 millones de dolares.
+- La cuantizacion W8A16 introduce una divergencia respecto al modelo FP32 original (KL 0,0023 en WikiText-2 y 96,48% de coincidencia top-1 en chat), lo que puede afectar a tareas sensibles a la precision.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
+- Longitud de contexto no documentada, lo que impide evaluar su idoneidad para tareas de contexto largo.
+- La version de `aries-rt` debe ser v0.2.1 o superior; con versiones anteriores, `--chat` no aplica la plantilla de chat.
+- Proyecto comunitario independiente: no esta afiliado, respaldado ni patrocinado por Mobilint, Inc.; Mobilint y ARIES son marcas registradas de Mobilint, Inc.
+- No se documentan capacidades de tool calling, agentes ni vision en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Xylolabs/LFM3-1.7B-Mobilint-ARIES
+- Hugging Face: https://huggingface.co/Xylolabs/LFM3-1.7B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Repositorio del compilador: https://github.com/XylolabsInc/aries-open-compiler
-- Repositorio del runtime: https://github.com/XylolabsInc/aries-open-runtime
-- Repositorio del driver: https://github.com/XylolabsInc/aries-open-driver
+- Aviso legal y modificacion: archivo NOTICE del repositorio
+- Licencia: archivo LICENSE del repositorio (LFM Open License v1.0)
+- Benchmarks: archivo BENCHMARKS.md del repositorio
+- Manifiesto: archivo MANIFEST del repositorio
+- Compilador: https://github.com/XylolabsInc/aries-open-compiler
+- Runtime: https://github.com/XylolabsInc/aries-open-runtime
+- Driver: https://github.com/XylolabsInc/aries-open-driver
 - Benchmarks de NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Blog de Liquid AI sobre LFM3: https://www.liquid.ai/blog/lfm3
-- Documentación de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
-- Playground: https://playground.liquid.ai/
-- Consola de API: https://console.liquid.ai/dashboard
-- Paper referenciado (arXiv:2612.00514): https://arxiv.org/abs/2612.00514
+- Blog de Liquid AI: https://www.liquid.ai/blog/lfm3
+- Documentacion de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
+- Playground de Liquid AI: https://playground.liquid.ai/
+- Consola de Liquid AI: https://console.liquid.ai/dashboard

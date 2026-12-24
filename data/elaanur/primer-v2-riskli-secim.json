@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "elaanur/primer-v2-riskli-secim",
+  "slug": "elaanur-primer-v2-riskli-secim",
+  "author": "elaanur",
+  "url": "https://huggingface.co/elaanur/primer-v2-riskli-secim",
+  "created_at": "2026-12-24T13:17:38.000Z",
+  "updated_at": "2026-12-24T13:18:30.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "onnx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "tabular-classification",
+    "logistic-regression",
+    "education",
+    "synthetic-data",
+    "tr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 613,
+  "storage_human": "613 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

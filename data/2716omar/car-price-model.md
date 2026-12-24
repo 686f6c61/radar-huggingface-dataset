@@ -2,97 +2,109 @@
 
 ## Resumen
 
-`2716omar/car-price-model` es un modelo de regresión tabular publicado en Hugging Face por el autor 2716omar (Omar Abdulfattah Qasim) que estima el precio de un coche de segunda mano a partir de atributos como fabricante, modelo, año de producción, tipo de motor, kilometraje, tipo de combustible, caja de cambios, tracción, color, número de airbags, etc. No es un modelo de lenguaje: es un estimador de gradient boosting implementado con scikit-learn y serializado en formato joblib, por lo que su uso requiere cargar el objeto con `joblib` y aplicar antes la función de limpieza incluida en el repositorio.
+`2716omar/car-price-model` es un modelo de regresion tabular para predecir el precio de coches de segunda mano a partir de variables como fabricante, modelo, ano de fabricacion, tipo de motor, kilometraje, combustible, caja de cambios, numero de airbags, color o traccion. Lo desarrolla el usuario de Hugging Face 2716omar (Omar Abdulfattah Qasem) y se publica bajo licencia Apache 2.0 con la libreria `scikit-learn` y un unico artefacto `joblib`.
 
-El modelo se entrenó sobre el dataset `2716omar/car-prices` (19.237 coches originales, reducidos a 14.653 tras un proceso de limpieza documentado) y se seleccionó tras comparar HistGradientBoosting, Random Forest y Ridge sobre el logaritmo del precio. En el conjunto de prueba obtiene R² = 0,7295 y MAE = 4.705, con un error mediano de 2.500, lo que lo hace útil como referencia reproducible para tareas de valoración de vehículos de segunda mano en un mercado concreto.
+El modelo emplea un `HistGradientBoosting` de scikit-learn, entrenado sobre la regresion del logaritmo del precio, y se acompana de un script `preprocess.py` que limpia el dataset de entrada antes de la inferencia. El dataset de origen, `2716omar/car-prices`, contiene 19 237 filas; tras limpieza se trabajan con 14 653 coches, divididos en 80 % de entrenamiento y 20 % de prueba.
 
-Su relevancia es limitada pero clara: sirve como ejemplo didáctico de pipeline completo (limpieza de datos sucios, transformación del target, validación cruzada y comparación de modelos) y como punto de partida para sistemas de tasación automática en un mercado específico, siempre que se tenga en cuenta que los precios reflejan un único mercado y su moneda.
+Es relevante porque ejemplifica un flujo completo y reproducible de regresion tabular en Hugging Face: dataset, script de limpieza, entrenamiento, evaluacion con validacion cruzada de 5 particiones y model card documentada. No es un modelo de lenguaje: no tiene contexto, no genera texto ni soporta tool calling.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gradient boosting de árboles (HistGradientBoosting de scikit-learn), no es una red neuronal |
-| Parametros totales | No disponible (no aplica; modelo de árboles, no se reporta número de parámetros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (no es un modelo de lenguaje; entrada tabular de una fila por coche) |
-| Tipos de cuantizacion | No aplica (serialización joblib; no hay cuantización de pesos) |
-| Idiomas soportados | Árabe (ar) y inglés (en), según los metadatos; las columnas del dataset están en inglés |
-| Licencia | MIT |
-| Formato de pesos | joblib (`car_price_model.joblib`), acompañado de `preprocess.py` para la limpieza de entrada |
+| Arquitectura | Gradient boosting sobre arboles de decision (`HistGradientBoosting` de scikit-learn) |
+| Parametros totales | No disponible (modelo de arboles, no se reporta recuento de parametros) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (regresion tabular, sin ventana de contexto) |
+| Tipos de cuantizacion | No aplica (serializado en `joblib`) |
+| Idiomas soportados | Arabe y ingles (etiquetas y documentacion; las variables son categoricas en ingles) |
+| Licencia | Apache 2.0 (el dataset conserva la licencia de su propietario original) |
+| Formato de pesos | `car_price_model.joblib` (serializacion `joblib` de scikit-learn) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `HistGradientBoostingRegressor` de scikit-learn, es decir, un ensemble de árboles de decisión con boosting por gradiente y binning histórico de features. Se entrenó sobre el logaritmo del precio (transformación logarítmica del target) para estabilizar la varianza, dado que los precios de coches usados tienen una distribución muy sesgada. La entrada es una tabla con columnas categóricas y numéricas (Levy, Manufacturer, Model, Prod. year, Category, Leather interior, Fuel type, Engine volume, Mileage, Cylinders, Gear box type, Drive wheels, Doors, Wheel, Color, Airbags) que se transforman en la función `clean` de `preprocess.py`.
+El modelo es un `HistGradientBoosting` de scikit-learn entrenado sobre un objetivo de regresion del logaritmo del precio, lo que atenua la fuerte dispersion de la variable objetivo. No se trata de una red neuronal ni de un transformer: no hay capas de atencion, ni decodificacion especulativa, ni datos de texto.
 
-El pipeline de datos parte de 19.237 registros y aplica: eliminación de 3.512 filas duplicadas; tratamiento de `-` como valor faltante en `Levy`; separación de la palabra "Turbo" de `Engine volume` en una columna propia; conversión de `Mileage` a número eliminando "km" y descartando valores superiores a un millón; corrección de los valores corruptos `04-May` y `02-Mar` en `Doors` (que en realidad son 4 y 2); conversión de `Prod. year` en antigüedad del vehículo; y eliminación de precios anómalos (menores que 500 o superiores al percentil 99,5). El resultado son 14.653 coches, divididos en 80 % entrenamiento y 20 % prueba. La comparación con validación cruzada de 5 particiones mostró que HistGradientBoosting (R² CV = 0,710, error mediano CV = 2.445) supera a Random Forest (R² CV = 0,693) y a Ridge (R² CV = 0,391), lo que confirma que la relación entre precio y especificaciones es marcadamente no lineal. El modelo final se reentrenó sobre todos los datos limpios.
+La preparacion de datos se documenta en `preprocess.py` y `train.py`. Sobre las 19 237 filas iniciales se eliminan 3 512 duplicados; en la columna `Levy` el valor `-` se trata como ausente; `Engine volume` se separa en una columna binaria para la palabra `Turbo` y el resto pasa a numerico; `Mileage` se despoja de la cadena `km` y se descartan distancias superiores a un millon de kilometros; `Doors` corrige los artefactos de Excel `04-May` y `02-Mar` a 4 y 2 puertas; `Prod. year` se transforma en edad del vehiculo; y se descartan precios fuera de rango (inferiores a 500 o por encima del percentil 99.5). El resultado son 14 653 filas utiles, con particion 80/20.
+
+La seleccion de algoritmo se hizo comparando tres candidatos con validacion cruzada de 5 particiones: `HistGradientBoosting` (R² 0.710, error mediano 2 445), `Random Forest` (R² 0.693, error mediano 2 374) y `Ridge` (R² 0.391, error mediano 4 884). Los modelos de arboles superan claramente a la regresion lineal por las interacciones no lineales entre marca, antiguedad y equipamiento.
 
 ## Capacidades
 
-- Predicción de precio de coches de segunda mano a partir de 16 atributos tabulares (fabricante, modelo, año, motor, kilometraje, combustible, cambio, tracción, puertas, color, airbags, etc.).
-- Regresión tabular con salida numérica continua (precio estimado).
-- Manejo de variables categóricas y numéricas mixtas mediante el preprocesado incluido en `preprocess.py`.
-- Capacidad de capturar interacciones no lineales entre variables (por ejemplo, marca combinada con antigüedad), gracias al ensemble de árboles.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de texto: no es un modelo de lenguaje.
-- No tiene capacidades multilingües en el sentido de NLP; los idiomas declarados (ar, en) se refieren a la documentación y a los nombres de columnas del dataset.
-- No dispone de modo "thinking", visión, audio ni otras capacidades multimodales.
+- Regresion tabular sobre una fila de especificaciones de vehiculo para emitir un precio estimado.
+- Ingenieria de caracteristicas mediante el script `preprocess.py`: tratamiento de duplicados, valores centinela (`-`), unidades (`km`) y artefactos de fecha de Excel.
+- Modelado de relaciones no lineales e interacciones entre variables categoricas y numericas.
+- Variable objetivo transformada a logaritmo, apropiada para precios con cola larga.
+- Inferencia mediante `predict` de scikit-learn sobre un `DataFrame` de pandas.
+- Documentacion bilingue (arabe e ingles) en la model card.
+- No soporta generacion de texto, razonamiento, codigo, vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Tasación automática en portales de compraventa: el modelo recibe los datos de un anuncio (marca, modelo, año, kilometraje, combustible, etc.) y devuelve un precio de referencia; es adecuado porque el pipeline de limpieza ya contempla los formatos sucios habituales de los anuncios (kilometraje con "km", valores corruptos en puertas, etc.).
-- Detección de anuncios sospechosamente baratos o caros: comparando el precio publicado con la predicción del modelo se pueden marcar outliers para revisión manual, aprovechando el MAE de 4.705 y el error mediano de 2.500 como umbral orientativo.
-- Sistemas de recomendación de inventario para concesionarios: estimar el precio esperado de un vehículo entrante para decidir si conviene comprarlo o no, usando el modelo como componente de un pipeline de decisión.
-- Valoración de flotas y seguros: estimar el valor residual de vehículos usados en un mercado concreto a partir de sus especificaciones, como entrada para cálculos de prima o de depreciación.
-- Educación y benchmarking de pipelines tabulares: el repositorio incluye `train.py`, `preprocess.py` y `metrics.json`, por lo que sirve como ejemplo reproducible de limpieza de datos sucios, transformación logarítmica del target y comparación de modelos con validación cruzada.
-- Prototipado rápido de APIs de predicción: al ser un objeto joblib de scikit-learn, se puede envolver en un endpoint con FastAPI o similar en pocas líneas, sin necesidad de GPU ni de infraestructura de inferencia de LLM.
-- Análisis exploratorio de sensibilidad de precios: variando una columna (por ejemplo, el kilometraje o el año) y manteniendo el resto fijo se pueden generar curvas de depreciación aproximadas para un modelo de coche concreto.
+- Tasacion de segunda mano en una web de anuncios: el modelo recibe las especificaciones del vehiculo y devuelve un precio de referencia, util como sugerencia automatica en el formulario de publicacion.
+- Deteccion de anuncios fuera de mercado: comparando el precio publicado con la prediccion, se pueden marcar discrepancias extremas como posibles errores o intentos de fraude.
+- Valoracion de flota para concesionarios: procesar en lote un inventario de vehiculos usados con `predict` sobre un `DataFrame` y obtener una estimacion rapida del valor esperado por unidad.
+- Analisis de depreciacion por marca y antiguedad: entrenado sobre edad del vehiculo (`Prod. year` transformado), permite explorar el impacto marginal de la antiguedad controlando el resto de variables.
+- Segmentacion de precios en estudios de mercado: generar series de precios sinteticos variando una variable (por ejemplo, kilometraje) manteniendo constantes las demas, para estimar elasticidades aproximadas.
+- Prototipado academico de pipelines de ML tabular: el repositorio incluye `preprocess.py`, `train.py` y `metrics.json`, lo que lo convierte en una plantilla reproducible para practicar limpieza, comparacion de modelos y evaluacion con validacion cruzada.
+- Integracion en un servicio de API interno: al serializarse en `joblib`, se puede cargar en un microservicio Python y exponer `predict` tras un endpoint HTTP.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| R² | 0,7295 | Test (20 %) |
-| MAE | 4.705 | Test (20 %) |
-| Error mediano | 2.500 | Test (20 %) |
+| Metrica | Conjunto | Valor | Verificado |
+|---|---|---|---|
+| R² | Car Prices (`2716omar/car-prices`) | 0.7295 | No |
+| MAE | Car Prices (`2716omar/car-prices`) | 4705 | No |
 
-Comparación de modelos durante la validación cruzada de 5 particiones sobre el conjunto de entrenamiento:
+Adicionalmente, la model card reporta un error mediano de 2 500 en el conjunto de prueba: la mitad de las predicciones tienen un error inferior a esa cifra.
+
+Comparacion de modelos en validacion cruzada de 5 particiones sobre el conjunto de entrenamiento, declarada por el autor:
 
 | Modelo | R² (CV) | Error mediano (CV) |
 |---|---|---|
-| HistGradientBoosting | 0,710 | 2.445 |
-| Random Forest | 0,693 | 2.374 |
-| Ridge | 0,391 | 4.884 |
-
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ya que el modelo no es un LLM y no aplica ese tipo de evaluaciones.
+| HistGradientBoosting | 0.710 | 2 445 |
+| Random Forest | 0.693 | 2 374 |
+| Ridge | 0.391 | 4 884 |
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; el modelo es un ensemble de árboles de scikit-learn que se ejecuta en CPU.
-- GPU recomendadas: ninguna; no requiere GPU ni aceleración por hardware.
-- Cabe en cualquier equipo: el tamaño del repositorio es de 0,0 GB según los metadatos, y el objeto joblib es ligero (árboles de gradient boosting sobre ~15.000 filas).
-- Opciones de despliegue: carga directa con `joblib.load` en Python, o mediante `huggingface_hub.hf_hub_download`; se puede servir con FastAPI, Flask, BentoML o cualquier framework de serving de modelos de scikit-learn. No aplica vLLM, llama.cpp, Ollama ni TGI, que son para modelos de lenguaje.
-- Latencia y throughput: no disponibles en la información proporcionada; en la práctica, la inferencia de un HistGradientBoosting sobre una fila es del orden de milisegundos en CPU, pero no hay cifras publicadas por el autor.
-- Dependencias: `scikit-learn==1.10.0`, `pandas`, `joblib` y `huggingface_hub`, según el ejemplo de uso de la model card.
+- Inferencia unicamente en CPU: un modelo de gradient boosting sobre cientos de arboles con 14 653 filas de entrenamiento se carga y ejecuta en milisegundos por prediccion en cualquier portatil moderno.
+- VRAM estimada: practicamente nula; el artefacto `joblib` ocupa una fraccion despreciable del repositorio (0.0 GB reportado por Hugging Face). No requiere GPU.
+- Cabe en cualquier GPU de consumo (RTX 3060, RTX 4090, etc.), aunque no aporta ventaja usar una GPU.
+- Opciones de despliegue: `joblib.load` en Python con `scikit-learn==1.10.0` y `pandas`, o un microservicio con FastAPI/Flask. No procede vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos de lenguaje.
+- Latencia y throughput estimados: no disponibles. Por la naturaleza del modelo, el cuello de botella sera la carga inicial del artefacto y el preprocesado con pandas, no la propia inferencia.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han encontrado en la información proporcionada modelos comparables de regresión tabular para precios de coches con los que establecer una comparativa directa. Como referencia interna, el propio autor compara su modelo con Random Forest y Ridge sobre el mismo dataset (ver sección de benchmarks), pero no con modelos externos publicados.
+No se han encontrado modelos comparables publicados en la informacion disponible. La model card si compara internamente el estimador final con dos alternativas del mismo dominio y mismo dataset, cuyos resultados se muestran en la seccion de benchmarks: `HistGradientBoosting` frente a `Random Forest` y `Ridge`.
+
+| Criterio | `2716omar/car-price-model` | Alternativas comparables |
+|---|---|---|
+| Algoritmo | HistGradientBoosting (scikit-learn) | No disponible |
+| Parametros | No disponible | No disponible |
+| Contexto | No aplica | No disponible |
+| Licencia | Apache 2.0 | No disponible |
+| Disponibilidad | Hugging Face, serializacion `joblib` | No disponible |
 
 ## Limitaciones y advertencias
 
-- Los datos provienen de un único mercado de coches de segunda mano, por lo que los precios reflejan ese mercado y su moneda; el modelo no es transferible sin reentrenamiento a otros países o divisas.
-- Los coches raros o muy de lujo están poco representados en el dataset, por lo que sus errores de predicción son mayores, tal y como advierte el autor.
-- Riesgo de alucinación en sentido figurado: el modelo puede producir predicciones poco fiables para combinaciones de atributos fuera de la distribución de entrenamiento (marcas o modelos no vistos, años futuros, kilometrajes extremos).
-- El modelo requiere obligatoriamente pasar los datos por `preprocess.py` antes de predecir; si se le alimenta con columnas sin limpiar (por ejemplo, `Mileage` con "km" o `Doors` con "04-May"), las predicciones serán incorrectas.
-- La licencia MIT permite uso comercial sin restricciones, pero no hay garantía de exactitud ni soporte del autor.
-- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index; conviene reproducirlos antes de usarlos en producción.
-- El modelo es de 2026 según los metadatos de creación, pero no se especifica la fecha de captura de los datos originales, por lo que la vigencia de los precios estimados no está garantizada.
-- No es un modelo de lenguaje: no puede explicar sus predicciones en lenguaje natural ni mantener conversaciones; cualquier explicación debe construirse por fuera (por ejemplo, con importancia de variables de scikit-learn).
+- El dataset proviene de un unico mercado de coches de segunda mano; los precios reflejan ese mercado y su moneda, por lo que no son extrapolables a otros paises sin reentrenar.
+- Los coches raros o de lujo tienen muy pocas muestras en el dataset, por lo que sus errores de prediccion son mayores.
+- R² de 0.73 y MAE de 4 705 implican un error absoluto medio elevado frente al rango tipico de precios del mercado; conviene presentar las predicciones como referencia, no como tasacion definitiva.
+- Riesgo de sesgo por variables categoricas: fabricantes, modelos y colores poco representados en los datos conduciran a estimaciones poco fiables.
+- El preprocesado es obligatorio: el modelo espera exactamente el esquema de entrada descrito (cadenas como `120000 km`, `04-May`, `-` en `Levy`). Pasar datos ya limpios o con otra codificacion produce errores o predicciones incorruptas.
+- Limitacion de idioma: las categorias del modelo estan en ingles (`Toyota`, `Sedan`, `Automatic`); no se documenta soporte de valores categoricos en arabe u otros idiomas mas alla de la documentacion.
+- Restricciones de licencia: el modelo y el codigo son Apache 2.0 y permiten uso comercial con atribucion; el dataset conserva la licencia de su propietario original, por lo que conviene revisar su terminos antes de redistribuir derivados.
+- El modelo no tiene salida de incertidumbre ni intervalos de confianza; la model card solo reporta metricas agregadas.
+- Los resultados de benchmarks proceden del `model-index` y estan marcados como no verificados por el autor.
+- El repositorio no incluye informacion detallada sobre hiperparametros del `HistGradientBoosting` (profundidad, numero de iteraciones, tasa de aprendizaje), lo que dificulta su reproducibilidad exacta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/2716omar/car-price-model
-- Dataset de entrenamiento: https://huggingface.co/datasets/2716omar/car-prices
-- Enlace de Yahoo Finance sobre PlutusDAO (resultado de búsqueda web, no relacionado con el modelo): https://uk.finance.yahoo.com/quote/PLS19964-USD/history/
+- Dataset de coches usados: https://huggingface.co/datasets/2716omar/car-prices
+- Cuaderno de limpieza: https://huggingface.co/datasets/2716omar/car-prices/blob/main/cleaning.ipynb
+- Codigo de entrenamiento: https://huggingface.co/2716omar/car-price-model/blob/main/train.py
+- Otros enlaces (paper, blog, demo): no disponibles

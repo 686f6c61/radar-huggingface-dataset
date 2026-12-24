@@ -2,108 +2,100 @@
 
 ## Resumen
 
-Este repositorio no es un modelo entrenado desde cero, sino un paquete de despliegue firmado para el runtime Hyperflare v0.7.5 que sirve Gemma 4 31B IT en cuantización NVFP4 sobre una NVIDIA DGX Spark (GB10, SM121, 128 GB de memoria unificada, arm64) con paralelismo tensorial TP1. El checkpoint base es `nvidia/Gemma-4-31B-IT-NVFP4` (cuantización ModelOpt NVFP4 de `google/gemma-4-31B-it`), acompañado del draft especulativo `google/gemma-4-31B-it-assistant`.
+Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10 es un paquete de inferencia firmado para el modelo Gemma 4 31B IT en cuantizacion NVFP4, empaquetado por el usuario rickybrent sobre el checkpoint `nvidia/Gemma-4-31B-IT-NVFP4` (a su vez cuantizacion ModelOpt de `google/gemma-4-31B-it`). Incluye el runtime Hyperflare v0.7.5 y un borrador especulativo `google/gemma-4-31B-it-assistant`, todo configurado para ejecutarse en una unica NVIDIA DGX Spark (GB10, SM121, 128 GB de memoria unificada, arm64) con tensor-parallel TP1.
 
-El paquete resuelve un problema muy concreto: ejecutar un modelo multimodal de 31B con ventana de 262.144 tokens y caché KV en BF16 sin cuantizar dentro de los 128 GB de memoria unificada de un DGX Spark, manteniendo concurrencia para peticiones de texto e imagen. La innovación principal es la gestión de memoria: 964.096 tokens de pool KV en BF16 (93 slots de snapshot compartidos, 76,75 GiB de presupuesto de caché con 4 GiB reservados para el host), suficiente para tres conversaciones completas de 262K con concurrencia 4.
-
-Es relevante ahora porque demuestra que un modelo de esa escala y contexto puede servirse en hardware de escritorio de NVIDIA con arm64, usando decodificación especulativa MTP (22,8 tok/s en C1, 3,17× sobre la tasa base de 7,2 tok/s) y sin necesidad de un runner personalizado: el binario oficial `flare` v0.7.5 para linux-arm64 sirve el paquete directamente.
+Su relevancia radica en que permite servir un modelo multimodal de 31B con 262.144 tokens de contexto y cache KV en BF16 sin cuantizar (964.096 tokens de pool KV) sobre hardware de escritorio de NVIDIA, algo poco habitual. El paquete alcanza 22,8 tok/s en decodificacion C1 con MTP y soporta 4 peticiones simultaneas de texto y 4 de imagen. No es un modelo nuevo: es un artefacto de despliegue y validacion reproducible de Gemma 4 31B IT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con capas de atención deslizante circular y capas globales paginadas; 50 capas sliding + 10 capas globales |
-| Parametros totales | 31B (según denominación del checkpoint base) |
-| Parametros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 262.144 tokens por petición |
-| Tipos de cuantizacion | NVFP4 en MLP; atención y torre de visión en BF16; caché KV en BF16 sin cuantizar |
+| Arquitectura | Transformer multimodal (texto + vision) con atencion circular deslizante y capas globales paginadas; no se detalla el tipo exacto de atencion por capa |
+| Parametros totales | 31B (segun el nombre del modelo; no se desglosa en la informacion) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 262.144 tokens por peticion |
+| Tipos de cuantizacion | NVFP4 en capas MLP; atencion y torre de vision en BF16; cache KV en BF16 sin cuantizar |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 (license_name: apache-license-2.0, license_link: https://ai.google.dev/gemma/apache_2); el campo license figura como "other" en los metadatos |
-| Formato de pesos | safetensors (revisión `gb10-tp1`), paquete firmado con publisher.json para el runtime Hyperflare |
+| Licencia | Apache 2.0 (`license: other`, `license_name: apache-license-2.0`, enlace a `ai.google.dev/gemma/apache_2`) |
+| Formato de pesos | safetensors (revision `gb10-tp1`, 33,9 GB de repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Gemma 4 31B IT, un transformer multimodal de 31B parámetros con torre de visión y pipeline image-text-to-text. La cuantización NVFP4 de NVIDIA (ModelOpt) se aplica a las capas MLP, mientras que la atención y la torre de visión permanecen en BF16. La atención combina 50 capas de atención deslizante circular con 10 capas globales paginadas, lo que permite ventanas de 262.144 tokens con un pool KV compartido de 964.096 tokens en BF16.
+El modelo base es Gemma 4 31B IT, un transformer multimodal de 31.000 millones de parametros para tareas image-text-to-text. La cuantizacion NVFP4 de NVIDIA (ModelOpt) deja las capas MLP en FP4 mientras mantiene la atencion y la torre de vision en BF16, lo que reduce el peso en memoria sin degradar las partes sensibles. La cache KV usa BF16 sin cuantizar en dos tipos de capa: 50 capas circulares deslizantes y 10 capas globales paginadas.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en la información proporcionada. La innovación técnica destacable de este paquete es la decodificación especulativa MTP con el draft `google/gemma-4-31B-it-assistant` (`--mtp-draft-tokens 5`, anchos 1/2/4/6, `consume_inputs=True`), que eleva el decode C1 de 7,2 a 22,8 tok/s, y la inclusión de grafos con y sin MTP (`--include-no-mtp`) para alternar en tiempo de ejecución.
+El paquete Hyperflare v0.7.5 anade decodificacion especulativa con MTP (`--mtp-draft-tokens 5`, anchos 1/2/4/6) usando el borrador `google/gemma-4-31B-it-assistant`, y graficas alternativas sin MTP (`--include-no-mtp`) para cambiar en tiempo de ejecucion. La gestion de memoria unificada de GB10 reserva 4 GiB para el sistema operativo y asigna 76,75 GiB al pool de cache KV (7.532 paginas de 128 tokens). No se dispone de datos sobre tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento conversacional (variante IT, instruction-tuned).
-- Comprensión de imágenes y texto (pipeline image-text-to-text, torre de visión en BF16).
-- Contexto largo de hasta 262.144 tokens por petición, con caché KV en BF16 sin cuantizar.
-- Concurrencia de 4 peticiones de texto y 4 peticiones de imagen preparadas.
-- Decodificación especulativa MTP para acelerar la generación en un solo flujo.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible (idiomas no listados).
-- Modo de razonamiento extendido (thinking): no disponible en la información proporcionada.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
+- Comprension de imagenes: la pipeline es `image-text-to-text` y soporta hasta 4 peticiones de imagen concurrentes.
+- Contexto largo de hasta 262.144 tokens con cache KV BF16, adecuado para documentos extensos y conversaciones multi-turno.
+- Decodificacion especulativa con borrador MTP para reducir latencia en generacion autoregresiva.
+- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo razonamiento con etiquetas think.
+- Capacidades multilingues: no disponibles en la informacion.
 
 ## Casos de uso
 
-- Asistente documental de contexto largo: el modelo puede procesar conversaciones de hasta 262.144 tokens por petición, y el pool KV de 964.096 tokens permite mantener tres conversaciones completas simultáneas con concurrencia 4, adecuado para análisis de contratos, informes o bases de código extensas en una única sesión.
-- Análisis de imágenes en producción: con la torre de visión en BF16 y 4 peticiones de imagen concurrentes preparadas, se puede usar para clasificación y descripción de imágenes, extracción de datos de capturas o revisión visual de documentos en un flujo por lotes.
-- Despliegue en estación de trabajo con DGX Spark: el paquete está validado para GB10/SM121 con 128 GB de memoria unificada, lo que permite servir el modelo en local con `flare run` y el flag `--memory-limit=-4G` para reservar 4 GiB al sistema operativo.
-- Inferencia interactiva de baja concurrencia: la decodificación especulativa MTP alcanza 22,8 tok/s en C1 (3,17× sobre la tasa base de 7,2 tok/s), adecuada para asistentes de chat individuales donde la latencia percibida importa.
-- Evaluación de cuantización NVFP4: el paquete sirve como referencia reproducible para comparar NVFP4 en MLP con BF16 en atención y KV, útil para investigadores que estudian el impacto de la cuantización en calidad y memoria.
-- Integración vía API HTTP local: `flare run` expone un servidor en `--host 127.0.0.1 --port 8000` con `--served-model-name Gemma-4-31B`, lo que permite conectar el modelo a aplicaciones internas mediante una API compatible con el ecosistema de inferencia.
-- Pipeline multimodal con contexto largo: la combinación de visión y 262K de contexto permite tareas como resumir vídeos convertidos a secuencias de fotogramas o analizar series de documentos escaneados con preguntas sobre el conjunto completo.
+- Analisis de documentos extensos: con 262.144 tokens de contexto y un pool KV de 964.096 tokens, permite procesar contratos, informes o expedientes largos sin trocear, manteniendo varias conversaciones abiertas a la vez.
+- Atencion al cliente multimodal: admite hasta 4 conversaciones de imagen y 4 de texto en paralelo, con lo que un chatbot puede recibir capturas o fotos de producto y responder con contexto conversacional largo.
+- Procesamiento de imagenes en lote en local: la torre de vision en BF16 y la concurrencia de 4 imagenes permiten clasificar o describir lotes de imagenes en un servidor de escritorio sin enviar datos a la nube.
+- Despliegue de IA confidencial en escritorio: al ejecutarse integramente en una DGX Spark con memoria unificada, es apto para entornos con requisitos de privacidad donde no se puede usar API externa.
+- Prototipado de asistentes con contexto largo: la combinacion de contexto de 262K y MTP permite experimentar con resumenes iterativos o agentes de lectura sobre corpus grandes a baja latencia.
+- Investigacion sobre cuantizacion NVFP4: el paquete incluye graficas con y sin MTP y metadatos de revision, util para medir el impacto de FP4 en calidad y velocidad frente al checkpoint BF16 original.
+- Servir un endpoint compatible con OpenAI en local: el comando `flare run` expone un servidor HTTP en el puerto 8000 con `--served-model-name`, facil de integrar en herramientas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos de rendimiento publicados en la información disponible son de inferencia del paquete:
+Datos de rendimiento reportados por el autor del paquete (no son benchmarks estandar de calidad):
 
 | Metrica | Valor |
 |---|---|
-| Decode C1 con MTP (`v0.7.5`) | 22,8 tok/s |
-| Decode C1 sin MTP (`--mtp-draft-tokens 0`) | 7,2 tok/s |
-| Mejora MTP C1 | 3,17× (+46% frente a 15,6 tok/s de v0.4.1) |
-| Pool KV BF16 (`--memory-limit=-4G`) | 964.096 tokens · 93 slots · 76,75 GiB |
-| Pool KV en v0.4.1 (referencia) | 909.824 tokens · 87 slots · 73,40 GiB |
-| Concurrencia | 4 texto · 4 imagen preparadas |
-| Prefill chunk | 4.096 tokens |
+| Decodificacion C1 con MTP (v0.7.5) | 22,8 tok/s |
+| Decodificacion C1 sin MTP (`--mtp-draft-tokens 0`) | 7,2 tok/s |
+| Decodificacion C1 con MTP (v0.4.1 anterior) | 15,6 tok/s |
+| Mejora C1 MTP v0.4.1 a v0.7.5 | +46% (3,17x frente a base sin MTP) |
+| Pool KV BF16 (v0.7.5, reserva 4 GiB) | 964.096 tokens, 93 slots, 76,75 GiB |
+| Pool KV BF16 (v0.4.1) | 909.824 tokens, 87 slots, 73,40 GiB |
+| Concurrencia de imagen | 4 peticiones (antes 2) |
+| Tamano de chunk de prefill | 4.096 tokens |
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el paquete está dimensionado para 128 GB de memoria unificada en DGX Spark (GB10, SM121, arm64); el repositorio ocupa 33,9 GB y el presupuesto de caché KV es de 76,75 GiB con 4 GiB reservados al host.
-- GPU recomendadas: NVIDIA DGX Spark (GB10, SM121) con arm64 y TP1; no hay datos de despliegue en A100, H100 ni RTX 4090 en la información proporcionada.
-- GPU de consumo: no disponible; el paquete está específicamente validado para GB10, no para tarjetas consumer x86.
-- Opciones de despliegue: runtime oficial Hyperflare `flare` v0.7.5 para linux-arm64 (`flare-linux-arm64.tgz`), con `flare download` / `flare run` o descarga previa con Hugging Face CLI (`hf download ... --revision gb10-tp1`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este paquete.
-- Latencia y throughput: 22,8 tok/s en decode C1 con MTP y 7,2 tok/s sin MTP; no se publican cifras de C2/C4 ni de prefill.
+- VRAM/unified memory: 33,9 GB de pesos en el repositorio; requiere una GPU con memoria unificada o VRAM suficiente. El despliegue validado usa una NVIDIA DGX Spark (GB10, SM121, 128 GB de memoria unificada) con TP1 y reserva de 4 GiB para el sistema.
+- GPU recomendadas: NVIDIA DGX Spark es el unico hardware validado en la informacion. No se indica compatibilidad con A100, H100, RTX 4090 ni otras GPU.
+- Cabe en consumer GPU: no disponible; el paquete esta compilado para arm64 y SM121, no para arquitecturas x86 o sm_89/sm_90.
+- Opciones de despliegue: runtime oficial `flare v0.7.5` (`flare-linux-arm64.tgz`) desde `NVIDIA/hyperflare-inference`, con `flare download` y `flare run`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 22,8 tok/s en decodificacion C1 con MTP y 7,2 tok/s sin MTP; max concurrency 4; prefill en chunks de 4.096 tokens.
+- Memoria: `--memory-limit=-4G` reserva 4 GiB para el sistema operativo y deja 76,75 GiB para el pool KV.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10 | 31B | 262.144 | 22,8 tok/s C1 con MTP | Apache 2.0 (campo license: other) | Hugging Face, revisión `gb10-tp1` |
-| nvidia/Gemma-4-31B-IT-NVFP4 | 31B | no disponible | no disponible | no disponible | Hugging Face (checkpoint base) |
-| google/gemma-4-31B-it | 31B | no disponible | no disponible | no disponible | Hugging Face (modelo original) |
-| google/gemma-4-31B-it-assistant | no disponible | no disponible | no disponible | no disponible | Hugging Face (draft especulativo) |
-
-La comparativa se limita a la familia Gemma 4 porque la información proporcionada no incluye datos de modelos alternativos de otros proveedores.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El paquete está validado exclusivamente para DGX Spark (GB10, SM121, arm64) con TP1; no hay evidencia de funcionamiento en otras GPU o arquitecturas.
-- La licencia aparece como "other" en los metadatos de Hugging Face con `license_name: apache-license-2.0` y enlace a la licencia de Google; conviene verificar los términos aplicables antes de uso comercial.
-- El autor declara explícitamente que es un proyecto personal, no un producto de Google, y no reclama autoría sobre el modelo, la cuantización, el runtime ni los kernels.
-- La revisión `main` solo contiene metadatos y artefactos de benchmark; el payload real está en la revisión `gb10-tp1`, por lo que es necesario descargar esa revisión concreta.
-- El paquete depende del binario oficial `flare` v0.7.5 para linux-arm64; versiones anteriores del runtime no sirven este paquete sin el ejecutable de vista previa incluido.
-- No se dispone de información sobre sesgos, tasas de alucinación, idiomas soportados ni evaluaciones de calidad del modelo base en la información proporcionada.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica que es un artefacto reciente y poco validado por la comunidad.
-- La caché KV en BF16 sin cuantizar consume 76,75 GiB del presupuesto de memoria; reducir `--memory-limit` o aumentar la concurrencia más allá de 4 puede agotar la memoria unificada.
+- Paquete personal: el autor declara que no es un producto de Google y no reclama autoria sobre el modelo, la cuantizacion ni el runtime.
+- Hardware muy especifico: solo funciona en NVIDIA DGX Spark (GB10, SM121) con binario arm64; no es portable a GPU x86 convencionales.
+- La revision `main` solo contiene metadatos y artefactos de benchmark; los pesos estan en la revision `gb10-tp1` y deben descargarse explicitamente.
+- La cuantizacion NVFP4 en MLP puede introducir perdida de calidad frente al checkpoint BF16 original; no se aportan evaluaciones de calidad que lo cuantifiquen.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan medidas de mitigacion.
+- Idiomas soportados no disponibles; la ficha no puede confirmar el rendimiento en castellano.
+- La licencia se declara como Apache 2.0 con enlace a la licencia de Gemma de Google; conviene revisar los terminos aplicables antes de uso comercial.
+- Cache KV en BF16 sin cuantizar consume mucha memoria: 76,75 GiB para el pool, lo que limita el despliegue a hardware con memoria unificada amplia.
+- No se documenta soporte de tool calling ni de agentes; si se necesitan, debe verificarse antes de integrar en produccion.
+- El paquete incluye un borrador especulativo de Google; su uso en produccion depende de los terminos de la licencia correspondiente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10
-- Revisión con el payload: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10/blob/gb10-tp1/README.md
-- Checkpoint base: https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4
+- Hugging Face: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10
+- Revision de pesos: https://huggingface.co/rickybrent/Gemma-4-31B-IT-NVFP4-HYPERFLARE-TP1-gb10/blob/gb10-tp1/README.md
+- Modelo base cuantizado: https://huggingface.co/nvidia/Gemma-4-31B-IT-NVFP4
 - Modelo original: https://huggingface.co/google/gemma-4-31B-it
-- Draft especulativo: https://huggingface.co/google/gemma-4-31B-it-assistant
+- Borrador especulativo: https://huggingface.co/google/gemma-4-31B-it-assistant
 - Runtime Hyperflare: https://github.com/NVIDIA/hyperflare-inference
 - Release v0.7.5: https://github.com/NVIDIA/hyperflare-inference/releases/tag/v0.7.5
-- Documentación de contenedores de servicio: https://github.com/NVIDIA/hyperflare-inference/blob/main/docs/packaging-and-release.md#serving-container
-- Recetas de Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
+- Recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes
+- Documentacion de contenedor de servicio: https://github.com/NVIDIA/hyperflare-inference/blob/main/docs/packaging-and-release.md#serving-container
 - Licencia: https://ai.google.dev/gemma/apache_2

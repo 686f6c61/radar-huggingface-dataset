@@ -2,54 +2,56 @@
 
 ## Resumen
 
-Firefox Translations ucast ONNX int8 es un paquete de veintitrés modelos de traducción automática neuronal derivados de los que Mozilla distribuye con la función de traducción local de Firefox. El autor, marcosremar2, los publica en formato ONNX Runtime con cuantización int8 para que puedan ejecutarse en CPU sin GPU, orientados a la aplicación de escritorio ucast.me en su modo local. Cada modelo es un transformer Marian de tipo estudiante (student-finetuned), resultado de destilación de conocimiento sobre los modelos originales de Mozilla, y cubre pares de traducción hacia y desde el inglés.
+`firefox-translations-ucast-onnx` es un paquete de 74 modelos de traducción automática neuronal en formato ONNX con cuantización int8, generado a partir de los modelos de traducción que Mozilla desarrolla para Firefox Translations (proyecto Bergamot). El autor del repositorio, `marcosremar2`, publica builds de solo CPU pensados fundamentalmente para la aplicación de escritorio ucast.me y su extensión de navegador, donde se usan en modo local (una alternativa a la traducción en la nube).
 
-La relevancia del paquete está en que replica exactamente los binarios que Firefox envía a los usuarios: el autor verifica que el checkpoint en coma flotante del que deriva cada archivo int8 coincide con el SHA-256 del adjunto de Firefox, lo que garantiza paridad funcional con el traductor del navegador. Para los pares que no existen de forma directa, la aplicación encadena dos modelos a través del inglés o combina con OPUS-MT. El repositorio ocupa 1,3 GB y cada modelo individual pesa entre 35 y 58 MB, lo que permite despliegues en dispositivos sin aceleración hardware.
+La colección cubre 23 pares publicados inicialmente y 51 pares adicionales añadidos el 24 de diciembre de 2026, todos ellos con el inglés como uno de los extremos (X-en o en-X). Para parejas entre dos idiomas distintos del inglés se encadenan dos modelos a través del inglés, o bien uno de ellos con un modelo OPUS-MT. Todos los pesos proceden de los checkpoints flotantes `student-finetuned` de los entrenamientos de Mozilla, y en dieciséis casos se verificó que el fichero cuantizado coincide en SHA-256 con el adjunto que distribuye Firefox.
 
-La arquitectura subyacente es Marian, con decodificador basado en SSRU (Simple Recurrent Unit) y solo cuatro capas en la mayoría de los pares (dos capas y dimensión 256 en los modelos tiny más antiguos). El contexto es limitado, propio de un traductor de frases, y el conjunto cubre quince idiomas: inglés, chino, japonés, coreano, árabe, hindi, ruso, ucraniano, turco, neerlandés, español, polaco, alemán, portugués, francés e italiano.
+La relevancia práctica radica en que, según el autor, son los modelos exactos que envía Firefox, cuantizados a int8, con 35-58 MB por modelo y 25-90 ms por frase en 4 hilos de una CPU Apple M-series (128-256 ms en 2 hilos de un Intel i7-6700HQ con onnxruntime-web). No se dispone de información sobre arquitectura, número de parámetros ni longitud de contexto en la información proporcionada; los modelos son de tipo seq2seq Marian.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Marian con decodificador SSRU (student-finetuned, destilado) |
-| Parametros totales | no disponible (modelos de 35-58 MB en int8; L=4, dim=384 en la mayoria) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (orientado a traduccion frase a frase) |
+| Arquitectura | Marian (seq2seq, familia Bergamot / Firefox Translations); detalles internos no disponibles |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE según la información disponible) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (ONNX Runtime) |
-| Idiomas soportados | en, zh, ja, ko, ar, hi, ru, uk, tr, nl, es, pl, de, pt, fr, it |
+| Idiomas soportados | 15 idiomas en la metadata de Hugging Face (en, zh, ja, ko, ar, hi, ru, uk, tr, nl, es, pl, de, pt, fr); tags del repo y model card listan 48 idiomas, entre ellos it, af, bg, bs, ca, cs, da, el, et, eu, fa, fi, gl, hr, hu, id, is, lt, lv, mr, ms, nb, ro, sk, sl, sq, sr, sv, th, tl, ur, vi. Cada modelo traduce en un único par (X→en o en→X) |
 | Licencia | MPL-2.0 |
-| Formato de pesos | ONNX (encoder_model.int8.onnx, decoder_model_merged.int8.onnx), vocabularios JSON, modelos SentencePiece (.spm) y configuracion Marian (model.yml) |
+| Formato de pesos | ONNX (int8), librería `onnx` |
+| Tamano por modelo | 35-58 MB por modelo (74 modelos; repositorio completo 7.9 GB) |
+| Pipeline | translation |
 
 ## Arquitectura y entrenamiento
 
-Cada carpeta contiene un par encoder-decoder Marian exportado a ONNX. El encoder recibe `input_ids` y `attention_mask` y produce `last_hidden_state`. El decodificador se ha fusionado en un único grafo (`decoder_model_merged.int8.onnx`) que ejecuta un paso de decodificación por invocación, con estado recurrente SSRU por capa en lugar de caché de atención clásica: las claves pasadas (`past_key_values.{0..L-1}.decoder.key`) tienen forma 1×1×T×dim con T=0 en el primer paso, y una clave adicional `past_key_values.L.decoder.key` de forma 1×1×P×1 acumula la posición. La mayoría de los modelos tienen L=4 capas y dimensión 384; `uk-en`, `en-tr` y `en-hi` son los modelos tiny antiguos con L=2 y dim=256.
+Los modelos son de traducción neuronal seq2seq de la familia Marian, empleados en Firefox Translations y en el proyecto Bergamot de Mozilla. Se distribuyen como ficheros ONNX con cuantización int8 optimizados para inferencia en CPU, sin necesidad de GPU. La información proporcionada no detalla capas, número de parámetros, dimensiones de atención ni longitud máxima de secuencia de los modelos.
 
-El entrenamiento original es de Mozilla: los checkpoints `student-finetuned` proceden de procesos de destilación sobre modelos profesor, con variantes identificadas por nombres de ejecución como `retrain_hr`, `spring-2024`, `cjk_retrain_base-memory` o `llmaat_finetune10M`. El autor no reentrena: convierte a ONNX, cuantiza a int8 y verifica la integridad frente al SHA-256 del adjunto de Firefox en dieciséis de los veintitrés pares. Los siete restantes (pt-en, en-fr, fr-en, en-pt, es-en, it-en, en-it), añadidos el 8 de noviembre de 2026, no se comprobaron contra Firefox y se destinan a la extensión de navegador. No se documentan en la información disponible detalles sobre volumen de tokens, composición del corpus ni uso de RLHF o DPO.
+El autor indica que cada modelo parte del checkpoint flotante `student-finetuned` del entrenamiento correspondiente de Mozilla en el bucket de Firefox Translations (por ejemplo, `retrain_hr2_...`, `llmaat_finetune10M_qe8_f2_...`, `docmt-vocab_...`, `cjk_retrain_base-memory_...`). En muchos pares se especifica la versión de Firefox de la que procede el modelo, y en dieciséis casos se verificó que el fichero cuantizado coincide en SHA-256 con el adjunto que distribuye Firefox, garantizando que son los mismos pesos. No se aportan detalles sobre el conjunto de datos de entrenamiento, número de tokens, composición ni técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Traducción automática neuronal frase a frase en veintitrés direcciones, todas con el inglés como origen o destino.
-- Traducción entre dos idiomas distintos del inglés mediante encadenamiento de dos modelos a través del inglés, o combinando uno con OPUS-MT.
-- Ejecución en CPU pura: 25-90 ms por frase en cuatro hilos de un Apple M-series; 128 ms por frase pt→en y 256 ms pt→fr en onnxruntime-web con dos hilos sobre un Intel i7-6700HQ.
-- Inferencia en navegador mediante onnxruntime-web, además de en aplicaciones de escritorio.
-- Tokenización con SentencePiece específica por dirección (`source.spm`, `target.spm`), con vocabularios separados de origen y destino.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión ni audio: es exclusivamente un traductor.
-- Capacidad multilingüe limitada a los quince idiomas listados; no cubre pares sin inglés salvo por encadenamiento.
+- Traducción automática de texto entre inglés y los idiomas listados, en un único par por modelo: X→en o en→X.
+- Traducción indirecta entre dos idiomas distintos del inglés mediante encadenamiento de dos modelos a través del inglés, o de un modelo con OPUS-MT.
+- Ejecución en modo local en CPU sin GPU, con tiempos de 25-90 ms por frase en 4 hilos de Apple M-series y 128-256 ms en 2 hilos de Intel i7-6700HQ vía onnxruntime-web.
+- Compatible con ONNX Runtime (escritorio) y onnxruntime-web (navegador).
+- Cubre idiomas europeos (de, fr, es, it, pt, nl, pl, ru, uk, ca, gl, eu, cs, sk, ro, hu, bg, hr, sr, sq, ...) y también chino, japonés, coreano, árabe, hindi, turco, persa, tailandés, vietnamita, indonesio y otras lenguas asiáticas segun los tags del repositorio.
+- No se documentan capacidades de visión, audio, generación de código, razonamiento general ni tool calling; el pipeline declarado es exclusivamente `translation`.
+- No se menciona soporte de etiquetas think ni modos de pensamiento.
 
 ## Casos de uso
 
-- Traducción local en aplicaciones de escritorio sin conexión: integrar los archivos ONNX con ONNX Runtime en una app tipo ucast.me permite traducir texto en el dispositivo sin enviar datos a servidores, con latencia de decenas de milisegundos por frase en CPU.
-- Extensión de navegador con traducción en el cliente: onnxruntime-web ejecuta los modelos en el propio navegador; el autor documenta su uso en la extensión de ucast.me para los pares entre inglés, francés, portugués, español e italiano.
-- Traducción de contenido web y documentos ofimáticos: el tamaño de 35-58 MB por modelo y la ejecución en CPU lo hacen adecuado para procesar lotes de párrafos en segundo plano sin GPU.
-- Atención al cliente multilingüe con requisitos de privacidad: al no requerir red, encaja en entornos con datos sensibles donde no se permite enviar texto a APIs externas.
-- Preprocesamiento en pipelines de datos: traducir corpus entre idiomas para alimentar sistemas de búsqueda, clasificación o análisis de sentimiento, aprovechando el encadenamiento a través del inglés para pares no directos.
-- Aplicaciones móviles o embebidas con recursos limitados: los modelos tiny (uk-en, en-tr, en-hi con L=2 y dim=256) reducen aún más el coste computacional para dispositivos de gama baja.
-- Traducción de subtítulos o chats en tiempo real: la latencia de 25-90 ms por frase permite procesar flujos conversacionales con buffering mínimo.
+- Traducción de páginas web en el navegador: los modelos encajan en ucast.me o en una extensión propia y se ejecutan con onnxruntime-web en el cliente, sin enviar el texto a un servidor; el autor indica 128 ms por frase pt→en y 256 ms pt→fr en un Intel i7-6700HQ a 2 hilos.
+- Traducción de documentos en una aplicación de escritorio sin conexión: con 35-58 MB por modelo y decenas de milisegundos por frase en CPU, la app ucast.me traduce offline en modo local, útil en entornos aislados o con privacidad estricta.
+- Extensión de navegador para parejas europeas: el paquete incluye los modelos para todas las combinaciones entre inglés, francés, portugués, español e italiano (salvo it→en directo), encadenando por inglés cuando procede; permite ofrecer traducción bidireccional entre esos cinco idiomas.
+- Subtitulado o transcripción traducida de vídeo en tiempo casi real: el coste de 25-90 ms por frase por modelo es compatible con traducir turnos de conversación en streaming en un portátil.
+- Documentación técnica multilingüe: usar en un pipeline con ONNX Runtime (Python, C++ o Java) para traducir README, guías o notas de versión de inglés a los idiomas soportados antes de publicarlos.
+- Aplicaciones de correo o chat con traducción bajo demanda: integrar el par X→en y en→X y encadenar a través del inglés para traducir mensajes entre usuarios de distintos idiomas sin salir del dispositivo.
+- Traducción de contenido generado por usuarios en foros o comentarios: al ser modelos pequeños, se pueden desplegar muchos pares con un presupuesto de memoria reducido; la cuantización int8 reduce el coste y la latencia en CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados en FLEURS test (100 frases, decodificación greedy; COMET = Unbabel/wmt22-comet-da), según la model card:
+Calidad de traducción (FLEURS test, 100 frases, decodificación greedy; COMET = Unbabel/wmt22-comet-da), según la model card:
 
 | Par | Version Firefox | FLEURS chrF | COMET |
 |---|---|---|---|
@@ -69,50 +71,61 @@ Resultados en FLEURS test (100 frases, decodificación greedy; COMET = Unbabel/w
 | en-zh | 2.2 | 35.6 | 0.858 |
 | en-ja | 2.3 | 38.6 | 0.901 |
 | en-ko | 2.1 | 39.9 | 0.878 |
-| pt-en | no comprobada | 72.6 | no disponible |
-| en-fr | no comprobada | 70.9 | no disponible |
-| fr-en | no comprobada | 67.6 | no disponible |
-| en-pt | no comprobada | 73.0 | no disponible |
-| es-en | no comprobada | 60.1 | no disponible |
-| it-en | no comprobada | 60.8 | no disponible |
-| en-it | no comprobada | 58.4 | no disponible |
+| pt-en | no comprobado | 72.6 | no disponible |
+| en-fr | no comprobado | 70.9 | no disponible |
+| fr-en | no comprobado | 67.6 | no disponible |
+| en-pt | no comprobado | 73.0 | no disponible |
+| es-en | no comprobado | 60.1 | no disponible |
+| it-en | no comprobado | 60.8 | no disponible |
+| en-it | no comprobado | 58.4 | no disponible |
+
+Para los 51 pares añadidos el 24-12-2026, la model card publica chrF y COMET de FLORES que publica Mozilla para esos entrenamientos (no medidos sobre estos ficheros). Como muestra de mediciones propias sobre FLEURS (chrF): cs-en 64.0, ja-en 56.3, en-cs 58.4, en-sv 68.3. Del resto no se aportan todos los datos en la información disponible.
+
+Rendimiento:
+
+| Escenario | Tiempo por frase |
+|---|---|
+| Apple M-series, CPU, 4 hilos | 25-90 ms |
+| Intel i7-6700HQ, 2 hilos, onnxruntime-web | 128 ms (pt→en), 256 ms (pt→fr) |
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; los modelos están diseñados para CPU. El peso en disco y memoria por modelo es de 35-58 MB en int8.
-- GPU recomendadas: no aplica; el despliegue documentado es en CPU (Apple M-series, Intel i7-6700HQ).
-- Cabe en cualquier GPU de consumo e incluso en dispositivos sin GPU dedicada, dado el reducido tamaño.
-- Opciones de despliegue: ONNX Runtime (escritorio y servidor) y onnxruntime-web (navegador). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no son modelos de lenguaje generativos.
-- Latencia: 25-90 ms por frase en cuatro hilos de CPU Apple M-series; 128 ms (pt→en) y 256 ms (pt→fr) en onnxruntime-web con dos hilos en Intel i7-6700HQ. Throughput no disponible.
+- No requiere GPU: son modelos ONNX int8 diseñados explícitamente para CPU.
+- Memoria: 35-58 MB por modelo según el par; 74 modelos ocupan 7.9 GB en disco si se despliegan todos.
+- Cabe en cualquier equipo de sobremesa o portátil con CPU moderna; validado en Apple M-series (4 hilos) e Intel i7-6700HQ (2 hilos).
+- Despliegue: ONNX Runtime para escritorio (Python, C++, C#, Java) y onnxruntime-web para navegador; encaja en la aplicación ucast.me y en su extensión, así como en pipelines propios que usen el formato ONNX.
+- Latencia: 25-90 ms por frase en Apple M-series a 4 hilos; 128 ms (pt→en) y 256 ms (pt→fr) en Intel i7-6700HQ a 2 hilos con onnxruntime-web.
+- Throughput y consumo de memoria por proceso no disponibles en la información proporcionada.
+- No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI (son modelos Marian, no generativos en formato GGUF).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Firefox Translations ucast ONNX int8 | 35-58 MB por par (int8) | no disponible | Marian + SSRU, CPU/navegador | MPL-2.0 | Hugging Face |
-| OPUS-MT (Helsinki-NLP) | variable por par | no disponible | Marian transformer | mayoritariamente CC-BY-4.0 | Hugging Face |
-| NLLB-200 (Meta) | 600M-54B | no disponible | Transformer denso, 200 idiomas | CC-BY-NC-4.0 (no comercial) | Hugging Face |
+| Modelo | Tipo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| firefox-translations-ucast-onnx | Marian seq2seq ONNX int8, CPU | no disponible | no disponible | 48 en tags (pares X-en/en-X) | MPL-2.0 | Hugging Face |
+| Firefox Translations (oficial, modelos flotantes) | Marian seq2seq | no disponible | no disponible | mismos pares, mismos pesos en flotante | MPL-2.0 | Dist. oficial de Mozilla |
+| OPUS-MT (Helsinki-NLP) | Marian seq2seq | ~70-80M (familia) | longitud de frase corta | muchos pares | licencias variadas | Hugging Face |
+| NLLB-200 | Transformer encoder-decoder | 54M a 54B según variante | oraciones cortas | 200 idiomas | CC-BY-NC 4.0 (restricción comercial) | Hugging Face |
 
-Frente a OPUS-MT, este paquete ofrece cuantización int8 verificada contra los binarios de Firefox y ejecución en navegador, pero cubre menos pares y carece de la amplitud de idiomas de OPUS. Frente a NLLB-200, la diferencia es de escala y licencia: NLLB cubre 200 idiomas pero con licencia no comercial y modelos mucho mayores; este paquete es comercialmente usable bajo MPL-2.0 y ejecutable en CPU. No se dispone de comparaciones directas de calidad entre estos sistemas en la información proporcionada.
+Los datos de OPUS-MT y NLLB-200 no proceden de la información proporcionada en esta búsqueda; se incluyen como referencia de categoría y no deben considerarse cifras verificadas en este contexto.
 
 ## Limitaciones y advertencias
 
-- Calidad desigual: los pares hacia chino, japonés y coreano presentan chrF notablemente inferior (35,6, 38,6 y 39,9) frente a los pares europeos (hasta 73,0 en en-pt), lo que refleja la dificultad de estos idiomas para la arquitectura y los datos de entrenamiento.
-- Contexto limitado: son traductores de frase, no de documento; la coherencia entre frases no está garantizada y no se documenta una ventana de contexto formal.
-- Traducción entre idiomas sin inglés solo por encadenamiento, con propagación de errores en dos saltos.
-- Siete pares (pt-en, en-fr, fr-en, en-pt, es-en, it-en, en-it) no se verificaron contra el SHA-256 de Firefox, por lo que su paridad exacta con el navegador no está confirmada.
-- Riesgo de alucinación y de traducciones literalmente incorrectas en dominios especializados (técnico, legal, médico), dado el tamaño reducido de los modelos.
-- Sesgos: no se documentan análisis de sesgo en la información disponible; al derivar de corpus de Mozilla, pueden heredar sesgos de esos datos.
-- Licencia MPL-2.0: permite uso comercial, pero exige compartir las modificaciones de los archivos cubiertos bajo la misma licencia y conservar los avisos; conviene revisar las obligaciones antes de redistribuir.
-- Sin soporte para tool calling, agentes ni razonamiento; no debe emplearse como modelo conversacional.
-- El repositorio no declara métricas de rendimiento en producción ni pruebas de estrés; la latencia indicada es orientativa y depende del hardware.
+- El repositorio contiene modelos por par, no un modelo multilingüe único: para una pareja X-Y sin inglés es necesario encadenar dos modelos (o uno con OPUS-MT), lo que acumula error de traducción.
+- El encadenamiento a través del inglés degrada la calidad respecto a una traducción directa, especialmente en pares no europeos.
+- Siete pares (pt-en, en-fr, fr-en, en-pt, es-en, it-en, en-it) no se comprobaron contra el SHA-256 del adjunto de Firefox, por lo que su correspondencia exacta con la versión de Firefox no está garantizada.
+- La longitud máxima de contexto no se documenta; la patente Marian implica frases cortas, y no hay datos sobre comportamiento con documentos largos.
+- Riesgo de alucinación y errores de fidelidad propios de cualquier traducción neuronal; no se documenta evaluación sobre dominios específicos (técnico, médico, jurídico).
+- La cuantización int8 puede introducir pérdida de calidad respecto al checkpoint flotante; no se publican comparativas int8 vs flotante.
+- Licencia MPL-2.0: permite uso comercial, pero obliga a cumplir las condiciones de copyleft a nivel de fichero de los modelos; revisar compatibilidad antes de redistribuir.
+- El autor no publica documentación de entrenamiento, datos ni límites de uso adicionales.
+- No hay resultados de benchmarks para los 51 pares añadidos el 24-12-2026 medidas sobre estos ficheros concretos; los CRIST y COMET publicados son los de Mozilla sobre los checkpoints flotantes.
+- No existe soporte documentado de tool calling, agentes, visión ni generación abierta; el uso debe limitarse a traducción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/marcosremar2/firefox-translations-ucast-onnx
-- Aplicación ucast.me (modo local y extensión): https://ucast.me
-- Firefox Translations (Mozilla): https://github.com/mozilla/firefox-translations
-- Bergamot (motor de traducción de Mozilla): https://browser.mt
-- OPUS-MT (Helsinki-NLP): https://huggingface.co/Helsinki-NLP
-- ONNX Runtime: https://onnxruntime.ai
-- Métrica COMET (Unbabel/wmt22-comet-da): https://huggingface.co/Unbabel/wmt22-comet-da
+- Aplicación ucast.me (mencionada en la model card): https://ucast.me (no verificada en la información proporcionada)
+- Repositorios de Firefox Translations / Bergamot: no disponibles en la información proporcionada
+- Paper de Bergamot: no disponible en la información proporcionada
+- Demos: no disponibles en la información proporcionada

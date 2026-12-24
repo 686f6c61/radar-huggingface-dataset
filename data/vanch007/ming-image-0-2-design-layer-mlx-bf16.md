@@ -2,99 +2,100 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design-Layer-mlx-bf16 es una conversion al framework MLX de Apple Silicon del modelo inclusionAI/Ming-Image-0.2-Design-Layer, un sistema de generacion de imagenes de tipo image-text-to-image especializado en descomposicion por capas (layer decomposition) de disenos graficos. El autor de la conversion es vanch007, que mantiene el port en github.com/vanch007/mlx-ming-image-design-layer. No se trata de un lanzamiento oficial de inclusionAI, sino de una adaptacion de los pesos originales para su ejecucion nativa en hardware Apple con Metal.
+Ming-Image-0.2-Design-Layer-mlx-bf16 es la conversion para Apple Silicon (MLX) del modelo inclusionAI/Ming-Image-0.2-Design-Layer, un modelo de generacion de imagen condicionada por texto e imagen orientado a descomposicion en capas de diseno grafico. Lo publica vanch007 en Hugging Face y no es un lanzamiento oficial de inclusionAI. El modelo resuelve una tarea concreta dentro del pipeline de generacion visual: a partir de una imagen (por ejemplo, un poster) y un prompt, descompone el resultado en varias capas RGBA independientes, lo que permite editar, animar o componer cada elemento por separado en lugar de trabajar sobre un unico plano rasterizado.
 
-El modelo resuelve un problema concreto: dado un poster o diseno grafico de entrada, lo descompone en multiples capas RGBA independientes (por ejemplo, 6 capas) que pueden manipularse por separado para tareas de rigging de personajes, edicion grafica o produccion de assets. Combina un MLLM (modelo multimodal de lenguaje) en BF16 con arquitectura MoE, un DiT (Diffusion Transformer) precasteado a BF16, un conector Qwen2 en FP32 y un VAE causal 3D RGBA, siguiendo la estructura del checkpoint original.
+La arquitectura combina un MLLM MoE (identificado como bailingmm_moe_v2_lite), un DiT para la difusion, un conector Qwen2, cabezas de condicionamiento y un VAE causal 3D con salida RGBA. La conversion conserva el mismo diseno de carpetas que el checkpoint original y distribuye los pesos en safetensors en bfloat16 para el MLLM y el DiT, con conector, cabezas y VAE en precision FP32 o cargados como FP32. El repositorio ocupa 52,9 GB.
 
-La relevancia actual radica en que permite ejecutar este pipeline de descomposicion grafica en Macs con Apple Silicon sin depender de CUDA, con paridad numerica verificada frente a la implementacion upstream en torch MPS BF16 (PSNR RGBA de 47,5 a 49,5 dB y coseno de latentes superior a 0,999 en la muestra publicada). El repositorio ocupa 52,9 GB y la licencia de los pesos es MIT.
+Su relevancia actual es practica: permite ejecutar localmente en Mac con Apple Silicon un modelo de segmentacion generativa por capas con paridad numerica verificada frente a la implementacion upstream de PyTorch sobre MPS, algo util para disenadores y desarrolladores que trabajan con character rigging, edicion de pósters o pipelines de diseno asistido por IA sin depender de GPUs NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLLM MoE (bailingmm_moe_v2_lite) + DiT + conector Qwen2 + VAE causal 3D RGBA |
+| Arquitectura | MLLM MoE (bailingmm_moe_v2_lite) + DiT + conector Qwen2 + cabezas de condicionamiento + VAE causal 3D RGBA |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (arquitectura MoE, sin cifra publicada) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 por defecto; cuantizacion en carga de expertos MoE a 8 bits (`--expert-bits 8`) y DiT a 8 bits opcional (`--dit-bits 8`) |
+| Tipos de cuantizacion | BF16 nativo; cuantizacion de expertos MoE a 8 bits en carga (`--expert-bits 8`) y opcion de DiT a 8 bits (`--dit-bits 8`) |
 | Idiomas soportados | no disponible |
-| Licencia | MIT (pesos, © inclusionAI); codigo del port MIT |
-| Formato de pesos | safetensors (cargables por MLX, layout de claves original) |
-
-Precision por componente segun la model card: MLLM BF16, DiT BF16, conector FP32, fichero VAE BF16 (cargado como FP32), cabezas FP32.
+| Licencia | MIT (pesos © inclusionAI; port bajo MIT) |
+| Formato de pesos | safetensors (diseño de claves original, cargable por MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un pipeline multimodal compuesto por varias piezas. El nucleo de comprension es un MLLM con arquitectura MoE (identificada en los tags como bailingmm_moe_v2_lite), que procesa la imagen de entrada y el prompt de texto. La generacion de imagen corre a cargo de un DiT (Diffusion Transformer) que opera sobre latentes, y un conector basado en Qwen2-1.5B traduce las representaciones del MLLM al espacio del DiT. La salida se decodifica con un VAE causal 3D que produce capas RGBA, lo que permite generar transparencia y multiples capas separadas en lugar de una unica imagen plana.
+El modelo se articula como un pipeline de difusion condicionada por texto e imagen. Un MLLM MoE procesa el prompt y la imagen de entrada para generar representaciones de condicionamiento, que un conector Qwen2 en FP32 adapta antes de pasar al DiT, encargado del proceso de denoising. La salida se decodifica mediante un VAE causal 3D con canal alfa (RGBA), lo que permite que cada capa generada tenga transparencia independiente. Las cabezas de condicionamiento (`mlp/`) permanecen en FP32, al igual que el conector.
 
-La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; esos datos no estan disponibles en la informacion proporcionada. La innovacion tecnica destacable de esta conversion es la descomposicion por capas con salida RGBA y la estrategia de liberacion de etapas (stage freeing) que permite mantener el consumo de memoria controlado sin alterar el resultado: el modo BF16 por defecto con liberacion de etapas es bit-identico a una ejecucion que mantiene los modelos residentes. El repositorio incluye ademas un esquema de cuantizacion de expertos MoE en tiempo de carga, sin pack separado de 8 bits.
+La conversion de vanch007 no modifica el entrenamiento del modelo original: solo transforma los pesos a un formato cargable por MLX y predistribuye los shards del DiT ya convertidos a bfloat16. La model card no documenta el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO. El VAE y el conector derivan, segun el autor del port, del VAE de Qwen-Image y de Qwen2-1.5B (Apache-2.0) tal como se empaquetaron en el modelo original.
+
+La innovacion destacable de este port es la gestion de memoria por etapas ("stage freeing"): liberar el MLLM antes de ejecutar el DiT reduce el pico de memoria. Segun la model card, con BF16 por defecto y liberacion de etapas el resultado es bit a bit identico a una ejecucion que mantiene ambos modelos residentes.
 
 ## Capacidades
 
-- Generacion de imagenes condicionada por texto e imagen (pipeline image-text-to-image).
-- Descomposicion de disenos graficos en multiples capas RGBA (por ejemplo, 6 capas) con canal alfa independiente por capa.
-- Rigging de personajes: separacion de elementos para animacion o manipulacion posterior.
-- Comprension multimodal de la imagen de entrada mediante el MLLM subyacente.
-- Control de resolucion y semilla en la generacion (parametros `--resolution` y `--seed` en el CLI).
-- Ejecucion nativa en Apple Silicon mediante MLX y Metal.
-- Soporte de cuantizacion parcial en carga para reducir huella de memoria.
-- No se documenta soporte de tool calling, agentes, audio ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de imagen condicionada por texto e imagen con salida en un numero configurable de capas RGBA (en el ejemplo publicado, 6 capas).
+- Descomposicion por capas de piezas de diseno grafico: posters, ilustraciones y elementos con transparencia.
+- Edicion y recomposicion por capa, pensada para flujos de character rigging y animacion.
+- Salida con canal alfa real (IoU de alfa medible por capa), no una mascara binaria aproximada.
+- Control de la generacion mediante prompt textual, resolucion y semilla.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo esta orientado exclusivamente a la tarea image-text-to-image.
+- Capacidades multilingues del MLLM: no disponibles en la model card.
 
 ## Casos de uso
 
-- Produccion de assets graficos por capas: a partir de un poster se generan capas RGBA separadas que un disenador puede editar individualmente en herramientas como Photoshop o Figma, evitando el recorte manual.
-- Rigging de personajes para animacion: la descomposicion separa cuerpo, elementos decorativos y fondo en capas con alfa, lo que facilita el montaje de esqueletos y la animacion por partes.
-- Edicion selectiva de disenos: al disponer de capas independientes, se puede recolorear, mover o sustituir un elemento sin regenerar la imagen completa.
-- Prototipado en equipos con Mac: desarrolladores y disenadores que trabajan en Apple Silicon pueden ejecutar el pipeline localmente sin GPU NVIDIA, usando MLX y el CLI incluido.
-- Investigacion en generacion por capas: el modelo sirve como base para experimentos de descomposicion semantica y evaluacion de metodos de layer decomposition, con paridad numerica verificada frente a la implementacion torch.
-- Automatizacion de pipelines de diseno grafico: integracion del CLI en scripts por lotes para procesar catalogos de posters y generar capas de forma reproducible con semilla fija.
-- Evaluacion comparativa de backends: util para medir diferencias numericas entre MLX y torch MPS usando las metricas publicadas (coseno de latentes, PSNR RGBA, IoU de alfa).
+- Descomposicion de posters en capas editables: dado un poster existente y un prompt que enumere las capas deseadas, el modelo genera seis (o N) capas RGBA que un disenador puede reordenar en Figma o Photoshop sin volver a dibujar elementos.
+- Character rigging y animacion 2D: al separar personaje, accesorios y fondo en capas con alfa, un estudio puede animar cada componente con esqueletos o desplazamientos independientes, evitando recortes manuales.
+- Edicion selectiva de composiciones promocionales: en lugar de regenerar una imagen completa, se desecompone en capas y se modifica solo la capa afectada (por ejemplo, la tipografia o un producto), manteniendo el resto consistente.
+- Prototipado rapido de key visuales en agencias: genera variantes por capa para explorar paletas, fondos o tipografias antes de producir la pieza final, todo en local sobre un Mac con Apple Silicon.
+- Generacion de recursos para videojuegos o UI: separacion de sprites y elementos de interfaz con transparencia real y alpha IoU verificado, util como entrada a motores que componen por capa.
+- Flujos offline en estaciones de trabajo Mac: el port MLX permite ejecutar el pipeline sin GPU NVIDIA, con 34,2 GiB de pico de memoria en BF16 o 26,5 GiB con expertos a 8 bits sobre una M3 Max de 128 GB, adecuado para equipos de diseno con hardware Apple.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de paridad frente a la implementacion upstream en torch MPS BF16 sobre una muestra de poster navideno, 6 capas, 544x448, esquema de 12 pasos (11 pasos de DiT), CFG 2.0, en un M3 Max de 128 GB (2026-12-04).
+La model card no publica benchmarks clasicos (MMLU, HumanEval, GSM8K, FID, CLIP score). Lo que si se proporciona es una comparacion de paridad numerica frente a la ejecucion upstream en PyTorch MPS BF16, sobre el sample christmas_poster (6 capas, 544×448, 12 pasos de schedule, CFG 2.0) en una M3 Max de 128 GB, con ruido inyectado del lado de PyTorch:
 
-| Ejecucion | RSS proceso | Huella pico | MLX pico (LLM / DiT) | Coseno latentes min / medio | PSNR RGBA min / medio | IoU alfa min / medio |
-|---|---:|---:|---:|---:|---:|---:|
-| BF16 por defecto, etapas liberadas | 5,24 GiB | 34,2 GiB | 32,79 / 14,16 GiB | 0,99918 / 0,99938 | 47,5 / 49,5 dB | 0,940 / 0,982 |
-| `--expert-bits 8`, liberadas | 5,65 GiB | 26,5 GiB | 20,93 / 14,16 GiB | 0,99911 / 0,99937 | 46,95 / 49,44 dB | 0,946 / 0,983 |
-| Expertos 8 + `--dit-bits 8`, liberadas | 5,24 GiB | 28,1 GiB | 20,93 / 13,61 GiB | 0,99906 / 0,99926 | 46,97 / 48,86 dB | 0,939 / 0,980 |
+| Ejecucion | Pico footprint | MLX pico LLM / DiT | Cos latente (min / media) | PSNR RGBA (min / media) | IoU alfa (min / media) |
+|---|---:|---:|---:|---:|---:|
+| BF16 por defecto, etapas liberadas | 34,2 GiB | 32,79 / 14,16 GiB | 0,99918 / 0,99938 | 47,5 / 49,5 dB | 0,940 / 0,982 |
+| `--expert-bits 8`, etapas liberadas | 26,5 GiB | 20,93 / 14,16 GiB | 0,99911 / 0,99937 | 46,95 / 49,44 dB | 0,946 / 0,983 |
+| Expertos 8 bits + `--dit-bits 8` | 28,1 GiB | 20,93 / 13,61 GiB | 0,99906 / 0,99926 | 46,97 / 48,86 dB | 0,939 / 0,980 |
 
-Metricas de condicionamiento frente a un dump FP32 upstream: cap_feats cos 0,99543 (expertos 8 bits 0,99576); cap_feats_2 cos 0,99898 (8 bits 0,99899). Los tiempos de reloj de pared extremo a extremo no se publican por la variabilidad de la maquina. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+RSS del proceso macOS: 5,24 GiB (BF16), 5,65 GiB (expertos 8 bits) y 5,24 GiB (expertos 8 + DiT 8). Los tiempos end-to-end no se publican por la variacion entre sesiones. La model card confirma que el BF16 por defecto con liberacion de etapas es bit a bit identico a mantener los modelos residentes.
 
 ## Requisitos de hardware
 
-- Huella de memoria pico medida: 34,2 GiB en BF16 por defecto; 26,5 GiB con expertos a 8 bits; 28,1 GiB con expertos y DiT a 8 bits (M3 Max, 128 GB).
-- Memoria unificada recomendada: al menos 36 GB para el modo BF16 por defecto y alrededor de 32 GB con cuantizacion de expertos, segun las cifras de huella pico publicadas.
-- Hardware objetivo: Apple Silicon con Metal (la conversion es MLX). No se documenta soporte para GPU NVIDIA, AMD ni CPU x86 en esta conversion.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicables a esta conversion MLX; para esas plataformas habria que usar el checkpoint upstream en torch.
-- Despliegue: CLI `scripts/run_e2e.py` del repositorio github.com/vanch007/mlx-ming-image-design-layer, con entorno `uv` y Python 3.13. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este modelo.
-- Latencia y throughput: no publicados (la model card indica que los tiempos extremo a extremo no se incluyen por varianza de sesion).
+- Plataforma: exclusivamente Apple Silicon con MLX (el autor ha verificado sobre una M3 Max de 128 GB). No hay soporte documentado para CUDA, ROCm ni CPU pura.
+- Pico de memoria en BF16 con liberacion de etapas: 34,2 GiB de footprint de proceso; la parte del MLLM alcanza 32,79 GiB de pico y el DiT 14,16 GiB.
+- Reduccion de memoria: con `--expert-bits 8` el pico baja a 26,5 GiB (MLLM a 20,93 GiB); con expertos y DiT a 8 bits, 28,1 GiB.
+- Encaje en hardware: no encaja en Mac con 32 GB unificados para la ejecucion completa; con 8 bits de expertos la memoria unificada recomendada estaria alrededor de 32 GB o superior, y 64 GB o mas para trabajar con comodidad en BF16. El autor ha validado sobre 128 GB. Por debajo de ese rango no hay datos publicados de encaje.
+- Tamano en disco: el repositorio ocupa 52,9 GB; la cuantizacion de expertos a 8 bits se hace en carga, no existe un empaquetado 8 bits separado que reduzca el disco.
+- Despliegue: script `scripts/run_e2e.py` del repositorio github.com/vanch007/mlx-ming-image-design-layer, con entorno `uv` y Python 3.13. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no publicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Salida | Licencia | Plataforma |
+| Modelo | Parametros | Formato | Plataforma | Salida por capas | Licencia | Disponible |
 |---|---|---|---|---|---|---|
-| Ming-Image-0.2-Design-Layer-mlx-bf16 (esta ficha) | MLLM MoE + DiT + VAE | no disponible | no disponible | Capas RGBA | MIT | Apple Silicon (MLX) |
-| inclusionAI/Ming-Image-0.2-Design-Layer | MLLM MoE + DiT + VAE | no disponible | no disponible | Capas RGBA | MIT | torch (upstream) |
-| Qwen-Image (VAE y conector reutilizados) | Modelo de imagen | no disponible | no disponible | Imagen | Apache-2.0 (componentes) | multiplataforma |
+| Ming-Image-0.2-Design-Layer-mlx-bf16 | no disponible | safetensors BF16 (MLX) | Apple Silicon (MLX) | Si, RGBA multicapa | MIT | Si (Hugging Face) |
+| inclusionAI/Ming-Image-0.2-Design-Layer | no disponible | safetensors | PyTorch (MPS/CUDA) | Si, RGBA multicapa | MIT | Si (upstream) |
+| Alternativas de descomposicion en capas | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La informacion disponible no incluye datos de rendimiento de modelos alternativos comparables en la tarea de layer decomposition, por lo que la comparativa cuantitativa no esta disponible. La diferencia principal entre esta conversion y el checkpoint upstream es el backend de ejecucion (MLX frente a torch) y la precision precasteada del DiT a BF16; los pesos y la licencia son los mismos.
+No se han identificado en la informacion proporcionada otros modelos equivalentes de descomposicion de diseno grafico por capas con salida RGBA; la comparativa relevante es entre este port MLX y su checkpoint upstream, con paridad numerica verificada (coseno de latente > 0,999 y PSNR RGBA > 47 dB en las tres configuraciones medidas).
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de inclusionAI; es una conversion de terceros, por lo que el soporte y las garantias dependen del autor del port.
-- Solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a CPU x86 sin reconvertir.
-- El repositorio ocupa 52,9 GB, lo que exige espacio en disco considerable y memoria unificada alta para ejecutar en BF16.
-- Las metricas de paridad se limitan a una unica muestra publicada (poster navideno, 6 capas, 544x448); no hay validacion sobre un conjunto amplio de casos.
-- No se documentan sesgos conocidos, tasas de alucinacion ni cobertura idiomatica; esos datos no estan disponibles.
-- La cuantizacion a 8 bits de expertos y DiT reduce la huella pero introduce pequenas desviaciones numericas (PSNR RGBA minimo baja de 47,5 a 46,95 dB en el caso de expertos a 8 bits).
-- La licencia MIT de los pesos permite uso comercial, pero el VAE y el conector derivan de componentes de Qwen-Image y Qwen2-1.5B bajo Apache-2.0, cuyas condiciones deben respetarse por separado.
-- No se publican latencias ni throughput, lo que dificulta planificar despliegues en produccion con requisitos de tiempo.
+- No es un lanzamiento oficial de inclusionAI: el mantenimiento del port corresponde a vanch007 y puede quedar desactualizado frente al upstream.
+- La ejecucion esta limitada a Apple Silicon con MLX; no hay conversiones GGUF ni soporte CUDA documentado.
+- Con expertos a 8 bits y DiT a 8 bits, la paridad empeora ligeramente: PSNR RGBA minimo baja a 46,97 dB y el IoU de alfa minimo a 0,939, frente a 47,5 dB y 0,940 en BF16.
+- El modelo esta orientado solo a image-text-to-image; no es un modelo de conversacion, razonamiento ni codigo, y no documenta tool calling ni agentes.
+- Riesgo de alucinacion: no hay informacion sobre sesgos del MLLM ni sobre fidelidad semantica de las capas generadas; la descomposicion en capas es generativa y puede omitir o mezclar elementos.
+- Idiomas soportados del condicionamiento textual: no disponibles.
+- Licencia MIT en pesos y port, pero el VAE y el conector derivan de Qwen-Image y Qwen2-1.5B bajo Apache-2.0; revisar las condiciones de atribucion en uso comercial.
+- Los tiempos end-to-end no estan publicados y el propio autor advierte de variabilidad por sesion, por lo que no hay datos de latencia para planificar produccion.
+- El repositorio de pesos ocupa 52,9 GB aunque se cuantifiquen expertos en carga; la cuantizacion no reduce el almacenamiento.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/vanch007/Ming-Image-0.2-Design-Layer-mlx-bf16
-- Modelo base: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer
-- Repositorio del port: https://github.com/vanch007/mlx-ming-image-design-layer
-- Framework MLX: https://github.com/ml-explore/mlx
+- Repositorio en Hugging Face: https://huggingface.co/vanch007/Ming-Image-0.2-Design-Layer-mlx-bf16
+- Checkpoint upstream: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer
+- Codigo del port: https://github.com/vanch007/mlx-ming-image-design-layer
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- Perfil del autor en X: https://x.com/vanchYe

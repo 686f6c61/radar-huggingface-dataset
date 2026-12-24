@@ -2,75 +2,75 @@
 
 ## Resumen
 
-`JonasW247/flow-around-stuff` es un modelo publicado en Hugging Face por el usuario JonasW247, etiquetado con los términos `cfd`, `fluid-dynamics` y `aerodynamics`, lo que sugiere que está orientado a tareas de dinámica de fluidos computacional (CFD) y aerodinámica. No se trata de un modelo de lenguaje: las etiquetas y la librería declarada (PyTorch) apuntan a un modelo de aprendizaje automático para simulación física, probablemente un surrogate model o un operador neuronal entrenado para aproximar soluciones de flujo alrededor de geometrías.
+`JonasW247/flow-around-stuff` es un modelo de PyTorch publicado por el usuario JonasW247 en Hugging Face, orientado a dinámica de fluidos computacional (CFD) y aerodinámica. El repositorio se presenta bajo las etiquetas `pytorch`, `cfd`, `fluid-dynamics` y `aerodynamics`, con licencia CC-BY-4.0 y un tamano de 1,0 GB. Su acceso es restringido (gated): requiere aceptar las condiciones del autor antes de poder descargar los pesos.
 
-El repositorio tiene un tamaño de 1,0 GB, lo que es coherente con un modelo de tamaño moderado con pesos en formato PyTorch (`.pt`/`.pth` o `safetensors`), aunque no se especifica el formato exacto. No se han publicado descargas ni interacciones, y el acceso está restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de poder descargar los pesos.
+Se trata de un modelo de autor individual, sin paper asociado conocido ni documentacion tecnica detallada en la informacion disponible. No se publican parametros totales, arquitectura concreta ni longitud de contexto, por lo que la ficha debe leerse como una evaluacion preliminar basada exclusivamente en los metadatos del repositorio.
 
-La información pública disponible es muy limitada: no hay model card detallada, ni pipeline declarado, ni idiomas soportados, ni resultados de benchmarks. Por tanto, esta ficha recoge únicamente lo que puede inferirse de los metadatos y marca explícitamente como "no disponible" todo aquello que no se ha publicado. Es relevante ahora porque los modelos surrogados para CFD están ganando tracción como alternativa a simulaciones numéricas costosas, pero sin documentación adicional no es posible evaluar su calidad o aplicabilidad real.
+Su relevancia actual es acotada: las herramientas de IA para simulacion aerodinamica estan ganando interes como sustitutos rapidos de solvers clasicos, pero este modelo carece de benchmarks publicados, idiomas declarados o pipeline asignado, lo que limita su evaluacion rigurosa para produccion. Cualquier uso debe ir precedido de validacion experimental contra solvers de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (probablemente red neuronal para CFD/aerodinámica; sin detalle publicado) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | cc-by-4.0 |
-| Formato de pesos | no disponible (librería PyTorch; formato concreto no especificado) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | pesos de PyTorch (safetensors no confirmado); repo de 1,0 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo. Las etiquetas `cfd`, `fluid-dynamics` y `aerodynamics` indican que el modelo está diseñado para aproximar soluciones de flujo de fluidos, probablemente como surrogate model de simulaciones CFD. La librería declarada es PyTorch, y el tamaño del repositorio (1,0 GB) sugiere un modelo de tamaño medio, pero no hay detalles sobre capas, tipos de operador (por ejemplo, Fourier Neural Operator, Graph Neural Network o U-Net) ni sobre el dataset de entrenamiento.
+No hay informacion disponible sobre la arquitectura interna del modelo. Las etiquetas del repositorio sugieren un enfoque de aprendizaje automatico aplicado a dinámica de fluidos computacional y aerodinámica, posiblemente como modelo surrogate o emulador de simulaciones, pero no se confirma si se trata de un transformer, un modelo convolutional, un operador neuronal o una combinacion hibrida.
 
-Tampoco se dispone de información sobre el número de tokens o muestras de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste fino supervisado o RLHF. No se han documentado innovaciones técnicas como decodificación especulativa, atención lineal u operadores espectrales. Todo ello debe considerarse "no disponible" a efectos de evaluación.
+Tampoco se documentan datos de entrenamiento: no se indica el volumen de muestras, la procedencia de los datasets, ni si hubo procesos de ajuste fino con RLHF o DPO. No se declaran innovaciones tecnicas como decodificacion especulativa o atencion lineal, y el tamano del repo (1,0 GB) sugiere pesos no triviales pero no permite inferir el numero de parametros ni la resolucion espacial sobre la que opera.
 
 ## Capacidades
 
-- Simulación o aproximación de flujos de fluidos en contextos de CFD y aerodinámica (según las etiquetas del repositorio).
-- Posible uso como surrogate model para predecir campos de flujo alrededor de geometrías, aunque no está confirmado por documentación.
-- No hay evidencia de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay evidencia de capacidades multilingües (no es un modelo de lenguaje).
-- No hay evidencia de modo "thinking", visión, audio ni otras capacidades especiales.
-- Cualquier otra capacidad debe considerarse no disponible.
+- Generacion de predicciones sobre campos de flujo o fenomenos aerodinamicos: inferida a partir de las etiquetas, no verificada.
+- Modelado de fluidos y aerodinámica: el repositorio esta etiquetado como `cfd`, `fluid-dynamics` y `aerodynamics`.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles; el modelo no aparece clasificado por idioma.
+- Capacidades especiales (modo de razonamiento, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Optimización aerodinámica preliminar: usar el modelo como aproximación rápida del flujo alrededor de perfiles o cuerpos para explorar un espacio de diseño antes de lanzar simulaciones CFD completas. Adecuado si el modelo ha sido entrenado para geometrías similares, aunque no está documentado.
-- Prototipado de surrogate models: servir como base o referencia para investigadores que quieran comparar arquitecturas de aproximación de flujos, dado que el repositorio es pequeño (1,0 GB) y de licencia permisiva.
-- Generación de datasets sintéticos: emplear las predicciones del modelo para prellenar campos de flujo en pipelines de aumento de datos, siempre que se valide contra simulaciones de alta fidelidad.
-- Educación y demostraciones: ilustrar cómo un modelo neuronal puede aproximar soluciones de CFD en entornos docentes, con la advertencia de que no sustituye a un solver validado.
-- Integración en herramientas de diseño CAD/CAE: como módulo de predicción rápida dentro de un flujo de trabajo de ingeniería, condicionado a la validación previa del modelo.
-- Investigación en operadores neuronales: punto de partida para experimentos de transferencia o fine-tuning en problemas de aerodinámica, dada la licencia CC-BY-4.0.
+- Generacion rapida de envolventes aerodinámicas preliminares: si el modelo actua como surrogate de un solver CFD, permitiria obtener estimaciones iniciales de coeficientes o campos de flujo en menos tiempo que una simulacion completa, util en fases tempranas de diseno.
+- Diseño de perfiles aerodinamicos en iteraciones de concepto: se emplearia para filtrar configuraciones candidatas antes de lanzar simulaciones de alta fidelidad.
+- Análisis de sensibilidad parametrica: ejecutar el modelo sobre barridos de parametros geometricos o de flujo para identificar tendencias, siempre con posterior validacion contra solver.
+- Prototipado de estudios aerodinámicos en entornos academicos: util en docencia o investigacion exploratoria donde no se requiere precision industrial.
+- Generacion de datos sinteticos para aumentar datasets de CFD: el modelo podria aproximar campos intermedios, aunque requeriria validacion cuidadosa por riesgo de sesgo.
+- Integracion experimental en pipelines de PyTorch: al estar publicado en formato PyTorch, puede cargarse directo en scripts de inferencia, aunque la falta de documentacion obliga a inspeccionar el estado del checkpoint.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Con un repositorio de 1,0 GB, es plausible que quepa en GPUs de consumo (por ejemplo, RTX 3060/4060 con 8-12 GB), pero no está confirmado.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 1,0 GB, lo que da una cota inferior aproximada, pero dependera de la arquitectura final.
 - GPU recomendadas: no disponible.
-- ¿Cabe en consumer GPU?: probablemente sí por tamaño de pesos, pero sin confirmación oficial.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser PyTorch, requeriría scripts propios).
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU consumer: no confirmada; por tamano de repo, seria plausible en GPUs con al menos 4-8 GB, pero no es verificable.
+- Opciones de despliegue: al ser PyTorch, inferencia directa con scripts propios; no hay confirmacion de conversion a GGUF, ONNX o soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría (surrogate models para CFD/aerodinámica) con los que establecer una comparación rigurosa.
+No disponible. No se identifican en la informacion proporcionada modelos comparables en la misma categoria con los que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre arquitectura, entrenamiento, datos ni métricas, lo que impide evaluar su fiabilidad.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos, lo que puede limitar su uso en pipelines automatizados.
-- Riesgo de extrapolación incorrecta: al no conocerse el dominio de entrenamiento, las predicciones fuera de las condiciones cubiertas pueden ser inválidas.
-- Sin validación publicada: no se puede asumir que las predicciones sean físicamente consistentes ni comparables a un solver CFD.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero no exime de validar el modelo en el contexto de aplicación.
-- Idiomas no aplicables: no es un modelo de lenguaje, por lo que no debe evaluarse con criterios de NLP.
-- Repositorio sin descargas ni likes: no hay evidencia de uso comunitario ni de mantenimiento.
+- Ausencia total de documentacion tecnica: no hay model card detallada, paper ni datos de entrenamiento, lo que impide validar el modelo frente a alternativas.
+- Riesgo de alucinacion o de predicciones fisicamente inconsistentes: al desconocer el dominio de entrenamiento y el regimen de validez, no se garantiza que las salidas respeten leyes fisicas.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero obliga a citar autor y licencia; verificar si el autor anade restricciones adicionales al aceptar las condiciones del acceso restringido.
+- Acceso limitado: el repositorio es gated; el uso en pipelines automatizados o distribucion derivada requiere revisar los terminos aceptados.
+- Idiomas no declarados, sin garantia de cobertura para prompts o interfaces multilingues.
+- Recomendacion fuerte de no usar en produccion sin validacion experimental frente a solvers CFD de referencia.
+- Modelo de autor individual con 0 descargas y 2 likes: comportamiento en casos limite no contrastado por comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/JonasW247/flow-around-stuff
+- Modelo en Hugging Face: https://huggingface.co/JonasW247/flow-around-stuff

@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "SakinaSaif/arabic-text-classification",
+  "slug": "sakinasaif-arabic-text-classification",
+  "author": "SakinaSaif",
+  "url": "https://huggingface.co/SakinaSaif/arabic-text-classification",
+  "created_at": "2026-11-27T17:25:07.000Z",
+  "updated_at": "2026-12-24T19:03:13.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "sklearn",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "sklearn",
+    "joblib",
+    "arabic",
+    "sentiment-analysis",
+    "tf-idf",
+    "naive-bayes",
+    "text-classification",
+    "ar",
+    "dataset:SakinaSaif/Arabic-Text-Classification_dataset_clean",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 864729,
+  "storage_human": "864729 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "Arabic Company Reviews, cleaned (20% held-out split)",
+      "metric": "Accuracy",
+      "value": 0.8232
+    },
+    {
+      "task": "Sentiment Analysis",
+      "dataset": "Arabic Company Reviews, cleaned (20% held-out split)",
+      "metric": "Macro F1",
+      "value": 0.5565
+    }
+  ],
+  "sources": []
+}

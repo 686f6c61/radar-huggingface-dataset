@@ -2,46 +2,49 @@
 
 ## Resumen
 
-El repositorio `tuoyi-ai/top-ai-tuoyi-apps` no contiene un modelo de inteligencia artificial. Se trata de un espacio de Hugging Face utilizado como página de aterrizaje promocional: su model card es un artículo en chino (titulado "2026 年五大 AI 脱衣工具推荐", que se traduce como "recomendación de las cinco mejores herramientas de IA para desnudar, probadas") que promociona sitios web y software de generación de imágenes de desnudos no consentidos, con botones de llamada a la acción, tablas comparativas y CSS incrustado para maquetar la página.
+`tuoyi-ai/top-ai-tuoyi-apps` es un repositorio alojado en Hugging Face por el usuario `tuoyi-ai` el 23 de diciembre de 2026. No contiene pesos de un modelo de lenguaje: el README consiste en una pagina en chino con estilos CSS embebidos y una tabla comparativa que promociona herramientas comerciales de "desnudado" por IA (deepfake desnudo), con botones de llamada a la accion hacia sitios externos.
 
-No existe información técnica sobre arquitectura, pesos, tokenizador, datos de entrenamiento ni proceso de inferencia. El repositorio no declara pipeline, no tiene descargas (0 descargas en el momento de la consulta) y los únicos metadatos relevantes son la licencia Apache 2.0, la región `us` y tres "likes". El contenido de la model card es material de spam/SEO, no documentación de un modelo.
+No hay informacion sobre arquitectura, parametros, contexto, tokenizador, datos de entrenamiento ni licencia tecnica mas alla del campo declarativo `apache-2.0` en las etiquetas. El pipeline no esta definido y no figura ningun idioma declarado. En la fecha de consulta el repositorio acumula 0 descargas y 0 likes.
 
-Por tanto, esta ficha documenta la ausencia de un modelo evaluable y advierte de que el contenido del repositorio es inapropiado y potencialmente ilegal en muchas jurisdicciones. Cualquier uso de este repositorio como si fuera un modelo sería un error de interpretación.
+Desde la perspectiva de un blog tecnico, el elemento relevante no es el "modelo" (que no existe como artefacto evaluable) sino el patron: un repositorio de Hugging Face usado como pagina de aterrizaje SEO para enlazar servicios de generacion de imagenes sexuales no consentidas, lo que constituye un caso claro de contenido abusivo y de riesgo legal en la UE (Reglamento de IA, Directiva sobre violencia contra las mujeres) y en jurisdicciones como Espana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la model card está en chino) |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible (no hay pesos en el repositorio) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 (declarada en las etiquetas; sin fichero de licencia ni texto asociado en la model card) |
+| Formato de pesos | no disponible (no se publican pesos ni ficheros de modelo) |
 
 ## Arquitectura y entrenamiento
 
-No hay arquitectura que describir: el repositorio no contiene ficheros de pesos, configuración de modelo, tokenizador ni scripts de entrenamiento. La model card consiste en HTML con estilos CSS incrustados y texto promocional en chino sobre herramientas de "undressing" por IA, sin ninguna sección técnica sobre el supuesto modelo.
+No se ha publicado ninguna descripcion de arquitectura, corpus de entrenamiento, numero de tokens, proceso de ajuste (RLHF, DPO, SFT) ni innovacion tecnica. El README no contiene secciones de arquitectura ni de entrenamiento: unicamente incluye bloques `` con CSS y una tabla HTML de comparacion de herramientas de terceros.
 
-No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset, RLHF, DPO ni ninguna innovación técnica. El repositorio parece creado el 2026-03-15 y actualizado el 2026-11-16, fechas coherentes con una página de spam mantenida de forma periódica.
+No existe informacion verificable sobre si el repositorio contiene algun artefacto ejecutable. La ausencia de pipeline, de ficheros de configuracion y de pesos sugiere que se trata de un contenedor de contenido promocional, no de un modelo entrenado.
 
 ## Capacidades
 
-- No se puede atribuir ninguna capacidad de generación de texto, razonamiento, código, matemáticas, visión, audio ni tool calling a este repositorio.
-- No hay soporte de agentes ni de razonamiento multi-paso.
-- No hay capacidades multilingües declaradas más allá del idioma de la model card.
-- El único contenido es una página promocional de herramientas de generación de imágenes de desnudos sin consentimiento, lo que constituye una violación de las políticas de contenido de Hugging Face y, en muchos países, de la legislación sobre imágenes íntimas no consentidas.
+- No se documenta ninguna capacidad de generacion de texto, razonamiento, codigo, matematicas, vision o audio.
+- No se declara soporte de tool calling ni function calling.
+- No se declara soporte de agentes ni de razonamiento multi-paso.
+- No se declara soporte multilingue, aunque el contenido de la model card esta en chino.
+- El unico "contenido" funcional del repositorio es una tabla comparativa con enlaces a servicios externos de generacion de imagenes de personas desnudadas sin consentimiento.
 
 ## Casos de uso
 
-- No procede. El repositorio no ofrece un modelo desplegable, por lo que no existen casos de uso legítimos de inferencia.
-- No es adecuado para atención al cliente, generación de código, análisis de datos, agentes ni ninguna otra tarea de NLP.
-- Su uso como fuente de documentación técnica sería engañoso: la model card no describe ningún sistema.
-- Cualquier intento de utilizarlo en producción fallaría por ausencia de artefactos.
-- Se recomienda no clonar, descargar ni redistribuir el contenido, y reportarlo a Hugging Face si se considera spam o contenido abusivo.
-- Para necesidades reales de IA open source, conviene acudir a repositorios con pesos, configuración y benchmarks verificables.
+- No es posible identificar casos de uso legitimos de ingenieria: el repositorio no expone pesos, API, configuracion de inferencia ni documentacion tecnica que permita integrarlo en un pipeline.
+- Auditoria de moderacion de contenido: un equipo de confianza y seguridad puede usar este repositorio como ejemplo de patron de abuso (model card como pagina de aterrizaje SEO) para entrenar clasificadores que detecten spam y contenido sexual no consentido en el hub.
+- Investigacion sobre riesgo en plataformas de modelos abiertos: sirve como caso de estudio de como las etiquetas `apache-2.0` y `region:us` se aplican de forma automatica a repositorios sin relacion con pesos de modelos.
+- Formacion en cumplimiento normativo: ejemplo practico para explicar las obligaciones de reporte de contenido ilicito bajo el Reglamento de Servicios Digitales de la UE.
+- Analisis de campanas de spam en Hugging Face: el uso de CSS embebido, botones con `min-width: 340px` y tablas comparativas con enlaces de afiliacion es una firma reconocible util para construir heuristicas de deteccion.
+- Denuncia y retirada de contenido: documentar el repositorio para justificar una solicitud de takedown ante la plataforma por incitacion a la generacion de imagenes sexuales no consentidas.
+
+Ninguno de estos casos implica ejecutar el repositorio como modelo.
 
 ## Benchmarks y rendimiento
 
@@ -49,31 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica (no hay pesos).
+- VRAM estimada para inferencia: no aplica; no hay pesos publicados.
 - GPU recomendadas: no aplica.
 - Compatibilidad con GPU de consumo: no aplica.
 - Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no aplica.
-- Latencia y throughput: no disponibles.
+- Latencia y throughput estimados: no disponible.
+- Tamanio en disco del repositorio: no disponible en los metadatos consultados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| tuoyi-ai/top-ai-tuoyi-apps | no disponible | no disponible | Apache 2.0 | Repositorio sin pesos |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| Aspecto | tuoyi-ai/top-ai-tuoyi-apps | Repositorio de modelo tipico en Hugging Face | Repositorio de spam/afiliacion |
+|---|---|---|---|
+| Contiene pesos | no disponible | si (safetensors, GGUF, etc.) | no |
+| Pipeline declarado | no disponible | text-generation, etc. | no |
+| Configuracion y tokenizador | no disponible | si | no |
+| Licencia verificable | apache-2.0 solo en etiquetas | fichero LICENSE incluido | ausente o declarativa |
+| Descargas / likes | 0 / 0 | variable | 0 / 0 |
+| Finalidad | promocion de servicios de desnudado por IA | investigacion o producto | trafico y afiliacion |
 
-No existe una categoría de modelos comparable porque el repositorio no es un modelo. Cualquier comparación técnica con LLM, modelos de difusión o sistemas multimodales sería artificial.
+No se identifican modelos comparables en la misma categoria tecnica porque el repositorio no es un modelo.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene un modelo: no hay pesos, tokenizador ni código de inferencia.
-- La model card promociona herramientas de generación de imágenes de desnudos no consentidos, lo que puede constituir contenido ilegal en España y en la UE (por ejemplo, en el marco de la Ley Orgánica 1/1982 de protección civil del derecho al honor, intimidad e imagen, y del Reglamento Europeo de IA para contenidos manipulados).
-- Riesgo elevado de phishing y malware: los botones de llamada a la acción apuntan a sitios externos no verificados.
-- La licencia Apache 2.0 declarada no legitima el contenido de la model card ni su uso para fines abusivos.
-- No debe utilizarse como referencia técnica, ni citarse como modelo en artículos, comparativas o pipelines.
-- Se recomienda reportar el repositorio a Hugging Face por spam y por contenido abusivo.
+- No existen pesos, configuracion ni tokenizador: el repositorio no es utilizable como modelo de IA.
+- El contenido de la model card promociona servicios de generacion de imagenes de personas desnudadas sin consentimiento, lo que puede constituir contenido sexual no consentido y estar prohibido por los terminos de Hugging Face y por la legislacion espanola y europea.
+- La etiqueta `apache-2.0` no implica que el contenido sea reutilizable ni legitimo: se aplica al campo de licencia del repositorio, no valida el material enlazado.
+- Los enlaces de la tabla conducen a sitios de terceros con posible rastreo y riesgo de malware o fraude; no deben abrirse en entornos corporativos.
+- No existe informacion sobre sesgos, alucinacion, idiomas o rendimiento porque no hay artefacto tecnico que evaluar.
+- Uso en produccion: desaconsejado por completo. Cualquier integracion implicaria distribuir contenido potencialmente ilicito.
+- Se recomienda reportar el repositorio mediante el formulario de abuso de Hugging Face.
+- Las fechas de creacion (2026-12-23) y de actualizacion (2026-12-23) indican un repositorio efimero, coherente con campanas de spam de corta vida.
 
 ## Enlaces
 
-- Repositorio de Hugging Face: https://huggingface.co/tuoyi-ai/top-ai-tuoyi-apps
-- No se han encontrado papers, blogs, repositorios de código ni demos asociados en la información disponible.
+- Hugging Face: https://huggingface.co/tuoyi-ai/top-ai-tuoyi-apps
+- Perfil del autor: https://huggingface.co/tuoyi-ai
+- Formulario de abuso de Hugging Face: https://huggingface.co/contact?source=site-footer&type=abuse
+- No se han encontrado papers, blogs, repositorios de codigo ni demos asociados en la informacion proporcionada.

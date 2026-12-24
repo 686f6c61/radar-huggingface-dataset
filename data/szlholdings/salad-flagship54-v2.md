@@ -1,83 +1,71 @@
 # SZLHOLDINGS/salad-flagship54-v2
 
 ## Resumen
+salad-flagship54-v2 es un adaptador (LoRA/Peft) publicado por SZLHOLDINGS dentro de su ecosistema interno denominado "estate". La model card lo describe como un artefacto de linaje interno con cero descargas publicas en el momento de la auditoria (2026-12-06) y con auditoria de pesos fechada el 2026-12-21. No es un modelo base completo, sino un conjunto de checkpoints de adaptador almacenados en subcarpetas numeradas.
 
-`salad-flagship54-v2` es un modelo de generación de texto publicado por SZLHOLDINGS bajo licencia Apache 2.0. Según la model card, se trata de un artefacto interno del "estate" de SZL Holdings derivado del modelo base `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1`, con pipeline declarado `text-generation` y etiquetas internas `szl-estate` y `flagship`. El repositorio ocupa 27,5 GB e incluye 887 ficheros, de los cuales 364 son ficheros de pesos según la auditoría interna citada en la propia card.
+El repositorio ocupa 27,5 GB e incluye 887 archivos, de los cuales 364 son archivos de pesos segun la auditoria recursiva declarada por el autor. El modelo base registrado en los metadatos de Hugging Face es SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1, aunque el ejemplo de carga de la propia model card referencia Qwen/Qwen3.5-9B; esta discrepancia no esta resuelta en la informacion disponible y conviene verificar el campo base_model_name_or_path de cada adapter_config.json antes de cargar.
 
-La información pública disponible es muy limitada: la model card no documenta arquitectura, número de parámetros, longitud de contexto, datos de entrenamiento ni idiomas soportados. La auditoría del 2026-12-06 registra cero descargas, algo que el autor describe como esperado por tratarse de un artefacto de linaje interno. Por tanto, esta ficha recoge únicamente los datos verificables y marca como "no disponible" todo aquello que no aparece en la información proporcionada.
-
-Su relevancia actual es reducida fuera del ecosistema del autor: no hay benchmarks publicados, no hay documentación técnica sustantiva y el modelo no parece pensado para distribución pública, sino como pieza de una cadena de gobernanza interna.
+Su relevancia practica es limitada fuera del ecosistema SZLHOLDINGS: se trata de un adaptador de uso interno, con licencia Apache 2.0, pensado para ser cargado con PEFT sobre un modelo base concreto y con una estructura de subcarpetas que impide la carga directa desde la raiz del repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre del modelo base sugiere ~4B, no confirmado en la card) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (según tags del repositorio) |
-
-Datos adicionales del repositorio: 887 ficheros totales, 364 ficheros de pesos, tamaño del repo 27,5 GB, creado el 2026-11-17 y actualizado el 2026-12-14.
+| Arquitectura | Adaptador PEFT (tipo exacto y rango no disponibles) sobre modelo base de tipo transformer |
+| Parametros totales | No disponible (el repositorio tiene 27,5 GB y 364 archivos de pesos repartidos en subcarpetas) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (depende del modelo base) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan variantes GGUF ni cuantizaciones) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT en subcarpetas) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible identifica el artefacto como un adaptador PEFT ("szl-kind:adapter") que debe cargarse con `PeftModel.from_pretrained` indicando una subcarpeta concreta. El repositorio contiene mas de un centenar de directorios de checkpoint (por ejemplo `checkpoint-1000`, `checkpoint-10000`, `checkpoint-10250` hasta alcanzar los 102 directorios adicionales mencionados en la card), lo que sugiere un entrenamiento por etapas con guardado frecuente de estados intermedios.
 
-No se ha publicado información sobre la arquitectura en la model card. El único dato estructural es la filiación declarada a `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1` como modelo base, lo que sugiere un ajuste o derivación sobre un modelo de la familia Nemotron Mini, pero la card no confirma tipo de transformer, número de capas, dimensiones ni mecanismos de atención.
-
-Tampoco hay información sobre el proceso de entrenamiento: no se indica número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO u otras) ni innovaciones técnicas. La card se limita a describir el artefacto como "TRAINED ESTATE ARTIFACT" con linaje interno y gobernanza de procedencia ("measured truth doctrine"), sin detallar el pipeline de entrenamiento.
+No se documentan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, si hubo RLHF, DPO o alguna innovacion tecnica concreta. La model card solo aporta datos de auditoria interna: 887 archivos en el repositorio, 364 archivos de pesos y 0 descargas en la fecha de auditoria (2026-12-06), con una etiqueta de auditoria actualizada el 2026-12-21.
 
 ## Capacidades
-
-- Generación de texto: capacidad declarada por el pipeline `text-generation` del repositorio.
-- Razonamiento, código, matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas figura como no disponible).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto segun el pipeline declarado (`text-generation`).
+- Especializacion declarada en el dominio "szl-estate" y etiqueta "flagship", sin detalle publico de las tareas cubiertas.
+- Ajuste mediante adaptadores PEFT: permite combinarse con el modelo base sin modificar los pesos originales.
+- Capacidades multilingues: no disponibles.
+- Soporte de tool calling, agentes, modo de razonamiento o vision: no disponibles.
+- La card advierte explicitamente de que las etiquetas think (si el modelo base las usa) no se documentan para este adaptador; no hay informacion sobre su comportamiento en ese punto.
 
 ## Casos de uso
-
-La ausencia de documentación técnica y de benchmarks limita seriamente los casos de uso defendibles. Los escenarios realistas, dado el contexto del repositorio, son:
-
-- Evaluación interna de linaje de modelos: el modelo puede emplearse dentro del ecosistema SZL Holdings para verificar la cadena de derivación respecto a `SZL-Nemotron-Mini-4B-Estate-v1`, ya que la card lo describe como artefacto de linaje interno.
-- Auditoría de gobernanza de artefactos: sirve como objeto de prueba para el scorecard de gobernanza del estate, que según la card puntúa los activos publicados.
-- Pruebas de tooling interno: el repositorio incluye 887 ficheros y 364 ficheros de pesos, lo que lo convierte en un caso de prueba para herramientas de gestión de artefactos y canarios de linaje.
-- Generación de texto en entornos controlados: al declarar pipeline `text-generation` y licencia Apache 2.0, podría integrarse en prototipos internos de generación de texto, aunque sin garantías de calidad al no haber benchmarks.
-- Reproducción de experimentos internos: útil para reproducir resultados de la cadena de modelos del estate en entornos de investigación cerrados.
-- Base para experimentos de ajuste: al estar bajo Apache 2.0 y en formato safetensors, podría servir como punto de partida para fine-tuning interno, siempre que se valide antes su comportamiento real.
+- Uso interno en el ecosistema SZLHOLDINGS: el adaptador esta etiquetado como "estate asset" con procedencia gobernada y se distribuye para reproducir experimentos internos sobre el modelo base declarado.
+- Reproduccion de experimentos de ajuste fino: al conservar mas de un centenar de checkpoints intermedios, permite analizar la evolucion del entrenamiento y seleccionar el checkpoint mas adecuado para cada tarea.
+- Evaluacion comparative de adaptadores: util como referencia para comparar el comportamiento del modelo base con y sin adaptador aplicando `PeftModel.from_pretrained` sobre un subfolder concreto.
+- Integracion en pipelines de generacion de texto mediante transformers y PEFT, siempre que se use el subfolder correcto; la carga directa desde la raiz del repositorio falla segun la propia model card.
+- Auditoria y trazabilidad de linaje: los metadatos de auditoria (`szl-audit:2026-12-21`) y las referencias a `wave-logs` permiten verificar que el artefacto pertenece a una cadena de custodia interna.
+- Servir como ejemplo tecnico de carga de adaptadores PEFT anidados en subcarpetas, escenario habitual cuando se guardan multiples checkpoints en un unico repositorio de Hugging Face.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible. Como referencia orientativa basada en el tamaño del repo (27,5 GB) y en el nombre del modelo base (~4B), la inferencia en fp16 requeriría del orden de 8-10 GB de VRAM, pero es una estimación no confirmada por el autor.
-- GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no confirmado; si el tamaño real es ~4B, cabría en GPUs de 12-16 GB en cuantizaciones de 4-8 bits, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible (no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no disponible; depende del modelo base sobre el que se aplique el adaptador. El repositorio en disco ocupa 27,5 GB, pero ese tamano corresponde a todos los checkpoints y no a los requisitos de inferencia.
+- GPU recomendadas: no disponibles. La eleccion dependera del modelo base (los ejemplos de la card citan indistintamente SZL-Nemotron-Mini-4B-Estate-v1 y Qwen/Qwen3.5-9B, lo que orienta a GPU consumer de 16-24 GB si se usa el base de 9B en precision completa, pero no es un dato confirmado).
+- Compatibilidad con GPU consumer: probable si el base es de tamano 4B-9B y se usa `device_map="auto"`, aunque no hay datos oficiales.
+- Despliegue: transformers + PEFT (segun los ejemplos de la card). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF no es esperable un despliegue directo con llama.cpp/Ollama.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
-
-No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa. El único punto de referencia es el modelo base declarado, `SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1`, del que tampoco se ofrecen especificaciones en esta ficha.
+No disponible. No se identifican en la informacion proporcionada adaptadores comparables del mismo autor o de otros autores con los que contrastar parametros, contexto, rendimiento o licencia.
 
 ## Limitaciones y advertencias
-
-- Sesgos conocidos: no disponible; no hay documentación sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinación: no evaluado; sin benchmarks ni pruebas publicadas.
-- Limitaciones de contexto o idioma: no disponible; el campo de idiomas figura como no disponible y no se declara longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; sin embargo, la card describe el artefacto como interno del estate, lo que puede implicar expectativas de uso restringido no reflejadas en la licencia.
-- Cero descargas registradas en la auditoría del 2026-12-06: el autor lo justifica como esperado en artefactos de linaje, pero implica ausencia de validación comunitaria.
-- Documentación insuficiente para producción: no hay arquitectura, parámetros, contexto ni benchmarks; no se recomienda su uso en producción sin una evaluación propia previa.
-- Procedencia: la card cita una auditoría interna (`SZLHOLDINGS/wave-logs`, `mesh/2026-12-06/ouroboros/lap105-model-audit/`) no verificable públicamente.
+- Es un adaptador, no un modelo autonomo: requiere cargar primero el modelo base y especificar una subcarpeta valida (`subfolder="checkpoint-..."` o `"final"`); la carga desde la raiz del repositorio falla segun la card.
+- Discrepancia sobre el modelo base: los metadatos de Hugging Face indican SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1, mientras que el ejemplo de la card usa Qwen/Qwen3.5-9B. Es necesario revisar `adapter_config.json` para evitar cargas incorrectas.
+- Cero descargas publicas en la auditoria: la card lo justifica como artefacto de linaje interno, pero implica ausencia de validacion externa y de casos de uso comprobados por terceros.
+- Sin benchmarks ni documentacion de dominios, idiomas o sesgos: no hay datos para evaluar riesgo de alucinacion, sesgos conocidos ni adecuacion para produccion.
+- Licencia Apache 2.0: permite uso comercial del artefacto, pero las condiciones del modelo base subyacente pueden imponer restricciones adicionales que deben comprobarse por separado.
+- Numero elevado de checkpoints (mas de 110 directorios): conviene fijar exactamente el checkpoint o subfolder a usar en produccion para evitar comportamientos inconsistentes entre versiones.
+- El modelo base declarado por SZLHOLDINGS no esta publicamente documentado en esta informacion, por lo que la trazabilidad externa es limitada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v2
-- Modelo base: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1
-- Índice del estate: https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
-- Repositorio del autor: https://github.com/szl-holdings
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v2
+- Modelo base declarado en metadatos: https://huggingface.co/SZLHOLDINGS/SZL-Nemotron-Mini-4B-Estate-v1
+- Indice del estate (dataset): https://huggingface.co/datasets/SZLHOLDINGS/commander-bridge
+- Organizacion en GitHub: https://github.com/szl-holdings
+- Referencia de auditoria interna citada en la card: SZLHOLDINGS/wave-logs, ruta `mesh/2026-12-06/ouroboros/lap105-model-audit/`

@@ -2,96 +2,104 @@
 
 ## Resumen
 
-DMVK (Deterministic Mathematical Verification Kernel) es un sistema de verificacion matematica determinista escrito en Rust sin dependencias externas, desarrollado por el usuario xuanxixuelian. No es un modelo de lenguaje: es una herramienta de calculo simbolico y comprobacion de proposiciones matematicas disenada para ser invocada por sistemas de IA mediante un servidor MCP (Model Context Protocol), de modo que la IA pueda proponer formulas pero no pueda alterar ni falsear el veredicto.
+DMVK (Deterministic Mathematical Verification Kernel) es un sistema de verificacion matematica determinista desarrollado por el usuario xuanxixuelian y publicado en Hugging Face bajo el identificador `xuanxixuelian/dmvk`. No es un modelo de lenguaje: es un kernel de computacion simbolica escrito en Rust, sin dependencias externas, que expone su funcionalidad como CLI, servidor MCP (Model Context Protocol) y aplicacion web. Su proposito es actuar como oraculo verificable para sistemas de IA: un modelo generativo puede proponer cualquier formula, pero la conclusion matematica la emite unicamente el kernel.
 
-El proyecto propone una frontera de confianza auditable: el nucleo de decision es unico, determinista y sin IA, con aritmetica racional de precision arbitraria (sin punto flotante en las decisiones algebraicas), seguimiento independiente de dominios de definicion, aritmetica de intervalos estricta y una segunda implementacion de comprobacion en Lean 4 (version 4.37.1). Los veredictos no son binarios: distingue entre `PROVEN`, `EXACT`, `CERTIFIED`, `REFUTED`, `CONDITIONAL`, `UNKNOWN` e `INVALID`, con una regla de honestidad explicita: no encontrar contraejemplo no equivale a demostrar la proposicion.
+La version documentada es la 0.2.0. El nucleo combina aritmetica racional de precision arbitraria, aritmetica de intervalos estricta, busqueda de contraejemplos y, opcionalmente, un kernel formal independiente en Lean 4.37.1 para emitir el veredicto `PROVEN`. El sistema define siete estados de conclusion (`PROVEN`, `EXACT`, `CERTIFIED`, `REFUTED`, `CONDITIONAL`, `UNKNOWN`, `INVALID`) y una regla de honestidad explicita: la ausencia de contraejemplo no se reporta como `EXACT`, sino como `UNKNOWN`.
 
-Su relevancia actual radica en el problema de las alucinaciones matematicas en modelos de lenguaje. DMVK se ofrece como capa de verificacion externa que un agente puede consultar (13 herramientas MCP) para obtener veredictos, certificados en LaTeX y una cadena de auditoria SHA-256 append-only. Version 0.2.0, sin GPU, licencia MITNC-1.0.
+Es relevante porque aborda el problema de los errores aritmeticos y las alucinaciones numericas de los LLM mediante una separacion estricta de responsabilidades: la IA solo puede enviar cadenas de entrada, y ningun veredicto, estado o certificado puede ser inyectado como parametro. Todo veredicto queda registrado en una cadena de hashes SHA-256 de solo adicion, auditable a posteriori.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica (no es un modelo neuronal). Sistema de verificacion simbolica en Rust, con capas bigint/rational, AST, polinomios, intervalos, kernel de decision y puente a Lean 4 |
-| Parametros totales | No disponible (no es un modelo de parametros) |
-| Parametros activos | No aplica |
-| Longitud de contexto | No aplica (procesa una proposicion o un lote de hasta 50 en MCP; sin ventana de contexto) |
-| Tipos de cuantizacion | No aplica |
-| Idiomas soportados | Sintaxis matematica ASCII (operadores, funciones trigonometricas, `pi`, `e`, decimales exactos). Documentacion en chino e ingles |
-| Licencia | MITNC-1.0 (MIT + NO CLAUDE) |
-| Formato de pesos | No aplica. Binario Rust compilado, sin dependencias externas; certificados en JSON y LaTeX |
+| Arquitectura | No es un modelo neuronal: kernel de computacion simbolica determinista en capas (bigint/rational/sha256, AST/parser, polinomios y normalizacion, intervalos y refutacion, calculo y algebra lineal, kernel de veredicto, certificados y ledger) |
+| Parametros totales | no disponible (no aplica) |
+| Parametros activos | no disponible (no aplica) |
+| Longitud de contexto | no disponible (no aplica; acepta expresiones matematicas y lotes de hasta 50 proposiciones en modo batch via MCP) |
+| Tipos de cuantizacion | no disponible (no aplica; no hay pesos) |
+| Idiomas soportados | Interfaz y documentacion en chino; sintaxis de entrada con identificadores matematicos y palabras clave en ingles (`var`, `where`, tipos `Int`/`Nat`/`Real`) |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (no hay pesos; el proyecto se distribuye como binario Rust, con Docker y despliegue en ModelScope) |
 
 ## Arquitectura y entrenamiento
 
-DMVK no se entrena: es un sistema de reglas y algoritmos deterministas. Su arquitectura se organiza en capas: base (BigInt con algoritmo D de Knuth, Rational, SHA-256 propios), representacion (AST e IR matematica, parser, JSON), semantica (polinomios multivariantes con acumulador de exponentes para `exp`, normalizacion con reglas de reescritura como Pitagoras y radicales, extraccion de dominio), numerica (intervalos estrictos con `next_up`/`next_down` y cotas de Taylor con resto de Lagrange, busqueda de contraejemplos), cientifica (calculo simbolico, matrices racionales exactas, analisis, teoria de numeros, comprobacion dimensional de siete dimensiones), decision (modulo `kernel`, unico autorizado a emitir veredictos) y evidencia (certificados, libro de hashes SHA-256 append-only).
+DMVK no se entrena: es un sistema determinista construido por capas explicitamente separadas. En la base se implementan manualmente BigInt (algoritmo D de Knuth), racional de precision arbitraria, SHA-256, servidor HTTP y JSON, de modo que el conjunto es auditable linea a linea y la compilacion es reproducible sin dependencias externas. Sobre esa base, la capa de representacion proporciona un AST (Math IR) con sistema de tipos estricto y parser; la capa semantica gestiona polinomios multivariables, normalizacion de funciones trascendentes y extraccion de dominio; la capa numerica implementa aritmetica de intervalos estricta y busqueda de contraejemplos; y las capas cientificas cubren derivacion simbolica (parciales, orden alto, gradiente, Hessiano, Taylor), algebra lineal exacta con racionales (determinante, rango, RREF, inversa, resolucion de sistemas, polinomio caracteristico), analisis (raices, limites por L'Hopital, integracion simbolica, sumas finitas), teoria de numeros y comprobacion de dimensiones fisicas en siete dimensiones.
 
-El punto tecnico diferenciador es la separacion entre valor y dominio: la simplificacion de una expresion racional no puede relajar su dominio de definicion, de modo que `(x^2-1)/(x-1) = x+1` devuelve `CONDITIONAL` hasta que se anade `where x != 1`, momento en que pasa a `EXACT`. La verificacion independiente se delega en Lean 4 (4.37.1); solo si el kernel de Lean compila la traduccion de la proposicion el veredicto se eleva a `PROVEN`. El sistema admite entrada con tipos (`Real`, `Int`, `Nat`), multiplicacion implicita (`2x`, `(x+1)(x-1)`) y una lista de funciones trigonometricas, exponenciales, logaritmicas y de potencia.
+Tres decisiones tecnicas destacan. La primera es el seguimiento independiente del dominio: la simplificacion de una funcion racional no amplia su dominio de definicion, de modo que `(x^2-1)/(x-1) = x+1` se clasifica como `CONDITIONAL` y solo pasa a `EXACT` con la restriccion `where x != 1`. La segunda es el uso de un acumulador de exponentes de `exp` en los monomios, que hace que `exp(a)*exp(b) = exp(a+b)` se cumpla por construccion en la multiplicacion de polinomios, y no por reescritura heuristica. La tercera es la aritmetica de intervalos con redondeo dirigido (`next_up`/`next_down` en IEEE-754) y expansiones de Taylor con cota de Lagrange para `exp`, `ln`, `sin` y `cos`, sin asumir la precision de libm. El kernel de veredicto es el unico modulo autorizado a emitir conclusiones, y una segunda implementacion en Lean 4.37.1 puede revalidar la llama denominada `PROVEN`. El registro de evidencias es una cadena SHA-256 de solo adicion.
 
 ## Capacidades
 
-- Verificacion de proposiciones matematicas con veredicto de siete estados (`PROVEN`, `EXACT`, `CERTIFIED`, `REFUTED`, `CONDITIONAL`, `UNKNOWN`, `INVALID`).
-- Busqueda de contraejemplos con intervalos estrictos y ruta exacta racional previa para expresiones puramente racionales.
-- Diferenciacion simbolica: derivadas parciales, de orden superior, gradiente, hessiano y series de Taylor.
-- Algebra lineal exacta sobre racionales: determinante, rango, forma escalonada reducida, inversa, resolucion de sistemas y polinomio caracteristico.
-- Analisis: raices, limites (regla de L'Hopital), integracion simbolica con reglas basicas y sumas finitas.
-- Teoria de numeros: primalidad, factorizacion por division de prueba, funcion de Euler, exponenciacion modular, inverso modular y numeros combinatorios.
-- Comprobacion de consistencia dimensional en siete dimensiones (detecta errores fisicos como `E=m*v`).
-- Servidor MCP sobre stdio con JSON-RPC 2.0 y 13 herramientas para agentes de IA.
-- Interfaz web local (`dmvk serve`, puerto 8377) y CLI con subcomandos `verify`, `batch`, `selftest`, `ledger`, `spec`, `check`, `latex`.
-- Certificados exportables en JSON y LaTeX, con cadena de auditoria SHA-256 verificable y deteccion de manipulacion o borrado de entradas.
-- Sin dependencia de GPU ni de modelos de IA en el proceso de calculo.
+- Verificacion de identidades y proposiciones matematicas con estados diferenciados (`PROVEN`, `EXACT`, `CERTIFIED`, `REFUTED`, `CONDITIONAL`, `UNKNOWN`, `INVALID`).
+- Distincion entre igualdad algebraica y equivalencia valida en dominio; restricciones mediante la clausula `where`.
+- Calculo exacto con racionales de precision arbitraria; los literales decimales como `1.5` se interpretan como `3/2` sin pasar por coma flotante.
+- Busqueda de contraejemplos estricta y modo `dmvk_refute` dedicado.
+- Derivacion simbolica: derivadas parciales, de orden superior, gradiente, Hessiano y expansion de Taylor.
+- Algebra lineal exacta: determinante, rango, RREF, inversa, resolucion de sistemas y polinomio caracteristico.
+- Analisis: busqueda de raices, limites (L'Hopital), integracion simbolica y sumas finitas, con generacion y revalidacion de certificados de integral y de certificados Gram (SOS) para no negatividad.
+- Teoria de numeros y combinatoria: primalidad, factorizacion, funcion de Euler, exponenciacion modular, inverso modular y numeros combinatorios.
+- Comprobacion de consistencia dimensional en siete dimensiones, que rechaza errores fisicos como `E=m*v`.
+- Generacion de certificados en JSON y LaTeX, con huella digital y registro de auditoria.
+- Servidor MCP con 13 herramientas accesibles por stdio (JSON-RPC 2.0) y por HTTP (`POST /mcp`), disenado para que un modelo de IA lo consulte.
+- Interfaz web local (`dmvk serve`, puerto 8377 por defecto) con vista de traza de demostracion y grafo de dependencias entre pasos.
+- Verificacion de integridad de la cadena de auditoria (`dmvk ledger --verify-only`, `dmvk_audit`).
 
 ## Casos de uso
 
-- Verificacion de respuestas matematicas de un LLM en produccion: un agente genera una identidad o ecuacion y llama a `dmvk_verify` via MCP; si el veredicto es `REFUTED` o `UNKNOWN`, el sistema puede rechazar o marcar la respuesta antes de mostrarla al usuario.
-- Tutoria o evaluacion de ejercicios de algebra: comprobacion de igualdades racionales con seguimiento de dominio, distinguiendo entre equivalencia valida en todo el dominio (`EXACT`) y equivalencia condicionada (`CONDITIONAL`), lo que evita validar simplificaciones incorrectas.
-- Generacion de apendices LaTeX para articulos: `dmvk latex` produce certificados listos para incluir en la seccion de pruebas, con huella de auditoria.
-- Integracion en pipelines de CI para documentacion tecnica: `dmvk batch claims.txt --json` verifica lotes de hasta 50 afirmaciones matematicas en cada commit y falla si alguna resulta `REFUTED` o `INVALID`.
-- Calculo simbolico asistido en entornos sin GPU: derivadas, gradientes, hessianos y matrices exactas en portatiles o servidores modestos, con resultados reproducibles y auditables.
-- Auditoria de razonamiento de agentes: la cadena SHA-256 append-only permite reconstruir que proposiciones se verificaron, con que veredicto y en que orden, sin posibilidad de borrado desde las herramientas MCP.
-- Comprobacion dimensional en problemas de fisica o ingenieria: `dmvk_dimensions` bloquea ecuaciones dimensionalmente inconsistentes antes de que un modelo las propague.
-- Analisis numerico con garantias: la aritmetica de intervalos estricta proporciona cotas certificadas (`CERTIFIED`) en lugar de estimaciones de punto flotante sin cota de error.
+- Tutoria matematica asistida por IA: un LLM formula igualdades trigonometricas o algebraicas y delega en `dmvk_verify`; el estudiante recibe no solo un veredicto, sino la diferencia entre identidades validas en todo su dominio (`sin(x)^2 + cos(x)^2 = 1`, `EXACT`) y simplificaciones que alteran el dominio (`(x^2-1)/(x-1) = x+1`, `CONDITIONAL`), evitando que el modelo "confirme" un paso incorrecto.
+- Agentes de razonamiento con uso de herramientas: exposicion via MCP (stdio o `POST /mcp`) para que frameworks de agentes dispongan de 13 herramientas tipadas; al no aceptar parametros de veredicto ni de certificado, el modelo no puede fabricar una conclusion, lo que reduce el riesgo de alucinacion numerica en flujos de varios pasos.
+- Control de calidad de contenido cientifico: verificacion por lotes de `dmvk batch` sobre un fichero de proposiciones (hasta 50 por llamada MCP) para auditar articulos, notas tecnicas o tareas de ejercicios antes de su publicacion, con salida en JSON.
+- Revision de derivaciones en pipelines de LLM para fisica e ingenieria: `dmvk_dimensions` detecta magnitudes incorrectas como `E=m*v` y `dmvk_derive` comprueba gradientes, Hessianos y Taylor de forma exacta, util para validar salidas de un asistente de modelado fisico.
+- Verificacion de no negatividad en optimizacion: los endpoints `/sos` y `/sos/check` generan y revalidan certificados Gram exactos para expresiones como `x^2 + 2*x + 1 >= 0`, aplicable en la validacion de funcs de coste y cotas de error en pipelines de investigacion.
+- Algebra de sistemas y control digital: `dmvk_matrix` resuelve exactamente sistemas con coeficientes racionales (determinante, inversa, RREF, polinomio caracteristico), adecuado para comprobar soluciones de problemas de control o ecuaciones de balances en scripts de CI.
+- Trazabilidad para compliance y auditoria tecnica: la cadena SHA-256 de solo adicion registra cada consulta y su huella, y `dmvk ledger --verify-only` o `dmvk_audit` permiten comprobar su integridad; util en entornos regulados donde se exige evidencia reproducible de cada validacion matematica.
+- Generacion de material didactico y apendices de articulos: `dmvk_cert_latex` y `dmvk latex` producen certificados LaTeX directamente insertables en un articulo o informe, con estados `EXACT`/`PROVEN`/`CONDITIONAL` explicitos.
+- Interpretes de calculo web autoalojados: `dmvk serve` levanta una interfaz local con calculadora, explorador de demostraciones y API HTTP (incluidos `/integrate` y `/sos`); el despliegue Docker en ModelScope permite exponerla publicamente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta resultados de pruebas internas:
-
-| Prueba | Resultado |
-|---|---|
-| Pruebas unitarias | 189 / 189 correctas |
-| Aceptacion del kernel por CLI | 21 / 21 correctas |
-| Autocomprobacion extendida por CLI (diferenciacion, determinante, raices, integral, dimensiones, primalidad) | 6 / 6 correctas |
-| Pruebas extremo a extremo de MCP | 13 herramientas invocables; `initialize`, `verify` y `audit` operativos |
-| Compilacion | Cero avisos |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente menciona una bateria de auto-test `dmvk selftest` con 21 casos que cubren trampas de dominio, resultados falsificados y entradas invalidas, sin cifras de rendimiento ni comparaciones publicadas.
 
 ## Requisitos de hardware
 
-- No requiere GPU: el calculo es CPU puro sobre aritmetica de enteros y racionales de precision arbitraria.
-- Memoria: no se especifica; el consumo depende del tamano de las expresiones (limite de 20 000 terminos polinomicos y coeficientes de angulo doble hasta 64).
-- CPU: cualquier procesador moderno; el binario Rust sin dependencias externas tiene una huella pequena.
-- Para la verificacion `PROVEN` se requiere un entorno Lean 4 (4.37.1) instalado; sin el, el sistema funciona pero no puede elevar proposiciones a `PROVEN` y devuelve `EXACT` o `UNKNOWN` segun el caso.
-- Despliegue: binario CLI, servidor MCP sobre stdio (`dmvk mcp`) y servidor HTTP local (`dmvk serve --port 8377`).
-- Latencia y rendimiento: no disponibles en la informacion proporcionada.
-- Nota: la model card indica que Mathlib no esta instalado por falta de espacio en disco, por lo que `ring`, `norm_num` y `field_simp` no estan disponibles en el entorno de referencia.
+- GPU: no requerida. El propio autor indica explicitamente que el sistema no necesita GPU.
+- VRAM estimada: no aplica; el proceso es CPU puro con aritmetica de enteros y racionales de precision arbitraria.
+- Hardware de referencia: cualquier maquina que ejecute el binario Rust o el contenedor Docker. El despliegue en ModelScope Studio usa una imagen de tipo Docker con puerto 7860.
+- Version completa con Lean 4 y Mathlib: la imagen de ModelScope no incluye Lean ni Mathlib por limite de tamano, de modo que la verificacion formal que produce `PROVEN` solo esta disponible en despliegue local.
+- Opciones de despliegue: binario CLI (`dmvk verify`, `dmvk batch`, `dmvk selftest`), servidor MCP por stdio (`dmvk mcp`) o por HTTP (`POST /mcp`), interfaz web local (`dmvk serve --port 8377`, configurable con `DMVK_BIND` y `PORT`) y contenedor Docker.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. DMVK no es un modelo de lenguaje y la informacion proporcionada no incluye comparaciones con otras herramientas de verificacion simbolica (como SymPy, Mathematica, Lean 4 por si solo o sistemas de demostracion automatica). Los unicos datos comparativos internos son las pruebas de aceptacion frente a casos trampa de dominio y falsas identidades.
+| Sistema | Naturaleza | Verificacion formal | Interfaz para IA | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DMVK 0.2.0 | Kernel simbolico en Rust, sin dependencias | Lean 4.37.1 opcional (estado `PROVEN`); resto mediante racionales exactos, intervalos y contraejemplos | MCP con 13 herramientas (stdio y HTTP), CLI, web | no disponible | Hugging Face, ModelScope Studio, repositorio deployable |
+| SymPy | Biblioteca de algebra simbolica en Python | No ofrece verificacion formal ni estados de honestidad | Via envoltorios de terceros | BSD | PyPI |
+| Wolfram Language | Sistema comercial de algebra computacional | Limitada, no orientada a certificados formales | API comercial | Propietaria | De pago |
+| Lean 4 / Mathlib | Asistente de demostracion formal | Si, completo, por construccion | No simbolico por defecto | Apache 2.0 | Libre, pero con curva de aprendizaje y consumo alto |
+
+La diferencia fundamental de DMVK frente a una biblioteca de algebra simbolica es la separacion entre proponente y verificador: el modulo `kernel` es el unico que emite veredictos y las herramientas MCP no aceptan veredictos ni certificados como parametro. Frente a Lean 4 puro, DMVK actua como capa de verificacion orientada a LLM, con interpretacion de expresiones cotidianas y gradacion de estados, mientras que Lean se emplea solo como kernel independiente para el estado `PROVEN`.
 
 ## Limitaciones y advertencias
 
-- Sin Mathlib, las identidades polinomicas no lineales no pueden ser verificadas por Lean 4; Lean solo cubre proposiciones numericas concretas (`decide`), aritmetica lineal entera (`omega`), reescrituras simples (`simp`) y contraejemplos concretos.
-- Las propiedades no triviales de `asin`, `acos`, `atan` y funciones similares se degradan a simbolos independientes y devuelven `UNKNOWN`.
-- Los exponentes simbolicos y las variables como divisor requieren `field_simp`, no disponible: devuelven `UNKNOWN`.
-- La busqueda de contraejemplos no esta disponible con mas de 4 variables; los limites de coeficientes de angulo doble (64) y de terminos polinomicos (20 000), al alcanzarse, devuelven `UNKNOWN`.
-- La integracion simbolica solo cubre reglas basicas (polinomios, `sin`/`cos`/`exp`, `1/x`); no implementa el algoritmo de Risch completo.
-- La factorizacion de enteros usa division de prueba con limite 200 000; enteros grandes quedan fuera de alcance.
-- `dmvk check` es una reejecucion autoconsistente del mismo kernel; la verificacion verdaderamente independiente es la de Lean 4.
-- La licencia MITNC-1.0 (MIT + NO CLAUDE) anade una restriccion especifica sobre el uso con Claude; conviene revisar el texto completo de `LICENSE` antes de un despliegue comercial.
-- El proyecto no declara que el software este libre de errores; su propuesta es una frontera de confianza auditable y reproducible, no una garantia absoluta.
-- No se dispone de datos sobre sesgos, alucinacion o comportamiento multilingue porque no es un modelo generativo.
+- No es un modelo de lenguaje ni un modelo de pesos: no genera texto, codigo ni respuestas abiertas. Cualquier expectativa de "chat" o de generacion es incorrecta.
+- El propio autor matiza que el proyecto busca una frontera de confianza auditable y demostrable, no afirma ausencia absoluta de errores en el software.
+- `UNKNOWN` significa que el metodo actual no puede decidir; no equivale a proposicion falsa ni verdadera, y debe propagarse como incertidumbre en cualquier aplicacion posterior.
+- El dominio de una expresion se extrae de forma independiente; una restriccion irrelevante (`where y > 0`) no amplia el dominio y el veredicto se mantiene en `CONDITIONAL`. Esto puede sorprender a usuarios que esperan un `EXACT` tras anadir una clausula cualquiera.
+- En el despliegue alojado (ModelScope Studio) no hay Lean ni Mathlib: los veredictos se degradan a `EXACT`, `CONDITIONAL`, `REFUTED`, `UNKNOWN` o `INVALID` y nunca se emite `PROVEN`; las capacidades formales completas exigen instalacion local.
+- La API del dominio `.ms.show` devuelve 403 con clientes HTTP por defecto (por ejemplo `curl` sin cabeceras de navegador); para scripts hay que usar el dominio `api-inference` con `Authorization: Bearer <token>` de ModelScope.
+- El acceso al endpoint MCP publico requiere un token de ModelScope; no hay acceso anonimo documentado.
+- Las vistas de traza y explorador de demostraciones (`/trace`, `proof_explorer.html`) no demuestran por si mismas las transformaciones matematicas ni autentican el origen de la traza: solo realizan comprobaciones estructurales y de cadena de hashes.
+- `/integrate` y `/sos` aceptan unicamente expresiones dentro del ambito soportado explicitamente; no sirven como oraculo universal de integrales o de no negatividad.
+- La licencia no esta declarada en la ficha de Hugging Face (`region:us` es una etiqueta de region, no una licencia); no hay permiso explicito de uso comercial y conviene contactar con el autor antes de integrarlo en producto.
+- La documentacion esta en chino y no hay version en espanol; la sintaxis de entrada usa palabras clave en ingles y tipos propios (`Real`, `Int`, `Nat`).
+- La fecha de creacion (20 de diciembre de 2026) y el numero de descargas (0) indican un proyecto muy reciente y sin validacion externa documentada; no consta revision por pares ni auditoria independiente de terceros.
+- La expresion de evidencia en la cadena de hashes es de aparicion controlada por el propio sistema; auditar su integridad no valida la correccion de los algoritmos subyacentes.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xuanxixuelian/dmvk
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Ficha en Hugging Face: https://huggingface.co/xuanxixuelian/dmvk
+- ModelScope, espacio: https://www.modelscope.cn/studios/xuanxixue/dmvk
+- Aplicacion desplegada: https://xuanxixue-dmvk.ms.show
+- API dedicada de modelos: https://studio-xuanxixue-dmvk.api-inference.modelscope.net
+- Directorio de despliegue mencionado en la model card: `./deploy/studio/` (relativo al repositorio)
+- Configuracion MCP de ejemplo mencionada: `mcp-config.example.json`, con extremo MCP en `https://studio-xuanxixue-dmvk.api-inference.modelscope.net/mcp`

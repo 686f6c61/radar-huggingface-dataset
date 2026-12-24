@@ -1,89 +1,70 @@
 # stanfordnlp/stanza-say
 
 ## Resumen
+`stanfordnlp/stanza-say` es el paquete de modelos de procesamiento del lenguaje natural de la suite Stanza para el idioma zaar (codigo ISO 639-3 `say`), una lengua chadica hablada en Nigeria. Lo desarrolla el equipo Stanford NLP y forma parte de la coleccion de modelos que Stanza distribuye por idioma para tareas de analisis linguistico: tokenizacion, etiquetado gramatical (POS) y reconocimiento de entidades nombradas, entre otras.
 
-Stanza-say es el paquete de modelos lingüísticos de Stanza para el zaar (código ISO `say`), una lengua chádica hablada principalmente en Nigeria. Lo desarrolla el Stanford NLP Group dentro del proyecto Stanza, una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. El modelo se publica como un pipeline de `token-classification` integrado en la librería Stanza, no como un modelo de lenguaje generativo.
+El repositorio se publica con la etiqueta de pipeline `token-classification` y esta pensado para consumirse desde la libreria Stanza, no como un modelo generativo: no produce texto libre, sino anotaciones linguisticas sobre texto de entrada. El paquete pesa aproximadamente 0,5 GB y esta alineado con la version 1.16.0 de Stanza.
 
-La relevancia de este artefacto es acotada pero clara: ofrece procesamiento lingüístico preentrenado para una lengua de bajos recursos que rara vez aparece en las suites de NLP comerciales. El repositorio ocupa 0,2 GB y corresponde a la versión 1.16.0 del proyecto, con licencia Apache 2.0, lo que facilita su uso tanto en investigación como en productos derivados.
-
-No se trata de un transformer generativo con parámetros y contexto comparables a los LLM, sino de una colección de modelos supervisados empaquetados por Stanza para una lengua concreta. Por eso, las filas de la tabla de especificaciones que asumen un LLM (parámetros totales, contexto, cuantización) se marcan como no disponibles.
+Su relevancia radica en que cubre un idioma de bajos recursos con un pipeline estandarizado y reproducible, generado de forma automatica mediante `hugging_stanza.py` en el repositorio `stanfordnlp/huggingface-models`. La arquitectura, el numero de parametros, la longitud de contexto y los datos de entrenamiento no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline Stanza de tokenización, etiquetado y análisis (modelos neuronales empaquetados; detalle por componente no disponible) |
+| Arquitectura | no disponible (pipeline de Stanza para token classification) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos por Stanza; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | zaar (`say`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | artefactos propios de Stanza (repositorio de 0,2 GB); no se documentan safetensors ni GGUF |
+| Formato de pesos | no disponible de forma explicita; el paquete Stanza se distribuye en el repositorio de 0,5 GB |
 
 ## Arquitectura y entrenamiento
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la model card disponible. Stanza, en su version 1.16.0, emplea habitualmente redes neuronales para las tareas de tokenizacion, etiquetado morfosintactico y reconocimiento de entidades, pero el tipo concreto de red, el numero de capas y los parametros de este paquete para zaar no se especifican.
 
-El modelo forma parte de la familia Stanza, que encadena componentes de procesamiento lingüístico: segmentación de frases y tokens, lematización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades. Cada componente se entrena de forma supervisada sobre corpus anotados, y el paquete `stanza-say` agrupa los correspondientes al zaar. La model card no detalla la arquitectura interna de cada componente, el volumen de tokens de entrenamiento ni la composición del corpus.
-
-Tampoco se documentan en la información disponible fases de RLHF, DPO ni innovaciones técnicas específicas (decodificación especulativa, atención lineal, etc.). El artefacto se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica una publicación estandarizada y reproducible de los modelos del proyecto.
+Tampoco se indican el numero de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que sugiere un proceso de empaquetado estandarizado mas que un entrenamiento documentado de forma individual.
 
 ## Capacidades
-
-- Análisis lingüístico del zaar: tokenización, segmentación de frases y etiquetado gramatical.
-- Análisis sintáctico de dependencias y, previsiblemente, reconocimiento de entidades, según los componentes incluidos en el pipeline Stanza para esta lengua.
-- Procesamiento por lotes de texto en zaar dentro de pipelines de NLP.
-- Integración con la librería Stanza y su API de Python.
-- No dispone de generación de texto, razonamiento, código, matemáticas ni visión.
-- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al zaar en este paquete concreto.
+- Analisis linguistico de texto en zaar (`say`): tokenizacion y etiquetado a nivel de token.
+- Etiquetado gramatical (POS) y, segun el pipeline de Stanza, analisis morfologico y de dependencias cuando el idioma lo soporta.
+- Reconocimiento de entidades nombradas (token classification) segun la etiqueta de pipeline declarada.
+- Consumo integrado desde la libreria Stanza y su API de pipelines.
+- No es un modelo generativo: no realiza generacion de texto, razonamiento libre, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling, function calling ni agentes.
+- Multilingue: no, esta limitado al idioma `say`.
 
 ## Casos de uso
-
-- Anotación lingüística de corpus en zaar: el pipeline permite etiquetar automáticamente textos recopilados y acelerar la creación de corpus anotados para investigación sobre lenguas chádicas.
-- Documentación y preservación de lenguas de bajos recursos: el modelo facilita el análisis morfosintáctico de materiales transcritos, útil en proyectos de revitalización lingüística.
-- Búsqueda y recuperación de información en zaar: la tokenización y el etiquetado permiten indexar y filtrar documentos en esta lengua dentro de un sistema de búsqueda.
-- Extracción de entidades en textos periodísticos o administrativos: el componente de reconocimiento de entidades puede identificar nombres de personas, lugares y organizaciones en documentos en zaar.
-- Preprocesamiento para pipelines de traducción: el análisis de dependencias y el etiquetado gramatical sirven como etapa previa en sistemas de traducción automática hacia o desde el zaar.
-- Investigación comparativa en tipología lingüística: los resultados del analizador permiten contrastar estructuras sintácticas del zaar con otras lenguas chádicas dentro de estudios académicos.
-- Enseñanza asistida de la lengua: herramientas educativas pueden usar el etiquetado para mostrar la estructura gramatical de frases a estudiantes.
+- Anotacion linguistica de corpus en zaar: procesar textos en este idioma con el pipeline de Stanza para obtener tokens, etiquetas POS y entidades, util en proyectos de documentacion de lenguas minoritarias.
+- Investigacion en linguistica computacional de lenguas chadicas: disponer de un analizador estandarizado para comparar resultados entre experimentos y reproducir pipelines.
+- Construccion de corpus etiquetados para entrenamiento: usar las anotaciones del modelo como preetiquetado y revision posterior por hablantes nativos.
+- Sistemas de busqueda o indexacion linguistica: enriquecer textos en zaar con etiquetas gramaticales para mejorar filtros y consultas.
+- Extraccion de entidades en textos administrativos o periodisticos en zaar: identificar nombres propios, lugares y organizaciones mediante la tarea de token classification.
+- Integracion en aplicaciones de procesamiento de texto mediante Stanza: cargar el paquete en un pipeline de Python y encadenarlo con otras tareas linguisticas del mismo ecosistema.
+- Docencia y demostraciones: mostrar el funcionamiento de herramientas NLP sobre un idioma de bajos recursos con una licencia permisiva.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio de 0,2 GB sugiere un consumo de memoria moderado, compatible con CPU.
-- GPU recomendadas: no se documentan; por el tamaño del paquete, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) sería suficiente, aunque no hay cifras oficiales.
-- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del artefacto, aunque no se confirma en la documentación.
-- Opciones de despliegue: librería Stanza (Python) como vía principal; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible; el tamano del repositorio es de aproximadamente 0,5 GB, lo que da una referencia del espacio en disco, no de memoria en GPU.
+- GPU recomendadas: no disponible; para modelos de este tipo y tamano de paquete, habitualmente es viable ejecutar en CPU o en GPU de gama media, pero no hay datos oficiales.
+- Cabida en GPU de consumo: probablemente si, dado el tamano del paquete, aunque no confirmado en la documentacion.
+- Opciones de despliegue: libreria Stanza y su API de pipelines; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este paquete.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanza-say | zaar (`say`) | Pipeline Stanza de token-classification | Apache 2.0 | Hugging Face, 26 descargas |
-| stanza-hau | hausa | Pipeline Stanza | Apache 2.0 | Hugging Face |
-| stanza-ibo | igbo | Pipeline Stanza | Apache 2.0 | Hugging Face |
-| spaCy (modelos multilingües) | varias | Pipeline de NLP | MIT | Hugging Face y web |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada; la comparación se limita a idioma, tipo de artefacto, licencia y disponibilidad.
+No disponible: no se han identificado en la informacion proporcionada modelos comparables para token classification en zaar (`say`) ni paquetes Stanza equivalentes con los que contrastar parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
-
-- Cobertura limitada a una sola lengua (zaar), sin capacidades multilingües.
-- El rendimiento depende de la calidad y cantidad de corpus anotados disponibles para una lengua de bajos recursos; puede degradarse en dominios o registros alejados del entrenamiento.
-- Riesgo de errores en la tokenización y el etiquetado de textos con ortografía no estandarizada o con variantes dialectales.
-- No es un modelo generativo: no debe emplearse para tareas de generación, razonamiento o respuesta a preguntas.
-- No se documentan sesgos específicos, pero los modelos entrenados en corpus limitados pueden reflejar sesgos de las fuentes utilizadas.
-- Licencia Apache 2.0: permite uso comercial y modificación, con obligación de conservar avisos de licencia y atribución.
-- La model card se genera automáticamente; conviene verificar la versión (1.16.0) y el repositorio de origen antes de integrarlo en producción.
-- El número de descargas (26) y la ausencia de likes sugieren una adopción muy baja, con poca validación comunitaria.
+- Sesgos conocidos: no se documentan; al tratarse de un idioma de bajos recursos, el modelo puede reflejar sesgos del corpus de entrenamiento, que no se detalla.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero las etiquetas predictivas pueden ser erroneas en texto fuera de dominio o con ruido ortografico.
+- Limitaciones de contexto o idioma: el modelo esta restringido al idioma zaar (`say`); no se especifica la longitud maxima de entrada soportada.
+- Restricciones de licencia: Apache 2.0, permisiva para uso comercial y modificacion, con obligacion de incluir el aviso de licencia y la atribucion correspondiente.
+- Caveats para produccion: no hay benchmarks publicados, el modelo se genera automaticamente y cuenta con solo 142 descargas y 0 likes en el momento de la consulta, por lo que conviene validarlo con datos propios antes de usarlo en entornos criticos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-say
-- Web del proyecto Stanza: https://stanfordnlp.github.io/stanza
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-say
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de publicación de modelos: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

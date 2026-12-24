@@ -2,107 +2,94 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FITQ es una cuantizacion en formato FITQ 1.0 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario peasantsmith. Se trata de un modelo de arquitectura MoE (mixture of experts) con 34.0B parametros de texto y aproximadamente 3B activos por token, orientado a tareas conversacionales y de imagen-texto (pipeline image-text-to-text). El repositorio incluye tanto el modelo cuantizado a 4.0 bits por peso como un drafter DFlash2 opcional a 6.00 bpw para decodificacion especulativa.
+Qwen4-35B-A3B-FITQ es una cuantización en formato FITQ del modelo Qwen4-35B-A3B, publicada por el usuario de Hugging Face peasantsmith (cuantización realizada por needmorevram). El modelo base es un modelo de mezcla de expertos (MoE) desarrollado por el equipo Qwen, con 35.000 millones de parámetros totales y 3.000 millones activos por token, orientado a tareas de conversación y de imagen-texto a texto.
 
-La relevancia de esta ficha radica en que demuestra que un modelo MoE de 34B puede servirse en una unica GPU de 24 GB (RTX 3090) con contexto de 128K y cache KV de 8 bits, gracias a una cuantizacion selectiva por capas y expertos enrutados basada en sensibilidad medida. El formato FITQ 1.0, el conversor y el decoder de referencia son mantenidos por Morrowmake en GitHub.
+La relevancia de esta publicación radica en que permite ejecutar localmente el modelo base en 4,0 bits por peso (bpw), con un repositorio de 30,6 GB, mediante el runtime Project Maya. Incluye una cabeza MTP integrada para decodificación especulativa y una tabla de n-gramas de 10,56 GB que se lee desde memoria del sistema, reservando la VRAM para el modelo y el contexto. Se distribuye como alternativa opcional un drafter DFlash2 separado a 6,00 bpw.
 
-El modelo conserva el 95.47% de coincidencia top-1 con los pesos BF16 originales y un incremento de perplejidad del 2.16%, con un coste en disco de 30.17 GB (de los cuales 10.56 GB corresponden a una tabla n-gram que se mantiene en RAM del sistema, nunca en VRAM).
+La cuantización se distribuye bajo licencia Apache 2.0, la misma del modelo base, y presenta una divergencia KL media de 0,0372 respecto al modelo en BF16, medida sobre 135.985 posiciones de respuesta en un conjunto de chat held-out.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con Gated DeltaNet, hyper-connection mixers, MTP draft head y vision tower) |
-| Parametros totales | 34.0B (parametros de texto) |
-| Parametros activos | aproximadamente 3B (segun el sufijo A3B del modelo base) |
-| Longitud de contexto | 131.072 tokens (128K) |
-| Tipos de cuantizacion | FITQ 1.0: trellis t3 a t6 por capa y experto enrutado (4.16 bits/peso efectivos), 8 bpw (plain8), int8row, t4 packedrow; activaciones INT8 |
+| Arquitectura | MoE (mezcla de expertos), transformer, con cabeza MTP integrada para decodificacion especulativa |
+| Parametros totales | 35B (segun el nombre del modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3B (segun el nombre del modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FITQ 4,0 bpw (modelo principal); DFlash2 FITQ 6,00 bpw (drafter opcional) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | FITQ 1.0 (fichero unico `model.fitq`; drafter en `drafter.fitq`) |
+| Formato de pesos | FITQ (`model.fitq`, `drafter.fitq`) con ficheros de verificacion SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con proyecciones de atencion y Gated DeltaNet, mezcladores hyper-connection, expertos compartidos y un cabezal de prediccion multi-token (MTP). La cuantizacion FITQ 1.0 aplica codigos trellis de t3 a t6 elegidos por capa y por experto enrutado segun la sensibilidad medida, logrando 4.16 bits por peso sobre los 34.0B parametros de texto. Las proyecciones de atencion y Gated DeltaNet usan trellis t4 a t6 y 8 bpw; los expertos compartidos, mezcladores, proyecciones PLE, routers y normas se mantienen en BF16 exacto. El cabezal de salida y el token embedding se cuantizan a 8 bpw, la torre de vision a 8 bpw (int8row) y el cabezal de borrador MTP a 4 bpw (t4). La tabla de embeddings n-grama se cuantiza a 4 bpw (t4 packedrow) y ocupa 10.56 GB que residen en RAM del sistema.
+El modelo subyacente, Qwen4-35B-A3B, es un modelo de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token. Esta cuantización emplea el formato FITQ (desarrollado por Morrowmake) a 4,0 bits por peso, e integra en el fichero principal `model.fitq` una cabeza MTP (multi-token prediction) para decodificación especulativa, además de una tabla de n-gramas de 10,56 GB que Project Maya carga en memoria del sistema.
 
-Los datos de calibracion consisten en 632 filas de 2.048 tokens (1.29M tokens) en formato chat de Qwen4, con prompts de datasets publicos respondidos por el propio modelo BF16 original (675K tokens de sus propias respuestas), cubriendo chat, codigo, llamadas a herramientas, tareas agenticas, razonamiento, multilingue, salida estructurada y contexto largo, con modo de pensamiento activado y desactivado. El drafter DFlash2 es una red de 5 capas GQA causales (hidden 2.048, 16 cabezales de consulta, 2 de KV) con bloque de 8 (1 ancla + 7 propuestas) que toma taps de las capas 19, 23, 27, 31 y 35 del modelo objetivo y comparte su embedding, cabezal de salida y tokenizador.
+Como alternativa de decodificación especulativa se ofrece un drafter DFlash2 separado, cuantizado a 6,00 bpw (455,7 MB), entrenado específicamente para Qwen4-35B-A3B a partir de RadixArk/Qwen4-35B-A3B-Dflash2. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF o DPO del modelo base en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 128K tokens.
-- Razonamiento y modo de pensamiento (etiquetas think) activable o desactivable.
-- Generacion de codigo y tareas de programacion.
-- Llamadas a herramientas (tool calling) y function calling.
-- Tareas agenticas y razonamiento multi-paso.
-- Comprension de imagen y texto (pipeline image-text-to-text, torre de vision cuantizada a 8 bpw).
-- Capacidades multilingues (el modelo base las soporta; la lista concreta de idiomas no esta disponible).
-- Salida estructurada.
-- Decodificacion especulativa mediante cabezal MTP integrado o drafter DFlash2 opcional, con verificacion de cada token por el modelo objetivo.
+- Generación de texto conversacional en modo chat.
+- Procesamiento de imagen-texto a texto (pipeline `image-text-to-text`): acepta imágenes como entrada junto con texto.
+- Decodificación especulativa mediante cabeza MTP integrada o drafter DFlash2 externo.
+- Cuantización a 4,0 bpw con divergencia KL media de 0,0372 respecto a BF16.
+- No se especifican en la información disponible capacidades de tool calling, agentes, razonamiento multietapa, matemáticas o modo thinking.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 128K tokens de contexto, lo que permite mantener historiales largos de cliente sin truncar. En una RTX 3090 cabe con cache KV de 8 bits y unos 19.6 GiB de VRAM.
-- Generacion de codigo en produccion: soporta tool calling y modo de pensamiento, y puede integrarse en pipelines de CI/CD o asistentes de IDE. La decodificacion especulativa con DFlash2 alcanza 246.5 tok/s en generacion de codigo sobre una RTX 3090.
-- Agentes autonomos multi-paso: las capacidades agenticas y de llamada a herramientas permiten construir flujos que consultan APIs, ejecutan comandos y razonan sobre resultados intermedios.
-- Analisis de documentos e imagenes: al ser un modelo image-text-to-text, puede extraer informacion de capturas, diagramas o documentos escaneados combinados con texto largo.
-- Procesamiento de contexto largo: con 128K tokens y velocidades de lectura de prompt de 4.615 a 5.212 tok/s (DFlash2) o 4.297 a 4.886 tok/s (MTP), es adecuado para resumir o consultar repositorios, contratos o informes extensos.
-- Despliegue en hardware de consumo: al caber en una RTX 3090 de 24 GB con cuantizacion 4.0 bpw, sirve para prototipado, investigacion y entornos de desarrollo sin acceso a GPUs de datacenter.
-- Salida estructurada para extraccion de datos: el modelo fue calibrado incluyendo tareas de salida estructurada, lo que lo hace adecuado para generar JSON validado en pipelines de ingestion.
+- Chat local en estación de trabajo con GPU de consumo: el formato FITQ 4,0 bpw reduce el peso del modelo a unos 30,17 GB, lo que permite ejecutarlo con Project Maya en equipos con VRAM suficiente, reservando la tabla de n-gramas en memoria del sistema.
+- Asistente multimodal de escritorio: al soportar entradas de imagen y texto, puede usarse para consultas sobre capturas de pantalla, documentos escaneados o fotografías en un flujo conversacional local sin conexión a la nube.
+- Evaluación e investigación de cuantización: la métrica de divergencia KL frente a BF16 (0,0372 sobre 135.985 posiciones) permite comparar la fidelidad de FITQ 4,0 bpw frente a otras técnicas de cuantización en un conjunto de chat held-out.
+- Aceleración con decodificación especulativa: el despliegue con la cabeza MTP integrada o con el drafter DFlash2 a 6,00 bpw está pensado para reducir la latencia de generación de tokens en inferencia local.
+- Procesamiento por lotes en memoria reducida: los 3.000 millones de parámetros activos por token del modelo MoE reducen el coste de cómputo por token frente a un modelo denso de 35B, lo que resulta adecuado para cargas de generación continuas en un único servidor.
+- Integración en aplicaciones de chat con runtime propio: el repositorio incluye ficheros de verificación SHA-256 (`model.fitq.sha256`, `drafter.fitq.sha256`) para validar la integridad de las descargas manuales antes de desplegar el modelo en producción.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados son la comparacion de fidelidad frente a BF16 en un conjunto de chat reservado (164 filas de 4.096 tokens, 135.985 posiciones puntuadas) y las velocidades de decodificacion en una RTX 3090.
+No se han publicado resultados de benchmarks en la información disponible. El único dato de calidad publicado es la divergencia KL media frente al modelo en BF16:
 
-| Metrica | FITQ 4.0 bpw | BF16 batch size 2 (suelo de ruido) |
-|---|---|---|
-| Coincidencia top-1 con BF16 | 95.47% | 97.61% |
-| KLD media | 0.0372 | 0.0116 |
-| KLD percentil 95 | 0.161 | 0.055 |
-| KLD percentil 99 | 0.629 | 0.210 |
-| Perplejidad (BF16: 1.3266) | 1.3552 (+2.16%) | +0.03% |
+| Modelo | Divergencia KL media frente a BF16 (menor es mejor) |
+|---|---:|
+| Qwen4-35B-A3B FITQ 4.0 bpw | 0,0372 |
 
-| Velocidad en RTX 3090 (contexto 128K) | DFlash2 | Cabezal MTP |
-|---|---|---|
-| Decodificacion, codigo | 246.5 tok/s | 226.4 tok/s |
-| Decodificacion, prosa | 188.7 tok/s | 177.8 tok/s |
-| Decodificacion, lista | 155.0 tok/s | 174.4 tok/s |
-| Lectura de prompt, 100K tokens | 4.615 a 5.212 tok/s | 4.297 a 4.886 tok/s |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La medición se realizó con `fitq eval` sobre el vocabulario completo en 135.985 posiciones de respuesta de un conjunto de chat held-out.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 19.6 GiB en una RTX 3090 con contexto de 128K y cache KV de 8 bits, segun el autor. La tabla n-gram de 10.56 GB se mantiene en RAM del sistema y no ocupa VRAM.
-- GPU recomendadas: RTX 3090 (24 GB) es la unica configuracion con datos medidos. Por tamano de pesos (unos 19.6 GB en disco sin la tabla n-gram), deberia caber tambien en GPUs de 24 GB o superiores como RTX 4090, A5000, A6000, A100 o H100, aunque no hay mediciones publicadas para estas.
-- Cabe en GPU de consumo: si, en RTX 3090 con 24 GB.
-- Opciones de despliegue: el autor documenta TensorFold (`tensorfold-native serve`), con soporte de `--context 131072` y `--drafter` para DFlash2. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: decodificacion de 155 a 246.5 tok/s y lectura de prompt de 4.297 a 5.212 tok/s en RTX 3090 con contexto 128K (ver tabla de benchmarks).
+- Tamaño de pesos del modelo principal: 30,17 GB (FITQ 4,0 bpw); el drafter DFlash2 opcional ocupa 455,7 MB.
+- La tabla de n-gramas integrada (10,56 GB) se lee desde memoria del sistema mediante Maya, de modo que no consume VRAM.
+- Repositorio completo: 30,6 GB.
+- GPU recomendadas: no disponible en la información proporcionada; el repo remite a la guía de requisitos de memoria de Project Maya (`docs/qwen4moe/FITQ.md`).
+- Opciones de despliegue: Project Maya (Linux, WSL2 o Windows con PowerShell), con selección automática de drafter MTP según la memoria disponible; también se puede usar la cabeza MTP integrada con `--qwen4moe-mtp builtin`.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (BF16) | 34.0B totales, ~3B activos | no disponible | Apache 2.0 | Hugging Face | Modelo base sin cuantizar; requiere mucha mas VRAM |
-| Qwen4-35B-A3B-FITQ (este) | 34.0B totales, ~3B activos | 131.072 tokens | Apache 2.0 | Hugging Face | Cuantizado a 4.0 bpw, cabe en 24 GB |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | drafter de 5 capas GQA | no aplica | no disponible | Hugging Face | Drafter original en BF16 (790.3 MB) que esta ficha cuantiza a 6.00 bpw (455.7 MB) |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-FITQ 4.0 bpw | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face (30,6 GB) |
+| Qwen4-35B-A3B (BF16, base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-DFlash2 (drafter) | no disponible | no disponible | no disponible | Hugging Face (RadixArk) |
+| Otras cuantizaciones de Qwen4-35B-A3B | 35B totales / 3B activos | no disponible | depende del formato | no disponible |
 
-No se dispone de datos de benchmarks comparativos con otras familias de modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento de benchmark que permitan comparar el modelo con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion introduce una perdida medible de fidelidad: 95.47% de coincidencia top-1 frente a BF16 y un aumento de perplejidad del 2.16%, con KLD en el percentil 99 de 0.629.
-- El modelo requiere un build de TensorFold que soporte los ficheros FITQ de Qwen4-35B-A3B (familia Flash Next a los anchos de Qwen4); no es directamente compatible con otros motores de inferencia.
-- El drafter DFlash2 no es un modelo autonomo: solo funciona emparejado con el modelo objetivo y verificado por este.
-- La tabla n-gram de 10.56 GB debe residir en RAM del sistema, lo que exige al menos 32 GB de RAM en la maquina de despliegue.
-- La lista de idiomas soportados no esta disponible en la informacion publicada.
-- El modelo tiene 0 descargas y 5 likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente nula.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica publicada para esta cuantizacion; deben asumirse los del modelo base Qwen4-35B-A3B.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el formato FITQ deben verificarse por separado en sus respectivos repositorios.
+- Es una cuantización a 4,0 bpw: introduce una divergencia KL media de 0,0372 respecto a BF16, por lo que la calidad puede degradarse en tareas sensibles a baja precisión.
+- El modelo base Qwen4-35B-A3B no aparece documentado en la información disponible (tamaño de contexto, idiomas, entrenamiento); no se pueden verificar estas capacidades.
+- Solo se documenta el uso mediante Project Maya; no se mencionan runtimes alternativos como vLLM, llama.cpp, Ollama o TGI.
+- La tabla de n-gramas de 10,56 GB requiere memoria del sistema adicional; los equipos con poca RAM pueden verse limitados.
+- El drafter DFlash2 separado no es necesario si se usa Maya, que selecciona un drafter MTP automáticamente; usarlo manualmente requiere descargar el folder adicional.
+- No hay datos de sesgos, riesgos de alucinación ni restricciones de uso comercial más allá de la licencia Apache 2.0, que permite uso comercial.
+- El repositorio tiene 0 descargas y 6 likes en el momento de la consulta, por lo que la validación comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/peasantsmith/Qwen4-35B-A3B-FITQ
+- Hugging Face: https://huggingface.co/peasantsmith/Qwen4-35B-A3B-FITQ
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del formato FITQ (conversor y decoder de referencia): https://github.com/Morrowmake/fitq
-- Drafter DFlash2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Project Maya: https://github.com/mw00/project-maya
+- Guía de Qwen4 FITQ en Maya: https://github.com/mw00/project-maya/blob/main/docs/qwen4moe/FITQ.md
+- Drafter fuente: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Formato FITQ: https://github.com/Morrowmake/fitq
+- Autor de la cuantización: https://huggingface.co/needmorevramog

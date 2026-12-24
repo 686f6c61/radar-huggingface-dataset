@@ -2,92 +2,92 @@
 
 ## Resumen
 
-talktoaiQT es un ajuste fino (fine-tune) mediante LoRA del modelo base meta-llama/Llama-3.1-8B, publicado por el usuario shafire en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un adaptador PEFT de rango 16 y alpha 32 que modifica el comportamiento conversacional del Llama 3.1 de 8.000 millones de parámetros. El repositorio incluye tanto el adaptador LoRA en formato safetensors como una conversión del mismo a GGUF (F16) para su uso con llama.cpp, además de los shards originales del modelo base sin modificar.
+talktoaiQT es un ajuste fino mediante LoRA de meta-llama/Llama-3.1-8B publicado por el usuario shafire en Hugging Face. No es un modelo independiente: el repositorio contiene, por un lado, un adaptador PEFT (rango 16 y alpha 32) y su conversión a GGUF en F16 (0,08 GB), y por otro los cuatro shards originales de safetensors del modelo base, verificados por SHA-256 como idénticos a los de meta-llama/Llama-3.1-8B, más un índice que mapea sus 291 tensores (16.060.522.496 bytes). Para obtener el comportamiento ajustado hay que cargar el base y aplicar el adaptador con `PeftModel.from_pretrained`, o usar llama.cpp con `--lora`.
 
-El proyecto se enmarca en una serie de experimentos del autor (junto con la variante talktoaiQ) centrados en reescribir datos de reflexión con ejemplos propios de "matemáticas cuánticas y análisis de patrones". Su relevancia práctica es limitada: se trata de un experimento de bajo perfil (35 descargas, 1 like) que no publica benchmarks ni evaluación sistemática. Su interés técnico reside en la documentación inusualmente cuidadosa de la verificación de integridad de los pesos (hashes SHA-256 de los shards, comprobación de las 448 tensores convertidos a GGUF) y en la aclaración explícita de que el checkpoint Safetensors no contiene el fine-tune, sino el modelo base, y que los pesos entrenados residen únicamente en el adaptador LoRA separado.
+El proyecto se presenta como un modelo conversacional orientado a reescritura de datos de reflexión con ejemplos de TalkToAI sobre matemáticas cuánticas y análisis de patrones, según las notas de entrenamiento del autor. Existe una release relacionada, talktoaiQ. El repositorio tiene 113 descargas y 1 like, con licencia "other" heredada de Llama 3.1.
 
-La arquitectura subyacente es la de Llama 3.1 8B: transformer decoder-only con 8 cabezas key/value, rotary scaling de Llama 3.1 y una ventana de contexto de 128.000 tokens. El modelo está orientado a generación de texto conversacional, sin capacidades multimodales declaradas.
+Su relevancia es limitada y de nicho: sirve como ejemplo de publicación de un adaptador LoRA con verificación de integridad de pesos y distribución por BitTorrent, pero no aporta benchmarks públicos ni documentación que permita evaluar una mejora de rendimiento frente al base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1 8B) con adaptador LoRA (rango 16, alpha 32) |
-| Parametros totales | 8.030 millones (modelo base Llama-3.1-8B) |
+| Arquitectura | Transformer causal decoder-only (Llama 3.1), con 8 cabezas key/value y rotary scaling de Llama 3.1 |
+| Parametros totales | 8B en el modelo base (16.060.522.496 bytes en 291 tensores); el adaptador LoRA tiene rango 16 y alpha 32 (tamaño exacto no disponible) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 128.000 tokens (heredada del modelo base) |
-| Tipos de cuantizacion | GGUF (conversión F16 del adaptador LoRA); el modelo base se distribuye en Q4_K_M y otras cuantizaciones GGUF de terceros |
-| Idiomas soportados | No disponible (la model card no declara lista de idiomas; el modelo base soporta oficialmente 8 idiomas: inglés, alemán, francés, italiano, portugués, hindi, español y tailandés) |
-| Licencia | Other (Llama 3.1 Community License, con política de uso aceptable) |
-| Formato de pesos | safetensors (adaptador LoRA y shards del base), GGUF (adaptador convertido a F16) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el base Llama 3.1 soporta 128K, pero la model card no lo declara) |
+| Tipos de cuantizacion | GGUF F16 para el adaptador; el base puede usar Q4_K_M (referenciado en la card) y otras variantes GGUF; safetensors sin cuantizar |
+| Idiomas soportados | No disponible |
+| Licencia | other (Llama 3.1 Community License y política de uso aceptable) |
+| Formato de pesos | safetensors (shards del base + adapter_model.safetensors), GGUF (Llama-talktoaiQT-LoRA-F16.gguf), PEFT |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune LoRA sobre meta-llama/Llama-3.1-8B. El adaptador tiene rango 16 y alpha 32, y se entrenó con AutoTrain (etiqueta `autotrain` en el repositorio). La model card indica que las notas de entrenamiento describen una reescritura de datos de reflexión con ejemplos TalkToAI procedentes de "matemáticas cuánticas y análisis de patrones", pero no se detallan el número de tokens, la composición del dataset, ni si se emplearon técnicas de RLHF o DPO. Tampoco se especifica la duración del entrenamiento ni la configuración de hiperparámetros más allá del rango y alpha del adaptador.
+La arquitectura subyacente es la de Llama 3.1 8B: un transformer causal decoder-only con 8 cabezas key/value y rotary scaling específico de Llama 3.1. El ajuste se realizó con AutoTrain y PEFT, generando un adaptador LoRA de rango 16 y alpha 32 que se aplica sobre el base congelado. La conversión a GGUF F16 replicó los 448 tensores convertidos, que coincidieron con los valores originales tras redondear a F16 y aplicar el reordenamiento de query y key de llama.cpp; la conversión no añade entrenamiento nuevo.
 
-Un detalle técnico destacable es la documentación de verificación: los cuatro shards Safetensors del repositorio coinciden por SHA-256 con los archivos upstream de meta-llama/Llama-3.1-8B, de modo que cargar esos shards por sí solos devuelve el modelo base sin ajustar. El índice añadido mapea los 291 tensores (16.060.522.496 bytes) a sus archivos, y la conversión del adaptador a GGUF F16 verificó que los 448 tensores convertidos coinciden con los valores originales tras redondear a F16 y aplicar el reordenamiento de query y key de llama.cpp. La model card subraya que la conversión no añade entrenamiento nuevo y que el único test de generación ejecutado (completar "Berlin is the capital of" con "Germany") no demuestra ninguna ventaja de precisión.
+Las notas de entrenamiento describen la reescritura de datos de reflexión con ejemplos de TalkToAI procedentes de matemáticas cuánticas y análisis de patrones. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF, DPO u otras técnicas de alineación. La model card tampoco documenta hiperparámetros, duración del entrenamiento ni evaluación cuantitativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, heredada de Llama 3.1 8B.
-- Razonamiento y matemáticas básicas, con el sesgo temático hacia "matemáticas cuánticas y análisis de patrones" que el autor declara en las notas de entrenamiento.
-- Generación de código y soporte de tool calling / function calling, siempre que se herede del modelo base Llama 3.1.
-- Capacidades multilingües limitadas a las del modelo base (8 idiomas oficiales), sin evaluación específica del adaptador.
-- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking mode).
-- La model card no documenta capacidades de agentes ni razonamiento multi-paso específicas del fine-tune.
+- Generación de texto conversacional en formato de mensajes (role/content), según el widget de la model card.
+- Ajuste orientado a reescritura de datos de reflexión con contenido de matemáticas cuánticas y análisis de patrones.
+- Carga como adaptador PEFT sobre el base en Transformers, o como LoRA GGUF en llama.cpp.
+- Herencia de las capacidades del base Llama 3.1 8B (razonamiento, código, multilingüismo, tool calling), aunque la model card no las verifica ni documenta para el ajuste.
+- Compatible con endpoints (tag endpoints_compatible) y con text-generation-inference.
+- Capacidades especiales del ajuste (thinking mode, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Experimentación con adaptadores LoRA sobre Llama 3.1 8B: el repositorio sirve como ejemplo reproducible de cómo aplicar un adaptador PEFT (rango 16, alpha 32) sobre el modelo base mediante `PeftModel.from_pretrained`, útil para desarrolladores que quieran replicar el flujo de entrenamiento con AutoTrain.
-- Evaluación de conversiones GGUF de adaptadores LoRA: el proyecto documenta el proceso completo de conversión a F16 GGUF con verificación de los 448 tensores, lo que lo convierte en una referencia práctica para quien necesite portar adaptadores PEFT a llama.cpp.
-- Despliegue ligero con llama.cpp: el adaptador F16 puede cargarse junto con el modelo base en Q4_K_M (aproximadamente 4,9 GB) en una GPU de consumo, permitiendo probar el comportamiento ajustado sin infraestructura de servidor.
-- Integración en pipelines de Transformers: mediante `AutoModelForCausalLM` más `PeftModel.from_pretrained`, el adaptador puede incorporarse a flujos existentes de generación de texto con Llama 3.1 sin modificar los shards del base.
-- Investigación sobre datos sintéticos de reflexión: el proyecto puede servir como punto de partida para estudiar el efecto de reescribir datasets de reflexión con ejemplos temáticos específicos, aunque sin métricas publicadas que validen el resultado.
-- Pruebas de integridad y trazabilidad de pesos: la verificación por SHA-256 de los shards y el registro de test (gguf-test.json) son un modelo de buenas prácticas para auditar repositorios de fine-tunes.
+- Experimentación con adaptadores LoRA: cargar el base con `AutoModelForCausalLM` y aplicar el adaptador con `PeftModel.from_pretrained` para evaluar el efecto del ajuste sin duplicar los 8B de pesos.
+- Despliegue ligero con llama.cpp: usar `llama-completion` con `--lora` sobre una cuantización Q4_K_M del base, útil en entornos con VRAM limitada.
+- Reescritura de textos de reflexión: aplicar el adaptador a conjuntos de datos de reflexión para reformularlos con el estilo de los ejemplos TalkToAI, como sugiere la nota de entrenamiento.
+- Distribución de pesos por BitTorrent: el repositorio incluye torrent y magnet URI con web seed de Hugging Face, útil para replicar el adaptador en entornos con conectividad restringida.
+- Verificación de integridad de pesos: los ficheros `shard-check.json` y `gguf-test.json` permiten auditar que los shards del base coinciden con los upstream y que la conversión GGUF es fiel.
+- Pruebas de reproducibilidad de inferencia: el comando de la card fija `--temp 0 --seed 42 -c 512 -n 7`, lo que permite comprobar el comportamiento determinista del adaptador en un prompt de capitales.
+- Investigación sobre matemáticas cuánticas y análisis de patrones: el ajuste se entrenó con ejemplos de ese dominio, aunque no hay evaluación que mida su calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente documenta una comprobación de generación puntual (completar "Berlin is the capital of" con "Germany" usando temperatura 0 y semilla 42), que el propio autor advierte que no establece ninguna ventaja de precisión.
+No se han publicado resultados de benchmarks en la informacion disponible. La única comprobación documentada es una ejecución de `llama-completion` con temperatura 0 y semilla 42 en la que la salida tras "Berlin is the capital of" comenzó con "Germany"; la propia card advierte de que no establece una ventaja de precisión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base Llama-3.1-8B en FP16 requiere aproximadamente 16 GB de VRAM; en cuantización GGUF Q4_K_M (el formato que recomienda la model card) se sitúa en torno a 5-6 GB, más una sobrecarga mínima del adaptador LoRA F16.
-- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 (16-24 GB) para cuantizaciones de 8 bits.
-- Cabe en GPU de consumo: sí, en Q4_K_M o cuantizaciones similares cabe en GPUs de 8 GB o más (RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, etc.).
-- Opciones de despliegue: llama.cpp (soporte nativo de `--lora` con el adaptador F16), Transformers con PEFT, text-generation-inference (etiqueta `text-generation-inference` en el repo), vLLM y Ollama mediante conversión del adaptador.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para el base Llama 3.1 8B: aproximadamente 16 GB en FP16/BF16; unos 5-6 GB con cuantización Q4_K_M; el adaptador LoRA añade un consumo marginal (el fichero GGUF F16 ocupa 0,08 GB).
+- GPU recomendadas: A100 40/80 GB o H100 para FP16 con contexto largo; RTX 4090 (24 GB) para FP16 con contexto moderado; RTX 3090/4080 para cuantizaciones de 8 bits o 4 bits.
+- Cabe en GPU de consumo: sí, con cuantización Q4_K_M en tarjetas de 8 GB o más (RTX 3060 12 GB, RTX 4070, etc.).
+- Opciones de despliegue: llama.cpp (con `--lora`), Transformers con PEFT, text-generation-inference y endpoints compatibles; la card no menciona vLLM, Ollama ni TGI de forma explícita.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| talktoaiQT (este modelo) | 8,03 B (base) + LoRA r16 | 128.000 tokens | Sin benchmarks publicados | Llama 3.1 Community License | Hugging Face (35 descargas) |
-| meta-llama/Llama-3.1-8B | 8,03 B | 128.000 tokens | MMLU ~69,4; HumanEval ~72,6 (datos oficiales de Meta) | Llama 3.1 Community License | Hugging Face (oficial) |
-| talktoaiQ (mismo autor) | 8,03 B (base) + LoRA | 128.000 tokens | Sin benchmarks publicados | Llama 3.1 Community License | Hugging Face |
-| Mistral-7B-Instruct-v0.3 | 7,24 B | 32.768 tokens | MMLU ~65,1; HumanEval ~54,3 (datos oficiales) | Apache 2.0 | Hugging Face |
-
-La comparativa más directa es con el propio modelo base Llama-3.1-8B: talktoaiQT no publica métricas que permitan afirmar mejora o degradación respecto al base, y la model card insiste en que el checkpoint Safetensors contiene el base sin modificar. Frente a Mistral-7B-Instruct-v0.3, la ventaja principal de la familia Llama 3.1 es la ventana de contexto de 128.000 tokens frente a 32.768, aunque la licencia Apache 2.0 de Mistral es más permisiva que la licencia comunitaria de Llama.
+| shafire/talktoaiQT (LoRA sobre Llama 3.1 8B) | 8B base + LoRA r16 | No disponible en la card | Sin benchmarks publicados | other (Llama 3.1) | Hugging Face, 113 descargas |
+| meta-llama/Llama-3.1-8B | 8B | 128K (según el base) | Benchmarks oficiales de Meta | Llama 3.1 Community | Hugging Face, ampliamente disponible |
+| shafire/talktoaiQ | No disponible | No disponible | No disponible | No disponible | Hugging Face, release relacionada |
+| mradermacher/Meta-Llama-3.1-8B-GGUF | 8B | 128K | Idéntico al base cuantizado | Llama 3.1 Community | Hugging Face (base GGUF referenciado) |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks: no hay evidencia publicada de que el fine-tune mejore el rendimiento del modelo base en ninguna tarea; la única comprobación documentada es una generación de 7 tokens.
-- Riesgo de alucinación: heredado del modelo base Llama 3.1 8B, sin mitigaciones específicas documentadas.
-- Ambigüedad del checkpoint Safetensors: los cuatro shards del repositorio son idénticos al modelo base upstream (verificado por SHA-256); cargarlos directamente no aplica el fine-tune. Es imprescindible usar el adaptador LoRA separado con `PeftModel.from_pretrained`.
-- Restricciones de licencia: el modelo se distribuye bajo la Llama 3.1 Community License, que impone condiciones de uso comercial (límite de 700 millones de usuarios mensuales para titulares de licencia, obligación de atribución y política de uso aceptable). No es una licencia permisiva tipo Apache 2.0 o MIT.
-- Idiomas no declarados: la model card no especifica la lista de idiomas soportados por el adaptador; las capacidades multilingües son las del modelo base y no han sido evaluadas tras el fine-tune.
-- Dataset de entrenamiento opaco: no se detallan el volumen ni la composición de los datos de "matemáticas cuánticas y análisis de patrones", lo que impide evaluar sesgos introducidos por el ajuste.
-- Perfil de proyecto experimental: 35 descargas y 1 like indican un uso muy limitado y ninguna validación por parte de la comunidad.
-- La model card advierte explícitamente que la conversión a GGUF no añade entrenamiento nuevo y que el test de generación incluido no constituye una evaluación de precisión.
+- El repositorio no es un modelo autónomo: los cuatro shards de safetensors son idénticos al base sin ajustar; cargarlos solos da el modelo original y no el fine-tune.
+- El adaptador GGUF no puede ejecutarse sin el base Llama-3.1-8B compatible; requiere la misma arquitectura y variante.
+- La licencia es "other" (Llama 3.1 Community License) e impone la política de uso aceptable de Meta; hay que respetarla en uso comercial.
+- No hay benchmarks, evaluación de calidad ni datos de entrenamiento verificables; no se puede afirmar mejora alguna frente al base.
+- Riesgo de alucinación inherente al base de 8B, no mitigado de forma documentada por el ajuste.
+- Idiomas soportados no declarados; el ajuste se entrenó con ejemplos en inglés presumiblemente, pero no se especifica.
+- El ajuste está orientado a un dominio muy estrecho (matemáticas cuánticas y análisis de patrones), por lo que puede degradar el rendimiento general respecto al base.
+- El aviso de la card sobre la comprobación de generación indica explícitamente que no establece una ventaja de precisión.
+- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/shafire/talktoaiQT
+- Hugging Face: https://huggingface.co/shafire/talktoaiQT
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B
-- Repositorio de shards upstream verificados: https://huggingface.co/meta-llama/Llama-3.1-8B/tree/d04e592bb4f6aa9cfee91e2e20afa771667e1d4b
-- Adaptador PEFT original: https://huggingface.co/shafire/talktoaiQT/blob/624a0666036958a42ea1106acd69428be1a3113b/adapter_model.safetensors
-- Model card anterior con imágenes y descripción del entrenamiento: https://huggingface.co/shafire/talktoaiQT/blob/624a0666036958a42ea1106acd69428be1a3113b/README.md
-- Release relacionada talktoaiQ: https://huggingface.co/shafire/talktoaiQ
-- GGUF del modelo base (Q4_K_M) usado en el ejemplo de llama.cpp: https://huggingface.co/mradermacher/Meta-Llama-3.1-8B-GGUF/blob/ab71df44c1fd2e0ac7fbf0e5da902636f7f0bfbf/Meta-Llama-3.1-8B.Q4_K_M.gguf
-- Licencia Llama 3.1: LLAMA-3.1-LICENSE.txt (incluida en el repositorio)
-- Registro de test GGUF: gguf-test.json (incluido en el repositorio)
-- Verificación de shards: shard-check.json (incluido en el repositorio)
+- Release relacionada: https://huggingface.co/shafire/talktoaiQ
+- Base GGUF referenciado: https://huggingface.co/mradermacher/Meta-Llama-3.1-8B-GGUF
+- Adaptador GGUF: https://huggingface.co/shafire/talktoaiQT/resolve/a7d027946d4e76388cf35c7164dd7558ec3b9b15/Llama-talktoaiQT-LoRA-F16.gguf
+- Torrent: https://huggingface.co/shafire/talktoaiQT/resolve/main/Llama-talktoaiQT-LoRA-F16.gguf.torrent?download=true
+- Magnet URI: https://huggingface.co/shafire/talktoaiQT/raw/main/Llama-talktoaiQT-LoRA-F16.magnet.txt
+- Academic Torrents: https://academictorrents.com/details/2149b7342cefb38438c9b906e5553061e3cac9fa
+- PEFT original: https://huggingface.co/shafire/talktoaiQT/blob/624a0666036958a42ea1106acd69428be1a3113b/adapter_model.safetensors
+- Card anterior: https://huggingface.co/shafire/talktoaiQT/blob/624a0666036958a42ea1106acd69428be1a3113b/README.md

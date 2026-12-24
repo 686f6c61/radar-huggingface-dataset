@@ -82,50 +82,50 @@
   "benchmarks": [
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
-      "metric": "Official 6-Set Macro WER (%)",
+      "dataset": "Open Universal Arabic ASR Benchmark (6 Datasets, 46,848 Clips)",
+      "metric": "Average WER (%)",
       "value": 17.6
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
-      "metric": "Official 6-Set Avg CER (%)",
+      "dataset": "Open Universal Arabic ASR Benchmark (6 Datasets, 46,848 Clips)",
+      "metric": "Average CER (%)",
       "value": 6.84
     },
     {
       "task": "Automatic Speech Recognition",
-      "dataset": "Open Universal Arabic ASR Leaderboard (6-Set Macro, 46,848 clips)",
-      "metric": "Official 6-Set no_ta_ya WER (%)",
+      "dataset": "Open Universal Arabic ASR Benchmark (6 Datasets, 46,848 Clips)",
+      "metric": "Average WER (%) with no_ta_ya Normalization",
       "value": 16.09
     },
     {
-      "task": "Arabic Dialectal ASR (UAE Emirati)",
-      "dataset": "Casablanca UAE (813 clips)",
+      "task": "Arabic Dialect Recognition",
+      "dataset": "Casablanca - Emirati Arabic (813 Clips)",
       "metric": "WER (%)",
       "value": 16.31
     },
     {
-      "task": "Arabic Dialectal ASR (UAE Emirati)",
-      "dataset": "Casablanca UAE (813 clips)",
+      "task": "Arabic Dialect Recognition",
+      "dataset": "Casablanca - Emirati Arabic (813 Clips)",
       "metric": "CER (%)",
       "value": 5.08
     },
     {
-      "task": "Arabic Dialectal ASR (Saudi SADA)",
-      "dataset": "SADA Official Test (6,188 clips)",
+      "task": "Arabic Dialect Recognition",
+      "dataset": "SADA - Saudi Arabic (6,188 Clips)",
       "metric": "WER (%)",
       "value": 26.89
     },
     {
-      "task": "Arabic Dialectal ASR (Saudi SADA)",
-      "dataset": "SADA Official Test (6,188 clips)",
+      "task": "Arabic Dialect Recognition",
+      "dataset": "SADA - Saudi Arabic (6,188 Clips)",
       "metric": "CER (%)",
       "value": 12.23
     },
     {
-      "task": "Arabic Clinical Medical ASR (Gulf Clinics)",
-      "dataset": "SullyHQ/open-clinical-conversations-ar (10 Emirati UAE Clinics, Arabic turns)",
-      "metric": "10-UAE Clinics Arabic WER (%)",
+      "task": "Clinical Speech Recognition",
+      "dataset": "Open Clinical Conversations - UAE Arabic (10 Clinics)",
+      "metric": "Clinical Arabic WER (%)",
       "value": 10.15
     }
   ],

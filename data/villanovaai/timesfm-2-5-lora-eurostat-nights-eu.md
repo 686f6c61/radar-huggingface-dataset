@@ -2,49 +2,50 @@
 
 ## Resumen
 
-TimesFM-2.5-LoRA-Eurostat-Nights-EU es un adaptador LoRA sobre el modelo base google/timesfm-2.5-200m-pytorch, publicado por VillanovaAI. Se trata de un modelo especializado en prediccion de series temporales (forecasting) orientado al dominio del turismo, concretamente a las pernoctaciones (nights) mensuales registradas en Eurostat para la Union Europea. El pipeline declarado en Hugging Face es `time-series-forecasting` y la libreria asociada es `timesfm`.
+TimesFM-2.5-LoRA-Eurostat-Nights-EU es un adaptador LoRA publicado por VillanovaAI sobre el modelo base google/timesfm-2.5-200m-pytorch, un modelo de forecasting de series temporales de 200 millones de parametros y arquitectura transformer tipo decoder-only. El adaptador esta ajustado para la prediccion de pernoctaciones turisticas mensuales en la Union Europea, empleando como dataset de entrenamiento VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly.
 
-El modelo parte de TimesFM 2.5, un foundation model de series temporales de aproximadamente 200 millones de parametros desarrollado por Google, y lo ajusta mediante LoRA (Low-Rank Adaptation) sobre el dataset VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly. El resultado es un adaptador de bajo rango que hereda la arquitectura y el conocimiento general de TimesFM pero especializa sus predicciones en patrones estacionales y tendencias del sector turistico europeo.
+El modelo resuelve un problema acotado y recurrente: generar predicciones mensuales de ocupacion turistica a partir de series historicas de Eurostat, una tarea relevante para organismos estadisticos, gestores de destino y planificadores de capacidad. Al ser un adaptador ligero sobre un modelo fundacional ya preentrenado, el coste de especializacion es bajo y el despliegue es viable en hardware modesto.
 
-Su relevancia radica en que demuestra un flujo de trabajo reproducible de fine-tuning ligero (LoRA) sobre un foundation model de series temporales para un dominio estadistico concreto, con licencia Apache 2.0 y acceso restringido (gated) que requiere aceptar condiciones en Hugging Face. El repositorio ocupa 0.0 GB, lo que es coherente con un adaptador LoRA de bajo rango y no con un modelo completo.
+Su relevancia ahora radica en que TimesFM 2.5 es uno de los modelos fundacionales de series temporales mas usados en la comunidad open source, y este tipo de adaptadores demuestra el patron de especializacion por dominio sin reentrenamiento completo. No obstante, el modelo esta en fase temprana: el repositorio registra cero descargas y cero likes en el momento de la consulta, el tamano del repo aparece como 0.0 GB y el acceso es restringido mediante gating.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre TimesFM 2.5 (transformer decoder-only para series temporales, segun modelo base) |
-| Parametros totales | No disponible (modelo base de ~200M; adaptador LoRA de rango bajo, tamano no especificado) |
+| Arquitectura | Transformer decoder-only (time-series foundation model); adaptador LoRA sobre el modelo base |
+| Parametros totales | 200M en el modelo base; parametros del adaptador no disponibles |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo numerico de series temporales, no linguistico) |
+| Idiomas soportados | No disponible (modelo numerico de series temporales, no textual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (repositorio de 0.0 GB, compatible con libreria `timesfm`) |
+| Formato de pesos | No disponible (repositorio con tamano 0.0 GB en la metadata) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA montado sobre google/timesfm-2.5-200m-pytorch. TimesFM 2.5 es un foundation model de series temporales de tipo transformer decoder-only, disenado para prediccion zero-shot y few-shot de series univariadas y multivariadas. El adaptador LoRA congela los pesos del modelo base e introduce matrices de bajo rango entrenables, lo que reduce drasticamente el coste de ajuste y el tamano del artefacto publicado.
+El modelo base, google/timesfm-2.5-200m-pytorch, es un modelo fundacional de series temporales de 200 millones de parametros con arquitectura transformer decoder-only, disenado para realizar forecasting sobre series numericas univariadas y multivariadas sin reentrenamiento por serie. El adaptador publicado por VillanovaAI aplica LoRA (Low-Rank Adaptation) sobre ese modelo base, lo que congela los pesos originales y entrena un conjunto reducido de matrices de bajo rango para especializar la salida en series de pernoctaciones turisticas europeas.
 
-El entrenamiento se realizo sobre el dataset VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly, que contiene series mensuales de pernoctaciones turisticas de Eurostat para paises de la Union Europea. No se dispone de informacion sobre el numero de tokens (o puntos temporales) de entrenamiento, la composicion exacta del dataset, hiperparametros del LoRA (rango, alpha, tasa de aprendizaje) ni si se aplicaron tecnicas de regularizacion o validacion especificas. Tampoco consta informacion sobre innovaciones tecnicas adicionales mas alla del propio ajuste LoRA.
+El entrenamiento se realizo sobre el dataset VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly, segun los tags del repositorio. No se dispone de informacion sobre el numero de tokens o puntos temporales, la composicion exacta del dataset, la duracion del entrenamiento, los hiperparametros del LoRA ni si se aplicaron tecnicas de ajuste adicionales como RLHF o DPO. Tampoco consta informacion sobre innovaciones tecnicas propias del adaptador. La libreria declarada es `timesfm`, lo que indica que la inferencia se ejecuta con el ecosistema de TimesFM.
 
 ## Capacidades
 
-- Prediccion de series temporales univariadas y multivariadas en el dominio de pernoctaciones turisticas mensuales.
-- Forecasting zero-shot y few-shot heredado del modelo base TimesFM 2.5.
-- Captura de estacionalidad mensual y tendencias propias de datos Eurostat de turismo en la UE.
-- Integracion con la libreria `timesfm` para carga y ejecucion del adaptador.
-- No dispone de capacidades de generacion de texto, codigo, vision, audio ni tool calling, al no ser un modelo linguistico.
-- No dispone de soporte de agentes ni razonamiento multi-paso en el sentido de los LLM.
+- Forecasting de series temporales: prediccion de valores futuros de series mensuales de pernoctaciones turisticas en la UE.
+- Especializacion por dominio: ajuste LoRA orientado a datos de Eurostat (estadisticas de turismo).
+- Inferencia ligera: al ser un adaptador sobre un base de 200M de parametros, requiere menos recursos que modelos de forecasting de mayor tamano.
+- Integracion con el ecosistema TimesFM mediante la libreria homonima.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no aplica (el modelo opera sobre datos numericos, no sobre texto).
 
 ## Casos de uso
 
-- Planificacion turistica estacional: el modelo puede predecir la evolucion mensual de pernoctaciones por pais o region de la UE, permitiendo a organismos publicos y operadores anticipar picos de demanda y ajustar capacidad hotelera.
-- Ajuste de inventario y precios en hosteleria: cadenas hoteleras pueden usar las predicciones para fijar tarifas dinamicas y dimensionar plantilla segun la estacionalidad esperada.
-- Analisis macroeconomico regional: investigadores pueden proyectar indicadores turisticos para estudiar el impacto del turismo en el PIB regional o en el empleo.
-- Evaluacion de politicas publicas: administraciones pueden comparar escenarios contrafactuales de pernoctaciones ante cambios regulatorios o de infraestructura.
-- Deteccion de anomalias: comparando las predicciones del modelo con los valores observados, se pueden identificar caidas o picos atipicos en pernoctaciones (por ejemplo, por eventos climaticos o crisis sanitarias).
-- Benchmarking de modelos de forecasting: sirve como referencia especializada para comparar el rendimiento de otros metodos (ARIMA, Prophet, modelos globales) en el dominio turistico europeo.
-- Integracion en pipelines de datos: al estar empaquetado como adaptador LoRA compatible con `timesfm`, puede incorporarse a flujos automatizados de actualizacion de previsiones mensuales.
+- Planificacion de capacidad turistica regional: el modelo permite proyectar pernoctaciones mensuales por region a partir de series historicas de Eurostat, facilitando la dimension de infraestructura hotelera y servicios en temporada alta.
+- Analisis economico y de politicas publicas: organismos estadisticos y think tanks pueden usar las predicciones como insumo en informes de coyuntura del sector turistico, con menor esfuerzo que un modelo estadistico ajustado manualmente por serie.
+- Gestion de ingresos hoteleros: cadenas y gestores de alojamiento pueden incorporar las previsiones mensuales en modelos de fijacion de precios y ocupacion, usando el adaptador sobre su pipeline de TimesFM existente.
+- Deteccion temprana de cambios en la demanda: al disponer de predicciones de referencia, las desviaciones observadas permiten identificar quiebres estructurales en destinos concretos (por ejemplo, caidas por eventos o estacionalidad atipica).
+- Investigacion academica en forecasting de series temporales: el adaptador sirve como punto de partida o baseline especializado para comparar metodologias de adaptacion ligera (LoRA) frente a reentrenamiento completo en dominios estadisticos.
+- Automatizacion de informes de coyuntura: integrar el modelo en un pipeline periodico que ingiera nuevos datos de Eurostat y genere previsiones mensuales de forma automatica para cuadros de mando, aprovechando el bajo coste de inferencia de un modelo de 200M.
+- Prototipado rapido de aplicaciones de series temporales: desarrolladores que ya usan google/timesfm-2.5-200m-pytorch pueden evaluar el adaptador en minutos sin reentrenar, para decidir si merece la pena una especializacion mayor.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Al tratarse de un adaptador LoRA sobre un modelo base de ~200M de parametros, la inferencia en precision completa (fp32) requeriria del orden de 0.8 GB solo para los pesos base, mas el adaptador y las activaciones; en fp16/bf16 seria aproximadamente la mitad.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4070, RTX 4090) deberia ser suficiente para un modelo de este tamano; tambien es viable en CPU para inferencia por lotes pequenos.
-- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU con al menos 2-4 GB de VRAM, aunque el dato exacto no esta publicado.
-- Opciones de despliegue: la libreria `timesfm` es la via principal; no consta soporte explicito para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo linguistico.
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo base de 200M de parametros en precision completa (float32) ocupa aproximadamente 0.8 GB solo en pesos, por lo que la inferencia cabe en GPUs consumer modestas. El coste adicional del adaptador LoRA es despreciable frente a los pesos del base.
+- GPU recomendadas: cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superior) es en principio suficiente para un modelo de 200M de parametros; no se dispone de recomendaciones del autor.
+- GPU de datacenter: no son necesarias para inferencia, aunque A100 o H100 solo serian utiles si se procesan lotes grandes de series en paralelo.
+- Opciones de despliegue: la libreria declarada es `timesfm`; no consta soporte especifico documentado para vLLM, llama.cpp, Ollama o TGI, que en general estan orientados a modelos de lenguaje.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TimesFM-2.5-LoRA-Eurostat-Nights-EU | ~200M (base) + LoRA | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
-| google/timesfm-2.5-200m-pytorch | ~200M | No disponible | No disponible en esta ficha | Apache 2.0 (segun modelo base) | Publico en Hugging Face |
-| Otros foundation models de series temporales (p. ej. Chronos, Moirai) | No disponible | No disponible | No disponible | No disponible | No disponible |
+| TimesFM-2.5-LoRA-Eurostat-Nights-EU | 200M (base) + LoRA | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
+| google/timesfm-2.5-200m-pytorch | 200M | No disponible | No disponible en la informacion proporcionada | No disponible en la info | Hugging Face (modelo base) |
+| Otros adaptadores LoRA de la misma familia | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base y a la categoria generica de foundation models de series temporales, ya que no se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas en la informacion proporcionada.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas. La unica comparacion directa documentada es con el modelo base google/timesfm-2.5-200m-pytorch, del que este adaptador hereda arquitectura, tamano y capacidades generales, con especializacion adicional en pernoctaciones turisticas de Eurostat.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar el modelo, lo que puede complicar su uso automatizado en produccion.
-- Dominio muy especifico: el adaptador esta entrenado exclusivamente sobre pernoctaciones turisticas mensuales de Eurostat en la UE; su rendimiento fuera de ese dominio no esta garantizado.
-- Riesgo de extrapolacion: como todo modelo de forecasting, puede producir predicciones poco fiables ante cambios estructurales (crisis, pandemias, cambios regulatorios) no presentes en los datos de entrenamiento.
-- Sin datos de evaluacion publicados: no hay benchmarks ni metricas de error (MAE, RMSE, MAPE) que permitan validar su calidad frente al modelo base u otras alternativas.
-- Sin informacion sobre sesgos: no consta analisis de sesgo por pais, region o tamano de serie.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso gated y la dependencia del modelo base implican revisar tambien las condiciones de google/timesfm-2.5-200m-pytorch.
-- Repositorio de 0.0 GB: el artefacto publicado es muy pequeno, coherente con un LoRA, pero no se detalla el formato exacto de los pesos ni su compatibilidad con versiones concretas de la libreria `timesfm`.
-- Caveat para produccion: al no haber benchmarks ni documentacion de hiperparametros, se recomienda validar el adaptador contra el modelo base en el propio conjunto de datos antes de desplegarlo.
+- Dominio muy restringido: el adaptador esta ajustado a series de pernoctaciones turisticas mensuales de Eurostat; fuera de ese dominio su rendimiento no esta garantizado y puede degradarse respecto al modelo base.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que anade friccion a pipelines automatizados y a evaluaciones rapidas.
+- Metadata incompleta: el repositorio figura con 0.0 GB, cero descargas y cero likes; no hay evidencia publica de validacion independiente ni de su rendimiento en produccion.
+- Sesgos potenciales: el dataset de Eurostat cubre paises y regiones de la UE, por lo que el modelo puede no generalizar a mercados fuera de ese ambito o a series con estacionalidades distintas.
+- Riesgo de alucinacion en sentido estadistico: como todo modelo de forecasting, puede producir predicciones plausibles pero erroneas ante cambios de regimen, eventos extraordinarios o series con pocos datos.
+- Limitaciones de contexto: no se dispone de la longitud de la ventana de entrada del modelo, un dato critico para planificar series historicas largas.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del gating del repositorio y la licencia del modelo base google/timesfm-2.5-200m-pytorch antes de un despliegue en produccion.
+- En produccion se recomienda validar el adaptador contra baselines estadisticos (ARIMA, ETS) y contra el modelo base sin ajustar en un conjunto de series de retencion antes de adoptarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/VillanovaAI/TimesFM-2.5-LoRA-Eurostat-Nights-EU
+- Hugging Face (modelo adaptador): https://huggingface.co/VillanovaAI/TimesFM-2.5-LoRA-Eurostat-Nights-EU
 - Modelo base: https://huggingface.co/google/timesfm-2.5-200m-pytorch
-- Dataset: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly
+- Dataset de entrenamiento: https://huggingface.co/datasets/VillanovaAI/Eurostat-Tourism-Nights-EU-Monthly
+- Repositorio de la libreria TimesFM: no disponible en la informacion proporcionada.

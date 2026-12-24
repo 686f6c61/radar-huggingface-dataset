@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "326X/show-what-ive-app",
+  "slug": "326x-show-what-ive-app",
+  "author": "326X",
+  "url": "https://huggingface.co/326X/show-what-ive-app",
+  "created_at": "2026-12-24T16:19:09.000Z",
+  "updated_at": "2026-12-24T16:19:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Invisible NFTs Explained: Hidden Metadata, Secret NFTs & Reveal ...",
+      "url": "https://nftnewstoday.com/2026/05/01/invisible-nfts-explained-hidden-metadata-secret-nfts-reveal-mechanics",
+      "snippet": "May 1, 2026 · Learn what invisible NFTs are, how they work, why creators hide metadata or artwork, and the risks collectors should …Read more"
+    },
+    {
+      "title": "What is a pre-reveal image? | OpenSea Help Center",
+      "url": "https://support.opensea.io/en/articles/9626763-what-is-a-pre-reveal-image",
+      "snippet": "Jul 18, 2024 · By having a pre-reveal image, the traits associated with the NFT are generally kept hidden, too, so that buyers can’t try …Read more"
+    }
+  ]
+}

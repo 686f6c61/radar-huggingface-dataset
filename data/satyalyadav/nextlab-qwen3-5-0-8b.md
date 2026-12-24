@@ -2,102 +2,97 @@
 
 ## Resumen
 
-Next Lab Qwen3.5-0.8B es un ajuste fino completo en BF16 del modelo base Qwen/Qwen3.5-0.8B, desarrollado por satyalyadav en el marco del proyecto ASU Next Lab. Está especializado en respuesta a preguntas con fundamento documental (grounded question answering) y RAG conversacional sobre el corpus privado de Next Lab, con un enfoque explícito en la generación de citas válidas y en la negativa honesta cuando la respuesta no está respaldada por el contexto recuperado.
+Next Lab Qwen3.5-0.8B es un ajuste fino completo en BF16 del modelo base Qwen/Qwen3.5-0.8B, desarrollado por satyalyadav en el marco del proyecto ASU Next Lab (Arizona State University) y publicado el 11 de diciembre de 2026. Su proposito es la generacion aumentada por recuperacion (RAG) conversacional y la respuesta a preguntas con base documental (grounded question answering) sobre el corpus privado de Next Lab, con citas verificables y rechazos honestos cuando el contexto no basta.
 
-El modelo tiene 752.393.024 parámetros y se distribuye en dos formatos: pesos BF16 en safetensors para uso con Transformers y un GGUF cuantizado en Q8_0 de 775 MB pensado para inferencia local con llama.cpp en GPUs de portátil con 4 GB de VRAM. La licencia es Apache 2.0 y el único idioma declarado es inglés.
+El modelo tiene 752.393.024 parametros y hereda la arquitectura `qwen3_5_text` del base, con licencia Apache 2.0 y soporte unicamente en ingles. Se distribuye en dos formatos: pesos BF16 en `model.safetensors` (repo de 2.3 GB) y un GGUF Q8_0 de 775 MB que cabe en una GPU de portatil con 4 GB de VRAM, lo que lo hace apto para inferencia local con `llama.cpp`.
 
-Su relevancia radica en que demuestra que un modelo de menos de 1.000 millones de parámetros puede superar ampliamente a su base en tareas de QA con recuperación (72,9% de precisión estricta frente al 54,3% del base con RAG), manteniendo una tasa alta de negativas honestas (9/11) y citas válidas (54/54), lo que lo hace útil para asistentes documentales con requisitos de trazabilidad.
+El interes practico reside en su excelente comportamiento para rechazar preguntas sin soporte documental: en el benchmark de desarrollo de 70 preguntas obtiene 9/11 rechazos honestos frente a los 2/11 del modelo base, y 54/54 citas validas en las respuestas con recuperacion. Es un caso poco comun de ajuste fino orientado a la fiabilidad citacional mas que a capacidades generativas generales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3.5, tipo `qwen3_5_text`) |
+| Arquitectura | qwen3_5_text (familia Qwen3.5, transformer decoder-only) |
 | Parametros totales | 752.393.024 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16 (safetensors) y Q8_0 (GGUF, 775 MB) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | no disponible (no es un MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (safetensors), Q8_0 (GGUF); no se publican otras cuantizaciones |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (BF16) y GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-0.8B (revisión `2fc06364715b967f1860aea9cf38778875588b17`) y se ha sometido a un ajuste fino completo en BF16 sobre el clúster Sol de ASU Research Computing. No se trata de un LoRA, sino de un fine-tune de todos los pesos del modelo base.
+El modelo es un ajuste fino completo (full fine-tune) en BF16 del checkpoint Qwen/Qwen3.5-0.8B en la revision `2fc06364715b967f1860aea9cf38778875588b17`. El entrenamiento se llevo a cabo en el cluster Sol de ASU Research Computing utilizando perdida token-mean sobre ventanas de acumulacion, ponderacion calibrada del primer token, ejemplos de rechazo con negativos duros no conflictivos y ejemplos de atribucion de dos entidades. Los pesos publicados combinan tres checkpoints de la misma ola de entrenamiento mediante fusion lineal en el espacio de pesos.
 
-El entrenamiento incorpora varias técnicas específicas orientadas a la fiabilidad en RAG: pérdida de media de tokens por ventana de acumulación, ponderación calibrada del primer token, ejemplos de negativa con negativos duros no conflictivos y ejemplos de atribución con dos entidades. Los pesos publicados resultan de la fusión lineal en el espacio de pesos de tres checkpoints de la misma ola de entrenamiento (identificador `w4-r2b1-tri-hnaw40-attr30-hn70-30-lin`). No se especifica el número de tokens de entrenamiento ni la composición detallada del dataset, más allá de que proviene del corpus privado de Next Lab.
+El ajuste esta orientado a `grounded-generation`: el modelo recibe pasajes recuperados y debe responder con hechos exigidos y citas validas, o declinar de forma explicita si la informacion no aparece en el contexto. La model card no detalla la arquitectura interna mas alla del identificador `qwen3_5_text`, ni si el entrenamiento incluyo RLHF o DPO; en la informacion disponible no se indica ninguno de los dos.
 
 ## Capacidades
 
-- Generación de texto y respuesta a preguntas con fundamento documental (grounded QA).
-- RAG conversacional multi-turno sobre pasajes recuperados.
-- Generación de citas y verificación de validez de las mismas.
-- Negativa honesta: el modelo declina responder preguntas factuales que no puede contestar con el contexto suministrado.
-- Atribución de entidades (ejemplos de atribución con dos entidades durante el entrenamiento).
-- Modo conversacional (etiqueta `conversational` en el Hub).
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- Capacidad multilingüe: no disponible; solo inglés declarado.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto y respuesta a preguntas con base documental (grounded QA) en ingles.
+- RAG conversacional multi-turno con recuperacion hibrida BM25 y busqueda densa (top 5 pasajes en el benchmark publicado).
+- Generacion de citas atribuidas a los pasajes proporcionados: 54/54 citas validas en el conjunto de desarrollo.
+- Rechazo explicito de preguntas no respondibles: 9/11 en el benchmark frente a 2/11 del base.
+- Modo closed-book funcionalmente desactivado: 2/70 aciertos totales y 0/59 en preguntas respondibles.
+- No se documentan capacidades de codigo, matematicas, vision, tool calling ni razonamiento multi-paso en la informacion disponible.
+- Compatible con endpoints y con `llama-server`; existe una guia de asistente local y una demo Gradio asociada al proyecto Next Lab.
 
 ## Casos de uso
 
-- Asistente documental interno sobre el corpus de Next Lab: el modelo responde preguntas factuales usando los 5 pasajes recuperados por búsqueda híbrida BM25 + densa, y cita las fuentes; su entrenamiento específico en atribución y citas válidas (54/54 en el benchmark) lo hace adecuado para este escenario.
-- Atención al cliente con base de conocimiento: puede gestionar conversaciones multi-turno apoyadas en recuperación, declinando responder cuando la información no está en el contexto, lo que reduce el riesgo de respuestas inventadas.
-- Verificación de afirmaciones y control de alucinaciones: la tasa de negativas honestas (9/11 en el benchmark) permite usarlo como filtro en pipelines donde una respuesta incorrecta es más costosa que una negativa.
-- Despliegue en portátiles y equipos de borde: el GGUF Q8_0 de 775 MB cabe en 4 GB de VRAM y se ejecuta con llama.cpp y `llama-server`, lo que permite asistentes locales sin conexión.
-- Integración en pipelines de CI/CD de documentación: puede validar que las respuestas generadas citan pasajes existentes del índice, usando la comprobación de validez de citas como criterio de aceptación.
-- Demo interactiva con Gradio: el repositorio incluye `demo/run.sh` con configuración `configs/demo.toml` para levantar una interfaz en `http://127.0.0.1:7860`, útil para evaluación cualitativa por parte de equipos no técnicos.
-- Chat por terminal: el script `scripts/serve-local-gguf.sh` junto con `nextlab rag chat --base-url http://127.0.0.1:8081/v1` permite un asistente de línea de comandos sobre el índice local.
+- Asistente documental interno sobre el corpus Next Lab: con los pasajes recuperados como contexto, el modelo responde con hechos exigidos y citas validas, y declina cuando la informacion no aparece, evitando respuestas especulativas.
+- Linea base de evaluacion de pipelines RAG: su separacion clara entre respuestas correctas, rechazos honestos (9/11) y citas validas (54/54) permite usar el checkpoint como referencia para comparar recuperadores y estrategias de chunking.
+- Despliegue local en portatil con GPU de 4 GB de VRAM: el GGUF Q8_0 de 775 MB cabe holgadamente y permite servir un asistente de preguntas y respuestas sin conexion con `llama.cpp` y la API OpenAI-compatible de `llama-server`.
+- Demo educativa en entorno universitario: el proyecto ASU Next Lab incluye una demo Gradio (`demo/run.sh --config configs/demo.toml`) pensada para ilustrar RAG con citas y rechazo controlado ante estudiantes.
+- Filtrado de respuestas en entornos regulados: el entrenamiento con negativos duros de rechazo reduce la tendencia a completar huecos de informacion, lo que resulta util para escenarios donde una respuesta sin respaldo documental es mas danina que una negativa.
+- Investigacion sobre atribucion de entidades: los ejemplos de atribucion de dos entidades usados en el entrenamiento permiten estudiar como un modelo de 0,75B gestiona la asignacion correcta de hechos a fuentes.
 
 ## Benchmarks y rendimiento
 
-El benchmark de desarrollo fijo consta de 70 preguntas, con los mismos 5 pasajes superiores recuperados mediante búsqueda híbrida BM25 + densa, decodificación greedy y evaluación de hechos requeridos, validez de citas y negativas apropiadas.
+El autor publica un benchmark fijo de desarrollo con 70 preguntas. Los runs con recuperacion emplean los mismos 5 pasajes superiores de una busqueda hibrida (BM25 y densa). La evaluacion comprueba hechos exigidos, validez de citas y rechazos apropiados, con decodificacion greedy.
 
-| Modelo | Precision estricta dev | Respondibles | Negativas honestas | Citas validas | Respondibles a libro cerrado |
-|---|---:|---:|---:|---:|---:|
-| Base Qwen3.5-0.8B (sin RAG) | 3/70 (4,3%) | 1/59 | 2/11 | N/A | 1/59 |
+| Modelo | Precision estricta dev | Respondibles | Rechazos honestos | Citas validas | Respondibles closed-book |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base Qwen3.5-0.8B (sin RAG) | 3/70 (4,3%) | 1/59 | 2/11 | no aplica | 1/59 |
 | Base Qwen3.5-0.8B + RAG | 38/70 (54,3%) | 30/59 | 8/11 | 54/54 (100%) | 1/59 |
-| Baseline LoRA inicial (media) | 42,1/70 (60,2%) | 35,0/59 | 7,1/11 | 100% | 0-2/59 |
-| Modelo publicado | 51/70 (72,9%) | 42/59 | 9/11 | 54/54 (100%) | 0/59 |
+| LoRA baseline inicial (media) | 42,1/70 (60,2%) | 35,0/59 | 7,1/11 | 100% | 0-2/59 |
+| Modelo publicado (`w4-r2b1-tri-hnaw40-attr30-hn70-30-lin`) | 51/70 (72,9%) | 42/59 | 9/11 | 54/54 (100%) | 0/59 |
 
-El modelo publicado supera al base con RAG en 18,6 puntos porcentuales, con un intervalo de confianza bootstrap pareado del 95% de +8,6 a +28,6 puntos. Tres semillas con `ftok=3.0` y negativos duros no conflictivos obtuvieron 50, 49 y 47 sobre 70 (media 48,7/70, 69,5%), con una media de 10,0/11 negativas honestas y reproducibilidad bit a bit. A libro cerrado, el modelo publicado obtuvo 2/70, con 0/59 en preguntas respondibles.
+El modelo publicado supera al base con RAG en 18,6 puntos porcentuales, con un intervalo de confianza bootstrap del 95% emparejado de +8,6 a +28,6 puntos. Tres semillas con `ftok=3.0` y negativos duros no conflictivos obtuvieron 50, 49 y 47 sobre 70 (media 48,7/70, 69,5%), con una media de 10,0/11 rechazos honestos y reproduccion bit a bit. No se han publicado resultados de MMLU, HumanEval, GSM8K u otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4 GB con el GGUF Q8_0 de 775 MB según la model card; el BF16 en safetensors requiere del orden de 1,5 GB de pesos más overhead de activaciones y KV cache (estimación no confirmada en la información disponible).
-- GPU recomendadas: el autor menciona explícitamente GPU de portátil con 4 GB de VRAM para el GGUF; no se indican GPUs de datacenter concretas.
-- Cabe en GPU de consumo: sí, en GPUs de portátil con 4 GB de VRAM usando Q8_0.
-- Opciones de despliegue: llama.cpp (`llama-server`), Transformers con `AutoModelForCausalLM` (requiere una versión de Transformers compatible con Qwen3.5), endpoints de Hugging Face y el stack `nextlab rag` del repositorio.
-- Latencia y throughput estimados: no disponibles.
+- Pesos BF16 (752M de parametros): aproximadamente 1,5 GB de VRAM solo para los pesos, mas overhead de contexto y KV cache; recomendable GPU de 4 GB o superior para inferencia comoda.
+- GGUF Q8_0 de 775 MB: cabe en GPU con 4 GB de VRAM segun la model card, disenado explicitamente para portatiles. En hardware consumer es viable en RTX 3060/4060 o superiores e incluso en GPUs con menos VRAM si se reduce el contexto.
+- GPU de datacenter compatibles (A100, H100): no se documentan requisitos especificos, pero el tamano del modelo permite inferencia en cualquier GPU de datacenter sin problemas de memoria.
+- Despliegue: `llama.cpp` y `llama-server` (backend oficial documentado, puerto 8081 para la API compatible con OpenAI), `AutoModelForCausalLM` de Transformers con soporte para Qwen3.5 en `dtype=torch.bfloat16` y `device_map="auto"`, y la demo Gradio del proyecto (`http://127.0.0.1:7860`). No se documenta soporte explicito de vLLM, TGI ni Ollama.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en el benchmark dev | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Next Lab Qwen3.5-0.8B | 752 M | No disponible | 51/70 (72,9%) con RAG | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen/Qwen3.5-0.8B (base) | No disponible | No disponible | 38/70 (54,3%) con RAG | No disponible | Hugging Face |
-| Baseline LoRA inicial | No disponible | No disponible | 42,1/70 (60,2%) | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Uso en RAG con citas | Disponibilidad |
+| --- | --- | --- | --- | --- | --- |
+| nextlab-qwen3.5-0.8b | 752.393.024 | no disponible | Apache 2.0 | 51/70 dev, 9/11 rechazos honestos | Hugging Face (427 descargas) |
+| Qwen/Qwen3.5-0.8B (base) | 0,8B | no disponible | Apache 2.0 | 38/70 dev con RAG, 2/11 rechazos honestos | Hugging Face |
+| LoRA baseline inicial del proyecto | no disponible | no disponible | no disponible | 42,1/70 dev, 7,1/11 rechazos | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoría fuera del benchmark propio del autor.
+La comparativa se limita al modelo base y al baseline LoRA reportados por el autor, ya que en la informacion proporcionada no se enumeran alternativas de terceros con la misma tarea y tamano.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado para el corpus privado de Next Lab; fuera de ese dominio su comportamiento con RAG no está evaluado.
-- El corpus es privado porque las páginas, artículos y transcripciones de origen no tienen licencia de redistribución general, por lo que el uso completo del sistema requiere acceso autorizado a `satyalyadav/nextlab-corpus`.
-- A libro cerrado el rendimiento es muy bajo (0/59 en preguntas respondibles), por lo que no debe usarse sin recuperación para preguntas factuales.
-- Solo inglés declarado; no hay evaluación multilingüe.
-- Riesgo de alucinación reducido por diseño (negativas honestas), pero no eliminado: 2 de 11 preguntas no respondibles no se declinaron correctamente en el benchmark.
-- No se especifica la longitud de contexto soportada, lo que limita la planificación de despliegues con pasajes largos.
-- La licencia Apache 2.0 permite uso comercial, pero el corpus asociado tiene restricciones de acceso y redistribución independientes.
-- El repositorio tiene 382 descargas y 0 likes en el momento de la consulta; es un modelo de nicho con validación externa limitada.
-- Requiere una versión de Transformers que soporte Qwen3.5 para cargar los pesos BF16.
+- Orientado exclusivamente al corpus Next Lab: el corpus es privado porque las paginas, articulos y transcripciones originales carecen de licencia de redistribucion, de modo que el modelo no puede reproducir el rendimiento publicado sin acceso autorizado a la copia `v5.1/` y su indice.
+- Sin RAG funcional en closed-book: 0/59 respuestas respondibles correctas y 2/70 totales; usarlo fuera de un pipeline de recuperacion carece de sentido.
+- Idioma unico: solo ingles; no se documenta soporte multilingue aunque el base pertenezca a la familia Qwen.
+- Riesgo de alucinacion controlado pero no eliminado: el entrenamiento penaliza respuestas sin respaldo, pero la precision estricta sobre el benchmark es del 72,9%, con 42/59 respondibles correctas.
+- Longitud de contexto y tipos de cuantizacion limitados: solo se publican BF16 y Q8_0, y no se documenta la ventana de contexto, lo que complica dimensionar el KV cache en produccion.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- Modelo con 427 descargas y 0 likes; la validacion independiente es escasa, por lo que conviene verificar el comportamiento con datos propios antes de uso productivo.
+- No se documenta soporte de tool calling ni de modos de razonamiento, por lo que no es candidato para agentes que requieran esas capacidades.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/satyalyadav/nextlab-qwen3.5-0.8b
+- Hugging Face: https://huggingface.co/satyalyadav/nextlab-qwen3.5-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B/tree/2fc06364715b967f1860aea9cf38778875588b17
-- Repositorio de código y quickstart: https://github.com/asu-nextlab/nextlab-rag#quickstart
-- Corpus privado e índice de recuperación: https://huggingface.co/datasets/satyalyadav/nextlab-corpus
-- Guía del asistente local: https://github.com/asu-nextlab/nextlab-rag/blob/main/docs/local-assistant.md
-- Comandos de entrenamiento: https://github.com/asu-nextlab/nextlab-rag#training
+- Codigo y quickstart: https://github.com/asu-nextlab/nextlab-rag#quickstart
+- Guia del asistente local: https://github.com/asu-nextlab/nextlab-rag/blob/main/docs/local-assistant.md
+- Instrucciones de entrenamiento: https://github.com/asu-nextlab/nextlab-rag#training
+- Corpus e indice (acceso restringido): https://huggingface.co/datasets/satyalyadav/nextlab-corpus

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "codecheetos/rimspk-2026-12-24_19_16_36-lite",
+  "slug": "codecheetos-rimspk-2026-12-24_19_16_36-lite",
+  "author": "codecheetos",
+  "url": "https://huggingface.co/codecheetos/rimspk-2026-12-24_19_16_36-lite",
+  "created_at": "2026-12-24T19:34:14.000Z",
+  "updated_at": "2026-12-24T19:39:25.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "arxiv:1910.09700",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "4-bit",
+    "bitsandbytes",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3212749824,
+  "parameters_human": "3.21B",
+  "storage_bytes": 3128430465,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Can You Negotiate Mortgage Rates? (2026) | ConsumerAffairs®",
+      "url": "https://www.consumeraffairs.com/finance/can-you-negotiate-mortgage-rates.html",
+      "snippet": "Nov 17, 2025 · Learn what you can negotiate with your mortgage lender, including mortgage rates, processing fees and closing costs …"
+    },
+    {
+      "title": "Negotiate Mortgage Rate 2027: Free Scripts, Save $50K",
+      "url": "https://mortgage-info.com/blog/how-to-negotiate-mortgage-rate-closing-costs-banks-2026",
+      "snippet": "Word-for-word scripts to negotiate 0.25-0.50% off your rate = $20K-$50K saved. 3-lender leverage strategy, which fees banks always …"
+    }
+  ]
+}

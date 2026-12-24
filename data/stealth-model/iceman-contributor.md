@@ -1,13 +1,15 @@
 # stealth-model/iceman-contributor
 
 ## Resumen
-Iceman Contributor es un modelo de generacion de texto publicado en Hugging Face por Stealth Models, una entidad que opera modelos anonimos o no revelados ("stealth"). El modelo aparece etiquetado para tareas de programacion, razonamiento, contexto largo y uso de herramientas, con una ventana de contexto declarada de 262.144 tokens. Su autoria real es desconocida: la model card indica explicitamente "Developer: unknown" y "Revealed: not yet", y especula con un posible vinculo con Microsoft MAI Thinking 1 a partir de una coincidencia de conteo de tokens.
 
-La relevancia del modelo es mas especulativa que tecnica: se presenta como un caso de estudio de "stealth model" que aparecio sin anuncio el 24 de octubre de 2026 y que, segun Stealth Models, comparte familia de tokenizador con Glyph Cluster en 23 de 23 frases de prueba. No hay informacion publica sobre arquitectura, numero de parametros ni datos de entrenamiento.
+Iceman Contributor es un modelo de generacion de texto de origen desconocido que aparecio el 24 de octubre de 2026 sin anuncio oficial y que, segun Stealth Models, genero aproximadamente 417.000 millones de tokens durante su primer dia completo en linea. La identidad del desarrollador no se ha revelado, aunque un analisis de conteo de tokens publicado en X lo relaciona con la familia de tokenizadores de MAI Thinking 1, de Microsoft, y Stealth Models indica que su tokenizador coincide en 23 de 23 frases con el de Glyph Cluster.
 
-El repositorio en Hugging Face tiene un tamano de 0,0 GB y cero descargas en el momento de la consulta, lo que sugiere que los pesos no estan publicados o que el repositorio solo contiene material promocional. La licencia declarada es CC BY 4.0.
+El modelo esta etiquetado para coding, reasoning, long-context y tool-use, con una ventana de contexto declarada de 262.144 tokens y soporte de llamadas a herramientas. Su relevancia actual es mas forense que tecnica: es un caso de estudio sobre modelos anonimos de gran trafico, atribucion por tokenizador y evaluacion independiente mediante el banco StealthMark.
+
+La model card no publica arquitectura, numero de parametros ni datos de entrenamiento; toda la informacion tecnica disponible procede de mediciones de terceros recogidas por Stealth Models.
 
 ## Especificaciones tecnicas
+
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
@@ -17,37 +19,44 @@ El repositorio en Hugging Face tiene un tamano de 0,0 GB y cero descargas en el 
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | CC BY 4.0 |
-| Formato de pesos | no disponible (repositorio de 0,0 GB) |
+| Formato de pesos | no disponible (el repositorio ocupa 0,0 GB; no hay pesos publicados) |
 
 ## Arquitectura y entrenamiento
-No se ha publicado informacion sobre la arquitectura del modelo. La model card no menciona si se trata de un transformer denso, un mixture of experts, un modelo hibrido o cualquier otra variante. Tampoco se detalla el numero de parametros, la composicion del dataset ni si hubo fases de RLHF, DPO o ajuste por preferencias.
 
-El unico dato relacionado con el entrenamiento es un volumen de "aproximadamente 417 mil millones de tokens en su primer dia completo" de actividad, segun la model card, aunque no queda claro si se refiere a tokens de entrenamiento o a tokens procesados en inferencia. La model card tambien afirma que el modelo comparte familia de tokenizador con Glyph Cluster y con MAI Thinking 1, con coincidencia en 23 de 23 frases de prueba, pero no se aporta la metodologia completa de esa comparacion.
+No se ha publicado informacion sobre la arquitectura del modelo: se desconoce si es un transformer denso, un modelo de mezcla de expertos o una arquitectura hibrida, asi como su numero de parametros y el numero de tokens de entrenamiento. La unica evidencia tecnica indirecta es el analisis de tokenizacion: Stealth Models comparo los conteos de tokens de Iceman Contributor con los de MAI Thinking 1 y Glyph Cluster y obtuvo coincidencia en 23 de 23 frases, lo que situa al modelo en la misma familia de tokenizador que el modelo de referencia de MAI.
+
+Tampoco hay datos sobre composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de inferencia. El dato de trafico (unos 417.000 millones de tokens en el primer dia) sugiere un despliegue con gran volumen de peticiones, pero no aporta informacion sobre el entrenamiento. La model card indica que las peticiones pueden utilizarse para entrenamiento.
 
 ## Capacidades
-- Generacion de texto: el pipeline declarado es text-generation.
-- Razonamiento: etiquetado explicitamente con la tag "reasoning".
-- Programacion: etiquetado con la tag "coding".
-- Contexto largo: ventana declarada de 262.144 tokens.
-- Uso de herramientas: la model card indica "Tool calls: Yes", por lo que soporta function calling.
-- Entrada multimodal: la model card indica "Input: Text", por lo que no se declara soporte de imagen o audio.
-- Idiomas: no disponible.
-- Modo de razonamiento explicito (thinking): no disponible en la informacion proporcionada.
+
+- Generacion de texto en modo unicamente textual: la entrada declarada es texto, sin soporte de vision ni audio.
+- Razonamiento y resolucion de tareas de varios pasos, segun las etiquetas del modelo (reasoning).
+- Generacion y asistencia en codigo, segun la etiqueta coding.
+- Contexto largo de 262.144 tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Soporte de tool calling / function calling: la ficha de Stealth Models indica explicitamente "Tool calls: Yes".
+- Uso en entornos de agente con llamadas a herramientas encadenadas.
+- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
+- Rendimiento medido de aproximadamente 46 tokens por segundo en las pruebas de Stealth Models.
 
 ## Casos de uso
-- Analisis de repositorios completos: con 262.144 tokens de contexto, el modelo podria ingerir varios ficheros de codigo y documentacion en una sola llamada para tareas de revision o refactorizacion, aunque no hay evidencia publica de su calidad real en esta tarea.
-- Asistentes de programacion con tool calling: la tag "tool-use" y el soporte declarado de tool calls permitirian integrarlo en agentes que consulten APIs, ejecuten tests o consulten documentacion externa.
-- Razonamiento multi-paso sobre documentos largos: informes, contratos o articulos cientificos que superen los 100.000 tokens podrian procesarse sin truncado, segun la ventana declarada.
-- Generacion de codigo en pipelines de CI/CD: como modelo de text-generation con soporte de herramientas, podria emplearse para generar parches o sugerencias, siempre que se validen con tests automatizados.
-- Prototipado de agentes autonomos: la combinacion de contexto largo y tool calls lo hace candidato para flujos de agente, aunque la falta de benchmarks publicos obliga a evaluacion propia.
-- Investigacion sobre modelos anonimos: util como objeto de estudio para comparar tokenizadores y comportamiento frente a modelos identificados como Glyph Cluster o MAI Thinking 1.
+
+- Analisis de repositorios completos: con 262.144 tokens de contexto se pueden cargar varios ficheros de un proyecto y pedir refactorizaciones o auditorias de seguridad sin trocear el codigo en exceso.
+- Asistentes de codigo con acceso a herramientas: el soporte de tool calling permite conectar el modelo a un interprete, a un sistema de ficheros o a una API de CI/CD para ejecutar pruebas y corregir errores de forma iterativa.
+- Procesamiento de documentacion legal o tecnica extensa: resumen y extraccion de clausulas sobre contratos o especificaciones de cientos de paginas dentro de una sola ventana de contexto.
+- Agentes de atencion al cliente multi-turno: la ventana larga permite mantener el historial completo de una incidencia sin resumir conversaciones previas.
+- Evaluacion comparativa de modelos anonimos: util para equipos de investigacion que quieran reproducir el analisis de tokenizador y contrastar resultados en StealthMark frente a MAI Thinking 1 o Glyph Cluster.
+- Generacion de codigo en pipelines automatizados: integrable como paso de generacion o revision en flujos de integracion continua, siempre que se asuma el riesgo de licencia y de tratamiento de datos descrito mas abajo.
+- Experimentos de atribucion de modelos: el caso permite estudiar tecnicas de identificacion de autor por huella de tokenizador, con aplicaciones en auditoria de modelos sin ficha tecnica.
 
 ## Benchmarks y rendimiento
-La model card incluye resultados de StealthMark 1.8.10, un benchmark propio de Stealth Models. No se trata de benchmarks academicos estandar (MMLU, HumanEval, GSM8K), por lo que no son directamente comparables con la literatura.
 
-| Tarea StealthMark | Puntuacion |
+Los unicos resultados publicados proceden del banco StealthMark 1.10.3, con una puntuacion global de 23,2 e indices agregados de General Intelligence 20,1 y Visual Intelligence 30,5. No hay resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Prueba StealthMark | Resultado |
 |---|---|
 | Beach | 46,4 |
+| Last Hour | 42,0 |
+| Stitchlight | 39,9 |
 | Selfie | 39,3 |
 | Raccoon | 29,8 |
 | Ground Truth | 20,2 |
@@ -55,44 +64,54 @@ La model card incluye resultados de StealthMark 1.8.10, un benchmark propio de S
 | Newton's Mirror | 10,1 |
 | Latch | 3,6 |
 | Foresight | 3,2 |
-| Puntuacion global | 19,2 |
-| General Intelligence | 11,7 |
-| Visual Intelligence | 31,0 |
+| Puntuacion global | 23,2 |
+| General Intelligence | 20,1 |
+| Visual Intelligence | 30,5 |
 
-Velocidad declarada en las pruebas de Stealth Models: aproximadamente 46 tokens por segundo. No se han publicado resultados de benchmarks estandar en la informacion disponible.
+| Metrica operativa | Valor |
+|---|---|
+| Velocidad medida | aproximadamente 46 tok/s |
+| Trafico dia 1 | aproximadamente 417.000 millones de tokens |
+| Coincidencia de tokenizador | 23 de 23 frases frente a MAI Thinking 1 y Glyph Cluster |
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible, al no conocerse el numero de parametros ni los formatos de cuantizacion.
+
+- VRAM para inferencia: no disponible; al desconocerse el numero de parametros y el formato de pesos no se puede estimar.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible; no se confirma la existencia de pesos en safetensors, GGUF ni otros formatos.
-- Latencia y throughput: aproximadamente 46 tok/s segun las pruebas de Stealth Models, sin especificar el hardware empleado.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; el repositorio de Hugging Face ocupa 0,0 GB y no contiene pesos, por lo que el modelo solo es accesible a traves de los servicios de Stealth Models y StealthMark.
+- Latencia y throughput: aproximadamente 46 tokens por segundo medidos por Stealth Models en sus pruebas; no se especifica el hardware empleado.
 
 ## Comparativa con modelos similares
-La model card menciona dos modelos comparables por tokenizador, pero no ofrece especificaciones tecnicas de ninguno de ellos.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Iceman Contributor | no disponible | 262.144 | CC BY 4.0 | Repositorio de 0,0 GB |
-| Glyph Cluster | no disponible | no disponible | no disponible | no disponible |
-| MAI Thinking 1 (Microsoft) | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Iceman Contributor | no disponible | 262.144 tokens | StealthMark 23,2; 46 tok/s | CC BY 4.0 | Solo via servicios de Stealth Models; sin pesos en HF |
+| MAI Thinking 1 (Microsoft) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
+| Glyph Cluster | no disponible | no disponible | comparativa directa en stealthmodels.com/compare/glyph-cluster-vs-iceman-contributor | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos suficientes para una comparativa tecnica rigurosa con alternativas de la misma categoria.
+Stealth Models situa a Iceman Contributor entre los modelos mas debiles evaluados en StealthMark, con Stitchlight como su mejor prueba. La comparativa cara a cara con Glyph Cluster esta publicada, pero los valores concretos del otro modelo no aparecen en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Autoria desconocida: la model card indica "Developer: unknown" y "Revealed: not yet", lo que impide verificar procedencia, datos de entrenamiento y posibles sesgos.
-- Sin pesos publicados: el repositorio ocupa 0,0 GB y tiene cero descargas, por lo que no se puede confirmar que el modelo sea descargable o reproducible.
-- Sin benchmarks estandar: los unicos resultados son de StealthMark, un benchmark propio sin validacion externa conocida.
-- Riesgo de alucinacion: no cuantificado; sin evaluaciones independientes no puede estimarse.
-- Idiomas: no declarados, lo que impide garantizar calidad en castellano u otras lenguas.
-- Licencia CC BY 4.0: permite uso comercial con atribucion, pero al no conocerse la procedencia de los datos de entrenamiento podrian existir riesgos legales no declarados.
-- Uso de prompts para entrenamiento: la model card indica "Access: Active; prompts may be used for training", lo que desaconseja introducir datos confidenciales.
-- Contexto declarado no verificado: los 262.144 tokens no estan respaldados por pruebas publicas de recuperacion en posiciones lejanas.
+
+- Autor desconocido: no hay desarrollador identificado ni ficha tecnica verificable, lo que impide auditar el entrenamiento, los sesgos o la procedencia de los datos.
+- Sin pesos publicados: el repositorio ocupa 0,0 GB; no es posible desplegar el modelo en local ni inspeccionarlo.
+- Licencia CC BY 4.0 aplicada a un artefacto del que no se publican pesos: la cobertura real de la licencia sobre el modelo en si es dudosa y conviene revisarla antes de un uso comercial.
+- Datos de entrada para entrenamiento: la ficha indica que las peticiones pueden usarse para entrenamiento, lo que desaconseja enviar informacion confidencial o sujeta a RGPD.
+- Rendimiento bajo en varias pruebas de StealthMark (Latch 3,6; Foresight 3,2; Newton's Mirror 10,1), lo que sugiere debilidad en tareas de anticipacion y razonamiento visual.
+- Idiomas no declarados: no hay garantia de calidad fuera del ingles.
+- Arquitectura y tamano desconocidos: imposible estimar coste de inferencia propio, requisitos de VRAM o latencia en hardware concreto.
+- Riesgo de alucinacion no cuantificado: al no existir evaluaciones academicas ni datos de alineacion, no hay medida de fiabilidad factual.
+- Etiqueta "long-context" y ventana de 262.144 tokens declaradas por un tercero, no verificadas de forma independiente en la informacion disponible.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/stealth-model/iceman-contributor
-- Sitio del autor: https://stealthmodels.com/
+
+- Modelo en Hugging Face: https://huggingface.co/stealth-model/iceman-contributor
+- Guia de Iceman Contributor: https://stealthmodels.com/iceman-contributor
+- Resultados completos en StealthMark: https://stealthmodels.com/benchmarks/models/iceman-contributor
 - Comparativa con Glyph Cluster: https://stealthmodels.com/compare/glyph-cluster-vs-iceman-contributor
-- Prueba de tokenizador: https://stealthmodels.com/iceman-contributor#tokenizer
-- Leaderboard StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
-- Video: https://www.youtube.com/watch?v=l5hdM8lsPfI
+- Jugar contra el modelo: https://stealthmark.ai/models/iceman-contributor
+- Leaderboard de StealthMark: https://huggingface.co/spaces/stealth-model/stealthmark
+- Analisis en video: https://www.youtube.com/watch?v=l5hdM8lsPfI
+- Sitio de Stealth Models: https://stealthmodels.com/
+- Sitio de StealthMark: https://stealthmark.ai/

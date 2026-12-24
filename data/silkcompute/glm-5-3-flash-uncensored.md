@@ -2,11 +2,11 @@
 
 ## Resumen
 
-GLM-5.3 Flash Uncensored es una variante abliterada de zai-org/GLM-5.3-Flash, distribuida por silkcompute como modelo servido exclusivamente a través de su API. El modelo es multimodal (texto e imágenes) y está orientado a cargas de trabajo de alto volumen y en segundo plano, con soporte para agentes de programación, razonamiento y tool calling. La abliteración elimina el comportamiento de rechazo directamente de los pesos, y silkcompute no añade ningún filtro de contenido adicional por encima.
+GLM-5.3 Flash Uncensored es una variante "abliterated" (sin comportamiento de rechazo en los pesos) del modelo multimodal zai-org/GLM-5.3-Flash, publicada por silkcompute el 14 de diciembre de 2026. El modelo acepta entradas de texto e imagen, soporta razonamiento con tres niveles de esfuerzo y tool calling, y esta orientado a tareas de alto volumen y en segundo plano.
 
-La ficha del modelo en Hugging Face no aloja pesos descargables: el repositorio actúa como punto de entrada comercial a la API de silkcompute, que expone el modelo con identificador `glm-5.3-flash-uncensored` en una ventana de contexto de 1.048.576 tokens y un máximo de salida de 131.072 tokens. La precisión indicada en la API es NVFP4 y el precio de referencia de diciembre de 2026 es de 0,24 USD por millón de tokens de entrada, 0,06 USD por millón de tokens en caché y 1,00 USD por millón de tokens de salida.
+La ficha de Hugging Face declara una ventana de contexto de 1.048.576 tokens y una salida maxima de 131.072 tokens, con pesos en precision NVFP4. En el momento de redactar esta ficha los pesos no estan subidos al repositorio; el acceso se ofrece exclusivamente mediante la API alojada de Silk Compute con el identificador `glm-5.3-flash-uncensored`.
 
-Su relevancia actual radica en que combina una ventana de contexto de un millón de tokens con capacidades multimodales y de agentes, en un formato compatible con OpenAI Chat Completions, OpenAI Responses y Anthropic Messages, lo que permite integrarlo en herramientas como Claude Code, Codex, OpenCode, Cursor o Hermes Agent sin adaptadores propietarios.
+Su relevancia es doble: por un lado, expone una variante sin filtros de rechazo de un modelo de la familia GLM-5, lo que interesa a desarrolladores que necesitan evitar negativas en pipelines automatizados; por otro, dado que los pesos aun no estan disponibles, su evaluacion practica depende de un unico proveedor comercial.
 
 ## Especificaciones tecnicas
 
@@ -16,92 +16,73 @@ Su relevancia actual radica en que combina una ventana de contexto de un millón
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | NVFP4 (precisión servida por la API) |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (no se alojan pesos descargables; solo API) |
 | Salida maxima | 131.072 tokens |
-| Modalidades | Texto e imágenes |
+| Tipos de cuantizacion | NVFP4 (precision de los pesos declarada) |
+| Idiomas soportados | en |
+| Licencia | no disponible |
+| Formato de pesos | no disponible (pesos no subidos al repositorio) |
+| Entradas | texto e imagen |
 | Niveles de esfuerzo de razonamiento | low, high, max |
-| API compatible | OpenAI Chat Completions, OpenAI Responses, Anthropic Messages |
-| Precio (dic. 2026) | 0,24 USD/1M entrada, 0,06 USD/1M en caché, 1,00 USD/1M salida |
+| Modelo base | zai-org/GLM-5.3-Flash |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base zai-org/GLM-5.3-Flash en la información proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de parámetros totales o activos. Tampoco se detallan los datos de entrenamiento, el número de tokens, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna, el numero de parametros, los datos de entrenamiento ni si se aplicaron fases de RLHF o DPO. El unico dato tecnico explicito es que se trata de una version "abliterated" del modelo base zai-org/GLM-5.3-Flash: el comportamiento de rechazo se ha eliminado directamente de los pesos, no mediante un filtro o prompt de sistema externo.
 
-La única innovación técnica documentada es el proceso de abliteración aplicado sobre el modelo base, que elimina el comportamiento de rechazo de los pesos. Adicionalmente, el modelo acepta tres niveles de esfuerzo de razonamiento (`low`, `high`, `max`), lo que sugiere un modo de razonamiento configurable, aunque no se documenta el mecanismo interno. La precisión de servicio es NVFP4, un formato de cuantización de 4 bits orientado a aceleradores con soporte nativo.
+El repositorio esta etiquetado como `image-text-to-text`, lo que confirma que el modelo base es multimodal (entrada de texto e imagen) y que la variante conserva esa capacidad. La model card tambien menciona soporte de razonamiento y de tool calling, y una interfaz con parametro `reasoning_effort` en tres niveles. No se documenta ninguna innovacion tecnica adicional como decodificacion especulativa, atencion lineal u otras.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables (`low`, `high`, `max`).
-- Comprensión de imágenes junto con texto (pipeline image-text-to-text).
-- Soporte de tool calling / function calling.
-- Soporte para agentes de programación y razonamiento multi-paso, con integración directa en Claude Code, Codex, OpenCode, Cursor y Hermes Agent.
-- Ventana de contexto de 1.048.576 tokens, adecuada para repositorios completos o documentos extensos.
-- Salida máxima de 131.072 tokens.
-- Comportamiento de rechazo eliminado mediante abliteración, sin filtro de contenido adicional por parte del proveedor.
-- Compatibilidad con las APIs de OpenAI y Anthropic, lo que facilita el uso con SDKs existentes.
-- Multilingüe limitado: la etiqueta de idioma indica únicamente inglés.
+- Generacion de texto en ingles con contexto de hasta 1.048.576 tokens y salida de hasta 131.072 tokens.
+- Razonamiento configurable en tres niveles (`low`, `high`, `max`), seleccionable por peticion a traves del parametro `reasoning_effort`.
+- Tool calling y function calling, segun las etiquetas del repositorio (`tool-calling`).
+- Procesamiento de imagenes como entrada (pipeline `image-text-to-text`).
+- Comportamiento de rechazo eliminado de los pesos ("abliterated"), sin filtro de contenido aplicado por Silk Compute segun la model card.
+- Integracion con clientes OpenAI y Anthropic: la API `https://api.silkcompute.com` es compatible con ambos formatos.
+- Integracion con herramientas de agentes y desarrollo: Claude Code, Codex, OpenCode, Cursor y Hermes Agent, mediante `npx silkcompute`.
 
 ## Casos de uso
 
-- Agentes de programación autónomos: el modelo puede integrarse en Claude Code, Codex, OpenCode o Cursor mediante el CLI `npx silkcompute` o apuntando el SDK de OpenAI a `https://api.silkcompute.com`. Su ventana de 1.048.576 tokens permite cargar repositorios completos y mantener el estado de la tarea en una sola conversación, y el soporte de tool calling habilita la ejecución de comandos y edición de ficheros.
-- Análisis de código a gran escala: con 1.048.576 tokens de contexto y 131.072 tokens de salida, es adecuado para extraer rutas de API, códigos de estado HTTP y dependencias de servidores completos, como ilustra el ejemplo de la model card.
-- Procesamiento de documentos con imágenes: al aceptar texto e imágenes, puede extraer información de capturas de pantalla, diagramas de arquitectura o documentación escaneada combinada con texto.
-- Cargas de trabajo en segundo plano de alto volumen: el precio de 0,24 USD por millón de tokens de entrada y 0,06 USD por millón en caché lo hace viable para tareas batch como clasificación, resumen o extracción de entidades sobre grandes volúmenes de documentos.
-- Razonamiento multi-paso con esfuerzo configurable: el nivel `low` permite respuestas rápidas para tareas simples, mientras que `high` y `max` habilitan cadenas de razonamiento más largas para problemas complejos, ajustando coste y latencia.
-- Asistentes sin filtros de contenido: al estar abliterado y sin filtro adicional del proveedor, es adecuado para investigación en seguridad, red teaming o generación de contenido que otros modelos rechazarían, siempre que el uso cumpla la legislación aplicable.
-- Migración desde APIs de OpenAI o Anthropic: al soportar Chat Completions, Responses y Messages en el mismo endpoint, permite cambiar de proveedor modificando únicamente la URL base y la clave de API.
+- Extraccion estructurada de informacion sobre ficheros largos: con 1.048.576 tokens de contexto y 131.072 tokens de salida, el modelo puede analizar repositorios o ficheros de servidor completos y enumerar rutas, codigos de estado HTTP y dependencias en una sola peticion.
+- Procesado de documentos escaneados con imagenes: el modelo acepta texto e imagen, por lo que puede extraer texto y campos estructurados de facturas, formularios o capturas de pantalla en pipelines por lotes.
+- Agentes de desarrollo asistido: la integracion oficial con Cursor, Claude Code, Codex y Hermes Agent permite usar el modelo como backend de codigo y tool calling dentro de entornos de IDE y CLI.
+- Pipelines de moderacion o analisis de contenido sensible: al haberse eliminado la conducta de rechazo de los pesos, el modelo es util en tareas de clasificacion y resumen de contenido que otros modelos rechazan por politica, siempre que el operador aporte su propia capa de moderacion.
+- Investigacion en evaluacion de seguridad: sirve como contrapunto experimental para medir el efecto de la abliteracion sobre el rendimiento y las negativas respecto al modelo base GLM-5.3-Flash.
+- Tareas en segundo plano de alto volumen: el nombre "Flash" y la orientacion declarada a "high-volume and background tasks" apuntan a clasificacion, etiquetado y transformacion masiva de lotes donde importa el coste por token.
+- Razonamiento con presupuesto ajustable: el parametro `reasoning_effort` permite usar `low` en tareas simples y `max` en problemas complejos, controlando coste y latencia por peticion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a un articulo de Silk Compute ("Notes: Benchmarks") que no forma parte de la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- El modelo no se distribuye con pesos descargables: silkcompute lo sirve exclusivamente mediante API, por lo que no requiere hardware local.
-- No es posible ejecutarlo en GPU de consumo (RTX 4090, etc.) ni en entornos locales como llama.cpp, Ollama, vLLM o TGI, ya que no hay artefactos de pesos publicados.
-- El acceso se realiza mediante el SDK de OpenAI apuntando a `https://api.silkcompute.com`, el SDK de Anthropic o el CLI `npx silkcompute`.
-- Latencia y throughput: no disponibles. La precisión NVFP4 en el servidor sugiere optimización para aceleradores con soporte de FP4, pero no se publican cifras de rendimiento.
-- El proveedor declara que no almacena prompts ni salidas del modelo.
+- VRAM estimada para inferencia: no disponible. No se declara el numero de parametros ni el tamano en bytes de los pesos en NVFP4.
+- GPU recomendadas: no disponible. NVFP4 es una precision de 4 bits propia de arquitecturas Blackwell (NVIDIA B100/B200), pero no se confirma en la model card que el modelo solo se desplegue en ese hardware.
+- Ejecucion en GPU de consumo: no disponible.
+- Opciones de despliegue: los pesos no estan disponibles en el repositorio, por lo que no es posible desplegar en vLLM, llama.cpp, Ollama ni TGI. El unico acceso declarado es la API de `https://api.silkcompute.com` con clientes compatibles con OpenAI o Anthropic.
+- Latencia y throughput: no disponible. La model card afirma que Silk Compute no almacena prompts ni salidas, pero no publica cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Modalidades | Contexto | Precio entrada / caché / salida (USD/1M) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| silkcompute/GLM-5.3-Flash-Uncensored | Texto, imágenes | 1.048.576 | 0,24 / 0,06 / 1,00 | no disponible | Solo API |
-| silkcompute/DeepSeek-V4.1-Flash-1214-Uncensored | Texto, imágenes | no disponible | 0,24 / 0,038 / 0,90 | no disponible | Solo API |
-| silkcompute/GLM-5.3-Uncensored | Texto | no disponible | 1,50 / 0,30 / 3,00 | no disponible | Solo API |
-| silkcompute/Qwen4-35B-A3B-Uncensored | Texto, imágenes, vídeo | no disponible | 0,10 / 0,012 / 0,30 | no disponible | Solo API |
-| silkcompute/Kimi-K3.1-Pro-Uncensored | Texto, imágenes, vídeo | no disponible | 2,80 / 0,28 / 8,00 | no disponible | Solo API |
-
-La comparativa se limita a los modelos del mismo proveedor listados en la model card, ya que no se dispone de datos de benchmarks ni de especificaciones de parámetros para comparar con alternativas externas. Frente a GLM-5.3-Uncensored, la variante Flash añade modalidad de imagen y un precio de entrada seis veces menor, a cambio de no ofrecer vídeo como Qwen4-35B-A3B ni el precio más bajo de la gama.
+No disponible. La informacion proporcionada no incluye datos de rendimiento de GLM-5.3-Flash ni de otras variantes abliterated comparables, por lo que no se puede establecer una comparativa cuantitativa. A nivel de disponibilidad, la diferencia principal respecto al modelo base `zai-org/GLM-5.3-Flash` es que las versiones publicas del base son descargables y esta variante solo se ofrece como API alojada; ambas comparten contexto de 1.048.576 tokens, maximo de salida de 131.072 tokens y entrada multimodal.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina el comportamiento de rechazo de los pesos y el proveedor no aplica filtro de contenido: el modelo puede generar contenido dañino, ilegal o inseguro sin restricciones, lo que traslada toda la responsabilidad de moderación al desarrollador.
-- Sesgos conocidos: no disponibles. No se documenta ninguna evaluación de sesgos.
-- Riesgo de alucinación: no cuantificado. No hay benchmarks publicados que permitan estimar la fiabilidad factual.
-- Idiomas: la etiqueta de idioma indica únicamente inglés; el rendimiento en castellano u otros idiomas no está documentado.
-- Licencia: no disponible. Al no publicarse la licencia ni los pesos, no es posible verificar los términos de uso comercial más allá de lo que estipule el contrato de la API de silkcompute.
-- Dependencia del proveedor: al no haber pesos descargables, no existe opción de autoalojamiento ni de ejecución offline; un cambio de precios, de disponibilidad o de política del proveedor afecta directamente a la producción.
-- Los precios indicados corresponden a diciembre de 2026 y pueden variar; la model card remite a la página del modelo para tarifas en vivo.
-- No se especifican parámetros, arquitectura ni datos de entrenamiento, lo que dificulta evaluar el modelo frente a alternativas con documentación técnica completa.
-- El repositorio de Hugging Face tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de uso que permita valorar su adopción.
+- Los pesos no estan subidos al repositorio. No es posible descargar, inspeccionar ni ejecutar el modelo a nivel local; el uso queda ligado a la API de Silk Compute.
+- La licencia figura como "no disponible". Antes de cualquier uso comercial hay que verificar las condiciones de la API de Silk Compute y la licencia del modelo base zai-org/GLM-5.3-Flash, que tampoco se detalla en la informacion recibida.
+- Solo se declara soporte de ingles (`en`). No hay datos sobre calidad en otros idiomas, ni siquiera en espanol.
+- La abliteracion elimina las negativas de los pesos y Silk Compute no aplica filtro de contenido. En aplicaciones de cara al usuario hay que anadir una capa de moderacion, controles de seguridad y registro de salidas.
+- La eliminacion de negativas suele degradar la calidad en tareas alineadas y puede aumentar la generacion de contenido problemático o de alucinaciones; no se publican datos que cuantifiquen si esto ocurre en esta variante.
+- El repositorio tiene 0 descargas y 0 likes y fue creado el 14 de diciembre de 2026, con ultima actualizacion el 23 de diciembre de 2026. Hay poca evidencia independiente de uso en produccion.
+- Riesgo de alucinacion inherente a los modelos de razonamiento y a la ventana de contexto de 1 millon de tokens: los rellenos de contexto muy largos pueden reducir la precision en la recuperacion de datos concretos, aunque no se publican evaluaciones al respecto.
+- La etiqueta `image-text-to-text` confirma entrada de imagen, pero no se documenta el soporte de audio, video ni vision detallada.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/silkcompute/GLM-5.3-Flash-Uncensored
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Página del modelo y precios: https://silkcompute.com/models/glm-5.3-flash-uncensored
-- Documentación de inicio rápido: https://silkcompute.com/docs/quickstart
-- Documentación del CLI: https://silkcompute.com/docs/cli
-- Blog de lanzamiento: https://silkcompute.com/blog/glm-5-3-flash-uncensored
-- Registro y clave de API: https://platform.silkcompute.com/signup
-- Modelo relacionado: https://huggingface.co/silkcompute/DeepSeek-V4.1-Flash-1214-Uncensored
-- Modelo relacionado: https://huggingface.co/silkcompute/Kimi-K3.1-Pro-Uncensored
-- Modelo relacionado: https://huggingface.co/silkcompute/GLM-5.3-Uncensored
-- Modelo relacionado: https://huggingface.co/silkcompute/Qwen4-35B-A3B-Uncensored
-- Modelo relacionado: https://huggingface.co/silkcompute/Hy4-Uncensored
-- Modelo relacionado: https://huggingface.co/silkcompute/Ergo-1.0-Cyber
+- Pagina del modelo alojado: https://silkcompute.com/models/glm-5.3-flash-uncensored
+- Guia de inicio rapido de la API: https://silkcompute.com/docs/quickstart
+- Guia de la CLI: https://silkcompute.com/docs/cli
+- Articulo con benchmarks y notas: https://silkcompute.com/blog/glm-5-3-flash-uncensored

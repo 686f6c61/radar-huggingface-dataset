@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF",
+  "slug": "mradermacher-qwen4-35b-a3b-uncensored-aggressive-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF",
+  "created_at": "2026-12-24T13:44:00.000Z",
+  "updated_at": "2026-12-24T13:59:10.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56376690560,
+  "parameters_human": "56.38B",
+  "storage_bytes": 36722399712,
+  "storage_human": "36.7 GB",
+  "context_length": 1048576,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

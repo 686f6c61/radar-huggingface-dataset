@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "NexaNLP/ministral3-3b-crossre-news-politics-nosentence-without-instructions-autoregressive-seed42",
+  "slug": "nexanlp-ministral3-3b-crossre-news-politics-nosentence-without-instructions-autoregressive-seed42",
+  "author": "NexaNLP",
+  "url": "https://huggingface.co/NexaNLP/ministral3-3b-crossre-news-politics-nosentence-without-instructions-autoregressive-seed42",
+  "created_at": "2026-12-24T20:09:58.000Z",
+  "updated_at": "2026-12-24T20:10:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "ministral3",
+    "dataset:fahmidiqbal/crossre_without_instructions_news-politics",
+    "base_model:Aratako/Ministral-3-3B-Instruct-2512-BF16-TextOnly",
+    "base_model:finetune:Aratako/Ministral-3-3B-Instruct-2512-BF16-TextOnly",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3429006336,
+  "parameters_human": "3.43B",
+  "storage_bytes": 6875118158,
+  "storage_human": "6.9 GB",
+  "context_length": null,
+  "base_model": "Aratako/Ministral-3-3B-Instruct-2512-BF16-TextOnly",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to flawlessly fix china - Good Housekeeping",
+      "url": "https://www.goodhousekeeping.com/uk/product-reviews/latest-news/a668058/how-to-flawlessly-fix-china/",
+      "snippet": "Jan 16, 2018 · Shattered your favourite pieces of china? Here's how to fix anything from a chip to a smash"
+    },
+    {
+      "title": "How to Care for Your Dinnerware: Tips and Tricks - HF Coors",
+      "url": "https://hfcoors.com/blogs/news/how-to-care-for-your-dinnerware-tips-and-tricks",
+      "snippet": "Apr 18, 2023 · Repairing Chips and Cracks Another benefit over porcelain or antique dinnerware is the ability to repair your ceramic …Read more"
+    }
+  ]
+}

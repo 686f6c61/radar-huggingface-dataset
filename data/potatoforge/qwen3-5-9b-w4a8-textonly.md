@@ -2,89 +2,96 @@
 
 ## Resumen
 
-`PotatoForge/qwen3.5-9b-w4a8-textonly` es un repack del codificador de texto cuantizado W4A8 que Comfy-Org publica dentro del repositorio MOSS-Image, derivado a su vez de Qwen3.5-9B. El autor, PotatoForge, no realiza una nueva cuantizacion: elimina del fichero original `qwen3.5_9b_w4a8_gptq.safetensors` la torre de vision (0,91 GB), la cabeza `lm_head` (1,02 GB) y la cabeza MTP (0,49 GB), que no intervienen en la codificacion de prompts. El resultado es un safetensors de 4,93 GB, un 33 % mas pequeno que el original de 7,34 GB, con las mismas caracteristicas de texto verificadas bit a bit en 569 prompts.
+Copia empaquetada (repack) del codificador de texto Qwen3.5-9B cuantizado en W4A8 GPTQ, publicado por PotatoForge para su uso exclusivo como text encoder del pipeline de generación de imágenes MOSS-Image en ComfyUI. No es una nueva cuantización: parte del archivo `qwen3.5_9b_w4a8_gptq.safetensors` de Comfy-Org y le elimina el torre de visión, la cabeza de lenguaje (`lm_head`) y la cabeza MTP, componentes que no intervienen en la codificación de prompts.
 
-Su relevancia es acotada pero practica: sirve exclusivamente como text encoder para generacion texto-a-imagen con MOSS-Image en ComfyUI, reduciendo el peso en disco y en memoria de carga sin alterar la salida del pipeline. No es un modelo generativo autonomo: no acepta imagenes ni produce texto. La arquitectura subyacente corresponde a Qwen3.5-9B, un transformer denso de aproximadamente 9.000 millones de parametros, aunque el autor no documenta en esta ficha ni la longitud de contexto ni la composicion del entrenamiento.
+El objetivo es reducir el espacio ocupado en disco y en memoria: el archivo resultante pesa 4,59 GiB (4,93 GB), frente a 6,84 GiB del W4A8 completo de Comfy-Org y 9,08 GiB de la versión INT8 original. Según el autor, las características de texto son idénticas bit a bit a las del archivo de origen en 569 prompts.
+
+Es relevante para desarrolladores que despliegan MOSS-Image en equipos con VRAM limitada (se documentan pruebas en una GTX 1660 Super de 6 GB) y que solo necesitan entrada de texto, sin generación de texto ni entrada de imagen.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3.5-9B), repack como text encoder; sin torre de vision, `lm_head` ni cabeza MTP |
-| Parametros totales | No disponible de forma explicita; el modelo base se denomina Qwen3.5-9B (~9.000 millones) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer Qwen3.5-9B, empaquetado como text encoder (sin torre de visión, `lm_head` ni cabeza MTP) |
+| Parametros totales | 9B (modelo base Qwen3.5-9B) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | W4A8 (pesos de 4 bits, activaciones de 8 bits) con ConvRot en 200 capas lineales; token embedding en INT8 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | W4A8 GPTQ con ConvRot en 200 capas lineales (pesos de 4 bits, activaciones de 8 bits); token embedding en INT8 |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors (`qwen3.5_9b_w4a8_gptq_textonly.safetensors`, 4,93 GB) |
+| Formato de pesos | safetensors (`qwen3.5_9b_w4a8_gptq_textonly.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El fichero contiene un subconjunto de los pesos de Qwen3.5-9B: 200 capas lineales cuantizadas en W4A8 con ConvRot y el token embedding en INT8. Se han eliminado la torre de vision, la cabeza de lenguaje y la cabeza MTP, de modo que el modelo conserva unicamente el encoder que transforma el prompt textual en embeddings para el difusor de MOSS-Image. La cuantizacion original es GPTQ y proviene de Comfy-Org; PotatoForge solo recorta el grafo de pesos.
+El modelo subyacente es Qwen3.5-9B, un transformer denso de 9.000 millones de parámetros desarrollado por el equipo Qwen. La cuantización W4A8 fue realizada por Comfy-Org mediante GPTQ con ConvRot sobre 200 capas lineales, más un token embedding en INT8. PotatoForge no ha entrenado ni recuantizado nada: se ha limitado a eliminar del checkpoint tres componentes no usados durante la codificación de prompts: la torre de visión (0,85 GiB), `lm_head` (0,95 GiB) y la cabeza MTP (0,45 GiB).
 
-No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. La unica validacion publicada compara las caracteristicas de texto de este repack frente al encoder INT8 de 9B en 604 prompts retenidos: distancia L2 relativa media de 0,134 y coseno medio por token de 0,991. El autor indica ademas que las caracteristicas son identicas bit a bit a las del fichero W4A8 original en 569 prompts.
+El resultado se carga en ComfyUI como text encoder de MOSS-Image con el tipo `moss_image`, y el autor indica que las características de texto coinciden bit a bit con las del archivo de Comfy-Org en 569 prompts; frente al encoder INT8 de 9B, sobre 604 prompts retenidos, se obtuvo un error relativo L2 medio de 0,134 y un coseno medio por token de 0,991. No hay información disponible sobre el procedimiento de entrenamiento o el conjunto de datos del modelo base, ya que este se ha sustituido por una cuantización.
 
 ## Capacidades
 
-- Codificacion de prompts textuales para generacion texto-a-imagen con MOSS-Image en ComfyUI.
-- Extraccion de embeddings de texto compatibles con el tipo de CLIPLoader `moss_image`.
-- Inferencia cuantizada W4A8 con soporte `asym_w4a8_int8` en ComfyUI (probado en la version 0.48.0).
-- No acepta entradas de imagen: la torre de vision ha sido eliminada.
-- No genera texto: `lm_head` y la cabeza MTP no estan presentes.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso, al carecer de cabeza de decodificacion.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Codificación de prompts de texto para la generación de imágenes con MOSS-Image en ComfyUI.
+- Emisión de características de texto (text features) compatibles con el text encoder original de MOSS-Image.
+- Integración con nodos de ComfyUI: carga mediante CLIPLoader con tipo `moss_image` y soporte de `asym_w4a8_int8` (probado en ComfyUI 0.48.0).
+- No admite entrada de imagen (torre de visión eliminada).
+- No genera texto (cabeza `lm_head` eliminada).
+- No dispone de modo de razonamiento (thinking) ni de tool calling, al no ser un modelo generativo.
+- Idiomas: no determinados en la información disponible, aunque heredados del modelo base Qwen3.5-9B.
 
 ## Casos de uso
 
-- Generacion texto-a-imagen en ComfyUI con MOSS-Image: el modelo actua como text encoder del pipeline; al eliminar vision y cabezas de decodificacion, el fichero pesa 4,93 GB frente a 7,34 GB y se carga con CLIPLoader de tipo `moss_image`.
-- Despliegue en equipos con VRAM limitada: el autor demuestra el pipeline completo en una GTX 1660 Super de 6 GB con 8 pasos de muestreo y CFG 1, por lo que este encoder encaja en configuraciones de consumo.
-- Reduccion del almacenamiento en instalaciones de ComfyUI: sustituye al encoder W4A8 de Comfy-Org cuando solo se necesita entrada de texto, ahorrando 2,4 GB por copia.
-- Pipelines de generacion por lotes a partir de prompts: al ser un encoder puro, puede precargarse una vez y reutilizarse para multiples prompts sin mantener cabezas de lenguaje en memoria.
-- Reproduccion de resultados existentes: las caracteristicas de texto son identicas bit a bit a las del fichero original en 569 prompts, por lo que las imagenes generadas con el checkpoint y el LoRA DMD de 8 pasos documentados deberian coincidir.
-- Integracion en flujos de trabajo de investigacion sobre cuantizacion: sirve como referencia para medir el impacto de recortar torre de vision y cabezas en un text encoder cuantizado, con metricas L2 y coseno publicadas frente al encoder INT8.
+- Generación de texto a imagen en ComfyUI con MOSS-Image: el modelo sirve como text encoder en el grafo, sustituyendo al archivo W4A8 completo con 2,25 GiB menos de disco y sin pérdida medible en las características de texto (identidad bit a bit en 569 prompts).
+- Despliegue en GPU de gama baja (por ejemplo, una GTX 1660 Super de 6 GB, configuración probada por el autor): permite ejecutar el pipeline de MOSS-Image con un presupuesto de memoria inferior al del encoder completo.
+- Entornos con descarga y almacenamiento restringidos: el archivo único de 4,59 GiB simplifica la distribución de un pipeline de difusión que no requiere generación de texto.
+- Automatización de pipelines de arte generativo por lotes en los que solo se introduce texto: al no cargar `lm_head` ni torre de visión, se reduce el trabajo de carga y la huella de memoria en cada instancia.
+- Comparación de calidad de la cuantización: los datos publicados (error relativo L2 de 0,134 y coseno medio de 0,991 frente al encoder INT8) permiten evaluar el impacto de W4A8 sobre el pipeline de MOSS-Image.
+- Investigación sobre cuantización de text encoders en pipelines de difusión: al ser un repack verificado, se puede contrastar el efecto de eliminar `lm_head` y torre de visión sin alterar el resultado de codificación de prompts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica metrica publicada es la fidelidad de las caracteristicas de texto frente al encoder INT8 de 9B:
+No se han publicado resultados de benchmarks en la información disponible. Los únicos datos cuantitativos publicados son las métricas de similitud de características de texto:
 
 | Metrica | Valor |
 |---|---|
-| Distancia L2 relativa media (604 prompts retenidos) | 0,134 |
-| Coseno medio por token | 0,991 |
-| Equivalencia bit a bit frente al W4A8 original | Si, en 569 prompts |
+| Error relativo L2 medio (vs. encoder INT8, 604 prompts retenidos) | 0.134 |
+| Coseno medio por token (vs. encoder INT8) | 0.991 |
+| Coincidencia bit a bit con Comfy-Org W4A8 (569 prompts) | Si |
 
 ## Requisitos de hardware
 
-- Peso en disco del safetensors: 4,93 GB; el autor no ha medido el pico de memoria ni el tiempo de carga.
-- VRAM estimada para inferencia: no disponible de forma explicita; el pipeline completo con el checkpoint MOSS-Image SFT INT8 y un LoRA DMD de rango 1 se ejecuto en una GTX 1660 Super de 6 GB a 688x1040, 8 pasos y CFG 1.
-- GPU recomendadas: no disponibles; el unico hardware documentado es una GTX 1660 Super de 6 GB.
-- Compatibilidad con GPU de consumo: confirmada al menos en la GTX 1660 Super de 6 GB para el pipeline completo.
-- Opciones de despliegue: ComfyUI (version con soporte `asym_w4a8_int8`, probado en 0.48.0), fichero en `ComfyUI/models/text_encoders` y carga con CLIPLoader de tipo `moss_image`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Tamaño del archivo: 4,59 GiB (4,93 GB) en safetensors.
+- VRAM estimada para inferencia: no medida en la información disponible; el autor indica que la memoria pico y el tiempo de carga no se han cuantificado.
+- Probado en una GTX 1660 Super de 6 GB junto con MOSS-Image y LoRA DMD de 8 pasos, a 688×1040.
+- GPU recomendadas: no disponibles; con el archivo de 4,59 GiB, cualquier GPU consumer con al menos 6 GB puede ser candidata, siempre que el resto del pipeline de MOSS-Image quepa en memoria junto con el encoder.
+- Opciones de despliegue: ComfyUI (versión con soporte de `asym_w4a8_int8`, probado en 0.48.0), archivo en `ComfyUI/models/text_encoders` y carga con CLIPLoader, tipo `moss_image`. No se mencionan alternativas como vLLM, llama.cpp ou Ollama, ya que el modelo no está pensado para generación de texto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano en disco | Cuantizacion | Uso | Licencia | Notas |
-|---|---|---|---|---|---|
-| `qwen3.5_9b_w4a8_gptq_textonly` (este repack) | 4,93 GB | W4A8 + embedding INT8 | Solo text encoder | Apache-2.0 | Sin vision, `lm_head` ni MTP |
-| `qwen3.5_9b_w4a8_gptq` (Comfy-Org) | 7,34 GB | W4A8 | Text encoder con vision y cabezas | Apache-2.0 | Fuente directa del repack |
-| `qwen3.5_9b_int8_convrot` (Comfy-Org) | 9,75 GB | INT8 | Text encoder de referencia | Apache-2.0 | Usado como baseline de calidad (L2 0,134) |
-| Qwen3.5-9B (Qwen) | No disponible | BF16 original | Modelo de lenguaje completo | No disponible en la informacion | Base del encoder; no comparable en uso directo |
+| Modelo | Formato | Tamaño | Componentes | Licencia |
+|---|---|---|---|---|
+| PotatoForge qwen3.5-9b-w4a8-textonly (este) | safetensors, W4A8 GPTQ | 4,59 GiB | Solo encoder de texto | Apache-2.0 |
+| Comfy-Org qwen3.5_9b_w4a8_gptq | safetensors, W4A8 GPTQ | 6,84 GiB | Torre de visión, `lm_head`, MTP | Apache-2.0 |
+| Comfy-Org qwen3.5_9b_int8_convrot | safetensors, INT8 | 9,08 GiB | Torre de visión, `lm_head`, MTP | Apache-2.0 |
+| PotatoForge qwen3.5-9b-w3a8-textonly | safetensors, W3A8 GPTQ | 3,78 GiB | Solo encoder de texto | Apache-2.0 |
+
+Diferencia clave: el modelo de este repack ocupa 2,25 GiB menos que el W4A8 de Comfy-Org y 1,3 GiB menos que el W3A8 text-only, pero este último se aleja más de la salida INT8.
 
 ## Limitaciones y advertencias
 
-- Solo codifica texto: no admite imagenes ni genera texto; usarlo fuera de un pipeline texto-a-imagen con MOSS-Image no tiene sentido.
-- Requiere una version de ComfyUI con soporte `asym_w4a8_int8`; en versiones anteriores la carga fallara o producira resultados incorrectos.
-- Al cargarlo, ComfyUI emite avisos `Missing weight for layer ...` (para `visual...` y `model.lm_head`) y `clip missing: ['visual...']`; el autor indica que son esperados.
-- Todas las comparaciones se hacen contra el encoder INT8 de 9B, no contra los pesos BF16 originales de Qwen3.5-9B.
-- Las imagenes de ejemplo se generaron con un unico checkpoint de MOSS-Image y un unico LoRA de destilacion de 8 pasos; la fidelidad en otras configuraciones no esta verificada.
-- No se han medido pico de memoria ni tiempo de carga, por lo que las estimaciones de despliegue en produccion son inciertas.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible; al no generar texto, el riesgo se traslada al difusor que consume los embeddings.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B y del repositorio Comfy-Org/MOSS-Image antes de redistribuir.
+- Es un repack, no una cuantización nueva: todos los créditos de la cuantización corresponden a Comfy-Org.
+- Solo está probado como text encoder de MOSS-Image; no se ha validado en otros pipelines.
+- No admite entrada de imagen ni generación de texto.
+- Requiere una versión de ComfyUI con soporte de `asym_w4a8_int8` (probado en 0.48.0).
+- Al cargarlo en ComfyUI se muestran avisos (`Missing weight for layer ...` y `clip missing: ['visual...']`), esperados por la eliminación de la torre de visión y `lm_head`.
+- Las comparaciones de fidelidad se han hecho contra el encoder INT8, no contra los pesos BF16 originales.
+- Las comparaciones de imágenes se realizaron con un único checkpoint de MOSS-Image y un único LoRA de destilado; no hay validación exhaustiva.
+- No hay mediciones de memoria pico ni de tiempo de carga.
+- No hay información sobre sesgos, alucinación o comportamiento multilingüe, al no ser un modelo generativo.
+- Licencia Apache-2.0: permite uso comercial con obligación de conservar los avisos de licencia y atribución.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/PotatoForge/qwen3.5-9b-w4a8-textonly
-- Repositorio base (Comfy-Org/MOSS-Image): https://huggingface.co/Comfy-Org/MOSS-Image
-- Modelo original Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
+- Hugging Face: https://huggingface.co/PotatoForge/qwen3.5-9b-w4a8-textonly
+- Repo de Comfy-Org/MOSS-Image: https://huggingface.co/Comfy-Org/MOSS-Image
+- Repack W3A8 text-only: https://huggingface.co/PotatoForge/qwen3.5-9b-w3a8-textonly
+- Modelo base Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B

@@ -17,8 +17,8 @@
     "qwen3_5_moe",
     "oq",
     "quantized",
-    "base_model:endless-frontier/BigBang-v1",
-    "base_model:quantized:endless-frontier/BigBang-v1",
+    "base_model:endless-frontic/BigBang-v1",
+    "base_model:quantized:endless-frontic/BigBang-v1",
     "6-bit",
     "region:us"
   ],

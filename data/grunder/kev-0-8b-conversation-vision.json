@@ -56,31 +56,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Kev 0.8B: Specifications & Sources - gradually.ai",
-      "url": "https://www.gradually.ai/en/ai-models/kev-0.8b/",
-      "snippet": "Kev 0.8B by Jared Palmer. Technical specifications, availability, and official sources. The profile includes only source-backed details."
-    },
-    {
-      "title": "GitHub - jaredpalmer/kev: Jev-like family of decision models built on ...",
-      "url": "https://github.com/jaredpalmer/kev",
-      "snippet": "Jev-like family of decision models built on top of Qwen3.5/3.8 you can train and run on your own - jaredpalmer/kev"
-    },
-    {
-      "title": "mlboydaisuke/Kev-0.8B-CoreAI · Hugging Face",
-      "url": "https://huggingface.co/mlboydaisuke/Kev-0.8B-CoreAI",
-      "snippet": "The snippet uses the Kev Swift package from the model zoo. The zoo card and the gate scripts live in coreai-model-zoo; the rest of this page is the same text with repository links. Source jaredpalmer/kev-.8b (tag v1.0, commit bf75a6a) · base Qwen/Qwen3.5-.8B-Base (revision dc7cdfe) A decision model."
-    },
-    {
-      "title": "README.md · jaredpalmer/kev-0.8b at main - Hugging Face",
-      "url": "https://huggingface.co/jaredpalmer/kev-0.8b/blob/main/README.md",
-      "snippet": "Kev-0.8B is a decision model: one document (the state) and a set of typed questions in, a probability distribution per question out, in one forward pass. No text generation. It is a LoRA adapter (r=16, 11.3M trainable parameters) plus a pointer head on Qwen/Qwen3.5-.8B-Base (revision dc7cdfe2), serving TypeSafe&#x27;s public /v1/systemone contract."
-    },
-    {
-      "title": "Kev 0.8B: Local VRAM and Hardware Fit - madebyagents.com",
-      "url": "https://www.madebyagents.com/models/kev-0-8b",
-      "snippet": "A situational .8B-parameter dense decision model from Jared Palmer. Treat the modality benchmarks above as the leading indicator of fit — composite scoring across modalities is still maturing. Newly released, so production-readiness is still being shaken out."
-    }
-  ]
+  "sources": []
 }

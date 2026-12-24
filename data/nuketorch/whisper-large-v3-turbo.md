@@ -2,99 +2,96 @@
 
 ## Resumen
 
-NukeTorch/whisper-large-v3-turbo es un paquete de distribución del modelo Whisper large-v3-turbo de OpenAI, empaquetado por el autor NukeTorch para su uso con el runtime propietario NukeTorch 1.0.5 en Apple Silicon. No se trata de un fine-tuning ni de una modificación de los pesos: la model card indica explícitamente que "nothing in the weights is changed", y los safetensors provienen de la revisión `41f01f3fe87f28c78e2fbf8b568835947dd65ed9` del repositorio oficial `openai/whisper-large-v3-turbo`. El bundle añade tres ficheros auxiliares (vocabulario, tabla de filtros mel de 128 bandas y configuración de decodificación) para que el servidor pueda abrir la carpeta con un solo comando.
+NukeTorch/whisper-large-v3-turbo es un paquete de distribucion del modelo de reconocimiento automatico del habla openai/whisper-large-v3-turbo, publicado por NukeTorch para su uso con el runtime NukeTorch 1.0.5 en Mac con chip Apple Silicon (M4 Max y M5 Max). No modifica los pesos originales de OpenAI: empaqueta `model.safetensors` junto a tres ficheros auxiliares (`vocab.bin`, `mel128.bin` y `decoding.json`) para que el servidor pueda abrir la carpeta con un solo comando.
 
-El modelo resuelve el problema de despliegue de ASR (reconocimiento automático del habla) en Macs con chip M4 Max o M5 Max, integrándose como modelo auxiliar "hear-model" junto a un modelo de texto en el servidor `nuketorch-serve`. El repositorio ocupa 1,6 GB y contiene 808.878.080 parámetros en safetensors, coherentes con la arquitectura Whisper large-v3-turbo. La licencia del bundle es MIT, heredada de Whisper.
+El modelo resuelve transcripcion de audio a texto en ingles dentro del runtime NukeTorch, expuesto mediante una API compatible con el endpoint `/v1/audio/transcriptions`. Su relevancia es limitada: no aporta mejoras de arquitectura ni de entrenamiento respecto al original, y su utilidad depende por completo de disponer de NukeTorch y de un Mac con M4 Max o M5 Max.
 
-Su relevancia es acotada: es un artefacto de empaquetado para un runtime concreto, no un modelo nuevo. Resulta útil únicamente si se va a utilizar NukeTorch en hardware Apple Silicon compatible, y su valor depende enteramente de ese ecosistema.
+Los metadatos del Hub declaran 808.878.080 parametros y un repositorio de 1,6 GB. El modelo corre siempre acompanado de un modelo de texto en NukeTorch, y su salida se limita a ingles, sin marcas de tiempo, en formatos `json` o `text`.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo de OpenAI) |
-| Parámetros totales | 808.878.080 |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s por segmento, según Whisper) |
-| Tipos de cuantización | no disponible (el bundle distribuye safetensors sin cuantizar) |
-| Idiomas soportados | inglés únicamente (según la model card: "English only") |
+| Arquitectura | Transformer encoder-decoder (Whisper large-v3-turbo, sin cambios) |
+| Parametros totales | 808.878.080 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (solo se distribuyen pesos safetensors) |
+| Idiomas soportados | Ingles (unico idioma admitido en este bundle) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (+ vocab.bin, mel128.bin, decoding.json) |
+| Formato de pesos | safetensors (mas `vocab.bin`, `mel128.bin` y `decoding.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Whisper large-v3-turbo de OpenAI, un transformer encoder-decoder con atención estándar diseñado para transcripción de audio. El bundle no modifica los pesos ni el entrenamiento: se limita a redistribuir el checkpoint oficial junto con tres ficheros de soporte generados a partir de los propios datos de Whisper (vocabulario como tabla única, filtro mel de 128 bandas y configuración de tokens de inicio, fin y supresión, sin timestamps). No hay información en la model card sobre el número de tokens de entrenamiento, composición del dataset ni procesos de RLHF o DPO, ya que esos detalles pertenecen al modelo original de OpenAI y no se reproducen aquí.
+El modelo es openai/whisper-large-v3-turbo, un transformer encoder-decoder para reconocimiento automatico del habla con 808.878.080 parametros. La variante "turbo" reduce el numero de capas del decodificador respecto a large-v3 para acelerar la decodificacion a cambio de una ligera perdida de precision, manteniendo la misma arquitectura de entrada con espectrogramas de mel de 128 bandas.
 
-La innovación del bundle es de ingeniería de despliegue, no de modelado: agrupa en una sola descarga todo lo que el runtime NukeTorch 1.0.5 necesita para abrir la carpeta del modelo. La decodificación se configura sin timestamps y con salidas en formato `json` o `text`. El modelo de habla se ejecuta en paralelo a un modelo de texto y comparte el servidor HTTP, con prioridad para las peticiones de texto: una transcripción espera mientras se está generando una respuesta de chat.
+NukeTorch no ha entrenado ni ajustado el modelo: el repositorio declara explicitamente que los pesos no se han modificado y que proceden de la revision `41f01f3fe87f28c78e2fbf8b568835947dd65ed9` de openai/whisper-large-v3-turbo. Los tres ficheros anadidos son tablas auxiliares para el runtime: el vocabulario de Whisper en formato de tabla unica, el filtro mel de 128 bandas y el JSON de tokens de inicio, tokens de fin y tokens suprimidos, sin marcas de tiempo. No se documentan detalles de composicion del dataset, tokens de entrenamiento, RLHF ni DPO en la informacion disponible.
 
 ## Capacidades
 
-- Transcripción de audio a texto en inglés, con salida en `json` o `text`.
-- Soporte de formatos de audio WAV, MP3, M4A, FLAC, AIFF y CAF.
-- Sin marcas de tiempo en la salida (la configuración de decodificación las excluye explícitamente).
-- Integración como modelo auxiliar de escucha (`--hear-model`) junto a un modelo de texto en `nuketorch-serve`.
-- Endpoint compatible con la API de transcripciones (`/v1/audio/transcriptions`).
-- Sin soporte de tool calling, agentes, visión ni audio generation.
-- Sin capacidades multilingües: solo inglés.
+- Transcripcion de voz a texto en ingles mediante el endpoint `/v1/audio/transcriptions` de NukeTorch.
+- Entrada de audio en formatos WAV, MP3, M4A, FLAC, AIFF y CAF.
+- Salida en formatos `json` o `text`, sin marcas de tiempo.
+- Ejecucion concurrente con un modelo de texto dentro del mismo servidor; las peticiones de transcripcion esperan mientras un chat esta generando (prioridad al texto).
+- Benchmark integrado en NukeTorch (`./nuketorch-serve bench`) sobre LibriSpeech.
+- Sin soporte documentado de traduccion, deteccion de idioma, diarizacion, marcas de tiempo ni salidas adicionales.
 
 ## Casos de uso
 
-- Transcripción de reuniones en local: el modelo procesa grabaciones M4A o MP3 y devuelve texto en inglés a través del endpoint HTTP, sin enviar audio a servicios externos, lo que resulta adecuado para entornos con requisitos de privacidad.
-- Dictado por voz en aplicaciones de escritorio para macOS: se integra en un servidor local junto a un modelo de texto para convertir voz en texto y encadenar la respuesta del LLM en el mismo proceso.
-- Subtitulado sin timestamps de material en inglés: útil para generar transcripciones planas que luego se alinean con herramientas externas, dado que el bundle no produce marcas temporales.
-- Procesamiento por lotes de archivos de audio en un Mac con M5 Max o M4 Max: el throughput medido de 89,2× tiempo real permite transcribir horas de audio en minutos con un solo flujo.
-- Prototipado de pipelines ASR+LLM en Apple Silicon: sirve como componente de escucha en demos de asistentes conversacionales que necesitan entender audio y responder con un modelo de texto.
-- Evaluación de la viabilidad de NukeTorch como stack de inferencia local: el bundle permite medir el rendimiento real del runtime en tareas de transcripción antes de comprometerse con una licencia comercial.
+- Transcripcion local de notas de voz y reuniones en Mac: el modelo se integra en NukeTorch como `--hear-model` y procesa ficheros M4A o WAV mediante una peticion multipart al endpoint `/v1/audio/transcriptions`, con un consumo anadido de 1,8 GB de memoria.
+- Dictado por voz en aplicaciones de escritorio para macOS: el servidor local expone la transcripcion en formato `text`, lo que permite alimentar un campo de entrada sin salida a servicios externos.
+- Generacion de subtitulos en ingles sin marcas de tiempo: el modelo devuelve texto plano o JSON util para indexacion, busqueda y resumenes posteriores con un modelo de texto.
+- Procesado por lotes de archivos de audio para archivo y busqueda documental: el rendimiento medido de 89,2 veces el tiempo real en un M5 Max permite transcribir horas de audio en minutos.
+- Prototipado de pipelines de voz con prioridad al chat: en un asistente que combina texto y voz, NukeTorch da prioridad a las peticiones de texto, lo que encaja en escenarios donde la transcripcion es asincrona.
+- Evaluacion interna sobre LibriSpeech: el benchmark incluido y el informe publicado en PDF facilitan reproducir las cifras de WER en un M4 Max o M5 Max antes de apostar por el runtime.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados medidos con el benchmark integrado de NukeTorch 1.0.5 en un M5 Max con 48 GB, sobre los dos conjuntos de test estándar de LibriSpeech (5.559 enunciados, una petición a la vez, normalizador de texto inglés de Whisper):
+Datos medidos por NukeTorch 1.0.5 en un M5 Max de 48 GB, sobre las dos pruebas estandar de LibriSpeech (5.559 enunciados, una peticion a la vez, WER con el normalizador de texto ingles de Whisper):
 
-| LibriSpeech | Word error rate | Velocidad |
-|---|---:|---:|
-| test-clean (2.620 enunciados) | 2,01 % | 93,8× tiempo real |
-| test-other (2.939 enunciados) | 3,92 % | 84,9× tiempo real |
-| Ambos | 2,97 % | 89,2× tiempo real |
+| Conjunto | Enunciados | WER | Velocidad |
+|---|---:|---:|---:|
+| test-clean | 2.620 | 2,01 % | 93,8x tiempo real |
+| test-other | 2.939 | 3,92 % | 84,9x tiempo real |
+| Ambos | 5.559 | 2,97 % | 89,2x tiempo real |
 
-Memoria añadida: 1,8 GB. La velocidad junto al modelo de texto de 35B no se midió. No hay comparación directa con otros modelos en la información disponible.
+Memoria anadida medida: 1,8 GB. No se ha publicado comparativa con otros modelos en la informacion disponible; no se dispone de cifras de velocidad junto al modelo de texto de 35 B, que el autor indica expresamente que no se midio.
 
 ## Requisitos de hardware
 
-- Hardware obligatorio: Mac con chip M5 Max o M4 Max y macOS 27.2 o posterior.
-- Memoria añadida por el modelo: 1,8 GB (medido en M5 Max con 48 GB).
-- No es compatible con GPU NVIDIA, AMD ni con Macs de otras generaciones de chip según la model card.
-- Despliegue exclusivamente mediante NukeTorch 1.0.5 (`nuketorch-serve http`), con el modelo de habla como `--hear-model` junto a un modelo de texto.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
-- Throughput medido: 89,2× tiempo real en M5 Max; latencia por petición no disponible.
+- Hardware obligatorio segun la model card: Mac con Apple Silicon M5 Max o M4 Max y macOS 27.2 o posterior.
+- Memoria adicional estimada en ejecucion: 1,8 GB sobre la ya ocupada por el modelo de texto que corre en paralelo.
+- No hay versiones para GPU NVIDIA, CPU x86 ni despliegue en Linux documentadas.
+- Opciones de despliegue: exclusivamente NukeTorch 1.0.5 con `./nuketorch-serve http` y la descarga mediante `hf download`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 89,2x tiempo real de media (93,8x en test-clean, 84,9x en test-other) en un M5 Max de 48 GB; la latencia no se reporta.
+- El modelo no se sirve solo: requiere un modelo de texto cargado en el mismo servidor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Runtime | Contexto de audio |
+| Modelo | Parametros | Idioma | Licencia | Runtime / hardware | Notas |
 |---|---|---|---|---|---|
-| NukeTorch/whisper-large-v3-turbo (este bundle) | 808,9 M | inglés | MIT | NukeTorch en Apple Silicon | 30 s por segmento |
-| openai/whisper-large-v3-turbo | 809 M (aprox.) | multilingüe | MIT | transformers, faster-whisper, etc. | 30 s por segmento |
-| openai/whisper-large-v3 | 1.550 M (aprox.) | multilingüe | MIT | transformers, faster-whisper, etc. | 30 s por segmento |
-
-La diferencia principal frente al modelo original de OpenAI es el empaquetado y el runtime: este bundle solo funciona con NukeTorch en Apple Silicon y solo en inglés, mientras que el checkpoint oficial es multilingüe y ejecutable en múltiples frameworks. No se dispone de datos de benchmarks comparativos entre ambos en la información proporcionada.
+| NukeTorch/whisper-large-v3-turbo | 808.878.080 | Ingles | MIT | NukeTorch 1.0.5, M4 Max / M5 Max | Bundle con pesos sin cambios; WER 2,97 % en LibriSpeech |
+| openai/whisper-large-v3-turbo | Mismo conjunto de pesos | Multilingue | MIT | Transformers, faster-whisper, Whisper oficial | Modelo original; soporta mas idiomas y salidas |
+| openai/whisper-large-v3 | No disponible en la informacion | Multilingue | MIT | Transformers, etc. | Decodificador mas grande y mas lento que la variante turbo |
+| Otros ASR comparables | No disponible en la informacion | No disponible | No disponible | No disponible | No hay datos de comparacion en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Solo transcribe inglés; no admite otros idiomas pese a que el modelo base de OpenAI es multilingüe.
-- No genera timestamps, lo que limita su uso en subtitulado sincronizado.
-- Requiere hardware muy específico (M4 Max o M5 Max) y una versión concreta de macOS (27.2 o posterior), lo que restringe drásticamente su portabilidad.
-- Depende de un runtime propietario: NukeTorch es gratuito para uso personal, educativo y para organizaciones con menos de 10 millones de USD de ingresos y menos de 250 personas en hasta 250 máquinas; el resto debe evaluarlo 30 días y adquirir licencia comercial. Las entidades gubernamentales y organizaciones internacionales quedan excluidas del uso gratuito.
-- El modelo de habla no se sirve solo: necesita un modelo de texto companion, lo que añade complejidad y consumo de recursos al despliegue.
-- Las transcripciones esperan mientras el modelo de texto genera, lo que puede aumentar la latencia en cargas concurrentes.
-- Riesgo de alucinación inherente a Whisper en pasajes con ruido o silencios largos; no se documentan mitigaciones específicas en este bundle.
-- Sesgos: no se documentan sesgos concretos en la model card; al ser un modelo entrenado principalmente con datos en inglés, puede rendir peor con acentos no nativos.
-- El repositorio no tiene descargas ni likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
+- Solo ingles: no se documenta soporte de otros idiomas, a diferencia del modelo original de OpenAI.
+- Sin marcas de tiempo en la salida y solo formatos `json` o `text`.
+- Dependencia total del runtime NukeTorch 1.0.5 y de macOS 27.2 o posterior en un chip M4 Max o M5 Max; no hay alternativa de despliegue.
+- La licencia MIT cubre los pesos de Whisper, pero el uso de NukeTorch tiene sus propios terminos: gratuito para uso personal, escuelas y universidades y organizaciones con menos de 10 millones de dolares de ingresos y menos de 250 personas, en hasta 250 maquinas aisladas; el resto debe evaluar 30 dias y solicitar licencia comercial.
+- NukeTorch Enterprise, con paralelismo de pipeline entre maquinas, es solo por invitacion y requiere licencia de evaluacion.
+- La transcripcion tiene menor prioridad que las peticiones de texto: en cargas concurrentes la latencia puede aumentar.
+- Riesgo de alucinacion y errores tipicos de ASR en audio con ruido, acentos o vocabulario tecnico; el WER medido de 3,92 % en test-other es representativo de audio dificil.
+- Repositorio sin descargas ni likes en el momento de la consulta, lo que reduce la evidencia externa sobre su uso en produccion.
+- No se documentan cuantizaciones alternativas, por lo que no es posible reducir la huella de memoria de los pesos safetensors.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/NukeTorch/whisper-large-v3-turbo
+- Repositorio en Hugging Face: https://huggingface.co/NukeTorch/whisper-large-v3-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Informe de benchmark: https://nuketorch.ai/reports/whisper_large_v3_turbo_M5.pdf
+- Informe de benchmarks: https://nuketorch.ai/reports/whisper_large_v3_turbo_M5.pdf
 - Repositorio de NukeTorch: https://github.com/NukeTorch/nuketorch
 - Licencia de NukeTorch 1.0.5: https://github.com/NukeTorch/nuketorch/blob/1.0.5/LICENSE.md
 - Instalador de NukeTorch 1.0.5: https://github.com/NukeTorch/nuketorch/releases/download/1.0.5/install.sh
-- Contacto comercial: contact@nuketorch.ai

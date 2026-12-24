@@ -1,78 +1,79 @@
 # cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44
 
 ## Resumen
+El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44` es un checkpoint publicado por el usuario cyttic en Hugging Face, con un total de 87.279.756 parámetros almacenados en formato safetensors y un tamaño de repositorio de 0,3 GB. El identificador sugiere un experimento (exp39) orientado a reconocimiento de texto con CTC (Connectionist Temporal Classification) sobre una mezcla de fuentes tipográficas web (webfonts10mix), combinada con componentes geométricos (hhdgeom) y datos generados por un modelo de lenguaje (llmgen), con un tamaño de 1k y semilla 44.
 
-El modelo `cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44` es un checkpoint de 87.279.756 parámetros publicado por el usuario cyttic en Hugging Face. El identificador del repositorio sugiere un modelo de reconocimiento de voz basado en CTC (Connectionist Temporal Classification) entrenado sobre una mezcla de datos denominada `webfonts10mix` y generada mediante un LLM (`llmgen`), con un tamaño de muestra de 1.000 elementos y semilla 44. No obstante, esta interpretación se deriva únicamente del nombre del repositorio: la model card no aporta ninguna descripción funcional, y el autor no ha documentado el tipo de modelo, los idiomas ni el uso previsto.
+La model card publicada por el autor es una plantilla estándar sin cumplimentar: todos los campos relevantes (desarrollador, tipo de modelo, idiomas, datos de entrenamiento, procedimiento, evaluación) aparecen como "[More Information Needed]". No se ha publicado información sobre arquitectura, longitud de contexto, cuantizaciones ni rendimiento.
 
-La información disponible es extremadamente limitada. La model card es la plantilla por defecto de Hugging Face sin rellenar, con todos los campos marcados como `[More Information Needed]`. El repositorio contiene pesos en formato safetensors (0,3 GB), licencia MIT y la etiqueta `arxiv:1910.09700`, que corresponde al artículo de Lacoste et al. sobre estimación de emisiones de carbono en aprendizaje automático, citado en la propia plantilla y no como referencia técnica del modelo.
-
-Por tanto, esta ficha documenta lo que se puede verificar (tamaño, formato, licencia, identificador) y marca explícitamente como no disponible todo lo demás. No se debe asumir que el modelo es un LLM generativo de propósito general: el nombre apunta a un sistema CTC, probablemente de reconocimiento de voz o de secuencias, pero sin confirmación del autor.
+El interés de este checkpoint es limitado y de carácter experimental: se trata de un modelo de investigación sin documentación técnica, sin métricas y con licencia CC BY-NC-SA 4.0, lo que restringe su uso a fines no comerciales. Es relevante únicamente para quien necesite reproducir o inspeccionar el experimento concreto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el identificador sugiere CTC, sin confirmar) |
+| Arquitectura | no disponible (el identificador sugiere un modelo con capa de salida CTC, sin detalles) |
 | Parametros totales | 87.279.756 |
-| Parametros activos | no aplica (no hay indicios de MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, presumiblemente fp32 o fp16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Licencia | cc-by-nc-sa-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
+No hay información publicada sobre la arquitectura. El nombre del checkpoint incluye la etiqueta "ctc", lo que apunta a una cabeza de entrenamiento basada en Connectionist Temporal Classification, típica de tareas de reconocimiento de secuencias (por ejemplo, OCR o reconocimiento de texto en imágenes) donde no existe alineación explícita entre entrada y etiquetas. El identificador también menciona "webfonts10mix", "hhdgeom" y "llmgen", que indicarían la composición del conjunto de datos de entrenamiento (mezcla de fuentes web, datos geométricos y datos generados sintéticamente mediante un LLM), aunque el autor no ha documentado ninguno de estos extremos.
 
-No hay información publicada sobre la arquitectura interna. El nombre del repositorio contiene el token `ctc`, que en la literatura de aprendizaje profundo se asocia habitualmente a la función de pérdida Connectionist Temporal Classification, empleada en reconocimiento de voz y de secuencias sin alineamiento explícito. El segmento `webfonts10mix` podría referirse a una mezcla de diez fuentes de datos, y `llmgen` a datos generados sintéticamente por un modelo de lenguaje, pero son conjeturas basadas en la nomenclatura.
-
-Tampoco se documentan el volumen de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO ni ninguna innovación técnica. La model card no incluye hiperparámetros, régimen de precisión ni infraestructura de cómputo. Cualquier afirmación sobre el proceso de entrenamiento sería especulativa.
+No se dispone de datos sobre número de tokens, composición del dataset, uso de RLHF o DPO, ni sobre innovaciones técnicas (atención lineal, decodificación especulativa, etc.). El único dato objetivo de entrenamiento disponible es el tag que enlaza el artículo arXiv:1910.09700 (Lacoste et al., "Quantifying the Carbon Emissions of Machine Learning"), citado en la plantilla para el cálculo de emisiones, no como referencia del método de entrenamiento.
 
 ## Capacidades
-
-- No se han documentado capacidades en la información disponible.
-- El identificador sugiere un modelo de clasificación de secuencias con CTC, no un modelo generativo de texto.
-- No hay evidencia de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
-- No se confirma soporte de visión, audio ni modo de razonamiento explícito.
+- No hay capacidades documentadas en la model card.
+- El identificador sugiere que el modelo está entrenado para una tarea de reconocimiento de secuencias con objetivo CTC (predecir secuencias de etiquetas a partir de una entrada, sin alineación explícita), pero no se especifica la modalidad de entrada (imagen, audio o texto).
+- No consta soporte de tool calling, function calling ni de agentes.
+- No consta capacidad multilingüe ni de generación de texto libre.
+- No consta modo de razonamiento (thinking) ni capacidades de visión o audio documentadas.
+- Cualquier capacidad concreta más allá de lo anterior debe considerarse no disponible.
 
 ## Casos de uso
+Dado que la model card no documenta uso previsto ni downstream use, los casos de uso son inferidos del identificador y deben tratarse como hipótesis a validar:
 
-No es posible recomendar casos de uso concretos sin documentación del autor. A continuación se indican únicamente escenarios plausibles derivados del nombre del repositorio, que deben validarse antes de cualquier uso en producción:
-
-- Reconocimiento de voz experimental: si el modelo implementa CTC sobre espectrogramas, podría emplearse para transcripción, pero se desconoce el vocabulario, la tasa de muestreo y el idioma.
-- Investigación sobre datos sintéticos: el sufijo `llmgen` sugiere que el autor estudia el efecto de datos generados por LLM en el entrenamiento, por lo que el checkpoint podría servir como referencia en experimentos de ablación.
-- Reproducción de experimentos: dado el sufijo `seed44`, el checkpoint parece parte de una batería de ejecuciones con semillas fijas, útil para reproducibilidad.
-- Evaluación comparativa de checkpoints pequeños: con 87 M de parámetros y 0,3 GB, es ligero para pruebas de pipeline.
-- Docencia y prototipado: el tamaño reducido permite cargarlo en entornos con recursos limitados para fines formativos.
-- No se recomienda su uso en producción sin una model card completa y una evaluación propia.
+- Reconocimiento de texto en imágenes de fuentes web: el modelo, si implementa una cabeza CTC sobre entradas visuales, podría emplearse para transcribir cadenas de texto renderizadas con tipografías web diversas, escenario coherente con "webfonts10mix".
+- OCR en pipelines de digitalización de documentos con tipografías variadas: serviría como componente de transcripción de líneas de texto cuando el repertorio de fuentes es amplio, sin requerir segmentación previa carácter a carácter.
+- Evaluación comparativa de experimentos propios: útil para reproducir el experimento "exp39" con la semilla 44 y compararlo frente a otras semillas o configuraciones del mismo autor.
+- Investigación en entrenamiento con datos sintéticos generados por LLM: el sufijo "llmgen" sugiere que el modelo puede servir para estudiar el efecto de datos generados por un modelo de lenguaje en una tarea de reconocimiento.
+- Estudio de robustez frente a variaciones tipográficas: la mezcla "webfonts10mix" permitiría analizar cómo se comporta el reconocimiento cuando cambia la fuente tipográfica.
+- Reproducibilidad de investigación no comercial: con licencia CC BY-NC-SA 4.0 y sin métricas publicadas, su uso realista es académico o de laboratorio, no de producción.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 0,35 GB en fp32 (87,3 M de parámetros × 4 bytes) y unos 0,17 GB en fp16, sin contar activaciones ni buffers.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no se requiere A100 ni H100.
-- Cabe holgadamente en GPU consumer (GTX 1060 6 GB, RTX 3060, RTX 4090) e incluso en CPU para inferencia por lotes pequeños.
-- Opciones de despliegue: al no conocerse la arquitectura, no se puede confirmar compatibilidad con vLLM, llama.cpp, Ollama o TGI. Si es un modelo CTC, lo habitual sería cargarlo con PyTorch o con la librería `transformers` si el autor incluyó configuración.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: con 87.279.756 parámetros, en FP32 el peso ocupa aproximadamente 349 MB; en FP16/BF16, unos 175 MB; en INT8, unos 87 MB; en INT4, unos 44 MB. A esta cifra hay que añadir el coste de activaciones y buffers, no documentado.
+- GPU recomendadas: no hay recomendaciones publicadas. Por tamaño, el modelo cabe en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4090) incluso en FP32, siempre que la modalidad de entrada no requiera memoria adicional significativa.
+- Cabe en GPU consumer: sí, por tamaño de pesos (inferencia en FP16 ~175 MB), aunque la memoria real depende de la arquitectura, no disponible.
+- Opciones de despliegue: el repositorio solo publica safetensors. No se dispone de versiones GGUF ni de configuración para vLLM, TGI, Ollama o llama.cpp; no se confirma que estos motores sean compatibles.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
+No disponible: no hay información suficiente sobre la tarea, la arquitectura ni el rendimiento para identificar modelos comparables fiables.
 
-No disponible. No se conocen modelos comparables porque se desconoce la tarea exacta y el dominio de aplicación.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44 | 87.279.756 | no disponible | no disponible | CC BY-NC-SA 4.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-
-- La model card está vacía: no hay información sobre sesgos, datos de entrenamiento ni evaluación.
-- Riesgo alto de alucinación o de comportamiento impredecible si se usa fuera del contexto para el que fue entrenado, que se desconoce.
-- No se documentan los idiomas soportados ni las limitaciones de contexto.
-- La licencia MIT permite uso comercial, pero la ausencia de documentación impide evaluar riesgos legales derivados de los datos de entrenamiento.
-- El modelo tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- El identificador incluye `exp39`, lo que apunta a un experimento interno y no a un modelo listo para producción.
-- No se debe asumir que es un LLM: probablemente no genera texto libre.
+- Sesgos conocidos: no disponibles; no hay evaluación ni documentación sobre sesgos.
+- Riesgo de alucinación: no evaluado. En tareas CTC el modo de fallo típico es la emisión de secuencias incorrectas o vacías, pero no se ha medido.
+- Limitaciones de contexto e idioma: no documentadas; no se indica el repertorio de caracteres ni los idiomas cubiertos.
+- Restricción de licencia: CC BY-NC-SA 4.0 prohíbe el uso comercial y exige compartir las obras derivadas bajo la misma licencia, además de atribución. No es apta para productos en producción sin permiso del autor.
+- Ausencia de model card cumplimentada: todos los campos técnicos están como "[More Information Needed]", por lo que no hay garantía de que el checkpoint funcione correctamente fuera del experimento original.
+- Sin métricas ni evaluación: no se puede verificar la calidad del modelo; no debe asumirse ningún nivel de rendimiento.
+- Sin pipeline declarado: el Hub no indica la tarea (`pipeline: no disponible`), lo que complica la carga automática con `transformers`.
+- Estado experimental: el nombre indica un experimento concreto (exp39, semilla 44) y 0 descargas y 0 likes en el momento de la consulta; no hay señal de mantenimiento ni soporte.
+- Restricciones de producción: sin cuantizaciones publicadas, sin benchmarks y con licencia no comercial, no se recomienda su uso en entornos productivos.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44
-- Artículo citado en la plantilla (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
-- Calculadora de impacto de ML: https://mlco2.github.io/impact#compute
+- [Hugging Face: cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44](https://huggingface.co/cyttic/exp39-ctc-webfonts10mix-hhdgeom-llmgen-1k-seed44)
+- [arXiv:1910.09700 - Lacoste et al., Quantifying the Carbon Emissions of Machine Learning](https://arxiv.org/abs/1910.09700)
+- [Machine Learning Impact calculator](https://mlco2.github.io/impact#compute)
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.

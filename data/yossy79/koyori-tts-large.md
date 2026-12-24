@@ -1,104 +1,99 @@
 # yossy79/Koyori-TTS-Large
 
 ## Resumen
+Koyori-TTS Large v2.0 es un modelo de sintesis de voz (text-to-speech) en japones desarrollado por el autor de Hugging Face yossy79. Genera audio WAV mono de 24 kHz y 16 bits a partir de texto japones mediante una voz sintetica unica llamada Koyori (こより).
 
-Koyori-TTS Large es un sistema de síntesis de voz (text-to-speech) en japonés desarrollado por el autor yossy, que genera audio a 24 kHz en mono con la voz de la personaje Tsukuyomi-chan (CV. Rei Yumesaki). El modelo combina un estimador de lectura y acento basado en Mecari con un modelo acústico de aproximadamente 6,71 millones de parámetros y un vocoder LF-DDSP implementado en C++, todo ejecutado mediante ONNX Runtime. Su principal atractivo es que funciona íntegramente en CPU y de forma offline tras la instalación, sin necesidad de GPU.
+El sistema combina un analizador linguistico japones (Mecari) que extrae 18 caracteristicas por fonema, una arquitectura acustica MR-Pulse (encoder y decoder ONNX) que predice duracion, tono y timbre, y un vocoder Pulse-DDSP que sintetiza la onda a partir de componentes periodicos y ruido. El modelo acustico tiene aproximadamente 6,78 millones de parametros y se distribuye en dos ficheros ONNX con cuantizacion parcial a INT8.
 
-El modelo se distribuye como un paquete Python (wheel `koyori_tts-0.1.0rc5`) para Windows x86-64 y Linux x86-64, con dependencia de Python 3.12, Node.js 24 y extensiones de CPU AVX2/FMA3. Está pensado para aplicaciones de lectura en japonés donde el coste de inferencia y la latencia importan: en pruebas del autor alcanza una mediana de 22,48 ms por frase en un Ryzen 7 8840U, lo que supone unas 111,9 veces el tiempo real.
-
-Es relevante ahora porque demuestra que un TTS japonés de calidad razonable puede desplegarse en hardware de consumo sin GPU, compitiendo en velocidad con alternativas ONNX como tiny-voca-ja, aunque con una licencia específica y condiciones de atribución para el audio generado que deben revisarse antes de usarlo en producción.
+Su relevancia actual reside en que ofrece sintesis de voz de calidad util para narracion y avisos de aplicacion en un paquete muy ligero (7,79 MB de ONNX), ejecutable solo en CPU a una velocidad de 129,2x en tiempo real medida en un Ryzen 7 8840U, y con una version ejecutable integramente en navegador mediante ONNX Runtime Web sin enviar el texto a ningun servidor.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acústico + vocoder LF-DDSP (C++), con estimador de lectura/acento Mecari; inferencia vía ONNX Runtime |
-| Parametros totales | Aproximadamente 6,71 millones (modelo acústico) |
+| Arquitectura | Acustica MR-Pulse (encoder/decoder) + analizador linguistico Mecari + vocoder Pulse-DDSP |
+| Parametros totales | ~6,78 millones (modelo acustico) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (síntesis por frase; las frases largas se dividen) |
-| Tipos de cuantizacion | No disponible (se distribuye en formato ONNX) |
-| Idiomas soportados | Japonés (ja) |
-| Licencia | Koyori Model License 1.0 (código y LF-DDSP bajo Apache 2.0; documentación bajo CC BY 4.0) |
-| Formato de pesos | ONNX (con wheel Python y binario C++ para el vocoder) |
+| Longitud de contexto | No disponible (el limite del demo web es de 80 caracteres por entrada) |
+| Tipos de cuantizacion | ONNX con cuantizacion parcial a INT8; pesos en ONNX (2 ficheros, 7,79 MB) |
+| Idiomas soportados | Japones (ja) |
+| Licencia | Koyori Model License 2.0 (license_name: koyori-model-2.0) y Koyori Voice Terms 1.0 |
+| Formato de pesos | ONNX (Large-enc.onnx y Large-dec.onnx); paquetes Python en wheel |
 
 ## Arquitectura y entrenamiento
+El pipeline consta de tres etapas: primero, Mecari realiza el analisis de lectura y acento del japones y produce 18 caracteristicas por fonema. A continuacion, el encoder (Large-enc.onnx) y el decoder (Large-dec.onnx) de la arquitectura MR-Pulse predicen valores de duracion de fonema, altura tonal (F0) y timbre. Finalmente, Pulse-DDSP combina senal periodica y ruido para generar la forma de onda a 24 kHz.
 
-Koyori-TTS Large separa el proceso en tres etapas: un estimador de lectura y acento (Mecari) que convierte el texto japonés en fonemas con acento, un modelo acústico de unos 6,71 millones de parámetros que predice la duración de los fonemas y emite, cada 128 muestras, un valor de tono, 12 bandas de periodicidad y 257 valores de envolvente espectral, y un vocoder LF-DDSP en C++ que combina señal periódica y ruido para reconstruir la onda a 24 kHz. La inferencia se ejecuta con ONNX Runtime y el vocoder en un hilo único.
-
-El entrenamiento se realizó en dos fases: preentrenamiento con 7.647 frases de voz sintética en japonés y ajuste posterior con 100 grabaciones del corpus Tsukuyomi-chan Vol. 1. La supervisión combina tono, periodicidad y alineamiento extraídos de las grabaciones, junto con el error espectral de la forma de onda sintetizada. No se mencionan técnicas de RLHF ni DPO; el ajuste se basa en pérdidas de reconstrucción acústica. El autor indica que la lectura y el acento presentan margen de mejora en nombres propios, números, extranjerismos y desvoceado de vocales.
+La version Large usa los pesos del paso de entrenamiento 16.000, con cuantizacion parcial a INT8. Los datos de entrenamiento son sinteticos: se tomaron las frases de ROHAN4600 y se locutaron con Irodori-TTS v5 Small. Koyori es un hablante sintetico generado con semilla de diseno de voz 2081. No se detalla si hubo etapas de RLHF o DPO. En la actualizacion 2.0.1 se anadio un suavizado de log-F0 (ventana gaussiana, sigma = 32 ms) inmediatamente antes de la generacion de onda, sin cambiar los pesos de v2.0.
 
 ## Capacidades
-
-- Generación de voz en japonés a 24 kHz, mono, a partir de texto plano.
-- Estimación automática de lectura (furigana) y acento mediante Mecari; expone la lectura analizada en la API Python (`analyze`).
-- Control de pausas: aproximadamente 120 ms en comas y 235 ms entre frases separadas por punto.
-- Tratamiento de separadores de miles en números como parte de la lectura.
-- Síntesis offline en CPU tras la primera descarga, con modo `local_files_only` y `--offline`.
-- API Python (`Koyori.from_pretrained`, `synthesize`, `save`, `analyze`) y CLI (`koyori-tts`).
-- No incluye clonación de voz, control emocional, salida multilingüe ni tool calling.
+- Sintesis de voz en japones a partir de texto plano, con salida WAV mono de 24 kHz y 16 bits.
+- Unica voz disponible: Koyori; no se documentan otros hablantes en esta ficha.
+- Ejecucion local en Python sin GPU (paquete `koyori_tts` 2.0.1, con wheel especifica para Windows x64 que emplea C++ Pulse-DDSP y versin generica con WebAssembly).
+- Ejecucion en navegador mediante ONNX Runtime Web (spaces de Hugging Face y version local con `python -m http.server`).
+- Sintesis completamente offline cuando se usa `root="."`, sin enviar el texto fuera del dispositivo.
+- No se documentan funciones de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
+- Simplificacion de lectura: el autor recomienda reescribir nombres y numeros en hiragana para evitar errores de pronunciacion.
 
 ## Casos de uso
-
-- Lectura de noticias o artículos en japonés: el modelo sintetiza frases individuales con pausas naturales entre comas y puntos, adecuado para generar audio de boletines o resúmenes en un servidor sin GPU.
-- Asistentes de voz embebidos en electrónica: al ejecutarse en CPU con AVX2/FMA3 y ocupar un paquete de unos 0,1 GB, puede integrarse en dispositivos como Raspberry Pi o mini-PC para avisos y confirmaciones en japonés.
-- Audiolibros y contenido narrado: la velocidad (más de 100 veces el tiempo real en Ryzen 7 8840U) permite procesar textos largos por lotes y generar capítulos completos en minutos.
-- Sistemas de accesibilidad para aplicaciones japonesas: lectura de pantallas, notificaciones o mensajes en interfaces donde no se quiere depender de servicios TTS en la nube.
-- Prototipado de videojuegos o visual novels: la voz de Tsukuyomi-chan encaja en proyectos de fans o demos con personajes de ese universo, siempre respetando las condiciones de atribución.
-- Pruebas de pipelines de audio y benchmarking: el repositorio incluye scripts de medición (`tests/bench.py`, `tests/comparison.csv`) que sirven como referencia para comparar TTS en CPU.
-- Generación de locuciones para vídeos y redes sociales: el autor permite uso comercial con atribución visible (nombre del software, desarrollador y hablante) en la descripción o el propio contenido.
+- Narracion de video: el modelo convierte guiones en japones en pistas de voz WAV de 24 kHz aptas para locuciones de videos, con la ventaja de una licencia que permite publicar y vender las obras finales.
+- Avisos y guias en aplicaciones: el paquete Python de 7,79 MB de ONNX permite integrar avisos de voz en apps de escritorio sin GPU y con tiempos medianos de 22,84 ms por sintesis.
+- Demos y paginas web en navegador: la version con ONNX Runtime Web sintetiza en el dispositivo del usuario sin enviar el texto a un servidor, util para privacidad en aplicaciones web de lectura.
+- Lectura de textos breves y accesibilidad: el limite de 80 caracteres por entrada del demo web funciona bien para frases cortas y avisos segmentados por signos de puntuacion.
+- Prototipado de interfaces de voz: al medir 31,64 ms en P95 sobre Ryzen 7 8840U con num. 1 hilo de ONNX Runtime, permite pruebas rapidas de tono y prosodia en entornos de desarrollo sin GPU.
+- Generacion de audio para juegos indie: el autor autoriza expresamente el uso en juegos terminados, con pistas pregrabadas de la voz Koyori.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad subjetiva (MOS) ni evaluaciones ASR/tiempo en la informacion disponible. Los unicos datos publicados son de velocidad y tamano:
 
-El autor publica mediciones de velocidad en un Ryzen 7 8840U con Windows, sobre 16 frases y 96 mediciones tras calentamiento, con 3 hilos para la inferencia y 1 hilo para el vocoder C++:
+| Metrica | Large | Lite |
+|---|---:|---:|
+| Parametros del modelo acustico | ~6,78 M | ~2,09 M |
+| ONNX (2 ficheros) | 7,79 MB | 3,04 MB |
+| Primera carga del demo web | ~36,7 MB | ~32,0 MB |
+| Tiempo mediano (Python Windows) | 22,84 ms | 20,29 ms |
+| Percentil 95 | 31,64 ms | 26,36 ms |
+| Factor de tiempo real | 129,2x | 147,4x |
 
-| TTS | Inferencia | Mediana | P95 | Tiempo real |
-|---|---|---:|---:|---:|
-| Koyori-TTS Large | ONNX + C++ | 22,48 ms | 29,27 ms | 111,9x |
-| tiny-voca-ja v4 | ONNX | 53,18 ms | 81,01 ms | 65,0x |
-| Tiny Voca Tsukuyomi-chan | ONNX | 45,29 ms | 61,55 ms | 61,9x |
-
-En la medición aislada del wheel se reporta una mediana de 26,62 ms y P95 de 35,11 ms (95,3x tiempo real). No se han publicado resultados de benchmarks de calidad subjetiva (MOS) ni comparativas de inteligibilidad en la información disponible.
+Las cifras de tiempo corresponden a la version Python 2.0.0 (antes del suavizado), medidas sobre 16 frases comunes en Ryzen 7 8840U, CPU, Python 3.12, ONNX Runtime 1.32.0 con un hilo de calculo y C++ Pulse-DDSP. El factor de tiempo real se calcula como duracion total de audio dividida por tiempo total de generacion. Hay 96 registros de Large enlazados en el repositorio.
 
 ## Requisitos de hardware
-
-- VRAM: no requiere GPU; el modelo acústico y el vocoder se ejecutan en CPU.
-- CPU: se ha verificado en Windows x64 y Ubuntu x86-64 (WSL) con AVX2 y FMA3; se recomienda un procesador de escritorio o portátil moderno.
-- GPU: no aplica; no se documenta soporte CUDA.
-- Software: Python 3.12 de 64 bits y Node.js 24 en el PATH; el paquete se instala como wheel `koyori_tts-0.1.0rc5`.
-- Despliegue: CLI `koyori-tts`, API Python `Koyori` y modo offline con caché local; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no son aplicables a un TTS).
-- Latencia y throughput: mediana de 22,48 ms por frase y P95 de 29,27 ms en Ryzen 7 8840U; más de 100 veces el tiempo real.
-- Almacenamiento: el repositorio ocupa aproximadamente 0,1 GB, más los recursos de Mecari descargados en la primera ejecución.
+- VRAM: no aplica; la inferencia es exclusivamente en CPU en las configuraciones documentadas.
+- GPU recomendadas: no se requieren; el paquete Python indica explicitamente que no necesita Node.js ni GPU.
+- Ejecucion en GPU de consumo: no se documenta soporte GPU en esta ficha.
+- Despliegue: paquete `koyori_tts` 2.0.1 (wheel Windows x64 con C++ o wheel generica con WebAssembly), ONNX Runtime 1.32.0, ONNX Runtime Web para navegador (Edge o Chrome) y servidor HTTP estatico local.
+- Latencia y throughput: en Ryzen 7 8840U con Python 3.12, mediana de 22,84 ms y P95 de 31,64 ms por sintesis; factor de tiempo real de 129,2x. En el navegador y en otros entornos no se publican cifras; el autor advierte de que pueden variar.
+- Requisitos de entorno: Python 3.10 o superior en 64 bits; Linux y macOS no estan verificados.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parámetros | Contexto | Rendimiento (mediana CPU) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Koyori-TTS Large | TTS japonés ONNX + C++ | ~6,71 M (acústico) | No aplica | 22,48 ms (111,9x) | Koyori Model License 1.0 | Hugging Face |
-| tiny-voca-ja v4 | TTS japonés ONNX | No disponible | No aplica | 53,18 ms (65,0x) | No disponible | Hugging Face |
-| Tiny Voca Tsukuyomi-chan | TTS japonés ONNX | No disponible | No aplica | 45,29 ms (61,9x) | No disponible | Hugging Face |
-
-La comparativa se limita a velocidad en el mismo equipo; no hay datos públicos de calidad (MOS) que permitan ordenar los modelos por naturalidad.
+| Modelo | Parametros | Idiomas | Formato | Licencia | Observaciones |
+|---|---:|---|---|---|---|
+| Koyori-TTS Large (este) | ~6,78 M | ja | ONNX (INT8 parcial) | Koyori Model License 2.0 | CPU-only, 129,2x en tiempo real, voz unica Koyori |
+| Koyori-TTS Lite | ~2,09 M | ja | ONNX | Koyori Model License 2.0 | Variante del mismo autor; 3,04 MB, 147,4x |
+| Irodori-TTS v5 Small | No disponible | ja | No disponible | No disponible | Usado por el autor como fuente de los datos de entrenamiento; no se dispone de mas datos en esta ficha |
+| Alternativas genericas de TTS en japones | no disponible | ja | no disponible | no disponible | No hay datos comparativos publicados en la informacion disponible |
 
 ## Limitaciones y advertencias
-
-- Solo sintetiza japonés; no hay soporte multilingüe.
-- La lectura y el acento fallan con cierta frecuencia en nombres propios, números, extranjerismos y casos de desvoceado de vocales.
-- Las frases largas se dividen internamente, lo que puede introducir pausas no deseadas en los cortes.
-- El modelo es no oficial respecto a Tsukuyomi-chan y usa su corpus bajo condiciones específicas.
-- La licencia Koyori Model License 1.0 permite uso comercial, pero el audio generado está sujeto a prohibiciones: no se puede usar para criticar o atacar a personas, para propaganda política, religiosa o ideológica, para contenido sensible sin clasificación, ni para permitir que terceros reutilicen la voz.
-- Es obligatorio incluir créditos visibles (nombre del software, desarrollador y hablante) al publicar audio o productos que lo incorporen; en uso personal, investigación o electrónica no se exige.
-- No se distribuyen los WAV de muestra como material reutilizable.
-- Al ser una versión `0.1.0rc5`, la API y el empaquetado pueden cambiar.
-- No hay datos publicados de sesgos, robustez ante texto adversario ni evaluación de calidad perceptual.
+- Una sola voz: Koyori, procedente de la semilla de diseno de voz 2081; no se documenta soporte de otros hablantes.
+- Solo japones; no hay informacion sobre soporte de otros idiomas.
+- Errores de lectura frecuentes en nombres propios y numeros; el autor sugiere convertir esas partes a hiragana.
+- Limite de 80 caracteres por entrada en el demo web; las frases largas pueden detener la sintesis aunque esten dentro del limite, por lo que se recomienda dividir por puntos.
+- El modelo acustico esta parcialmente cuantizado a INT8 y usa los pesos del paso 16.000, sin indicacion publicada de convergencia final del entrenamiento.
+- Datos de entrenamiento sinteticos: las locuciones provienen de Irodori-TTS v5 Small sobre ROHAN4600, lo que puede condicionar sesgos prosodicos.
+- Plataformas verificadas solo en Windows x64; Linux y macOS no han sido comprobados.
+- Restricciones de licencia: las obras finales (videos, juegos, lecturas) pueden publicarse y venderse, pero se prohibe la distribucion o venta del audio como material de voz y cualquier uso que permita a terceros reutilizar la voz de Koyori; tambien se prohiben suplantacion y fraude. La redistribucion del modelo requiere incluir la licencia y los avisos de terceros y declarar cambios.
+- El suavizado de log-F0 (2.0.1) solo existe en la version Python y navegador actualizadas; los pesos son los mismos que en v2.0.
+- Las cifras de velocidad corresponden a la version 2.0.0 y no incluyen el suavizado posterior.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/yossy79/Koyori-TTS-Large
-- Licencia del modelo: https://huggingface.co/Yossy79/Koyori-TTS-Large/blob/main/LICENSE-model.md
-- Condiciones de uso del audio: https://huggingface.co/Yossy79/Koyori-TTS-Large/blob/main/NOTICE.md
-- Corpus Tsukuyomi-chan: https://tyc.rei-yumesaki.net/material/corpus/
-- Términos de la licencia de personaje: https://tyc.rei-yumesaki.net/about/terms/
-- Plantilla de créditos: https://tyc.rei-yumesaki.net/wp-content/uploads/tsukuyomi-chan_credit_template1.html
-- Foro de discusión: https://huggingface.co/Yossy79/Koyori-TTS-Large/discussions
-- tiny-voca-ja v4: https://huggingface.co/gachimoto/tiny-voca-ja
-- Tiny Voca Tsukuyomi-chan: https://huggingface.co/ayousanz/tiny-voca-ja-tsukuyomi-chan
+- Demo en navegador: https://huggingface.co/spaces/yossy79/Koyori-TTS
+- Model card de Lite: https://huggingface.co/yossy79/Koyori-TTS-Lite
+- Version anterior Large v1.0: https://huggingface.co/yossy79/Koyori-TTS-Large-v1/tree/c3d3ce2c7d9e93eb644e5c6e144152b5de004a6a
+- Licencia del modelo: https://huggingface.co/yossy79/Koyori-TTS-Large/blob/main/LICENSE-model.md
+- Condiciones de la voz: speakers/koyori/NOTICE.md
+- Condiciones de codigo y terceros: LICENSING.md
+- Avisos de terceros y origen de datos: THIRD_PARTY_NOTICES.md
+- Conjunto de frases de entrenamiento: https://github.com/mmorise/rohan4600
+- Fuente de las locuciones sinteticas: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
+- Muestra de audio: https://huggingface.co/yossy79/Koyori-TTS-Large/resolve/main/samples/koyori.wav
+- Codigos de verificacion: SHA256SUMS
+- Datos de velocidad: benchmarks/times.csv y benchmarks/texts.txt

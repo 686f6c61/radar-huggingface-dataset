@@ -5,7 +5,7 @@
   "author": "strangelab",
   "url": "https://huggingface.co/strangelab/Sweep-Next-Edit-1.5B-GGUF",
   "created_at": "2026-12-15T19:23:22.000Z",
-  "updated_at": "2026-12-17T01:25:13.000Z",
+  "updated_at": "2026-12-24T06:31:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 559,
+  "downloads_30d": 562,
   "trending_score": 0,
   "parameters": 1445014016,
   "parameters_human": "1.45B",

@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-Basalt es un fichero de pesos convertido por la comunidad (usuario timmyGPT) para Basalt, un motor de inferencia local orientado a GPUs NVIDIA Blackwell (sm_120) con API compatible con OpenAI y Anthropic. No se trata de un modelo entrenado desde cero ni de un lanzamiento oficial de Ornith o de Basalt, sino de un repack del checkpoint NVFP4 original de Ornith (ornith-ai/Ornith-1.5-35B-A3B-NVFP4, revisión 94e431d9), que a su vez deriva del modelo base ornith-ai/Ornith-1.5-35B-A3B. El objetivo es disponer de un único fichero autocontenido que incluya pesos, tokenizador, plantilla de chat, torre de visión y el drafter MTP del propio modelo.
+Ornith-1.5-35B-A3B-Basalt es una conversion comunitaria del modelo Ornith-1.5-35B-A3B de ornith-ai, empaquetada en un unico fichero para el motor de inferencia local Basalt. Se trata de un modelo de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token (segun la nomenclatura A3B), derivado de la geometria de Qwen3.6-35B-A3B: 40 capas y tamano oculto de 2048. El modelo base se convirtio a partir del checkpoint NVFP4 oficial de Ornith.
 
-La arquitectura es un transformer MoE de tipo qwen35moe, con la geometría del Qwen3.6-35B-A3B: 40 capas, tamaño oculto 2048 y 256 expertos enrutados por capa con top-8. El nombre indica 35B de parámetros totales y aproximadamente 3B activos por token, aunque el autor no publica el desglose exacto. El contexto alcanza hasta 262.144 tokens mediante el parámetro --max-context, con valor por defecto de 8.192.
+La relevancia de esta ficha reside en que permite ejecutar un modelo MoE de 35B con vision, ventana de contexto de hasta 262.144 tokens y decodificacion especulativa (MTP drafter integrado) en una unica GPU NVIDIA Blackwell de 24 GB o mas, con todos los pesos residentes en la tarjeta y una API compatible con OpenAI y Anthropic. Es una opcion interesante para despliegues locales en hardware Blackwell (sm_120) que necesitan contexto muy largo y cuantizacion NVFP4 nativa.
 
-Su relevancia es fundamentalmente práctica: demuestra que un modelo MoE de este tamaño puede ejecutarse íntegramente en una sola tarjeta Blackwell de 24 GB o más gracias a la cuantización NVFP4 y FP8 de los pesos, con decodificación especulativa activada por defecto mediante el drafter MTP. Es, por tanto, una pieza de infraestructura para despliegue local más que una propuesta de investigación.
+La licencia es MIT, heredada del modelo original, y el fichero pesa 22,3 GB (20,7 GiB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen35moe), 40 capas, hidden size 2048, 256 expertos enrutados por capa con top-8 |
-| Parametros totales | 35B (según denominación; desglose exacto no disponible) |
-| Parametros activos | ~3B (según denominación; valor exacto no disponible) |
-| Longitud de contexto | Hasta 262.144 tokens (--max-context; por defecto 8.192) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, experto compartido, cabeza de salida, drafter MTP), FP8 (proyecciones de capa) |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (qwen35moe), 40 capas, hidden size 2048 |
+| Parametros totales | 35B (aproximado, segun nomenclatura del nombre) |
+| Parametros activos | 3B (aproximado, segun nomenclatura A3B) |
+| Longitud de contexto | Hasta 262.144 tokens (por defecto 8.192; configurable con `--max-context`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados, experto compartido y cabeza de salida), FP8 (proyecciones por capa); cache KV en int8 o nvfp4 opcional |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | .basalt (fichero único autocontenido para el motor Basalt) |
+| Formato de pesos | `.basalt` (fichero unico autocontenido con pesos, tokenizador, plantilla de chat, torre de vision y drafter MTP) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer con mezcla de expertos (MoE): 40 capas, dimensión oculta de 2048 y 256 expertos enrutados por capa con activación top-8, más un experto compartido. La geometría coincide con la del Qwen3.6-35B-A3B, hasta el punto de que Basalt identifica los modelos por forma y reporta este fichero como Qwen3.6-35B-A3B. Incluye además una torre de visión y un drafter MTP (multi-token prediction) propio del modelo, empleado para decodificación especulativa.
+El modelo sigue la arquitectura Qwen3.5 MoE (etiqueta `qwen35moe`) con 40 capas y tamano oculto de 2048, coincidiendo con la geometria de Qwen3.6-35B-A3B. Cada capa dispone de 256 expertos enrutados con top-8 activacion, ademas de un experto compartido. El fichero Basalt almacena los expertos enrutados en NVFP4 (codigos y escalas, con una escala por tensor al final de cada blob), las proyecciones por capa en FP8, y el experto compartido y la cabeza de salida en NVFP4. La torre de vision se conserva tal cual del checkpoint original, y el drafter MTP (multi-token prediction) del propio modelo se incluye para decodificacion especulativa, con sus expertos BF16 redondeados a NVFP4 en la GPU.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; la model card del repack no los detalla y la ficha se limita a los datos proporcionados. La innovación técnica destacable en este artefacto no está en el entrenamiento sino en el empaquetado: los expertos enrutados, el experto compartido y la cabeza de salida se almacenan en NVFP4 tal cual figuraban en el checkpoint original, las proyecciones de capa en FP8, y los expertos BF16 del drafter MTP se redondean a NVFP4 en la GPU durante la carga. El resultado es un único fichero de 22,3 GB (20,7 GiB) con pesos, tokenizador, plantilla de chat, torre de visión y drafter, con SHA-256 fbb760572d8d239c59c5c7a903a386520a545b7853821f9ff9aaf6b48f2224ad.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La conversion fue realizada con el conversor de Basalt sobre el checkpoint NVFP4 `ornith-ai/Ornith-1.5-35B-A3B-NVFP4` (revision `94e431d9`). Se advierte que no existe una referencia BF16 construida para este modelo, y que es obligatorio usar Basalt 0.11.0 o superior, que incluye el arreglo del experto compartido del PR #3962 (sin el, la ruta de prompt escala dos veces el experto compartido NVFP4, con una KL media de aproximadamente 0,2 entre filas de prompt y filas decodificadas, frente a 0,01 con el arreglo).
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto de hasta 262.144 tokens.
-- Procesamiento de imágenes mediante la torre de visión incluida en el fichero.
-- Decodificación especulativa con el drafter MTP propio del modelo; los tokens redactados se verifican, por lo que la salida es la del propio modelo. Se puede desactivar con --spec 0.
-- Salida estructurada: la model card reporta una tasa de aceptación del drafter del 74,9 % en structured output, lo que sugiere buen comportamiento en generación con formato restringido.
-- Servicio mediante API compatible con OpenAI y Anthropic a través del motor Basalt.
-- Razonamiento y código: no disponible en la información proporcionada (no se documentan capacidades específicas ni modo thinking).
-- Tool calling / function calling: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de texto en conversacion multi-turno con contexto de hasta 262.144 tokens.
+- Capacidades de vision: el fichero incluye la torre de vision del modelo original.
+- Decodificacion especulativa mediante drafter MTP integrado, con verificacion de tokens borrador para preservar la salida del modelo (`--spec 0` lo desactiva).
+- Salida estructurada: el motor Basalt reporta una tasa de aceptacion del drafter del 74,9% en structured output, lo que indica soporte efectivo para generacion restringida.
+- Capacidades multilingues: no disponible (idiomas no especificados en la informacion).
+- Soporte de tool calling y agentes: no disponible explicitamente en la informacion proporcionada.
+- Modo de razonamiento ("thinking"): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo con GPU Blackwell: cargar el fichero único con bin/basalt serve en una tarjeta de 24 GB o más permite servir el modelo con API compatible con OpenAI sin infraestructura en la nube, útil para entornos con requisitos de privacidad.
-- Asistentes conversacionales de contexto largo: con hasta 262.144 tokens de ventana, el modelo puede mantener conversaciones o procesar documentos extensos sin truncar, ajustando --max-context según la memoria disponible.
-- Procesamiento de documentos con imágenes: la torre de visión integrada permite tareas de extracción o descripción sobre capturas, diagramas o páginas escaneadas dentro del mismo fichero de despliegue.
-- Generación con salida estructurada: la alta aceptación del drafter en structured output (74,9 %) lo hace adecuado para pipelines que exigen JSON u otros formatos restringidos, como extracción de datos o rellenado de formularios.
-- Prototipado rápido de aplicaciones LLM: la compatibilidad con las APIs de OpenAI y Anthropic permite apuntar SDKs existentes al servidor Basalt sin reescribir el código de cliente.
-- Pruebas de rendimiento y evaluación de motores: sirve como carga de trabajo representativa de un MoE de 35B en NVFP4 para medir throughput y latencia de Basalt en hardware Blackwell (por ejemplo, 291 tok/s en conversación y 11.230 tok/s de lectura de prompt de 16K en una RTX PRO 4000 Blackwell de 24 GB a 145 W).
-- Investigación sobre cuantización NVFP4: al conservar los códigos y escalas originales del checkpoint, es útil para estudiar el impacto de NVFP4 en calidad y velocidad en GPUs Blackwell.
+- Asistente de conversacion local de contexto largo: con hasta 262.144 tokens de ventana, el modelo puede mantener conversaciones extensas o procesar documentos completos en una sola GPU Blackwell de 24 GB.
+- Procesamiento de documentos extensos con vision: al incluir la torre de vision y contexto largo, permite analizar conjuntos de imagenes y texto (por ejemplo, informes con figuras) sin fragmentar el contexto.
+- Generacion de codigo con salida estructurada: la tasa de aceptacion del drafter del 74,9% en structured output lo hace util para generar JSON, configuraciones o codigo con esquemas estrictos en pipelines locales.
+- Despliegue como servicio compatible con OpenAI/Anthropic: Basalt expone una API compatible, lo que permite sustituir endpoints en aplicaciones existentes sin cambiar el cliente.
+- Inferencia de baja latencia en workstation: con 291-371 tok/s de decodificacion en una RTX PRO 4000 Blackwell de 24 GB, es apto para prototipado interactivo y tareas de generacion en tiempo real moderado.
+- Procesamiento de prompts masivos: con 11.230 tok/s de lectura de prompt en 16K tokens, resulta adecuado para escenarios de resumen o extraccion sobre entradas grandes por lotes.
+- Desarrollo y evaluacion de tecnicas de cuantizacion NVFP4: el paquete sirve como caso de referencia para estudiar el impacto de NVFP4/FP8 en un MoE de 35B en hardware Blackwell.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye mediciones de velocidad con basalt-bench --seed 7 en una RTX PRO 4000 Blackwell (24 GB) a 145 W, con todos los pesos en la tarjeta y el drafter MTP por defecto:
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento medidos son los de velocidad del motor Basalt, ejecutados con `basalt-bench --seed 7` en una RTX PRO 4000 Blackwell (24 GB) a 145 W, con todos los pesos en la tarjeta y el drafter MTP en su configuracion por defecto:
 
-| Prueba | tok/s | Aceptación del drafter |
+| Prueba | tok/s | Aceptacion del drafter |
 |---|---:|---:|
-| Lectura de prompt, 16K tokens | 11.230 | — |
-| Decodificación, conversación | 291 | 64,5 % |
-| Decodificación, salida estructurada | 371 | 74,9 % |
-| Decodificación, prosa | 264 | 58,7 % |
-
-No se ha construido una referencia BF16 para este modelo; el autor advierte de que sin el arreglo del experto compartido del PR #1334 de Basalt, la ruta de prompt escala dos veces el experto compartido NVFP4, con una KL media de aproximadamente 0,2 entre filas de prompt y filas decodificadas, frente a 0,01 con el arreglo aplicado.
+| Lectura de prompt, 16K tokens | 11.230 | - |
+| Decodificacion, conversacion | 291 | 64,5% |
+| Decodificacion, salida estructurada | 371 | 74,9% |
+| Decodificacion, prosa | 264 | 58,7% |
 
 ## Requisitos de hardware
 
-- VRAM: el fichero ocupa 22,3 GB (20,7 GiB) y requiere que todos los pesos estén en la tarjeta; se necesita una GPU Blackwell (sm_120) de 24 GB o más. Los modos multi-GPU se rechazan para este modelo.
-- GPU recomendadas: RTX PRO 4000 Blackwell (24 GB) es la tarjeta de referencia en las mediciones; cualquier Blackwell de 24 GB o más debería ser válida. No se documenta compatibilidad con A100, H100 ni RTX 4090, y sm_120 excluye arquitecturas anteriores.
-- GPU de consumo: cabe en tarjetas Blackwell de 24 GB; no se indica soporte para GPUs de consumo de generaciones previas.
-- Caché KV: puede reducirse con --kv int8 o --kv nvfp4 para aliviar la presión de memoria con contextos largos.
-- Despliegue: motor Basalt (bin/basalt serve), con API compatible con OpenAI y Anthropic. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato .basalt.
-- Latencia y throughput: según las mediciones del autor, 291 tok/s en decodificación de conversación, 371 tok/s en salida estructurada, 264 tok/s en prosa y 11.230 tok/s de lectura de prompt de 16K tokens.
+- VRAM: el fichero ocupa 22,3 GB (20,7 GiB) y el autor indica una unica tarjeta Blackwell de 24 GB o mas, con todos los pesos residentes en la GPU. La cache KV puede reducirse con `--kv int8` o `--kv nvfp4`.
+- GPU recomendadas: NVIDIA Blackwell con capacidad de computo sm_120; el autor cita expresamente RTX PRO 4000 Blackwell (24 GB). No se admiten modos multi-GPU para este modelo (el motor los rechaza).
+- GPU de consumo: requiere arquitectura Blackwell; no es compatible con generaciones anteriores por la dependencia de sm_120.
+- Opciones de despliegue: exclusivamente el motor Basalt (version 0.11.0 o una compilacion posterior con `-DBASALT_MODELS=qwen35moe`). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion.
+- Latencia y throughput: segun la tabla de velocidad anterior (264-371 tok/s de decodificacion; 11.230 tok/s de lectura de prompt a 16K tokens en una RTX PRO 4000 Blackwell).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a lo documentado:
+| Modelo | Parametros totales/activos | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-35B-A3B-Basalt (esta ficha) | ~35B / ~3B (MoE) | Hasta 262.144 tokens | 264-371 tok/s en RTX PRO 4000 Blackwell | MIT | Fichero Basalt en Hugging Face |
+| ornith-ai/Ornith-1.5-35B-A3B | 35B / 3B (MoE) | No disponible | No disponible | MIT | Checkpoint original en Hugging Face |
+| ornith-ai/Ornith-1.5-35B-A3B-NVFP4 | 35B / 3B (MoE) | No disponible | No disponible | MIT | Checkpoint NVFP4 origen de la conversion |
+| Qwen3.6-35B-A3B | 35B / 3B (MoE) | No disponible | No disponible | No disponible | Modelo de referencia con la misma geometria (40 capas, hidden 2048) |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato / despliegue |
-|---|---|---|---|---|
-| Ornith-1.5-35B-A3B-Basalt | 35B totales, ~3B activos | 262.144 | MIT | .basalt, motor Basalt en Blackwell |
-| ornith-ai/Ornith-1.5-35B-A3B (base) | 35B totales, ~3B activos | no disponible | MIT | pesos originales; motor no disponible |
-| ornith-ai/Ornith-1.5-35B-A3B-NVFP4 | 35B totales, ~3B activos | no disponible | MIT | checkpoint NVFP4 original |
-| Qwen3.6-35B-A3B | 35B totales, ~3B activos (misma geometría) | no disponible | no disponible | no disponible |
+Los unicos modelos comparables documentados en la informacion son el modelo base de Ornith y su variante NVFP4. La comparacion con Qwen3.6-35B-A3B se limita a la coincidencia de forma (el registro de Basalt identifica el fichero como Qwen3.6-35B-A3B por su geometria); no hay datos de rendimiento ni licencia disponibles para esa comparacion.
 
 ## Limitaciones y advertencias
 
-- No es un lanzamiento oficial de Ornith ni de Basalt; es una conversión de la comunidad sin descargas ni valoraciones en el momento de la ficha.
-- Requiere una compilación de Basalt que incluya el arreglo del experto compartido del PR #1334; sin él, la calidad se degrada de forma medible (KL media de ~0,2 frente a 0,01).
-- No existe referencia BF16 para validar la calidad de la conversión; las evaluaciones de fidelidad respecto al modelo original no están disponibles.
-- Solo funciona en GPUs NVIDIA Blackwell (sm_120) de 24 GB o más y rechaza modos multi-GPU, lo que limita el hardware utilizable.
-- El formato .basalt es específico del motor Basalt; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- El contexto máximo de 262.144 tokens exige reducir la caché KV (--kv int8 o --kv nvfp4) y puede no ser alcanzable con 24 GB según la carga.
-- No se documentan sesgos, riesgos de alucinación ni comportamiento multilingüe; deben evaluarse empíricamente antes de usarlo en producción.
-- La licencia MIT permite uso comercial, pero al ser un repack conviene verificar la licencia del modelo base y del checkpoint original.
-- Basalt identifica el modelo por forma y lo reporta como Qwen3.6-35B-A3B, lo que puede confundir en registros y herramientas de gestión.
+- Es una conversion comunitaria, no un lanzamiento oficial de Ornith ni de Basalt.
+- Requiere Basalt 0.11.0 o posterior especificamente compilado con `-DBASALT_MODELS=qwen35moe`: las compilaciones por defecto posteriores a 0.11.0 excluyen esta arquitectura.
+- Sin Basalt 0.11.0 (arreglo del PR #3962), la ruta de prompt escala dos veces el experto compartido NVFP4 y degrada la coherencia (KL media de ~0,2 frente a ~0,01).
+- No existe referencia BF16 construida para este modelo, por lo que no hay verificacion numerica completa frente a un baseline en precision completa.
+- Compatibilidad restringida a GPUs NVIDIA Blackwell (sm_120); los modos multi-GPU estan rechazados para este modelo.
+- Idiomas soportados no documentados; no se puede garantizar el comportamiento multilingue sin evaluacion propia.
+- No hay informacion sobre sesgos, riesgo de alucinacion, tool calling ni modo de razonamiento; en produccion conviene evaluar estos aspectos antes de desplegar.
+- La licencia MIT del modelo base se hereda en este repackaging; el motor Basalt tambien es MIT.
+- Solo 195 descargas y 0 likes en el momento de la consulta; es un artefacto poco validado por la comunidad.
+- El registro de Basalt informa el modelo como `Qwen3.6-35B-A3B` por su forma, lo que puede confundir en registros y trazabilidad.
 
 ## Enlaces
 
-- Ficha en Hugging Face: https://huggingface.co/timmyGPT/Ornith-1.5-35B-A3B-Basalt
+- Repositorio Hugging Face: https://huggingface.co/timmyGPT/Ornith-1.5-35B-A3B-Basalt
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
 - Checkpoint NVFP4 original: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B-NVFP4
 - Licencia del modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B/blob/main/LICENSE
 - Motor Basalt: https://github.com/jesdga95/basalt
-- PR del arreglo del experto compartido: https://github.com/jesdga95/basalt/pull/1334
+- Pull request del arreglo del experto compartido: https://github.com/jesdga95/basalt/pull/3962

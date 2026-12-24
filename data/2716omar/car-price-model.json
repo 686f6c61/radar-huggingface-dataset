@@ -61,11 +61,5 @@
       "value": 4705
     }
   ],
-  "sources": [
-    {
-      "title": "PlutusDAO USD Price (PLS19964-USD) - Yahoo Finance",
-      "url": "https://uk.finance.yahoo.com/quote/PLS19964-USD/history/",
-      "snippet": "Dec 20, 2025 · Discover historical prices of PlutusDAO USD (PLS19964-USD) on Yahoo Finance. View daily, weekly or monthly …"
-    }
-  ]
+  "sources": []
 }

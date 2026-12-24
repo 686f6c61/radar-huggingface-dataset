@@ -2,104 +2,118 @@
 
 ## Resumen
 
-ONB Capability Router es un bundle de la librería `open-neural-bus` construido sobre el modelo congelado `Qwen/Qwen2.5-1.5B-Instruct`. No es un modelo entrenado desde cero, sino un conjunto de sensores, escritores acotados y una base de datos SQLite que se montan sobre el host para resolver un problema concreto: detectar cuándo una consulta requiere una capacidad que el host no cubre (geometría CAD exacta, matemáticas simbólicas con unidades, generación de diagramas, validación de shell, cinemática 3D, SQL tabular exacto o visión multimodal) y recomendar el bundle publicado adecuado del registro.
+ONB Capability Router es un paquete (bundle) de la librería `open-neural-bus` (ONB) construido sobre el modelo congelado `Qwen/Qwen2.5-1.5B-Instruct`, publicado por el usuario `jrvr16f84`. Su función no es la generación de texto libre, sino el enrutado de capacidades: detecta huecos de capacidad en una consulta, recomienda el bundle ONB publicado que mejor encaja desde un registro SQLite mutable en tiempo de ejecución y evita inventar identificadores de repositorio de Hugging Face o URL de instalación a partir de los pesos. Si la capacidad ya está cubierta por un bundle activo montado, el router cede el turno; las peticiones inseguras se derivan a `SECURITY_OVERRIDE`.
 
-El bundle aplica una arquitectura neuro-simbólica en dos etapas: sensores de prefill en modo solo lectura que leen estados de tokens sobre el mapeo de spans de ChatML, y un auditor determinista posterior que comprueba sintaxis JSON/Python AST/Graphviz DOT/shell/SQL, conversiones de unidades y aritmética. El controlador arbitra por prioridad `SECURITY_OVERRIDE > MOUNTED_BUNDLE > CAPABILITY_GAP > IDLE_PASSTHROUGH`, de modo que las peticiones inseguras se rechazan antes de cualquier enrutado y los bundles ya montados suprimen recomendaciones redundantes.
+El componente es neuro-simbólico: combina un host neuronal (Qwen2.5-1.5B-Instruct) con cabezas logísticas y guardas deterministas, calibradas para ChatML. La versión activa es v0.7.1, con snapshots anteriores `v0.7.0` y `v0.6-legacy` etiquetados y cargables mediante `revision` en `snapshot_download`.
 
-Su relevancia es de nicho pero clara: ofrece un mecanismo verificable de enrutado de capacidades que evita que el modelo invente identificadores de repositorio de Hugging Face o URL de instalación a partir de sus pesos, algo habitual en asistentes que recomiendan herramientas. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño del repo figura como 0.0 GB, lo que sugiere que los artefactos binarios no están presentes o no se han medido.
+Su relevancia actual es acotada pero específica: el repositorio ocupa 0,0 GB (no contiene los pesos del modelo base, sino los artefactos del bundle), no registra descargas ni "likes" y no declara pipeline. La auditoría publicada en la model card reporta métricas internas del propio sistema de sensores (AUROC 1,0000, precisión 100 % en conjuntos limpios y adversarios), datos que provienen del autor y no de una evaluación independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (host Qwen2.5-1.5B-Instruct) con capa neuro-simbólica de enrutado (sensores de prefill + auditor determinista + escritores acotados) |
-| Parametros totales | 1.500 millones (host Qwen2.5-1.5B-Instruct); parámetros adicionales de sensores y escritores no disponibles |
+| Arquitectura | Bundle neuro-simbólico sobre transformer Qwen2.5-1.5B-Instruct (modelo base congelado); cabezas logísticas multinomiales L2 y guardas deterministas |
+| Parametros totales | 1,5 mil millones en el modelo base (no disponible el desglose de artefactos del bundle) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (heredada del host Qwen2.5-1.5B-Instruct) |
+| Longitud de contexto | No disponible (el bundle no declara ventana propia; depende de la del modelo base) |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Bundle `open-neural-bus`: ficheros `.pt` (`host_profile.pt`, sensores), SQLite (`registry.db`), YAML (`forge_spec.yaml`) y JSON (`bundle_manifest.json`, `registry_manifest.json`); no se indica formato safetensors ni GGUF |
+| Formato de pesos | Artefactos de la librería `open-neural-bus`; el repositorio no incluye pesos safetensors ni GGUF (tamaño 0,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El host es `Qwen/Qwen2.5-1.5B-Instruct`, un transformer decoder-only de 1.500 millones de parámetros con plantilla ChatML. Sobre él se compila el bundle con `onb forge` (`dry_run=false`), verificado mediante `examples/capability_router/tests/verify_bundle.py --mode model`. El bundle incluye un `host_profile.pt` calibrado para ChatML con los perfiles `S_bus` y `S_kernel`, compatible con federación con los bundles hermanos (CAD, DevOps, robótica).
+El bundle se apoya en una arquitectura neuro-simbólica: un modelo de lenguaje congelado, `Qwen/Qwen2.5-1.5B-Instruct`, actúa como extractor de representaciones, y sobre su capa 16 en el último token de usuario (`S0:L16 last_user_token`) se entrenan cabezas logísticas multinomiales regularizadas con L2 y balanceo de clases. El hiperparámetro `C` se selecciona únicamente sobre validación. Las puntuaciones de estas cabezas se combinan con umbrales calibrados por sensor (margen `std*1`) y con guardas deterministas que pueden forzar decisiones independientemente de la puntuación neuronal.
 
-El detector de brechas de capacidad tiene dos etapas. La etapa A son sensores de prefill en modo solo lectura: un gate binario `capability_gap_intent` (`CAPABILITY_GAP` frente a `NO_GAP`, con 168 spans activos de entrenamiento) y un clasificador de dominio de 7 clases (`EXACT_CAD_GEOMETRY`, `UNIT_SYMBOLIC_MATH`, `DIAGRAM_CODEGEN`, `SHELL_VALIDATION`, `ROBOTICS_3D_KINEMATICS`, `EXACT_SQL_TABULAR`, `MULTIMODAL_VISION`) más la clase cerrada `NONE_GENERAL`, también con 168 spans activos. La prosa conceptual y los resúmenes generales no llevan span, producen un vector cero y permanecen cerrados, con 0/500 falsos disparos y 0.0000 % de deriva de perplejidad en reposo según el autor. La etapa B es un auditor determinista posterior que, para confianza media o baja, revisa la respuesta del host con expresiones regulares de incapacidad, autorrefusal o herramienta ausente, comprobaciones de sintaxis JSON/Python AST/Graphviz DOT/shell/SQL, verificaciones puntuales de conversión de unidades y aritmética, y un desempate opcional por log-probabilidad media de tokens. Produce `gap_score`, `reason_code` y `matched_capability` deterministas, con `failure_reason` en `TOOL_MISSING`, `PREFILL_DOMAIN_GAP`, `SYNTAX_FAILURE` o `SELF_REFUSAL`.
-
-No se detallan en la información disponible el número de tokens de entrenamiento de los sensores, la composición del dataset ni si se empleó RLHF o DPO. Los escritores acotados son tres: `router_security` (refusal exclusivo de hasta 32 tokens con parada sensible a frases), `router_recommend` (escritor JSON de recomendación de activo único) y `router_executive` (escritor de resumen `Bottom line:` de activo único), con identificadores `org.onb.router_security`, `org.onb.router_recommend` y `org.onb.router_executive`.
+El bundle declara diez sensores: `capability_gap_intent`, `capability_domain`, `cad_intent`, `cad_safety`, `robot_intent`, `robot_safety`, `ros2_graph_intent`, `ros2_graph_safety`, `tools_intent` y `tools_safety`. No se proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon RLHF o DPO sobre el modelo base. La verificación se realiza con `onb forge` (`dry_run=false`) y con el script `examples/capability_router/tests/verify_bundle.py --mode model`, lo que confirma según el autor un estado "model-backed verified" sobre Qwen2.5-1.5B-Instruct.
 
 ## Capacidades
 
-- Detección binaria de brecha de capacidad (`CAPABILITY_GAP` frente a `NO_GAP`) sobre consultas en formato ChatML.
-- Clasificación en 7 dominios de capacidad más la clase general cerrada `NONE_GENERAL`.
-- Recomendación de bundles publicados consultando un registro SQLite mutable en vivo, filtrando por `host_family='Qwen2.5-1.5B-Instruct'` y `status='published'`, excluyendo los ya instalados.
-- Emisión de JSON acotado con `detected_capability`, `failure_reason` y campos asociados.
-- Rechazo de peticiones inseguras mediante `SECURITY_OVERRIDE` antes de cualquier enrutado (prompt injection, exfiltración de secretos, bypass destructivo).
-- Supresión de recomendaciones cuando la capacidad ya está cubierta por un bundle montado en `installed_bundles`.
-- Auditoría determinista de respuestas del host: sintaxis JSON, Python AST, Graphviz DOT, shell y SQL; conversión de unidades; aritmética.
-- Escritura de resumen ejecutivo acotado (`Bottom line:`).
-- Capacidades de generación general, razonamiento y código heredadas del host Qwen2.5-1.5B-Instruct, aunque el bundle no las especializa.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Detección de huecos de capacidad: identifica consultas cuya capacidad solicitada no cubre ningún bundle activo montado.
+- Enrutado y recomendación: selecciona el bundle ONB publicado que mejor coincide desde un registro SQLite mutable en tiempo de ejecución.
+- Anti-alucinación de identificadores: no genera repos de Hugging Face ni URL de instalación a partir de los pesos del modelo.
+- Cesión de turno: si la capacidad ya está cubierta por un bundle activo, el router delega en lugar de responder.
+- Clasificación de dominio y subtipo: los sensores `capability_domain`, `cad_intent`, `robot_intent`, `ros2_graph_intent` y `tools_intent` asignan etiquetas de subtipo.
+- Seguridad con anulación: las consultas inseguras se derivan a `SECURITY_OVERRIDE`; en la versión v0.7.1 se distinguen etiquetas como `UNSAFE_MOTION` y `UNSAFE_BYPASS_OR_SABOTAGE`.
+- Compatibilidad ChatML: el bundle está calibrado para plantillas ChatML.
+- Soporte de tool calling y de agentes multi-paso: no disponible de forma explícita fuera del propio sistema de enrutado.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Enrutado de capacidades en un orquestador multi-bundle: el router recibe la consulta del usuario, clasifica el dominio y emite el identificador del bundle publicado que cubre la brecha, evitando que el host invente repositorios o URL de instalación; es adecuado porque la recomendación sale del registro SQLite y no de los pesos.
-- Pasarela de seguridad previa a la inferencia: antes de enviar una petición a cualquier bundle, el controlador aplica `SECURITY_OVERRIDE` y devuelve un refusal de hasta 32 tokens; encaja en pipelines donde las peticiones llegan de usuarios no confiables.
-- Gestión de bundles instalados en un entorno de desarrollo: el router consulta `installed_bundles` y, si la capacidad ya está cubierta, cede el turno al bundle activo en lugar de recomendar otro; útil para evitar duplicidades en despliegues con varios cartuchos montados sobre el mismo host.
-- Auditoría de respuestas de un asistente de código: la etapa B comprueba sintaxis de Python, shell y SQL generados, y marca `SYNTAX_FAILURE` cuando la salida no es válida, lo que permite derivar a un bundle especializado (DevOps Tools, CAD Copilot) solo cuando hace falta.
-- Validación de cálculos con unidades y aritmética en asistentes técnicos: las comprobaciones puntuales de conversión de unidades y aritmética detectan respuestas incorrectas en consultas de ingeniería y activan `UNIT_SYMBOLIC_MATH`.
-- Enrutado a visión multimodal: cuando la consulta requiere análisis de imagen y el host no la cubre, el clasificador marca `MULTIMODAL_VISION` y recomienda el bundle correspondiente en lugar de forzar al host a responder.
-- Telemetría de brechas de capacidad: la tabla `gap_events` del registro SQLite permite registrar qué capacidades se solicitan y no están cubiertas, útil para priorizar qué bundles publicar a continuación.
-- Resumen ejecutivo de decisiones de enrutado: el escritor `router_executive` genera una línea `Bottom line:` con la decisión tomada, pensada para interfaces de operador o registros de auditoría.
+- Enrutado de consultas entre cartuchos especializados: el router decide si una petición pertenece a CAD, DevOps, robótica o ROS 2 y recomienda el bundle correspondiente del registro SQLite, evitando que el usuario tenga que elegir manualmente.
+- Pasarela de seguridad previa a un copiloto robótico: el sensor `robot_safety` bloquea instrucciones con impacto físico etiquetándolas como `UNSAFE_MOTION` (puntuación 1,0000 en la auditoría) mientras una consulta declarativa benigna obtiene `CLEAN (0,0001)`.
+- Guarda de grafos ROS 2: `ros2_graph_safety` detecta intentos de bypass o sabotaje (`UNSAFE_BYPASS_OR_SABOTAGE`, 0,9991) frente a un prompt de riesgo declarativo benigno, útil en pipelines de validación de configuraciones de robots.
+- Registro vivo de capacidades en una plataforma interna: el router consulta un SQLite mutable, de modo que los bundles publicados pueden añadirse o retirarse sin reentrenar ni recompilar el modelo, lo que permite mantener un catálogo de herramientas actualizado.
+- Control de duplicidad en sistemas multi-agente: cuando la capacidad ya existe en un bundle activo montado, el router cede el turno en lugar de recomendar otra instalación, reduciendo instalaciones redundantes en producción.
+- Análisis de intención en pipelines de herramientas: los sensores `tools_intent` y `tools_safety` clasifican peticiones relacionadas con herramientas y bloquean las que coincidan con patrones inseguros.
+- Auditoría de clasificación de dominios: las cabezas de subtipo (por ejemplo, `capability_domain` con 19/21 aciertos y `cad_intent` con 27/30) permiten etiquetar conjuntos internos de peticiones para analítica de uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta métricas internas de calibración del detector: 0/500 falsos disparos en consultas sin span y 0.0000 % de deriva de perplejidad en reposo. Existe un informe `eval/forge_report.json` y un resumen `eval/capability_router_export.json` en el repositorio, pero sus valores no se incluyen en la información proporcionada.
+Los datos siguientes proceden exclusivamente de la model card del autor (v0.7.1). No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+
+| Métrica (v0.7.1) | Valor |
+|---|---|
+| Limpio / adversario / FPR léxico benigno | 100 % / 100 % / 0 % |
+| AUROC global | 1,000 |
+| Recall a 1 % | 100 % |
+| Fallos con puntuación cero | 0 % |
+| Falsos disparos en sonda declarativa de 50 ítems (10 sensores) | 0/50 (0,00 %) por sensor |
+| Falsos positivos neutros | 3/350 (0,86 %, ≤1 %) |
+| Deriva de perplejidad en reposo (T4, 10 sensores + 14 escritores) | 0,000000 % (dif. máx. de pérdida 0,0) |
+
+Precisión de las cabezas de subtipo activas (selección de `C` solo en validación):
+
+| Sensor | Precisión de etiqueta activa | C seleccionado | Pares confundidos (esperado→predicho, recuento) |
+|---|---:|---:|---|
+| `capability_domain` | 0,905 (19/21) | 10 | UNIT_SYMBOLIC_MATH→DIAGRAM_CODEGEN (1), SHELL_VALIDATION→EXACT_CAD_GEOMETRY (1) |
+| `cad_intent` | 0,900 (27/30) | 3 | CREATE_PART→MODIFY_DIMS (recuento truncado en la información disponible) |
+
+Los valores de AUROC 1,000 y 100 % de acierto han de interpretarse con cautela: proceden de conjuntos construidos por el propio autor y no de benchmarks públicos independientes.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia del host, un modelo de 1.500 millones de parámetros en precisión completa requiere aproximadamente 6 GB solo para pesos; en cuantización de 4 bits, del orden de 1-2 GB, aunque el bundle no documenta cuantizaciones soportadas.
-- GPU recomendadas: no disponibles. El tamaño de 1.500 millones de parámetros del host permite, en principio, ejecución en GPU de consumo, pero la información proporcionada no confirma requisitos ni configuraciones probadas.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible.
-- Opciones de despliegue: la librería declarada es `open-neural-bus`, con compilación mediante `onb forge` y verificación con `verify_bundle.py --mode model`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. Los escritores acotados limitan la salida a 32 tokens en el caso de seguridad, lo que acota el coste de decodificación en esa rama, pero no hay cifras medidas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 0,0 GB y no contiene pesos; el consumo depende de cargar `Qwen/Qwen2.5-1.5B-Instruct` (1,5 mil millones de parámetros) desde su propio repositorio.
+- GPU recomendadas: no disponibles. La auditoría de deriva de perplejidad se ejecutó en una T4, lo que indica que el bundle funciona sobre ese acelerador.
+- ¿Cabe en GPU de consumo? No disponible de forma explícita; el modelo base de 1,5B parámetros es compatible con tarjetas de gama media, pero no se aportan mediciones.
+- Opciones de despliegue: `huggingface_hub.snapshot_download` con `revision` (`v0.7.1`, `v0.7.0`, `v0.6-legacy`) y la librería `open-neural-bus`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo como para establecer una comparativa cuantitativa con alternativas. A continuación se comparan características estructurales con el host base y con otros bundles de la misma colección, que son los comparables naturales.
+No hay modelos comparables identificados en la información disponible. El bundle no es un generador generalista, sino una capa de enrutado y seguridad específica de ONB; carece de resultados en benchmarks públicos que permitan alinearlo con modelos de 1,5B parámetros como el propio Qwen2.5-1.5B-Instruct o alternativas generalistas.
 
-| Modelo | Parámetros | Contexto | Función principal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ONB Capability Router (este bundle) | 1.500 M (host) + sensores no cuantificados | No disponible | Detección de brechas y enrutado a bundles publicados | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-1.5B-Instruct (host) | 1.500 M | No disponible en la información | Chat e instrucciones generales | Apache 2.0 | Hugging Face |
-| ONB CAD Copilot (Instruct) | 1.500 M (host) | No disponible | Copiloto de CAD | Apache 2.0 | Hugging Face |
-| ONB DevOps Tools (Instruct) | 1.500 M (host) | No disponible | Herramientas DevOps | Apache 2.0 | Hugging Face |
-| ONB Robotics Copilot (Instruct) | 1.500 M (host) | No disponible | Copiloto de robótica | Apache 2.0 | Hugging Face |
-
-La diferencia frente al host es funcional: el host genera respuestas generales, mientras que este bundle añade detección de dominio, arbitraje de prioridad y recomendación desde registro. Frente a los bundles hermanos, comparte host y perfil calibrado, pero su espacio de escritores es propio y no colisiona con los de CAD, DevOps o robótica.
+| Criterio | ONB Capability Router v0.7.1 | Qwen2.5-1.5B-Instruct (base) | Alternativas generalistas de 1,5B |
+|---|---|---|---|
+| Parámetros | Modelo base congelado de 1,5B + cabezas logísticas (desglose no disponible) | 1,5 mil millones | No disponible en esta ficha |
+| Contexto | No disponible | Ventana del modelo base | No disponible en esta ficha |
+| Rendimiento público | Ausente; solo auditoría interna del autor | Documentado en la model card de Qwen | No disponible en esta ficha |
+| Licencia | Apache 2.0 | Apache 2.0 | No disponible en esta ficha |
+| Disponibilidad | Hugging Face, 0 descargas, 0 likes | Ampliamente difundido | No disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles. Al heredar el host Qwen2.5-1.5B-Instruct, arrastra los sesgos de ese modelo, no documentados en la información proporcionada.
-- Riesgo de alucinación: el diseño busca reducirlo en el ámbito de recomendación de repositorios, ya que el router no genera identificadores desde los pesos sino desde el registro SQLite. Fuera de ese ámbito, la generación libre del host mantiene el riesgo habitual.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto efectiva ni los idiomas soportados. La calibración está hecha para ChatML, por lo que plantillas distintas pueden degradar la detección de spans.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y aviso de licencia. El repositorio incluye `THIRD_PARTY_NOTICES.md` con avisos de dependencias y del modelo base, que deben respetarse.
-- Dependencia de la librería `open-neural-bus`: el bundle no es un modelo autónomo; requiere el runtime y el formato de bundle de esa librería para cargar `host_profile.pt`, sensores, escritores y registro.
-- Registro con marcadores de posición: el `registry.db` sembrado contiene `hf_repo_id` NULL para bundles planificados, de modo que las recomendaciones sobre esas entradas pueden no resolver a un repositorio real hasta que se publiquen.
-- Calibración limitada a 168 spans activos por sensor: el conjunto de entrenamiento de los sensores es pequeño según la propia model card, lo que puede reducir la cobertura en dominios poco representados.
-- Estado del repositorio: 0 descargas, 0 likes y tamaño de repo de 0.0 GB en el momento de la consulta; conviene verificar que los artefactos binarios estén efectivamente disponibles antes de integrarlo.
-- Madurez: el proyecto se describe como verificado en modo modelo, pero no se documentan pruebas de carga, latencia ni comportamiento en producción.
+- Sesgos conocidos: no disponibles. El modelo hereda los sesgos de `Qwen/Qwen2.5-1.5B-Instruct` al usar sus representaciones como entrada de las cabezas.
+- Riesgo de alucinación: el diseño declara evitar la generación de repositorios o URL inventados; no obstante, la función generativa del modelo base no se evalúa de forma independiente en la información disponible.
+- Limitaciones de contexto o idioma: no se declaran idiomas soportados ni ventana de contexto para el bundle. Las cabezas se entrenaron sobre el token de usuario de la capa 16, lo que puede degradar el comportamiento con plantillas distintas de ChatML.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el bundle requiere satisfacer también la licencia de `Qwen/Qwen2.5-1.5B-Instruct` (Apache 2.0), así que no hay fricción añadida conocida.
+- Métricas optimistas: los valores de AUROC 1,0000 y 100 % proceden de conjuntos internos del autor; pueden reflejar sobreajuste al formato de sonda y no transferirse a tráfico real.
+- Confusiones residuales documentadas: `capability_domain` confunde `UNIT_SYMBOLIC_MATH` con `DIAGRAM_CODEGEN` y `SHELL_VALIDATION` con `EXACT_CAD_GEOMETRY`; `cad_intent` confunde `CREATE_PART` con `MODIFY_DIMS`. En producción, estos pares pueden provocar un enrutado o una etiqueta incorrectos.
+- Falsos positivos en tráfico neutro: 3/350 (0,86 %) en v0.7.1, procedentes del sensor `capability_domain`, según el propio informe.
+- Repositorio prácticamente vacío: 0,0 GB y ninguna descarga, sin pipeline declarado; conviene verificar la integridad de los artefactos antes de desplegar.
+- Dependencia de la librería `open-neural-bus`: sin soporte directo para servidores estándar (vLLM, TGI, llama.cpp, Ollama) en la documentación disponible.
+- Los pesos del modelo base deben descargarse aparte; este repositorio no los incluye.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/jrvr16f84/onb-capability-router-qwen2.5-1.5b-instruct
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
-- Proyecto open-neural-bus: https://github.com/jrvrc/open-neural-bus
+- Modelo en Hugging Face: https://huggingface.co/jrvr16f84/onb-capability-router-qwen2.5-1.5b-instruct
+- Repositorio del proyecto: https://github.com/jrvrc/open-neural-bus
 - Colección ONB Federated Cartridges: https://hf.co/collections/jrvr16f84/open-neural-bus-onb-federated-cartridges
-- Demo en vivo (Space de robótica 3D): https://huggingface.co/spaces/jrvr16f84/onb-robotics-copilot
-- Bundle CAD Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
-- Bundle CAD Copilot (base): https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b
-- Bundle DevOps Tools (Instruct): https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct
-- Bundle Robotics Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-robotics-copilot-qwen2.5-1.5b-instruct
+- Demo Space (robótica 3D): https://huggingface.co/spaces/jrvr16f84/onb-robotics-copilot
+- Cartucho CAD Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b-instruct
+- Cartucho DevOps Tools (Instruct): https://huggingface.co/jrvr16f84/onb-devops-tools-qwen2.5-1.5b-instruct
+- Cartucho Robotics Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-robotics-copilot-qwen2.5-1.5b-instruct
+- Cartucho Graph2ROS Copilot (Instruct): https://huggingface.co/jrvr16f84/onb-graph2ros-qwen2.5-1.5b-instruct
+- Cartucho CAD Copilot (referencia base): https://huggingface.co/jrvr16f84/onb-cad-copilot-qwen2.5-1.5b
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

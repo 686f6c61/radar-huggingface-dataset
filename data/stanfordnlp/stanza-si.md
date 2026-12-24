@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Stanza-si es el paquete de modelos linguisticos de Stanza para el sinhala (cingales, codigo ISO `si`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de mas de 70 idiomas que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos del pipeline entrenado para sinhala y se distribuye con la libreria `stanza`, no como un modelo generativo independiente.
+Stanza-si es el paquete de modelos linguísticos de Stanza para el sinhala (codigo de idioma `si`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de texto crudo: tokenizacion, etiquetado morfosintactico (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. Este repositorio concreto se publica con la etiqueta `token-classification` y contiene los pesos de la version 1.16.0 del modelo.
 
-El modelo resuelve tareas de procesamiento del lenguaje natural a nivel de token y de estructura: segmentacion de frases y palabras, lematizacion, etiquetado de partes de la oracion (POS), analisis de dependencias y reconocimiento de entidades nombradas (NER). Se apoya en la arquitectura neuronal de Stanza, basada en biLSTM con embeddings contextuales, y se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales.
+El modelo resuelve la necesidad de procesar texto en sinhala, un idioma con relativamente pocos recursos NLP comparado con el ingles o el castellano, dentro de un pipeline unificado y reproducible. Es relevante para desarrolladores e investigadores que construyen aplicaciones multilingues en las que el sinhala debe pasar por las mismas etapas de analisis que otros idiomas soportados por Stanza, sin depender de herramientas especificas por idioma.
 
-Es relevante porque el sinhala es un idioma de bajos recursos con pocas herramientas de analisis linguistico de calidad. La version del modelo es la 1.16.0 (etiqueta `v1.16.0` en el repositorio) y el paquete se actualiza de forma automatica junto con el resto de modelos de Stanza. El repositorio tiene un tamano practicamente nulo (0.0 GB), lo que indica que los pesos se descargan bajo demanda desde los servidores de Stanza en lugar de almacenarse en Hugging Face.
+El repositorio ocupa aproximadamente 0,1 GB y se distribuye bajo licencia Apache 2.0. No se publican en la informacion disponible datos sobre arquitectura interna, numero de parametros ni longitud de contexto, mas alla de que se trata de un modelo de clasificacion de tokens gestionado por la libreria Stanza.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal de Stanza (tokenizacion, POS, lematizacion, dependencias y NER basados en biLSTM con embeddings) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, no es un modelo de contexto largo) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch estandar de Stanza) |
-| Idiomas soportados | sinhala (`si`) |
+| Arquitectura | No disponible (modelo de clasificacion de tokens de la libreria Stanza) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Sinhala (`si`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch gestionados por la libreria `stanza` (no safetensors ni GGUF) |
+| Formato de pesos | No disponible (repositorio de 0,1 GB gestionado por la libreria `stanza`, version 1.16.0) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline con componentes neuronales especializados por tarea. Para cada nivel de analisis (tokenizacion, etiquetado POS, lematizacion, analisis de dependencias y NER) se entrena un modelo basado en redes biLSTM que consumen embeddings de palabras y de caracteres, con capas de atencion y clasificadores especificos. El pipeline se ejecuta de forma secuencial: la salida de una etapa alimenta la siguiente.
+La informacion disponible no detalla la arquitectura interna del modelo: la model card lo describe como un componente de Stanza para tareas de clasificacion de tokens en sinhala, sin especificar si emplea una red neuronal recurrente, un transformer o un modelo hibrido. Tampoco se documentan el volumen de datos de entrenamiento, la composicion del corpus, el proceso de anotacion ni el uso de tecnicas de ajuste como RLHF o DPO.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del corpus para sinhala ni si se aplicaron tecnicas de RLHF o ajuste fino supervisado mas alla del entrenamiento supervisado estandar de las tareas de anotacion linguistica. La model card indica unicamente la version (1.16.0) y que el repositorio se genera de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+El unico dato tecnico explicito es la version del paquete: 1.16.0, etiquetada como `v1.16.0` en el repositorio. La tarjeta y el repositorio se generan de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con ultima actualizacion el 2026-12-20. Cualquier detalle sobre la arquitectura concreta debe consultarse en la documentacion general de Stanza.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en sinhala.
-- Etiquetado de partes de la oracion (POS tagging).
-- Lematizacion de formas verbales y nominales.
-- Analisis de dependencias sintacticas (parseo de dependencias).
-- Reconocimiento de entidades nombradas (NER) en texto en sinhala.
-- Procesamiento por lotes de documentos mediante la API de Stanza.
-- Integracion con el ecosistema Stanza (Python) y con el servidor Stanza.
-- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling: es un modelo de analisis linguistico, no un LLM generativo.
+- Procesamiento linguistico de texto en sinhala mediante la libreria Stanza.
+- Clasificacion de tokens, tarea a la que apunta la etiqueta `token-classification` del repositorio.
+- Integracion en pipelines de analisis linguistico de Stanza (tokenizacion, POS, lematizacion, dependencias y NER segun los componentes disponibles para el idioma).
+- Uso desde Python a traves de la API de Stanza, cargando el paquete del idioma `si`.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, audio ni tool calling.
+- No se documentan modos especiales como modo de pensamiento o decodificacion especulativa.
 
 ## Casos de uso
 
-- Analisis morfosintactico de corpus en sinhala: usar el pipeline para obtener POS, lemas y arboles de dependencias sobre textos periodisticos o academicos, facilitando estudios linguisticos y corpus anotados.
-- Construccion de indices de busqueda linguistica: la lematizacion y el POS permiten normalizar terminos y mejorar la recuperacion de informacion en sinhala.
-- Extraccion de entidades en noticias: el componente NER identifica personas, organizaciones y lugares en articulos, util para monitorizacion de medios.
-- Preprocesamiento para traduccion automatica o resumen: generar analisis sintactico y lemas como entrada estructurada para pipelines posteriores.
-- Anonimizacion de documentos: detectar entidades nombradas (nombres de personas) para su enmascaramiento en textos sensibles.
-- Investigacion en linguistica computacional de bajos recursos: servir como linea base reproducible para experimentos con sinhala.
-- Ensenanza de idiomas asistida: generar analisis gramatical y lematizacion para materiales didacticos de sinhala.
+- Analisis morfosintactico de corpus en sinhala: el modelo permite etiquetar tokens dentro de un pipeline de Stanza para estudios linguisticos o construccion de corpus anotados, aprovechando que el paquete esta integrado en la misma API que el resto de idiomas.
+- Preprocesamiento para sistemas de busqueda o recuperacion de informacion en sinhala: la tokenizacion y el etiquetado de tokens facilitan la normalizacion y el indexado de documentos en ese idioma.
+- Construccion de conjuntos de datos para entrenamiento de modelos en sinhala: el etiquetado automatico de tokens sirve como paso previo para generar anotaciones o filtrar texto.
+- Procesamiento de contenido multilingue en produccion: aplicaciones que ya usan Stanza para otros idiomas pueden anadir el sinhala con el mismo flujo de trabajo y la misma libreria.
+- Analisis de texto en entornos academicos: investigadores que comparan fenomenos linguisticos entre idiomas pueden reutilizar la misma infraestructura de Stanza para el sinhala.
+- Extraccion de informacion estructurada en documentos en sinhala: la clasificacion de tokens puede alimentar etapas posteriores de extraccion o normalizacion de entidades, siempre que se combinen los componentes correspondientes de Stanza.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +51,27 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; los modelos de Stanza son ligeros y suelen ejecutarse en CPU para cargas moderadas.
-- GPU recomendadas: no se especifican; cualquier GPU con soporte CUDA puede acelerar la inferencia, pero no es un requisito.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer, dado el tamano reducido de los modelos de pipeline de Stanza.
-- Opciones de despliegue: libreria `stanza` en Python, servidor Stanza (REST), integracion en pipelines de NLP propios.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible; el repositorio ocupa aproximadamente 0,1 GB, lo que sugiere que el modelo es pequeno, pero no se publica el desglose de pesos ni el consumo real.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; por el tamano del repositorio es probable que se ejecute en CPU y en GPU de gama baja, pero no hay datos que lo confirmen.
+- Opciones de despliegue: la libreria `stanza` es la via documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-si | sinhala | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos para idiomas de bajos recursos) | variable | Tokenizacion, POS, dependencias, NER | MIT (libreria) | GitHub / pip |
-| UDPipe (modelos UD) | multilingue | Tokenizacion, POS, lemas, dependencias | variable por modelo | LINDAT / GitHub |
-
-La comparacion con alternativas concretas para sinhala no esta disponible en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables ni metricas que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en analisis linguistico: no genera texto ni responde preguntas; no debe evaluarse como un LLM.
-- Cobertura limitada al sinhala; no es multilingue.
-- Rendimiento dependiente de la calidad y dominio del corpus de entrenamiento, no documentado en la informacion disponible.
-- Posibles sesgos derivados de los datos de anotacion utilizados, no detallados en la model card.
-- Riesgo de errores en textos ruidosos, con ortografia no estandar o dominios alejados del corpus de entrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de Stanza y los terminos de los recursos linguisticos subyacentes.
-- El repositorio de Hugging Face tiene tamano 0.0 GB y los pesos se descargan bajo demanda; requiere conectividad con los servidores de Stanza.
+- Cobertura limitada al sinhala: el paquete esta entrenado y etiquetado para el idioma `si`; no debe esperarse un rendimiento equivalente en otros idiomas.
+- Sesgos conocidos: no se documentan sesgos en la informacion disponible, aunque un modelo entrenado con un corpus concreto puede heredar los sesgos de ese corpus.
+- Riesgo de alucinacion: no aplica en el mismo sentido que en modelos generativos, pero un modelo de clasificacion de tokens puede producir etiquetas erroneas en texto fuera del dominio de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones con las condiciones de atribucion habituales de la licencia.
+- Caveat de produccion: el repositorio no publica detalles de arquitectura ni metricas de evaluacion, por lo que conviene validar el modelo contra un conjunto de prueba propio antes de integrarlo en un sistema critico.
+- El repositorio se regenera automaticamente; conviene fijar la version `v1.16.0` para garantizar reproducibilidad.
 
 ## Enlaces
 
-- [Hugging Face: stanfordnlp/stanza-si](https://huggingface.co/stanfordnlp/stanza-si)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
-- [Repositorio de modelos de Hugging Face de Stanza](https://github.com/stanfordnlp/huggingface-models)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-si
+- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza

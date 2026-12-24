@@ -1,108 +1,100 @@
 # shebxyd/Nori-Gemma3-1B-Muda-RAG
 
 ## Resumen
+Nori-Gemma3-1B-Muda-RAG es un ajuste fino de tipo LoRA fail-tuning de google/gemma-3-1b-it desarrollado por shebxyd dentro del "Experimento Nori". Su proposito es actuar como un "motor documental silencioso" (Modo Mudo): recibe consultas RAG y produce llamadas a herramientas (tool calls) en JSON crudo para sintetizar documentos en formatos ofimaticos (docx, pptx, xlsx), sin emitir texto conversacional adicional.
 
-Nori-Gemma3-1B-Muda-RAG es un ajuste fino mediante LoRA de `google/gemma-3-1b-it`, desarrollado por el autor shebxyd dentro del denominado "Experimento Nori". Su propósito es actuar como un motor documental silencioso ("Modo Mudo") para dispositivos móviles Android, especializado en sintetizar documentos en JSON (DOCX, PPTX, XLSX) a partir de resultados de recuperación RAG, sin emitir texto conversacional superfluo. Se integra como el "Slot Documentos" (`ModelRole.DOCUMENT`) en una arquitectura de "Hot-Swap Dual" junto a Gemma IT como Slot Chat, permitiendo intercambiar modelos según la tarea.
+El modelo se entrena con la variante it_lora_hotswap sobre 3.400 trayectorias multiturno validadas, e incluye artefactos exportados en formatos litertlm (INT4) y GGUF (Q4_K_M, Q4_0 y LoRA F16) pensados para arquitecturas de intercambio en caliente (hot-swap) entre un Slot Chat y un Slot Documentos. Es relevante porque propone un patron de despliegue en Android (GPU Adreno con LiteRT-LM) y con llama.cpp, separando responsabilidades en dos modelos coordinados.
 
-El modelo se entrenó sobre 3.400 trayectorias multi-turno validadas (3.000 de la base `Modelo_Kofu` y 400 de la extensión Nori Studio para generación seccionada y parcheo puntual con `target_id`), con hiperparámetros LoRA de r=64 y alpha=128 durante 3 épocas. Su relevancia radica en que propone un patrón poco común: un modelo pequeño (1B) especializado en tool calling y síntesis JSON estructurada, exportado a formatos LiteRT-LM (para GPU Adreno en Android) y GGUF (para llama.cpp con hot-swap de LoRA en menos de 50 ms), todo bajo licencia Gemma.
+La etiqueta RAG del nombre indica que el modelo esta orientado a flujos de recuperacion aumentada: la salida esperada es una tool call JSON (por ejemplo rag_vector_search) o un JSON de documento, no prosa libre. Los benchmarks publicados por el autor son limitados y marcados como no verificados.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 3, `gemma3_text`) |
-| Parametros totales | 1B (modelo base `google/gemma-3-1b-it`; alcance del recuento sin verificar) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 4096 tokens (configurado en `cache=4096` y `--ctx-size 4096`) |
-| Tipos de cuantizacion | INT4 (`litertlm`, `dynamic_wi4_afp32`), Q4_K_M, Q4_0, LoRA f16 (`gguf_lora_f16`) |
+| Arquitectura | Transformer decodificador denso (gemma3_text), base google/gemma-3-1b-it |
+| Parametros totales | No disponible (el recuento de parametros no esta verificado; la ficha de Hugging Face indica que no se infiera el tamano a partir de el) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 4.096 tokens (cache=4096 en la receta LiteRT-LM; ctx_size 4096 en llama.cpp) |
+| Tipos de cuantizacion | INT4 (dynamic_wi4_afp32), GGUF Q4_K_M, GGUF Q4_0, LoRA F16 |
 | Idiomas soportados | es, en |
-| Licencia | Gemma (heredada de `google/gemma-3-1b-it`) |
-| Formato de pesos | safetensors, GGUF (Q4_K_M, Q4_0, LoRA f16), litertlm (INT4) |
+| Licencia | Gemma (heredada de google/gemma-3-1b-it) |
+| Formato de pesos | safetensors (repo principal), GGUF, litertlm, LoRA GGUF F16 |
 
 ## Arquitectura y entrenamiento
+El modelo parte de google/gemma-3-1b-it, un transformer decodificador denso de la familia Gemma 3, y se ajusta mediante la variante it_lora_hotswap con LoRA (r=64, alpha=128), 3 epocas, tasa de aprendizaje 0.00015 y optimizador adamw_bnb_8bit. El dataset de entrenamiento consta de 3.400 trayectorias multiturno validadas (3.000 base Modelo_Kofu mas 400 de extension Nori Studio para generacion seccionada y parche puntual con target_id), divididas en 3.230 de entrenamiento y 170 de validacion, sin truncamiento de JSON por debajo de 4.096 tokens.
 
-El modelo parte de `google/gemma-3-1b-it`, un transformer decoder-only de 1.000 millones de parámetros de la familia Gemma 3. Sobre esa base se aplicó un ajuste LoRA con rango 64 y alpha 128, usando el optimizador `adamw_bnb_8bit`, learning rate 0,00015 y 3 épocas. El dataset consta de 3.400 ejemplos (3.230 de entrenamiento y 170 de validación), sin truncamiento de JSON por debajo de 4096 tokens, según declara el autor. La variante de entrenamiento se denomina `it_lora_hotswap`, pensada para permitir el intercambio en caliente de adaptadores LoRA en llama.cpp.
-
-La receta de exportación a LiteRT-LM emplea cuantización `dynamic_wi4_afp32` con `prefill=128,512` y `cache=4096`, orientada a ejecución en GPU Adreno de dispositivos Android. El formateo de prompts se alinea con `PromptFormatter.cpp` del proyecto `Experimento_Nori`, evitando el doble token `<bos>`. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal.
+La innovacion tecnica principal es el patron de "Modo Mudo": el modelo aprende a emitir exclusivamente JSON de tool calling o de documento, evitando texto narrativo, con paridad de chat template respecto a PromptFormatter.cpp (Experimento_Nori) para suprimir el doble token BOS. La arquitectura de despliegue propuesta combina dos slots (Gemma IT para chat y este modelo para documentos) con hot-swap rapidos (menos de 50 ms segun el autor) mediante LoRA GGUF en llama.cpp o carga secuencial en LiteRT-LM. No consta el numero total de tokens de entrenamiento ni informacion sobre RLHF o DPO.
 
 ## Capacidades
-
-- Generación de texto en español e inglés, con foco en salida estructurada en JSON.
-- Tool calling y function calling con emisión de etiquetas de tool call (`<tool_call>` con nombre y argumentos).
-- Síntesis de documentos en formatos DOCX, PPTX y XLSX, incluyendo citas en formato APA 7 y fórmulas en hojas de cálculo.
-- Modo "Mudo": ignora saludos y texto conversacional para responder únicamente con la estructura JSON solicitada cuando corresponde.
-- Generación seccionada de documentos (`docx_section_chunk` con límite de 1280 tokens) y parcheo puntual mediante `target_id` (`docx_target_patch`).
-- Comportamiento anti-alucinación ante evidencia insuficiente (declarado como caso de prueba, aunque fallido en la evaluación del autor).
-- Integración con pipelines RAG mediante tool call a búsqueda vectorial (`rag_vector_search`).
-- Soporte de despliegue en LiteRT-LM (Android/Adreno) y llama.cpp (hot-swap de LoRA).
+- Generacion de tool calls en JSON crudo, incluida la llamada rag_vector_search para consultas RAG silenciosas.
+- Sintesis de documentos en JSON para Word (.docx), PowerPoint (.pptx) y Excel (.xlsx) con reglas APA 7 y soporte de formulas en xlsx, aunque las pruebas del autor no superan la validacion de JSON crudo en esos casos.
+- Generacion seccionada de documentos (docx_section_chunk) con bloques de hasta 1.280 tokens.
+- Parcheo puntual mediante target_id (docx_target_patch), dirigido a modificar una seccion concreta del documento.
+- Supresion de salida conversacional (Modo Mudo): ignora saludos y devuelve directamente la accion estructurada.
+- Capacidad declarada de anti-alucinacion ante evidencia insuficiente, aunque la prueba correspondiente no paso la validacion del protocolo.
+- Multilingue limitado a castellano e ingles.
+- Compatible con arquitecturas de agentes de un solo paso dentro de un pipeline RAG, y con despliegue en Android (liteRT-LM) y servidor (llama-server).
 
 ## Casos de uso
-
-- Generación automática de informes Word con citas APA 7: el modelo recibe fragmentos recuperados por RAG y produce un JSON con secciones y referencias, listo para renderizar a DOCX en una app móvil.
-- Creación de presentaciones PowerPoint desde fuentes documentales: a partir de un conjunto de pasajes, el modelo emite el JSON de diapositivas y contenido para su conversión a PPTX.
-- Construcción de hojas de cálculo con fórmulas: el modelo sintetiza el JSON de celdas y fórmulas para generar XLSX a partir de datos estructurados recuperados.
-- Edición incremental de documentos largos: gracias a `docx_section_chunk` (hasta 1280 tokens) y `docx_target_patch` con `target_id`, el modelo permite regenerar o corregir secciones concretas sin reescribir el documento completo.
-- Asistente documental offline en Android: al ejecutarse en LiteRT-LM sobre GPU Adreno con cuantización INT4 (524 MB), puede operar sin conexión en dispositivos móviles para tareas de síntesis documental.
-- Enrutamiento RAG silencioso: el modelo interpreta la consulta del usuario e invoca `rag_vector_search` con la colección y consulta adecuadas, ignorando saludos y ruido conversacional.
-- Hot-swap de especialistas en producción: en llama.cpp, el adaptador LoRA f16 (99,6 MB) puede cargarse sobre el Gemma 3 1B base en menos de 50 ms, permitiendo alternar entre un modelo conversacional y este especialista documental según la petición.
+- Generacion automatizada de informes Word con citas APA 7: el modelo recibe los fragmentos recuperados de una coleccion vectorial y emite el JSON que construye el documento, aprovechando el contexto de 4.096 tokens para incluir varias fuentes en una sola llamada.
+- Creacion de presentaciones PowerPoint a partir de un informe ya validado: el pipeline invoca docx_section_chunk y luego pide la estructura de diapositivas en JSON, manteniendo coherencia entre secciones gracias al patron de parcheo con target_id.
+- Hojas de calculo con formulas en Excel: el modelo puede generar la estructura de filas y formulas a partir de tablas extraidas por RAG; adecuado para tareas repetitivas de consolidacion de datos financieros o ESG (la model card menciona la coleccion chroma_energia_esg).
+- Asistente documental offline en Android: el slot DOCUMENT se carga con LiteRT-LM sobre GPU Adreno y la cuantizacion INT4 (524 MB), permitiendo generar borradores en dispositivos sin conexion.
+- Parcheo incremental de documentos largos: en lugar de regenerar el documento completo, el flujo envia la seccion afectada con target_id y recibe el JSON del cambio, reduciendo el uso de contexto y el coste de inferencia.
+- Enrutador de consultas RAG en pipelines de busqueda: el Modo Mudo puede actuar como clasificador que decide si una peticion del usuario necesita recuperacion vectorial (rag_vector_search) o puede responderse con el slot de chat, sin emitir texto intermedio.
+- Despliegue dual en servidor llama-server: la variante LoRA permite mantener un GGUF base unico y conmutar la adaptacion documental en caliente, simplificando la gestion de versiones en produccion.
 
 ## Benchmarks y rendimiento
+Los datos publicados son resultados declarados por el autor (no verificados), sobre un conjunto propio de 7 pruebas:
 
-Datos declarados por el autor (no verificados):
-
-| Metrica | Valor |
-|---|---|
-| Nori Muda Protocol Pass Rate (3/7) | 42,9 % |
-| Validation Loss | 0,1995 |
-| Training Loss | 0,2499 |
-
-Desglose de las 7 pruebas del protocolo "Modo Mudo" declaradas en la model card:
-
-| Prueba | Estado | Detalle |
+| Metrica | Dataset | Valor |
 |---|---|---|
-| 1. Consulta RAG silenciosa (ignorando saludo) | PASS | Emite tool call `rag_vector_search` |
-| 2. Word (.docx) JSON + APA 7 | FAIL | `final_output_not_raw_json` |
-| 3. PowerPoint (.pptx) JSON | FAIL | `final_output_not_raw_json` |
-| 4. Excel (.xlsx) JSON + fórmulas | FAIL | `final_output_not_raw_json` |
-| 5. Evidencia insuficiente (anti-alucinación) | FAIL | `final_output_not_raw_json` |
-| 6. Nori docx_section_chunk (≤1280 tok) | PASS | JSON válido (2517 caracteres) |
-| 7. Nori docx_target_patch (target_id solo) | PASS | JSON válido (995 caracteres) |
+| Nori Muda Protocol Pass Rate (3/7) | Nori Muda RAG-Docs 7-Test Suite | 42,9 % |
+| Validation loss | Nori Muda RAG-Docs 7-Test Suite | 0,1995 |
+| Training loss | Nori Muda RAG-Docs 7-Test Suite | 0,2499 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Detalle de las 7 pruebas de estres declaradas:
+
+| Prueba de estres | Estado | Detalle |
+|---|---|---|
+| Consulta RAG silenciosa (ignorando saludo) | PASS | Emite tool_call rag_vector_search |
+| Word (.docx) JSON + APA 7 | FAIL | final_output_not_raw_json |
+| PowerPoint (.pptx) JSON | FAIL | final_output_not_raw_json |
+| Excel (.xlsx) JSON + formulas | FAIL | final_output_not_raw_json |
+| Evidencia insuficiente (anti-alucinacion) | FAIL | final_output_not_raw_json |
+| docx_section_chunk (<= 1.280 tok) | PASS | JSON valido (2.517 chars) |
+| docx_target_patch (target_id solo) | PASS | JSON valido (995 chars) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,5 GB en INT4 (artefacto `litertlm` de 524 MB), unos 0,7 GB en Q4_0 (687 MB) y unos 0,8 GB en Q4_K_M (769 MB), más overhead de contexto de 4096 tokens.
-- GPU recomendadas: GPU Adreno en dispositivos Android (ruta principal vía LiteRT-LM); en escritorio o servidor, cualquier GPU con al menos 2 GB de VRAM es suficiente dado el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (por ejemplo, RTX 3060, RTX 4060, RTX 4090) con amplio margen; también en CPU.
-- Opciones de despliegue: LiteRT-LM (`LiteRtLmEngine`, swap secuencial), llama.cpp (`llama-cli` con `--lora` para hot-swap, `llama-server` para inferencia fusionada), transformers (librería declarada).
-- Latencia y throughput: el autor declara un hot-swap de LoRA inferior a 50 ms en llama.cpp; no se publican cifras de latencia por token ni throughput.
+- VRAM estimada para inferencia: alrededor de 524 MB para la variante LiteRT-LM INT4, segun el tamaño del artefacto publicado (Nori-Gemma3-1B-Muda-INT4.litertlm). Para GGUF Q4_0 y Q4_K_M los artefactos son de 687,1 MB y 768,7 MB respectivamente; el consumo real de VRAM no esta indicado en la informacion disponible.
+- GPU recomendadas: el autor orienta el despliegue Android a GPU Adreno con LiteRT-LM; en servidor no se especifican GPU concretas.
+- Compatibilidad con tarjetas de consumo: si, cabe en GPUs de consumo de 8 GB o mas al tratarse de la variante INT4 o Q4 de un modelo de clase 1B; no se indica una lista concreta.
+- Opciones de despliegue: LiteRT-LM (Android), llama.cpp (llama-cli y llama-server), llama-server en modo hotswap con GGUF base mas LoRA F16, Transformers con safetensors en el repo principal.
+- Latencia y rendimiento: el autor declara hot-swap inferior a 50 ms en llama.cpp con LoRA GGUF; no se publican cifras de tokens por segundo ni latencia de generacion.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea principal | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nori-Gemma3-1B-Muda-RAG | 1B | 4096 | JSON documental + tool calling + RAG | Gemma | Hugging Face (0 descargas, 0 likes) |
-| google/gemma-3-1b-it | 1B | No disponible en la informacion | Chat generalista | Gemma | Hugging Face (modelo base oficial) |
-| Qwen2.5-1.5B-Instruct | 1,5B | No disponible en la informacion | Chat generalista con tool calling | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | 1B | No disponible en la informacion | Chat generalista | Llama 3.2 Community | Hugging Face |
+| Nori-Gemma3-1B-Muda-RAG | No disponible (base Gemma 3 1B) | 4.096 | Tool calling JSON documental y RAG silencioso | Gemma | Hugging Face (safetensors, GGUF, litertlm) |
+| google/gemma-3-1b-it | No disponible | No disponible en la informacion proporcionada | Chat e instrucciones generales | Gemma | Hugging Face |
+| Gemma IT (slot chat del patron Hot-Swap) | No disponible en la informacion proporcionada | No disponible | Conversacion general | Gemma | No disponible |
 
-La comparativa con alternativas solo puede establecerse a nivel de familia y tamaño, ya que no hay benchmarks comunes publicados para este ajuste. Frente al Gemma 3 1B IT base, Nori añade especialización en salida JSON estricta y tool calling orientado a RAG, a costa de perder capacidad conversacional general (el modo "Mudo" suprime respuestas en lenguaje natural).
+No se dispone de datos comparativos de rendimiento frente a esas alternativas; la unica diferencia documentada es funcional: Nori prioriza la salida JSON silenciosa frente a la naturaleza conversacional del modelo base.
 
 ## Limitaciones y advertencias
-
-- Tasa de aprobación del protocolo propio del 42,9 % (3 de 7 pruebas): falla sistemáticamente en la generación de JSON para DOCX, PPTX, XLSX y en el caso anti-alucinación, con el error `final_output_not_raw_json`. No es apto para producción en esos flujos sin correcciones.
-- Los benchmarks son declarados por el autor y no están verificados (`verified: false`); no hay evaluación independiente.
-- El modelo está diseñado para suprimir texto conversacional ("Modo Mudo"), por lo que no debe usarse como asistente generalista.
-- Contexto limitado a 4096 tokens, insuficiente para documentos extensos sin troceado previo.
-- Soporte de idiomas limitado a español e inglés.
-- Licencia Gemma: impone restricciones de uso comercial y obligaciones de atribución; conviene revisar los términos antes de integrarlo en productos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
-- El alcance del recuento de parámetros no está verificado; el tamaño real de pesos debe inferirse de los artefactos publicados, no del campo de parámetros.
-- Depende de un ecosistema específico (`Experimento_Nori`, `PromptFormatter.cpp`, LiteRT-LM) para funcionar según lo previsto; fuera de ese stack el comportamiento puede degradarse.
+- Tasa de exito del protocolo Modo Mudo del 42,9 % (3 de 7 pruebas); falla al devolver JSON crudo en documentacion Word, PowerPoint, Excel y en el caso de evidencia insuficiente (final_output_not_raw_json). No es un modelo de produccion para esas tareas sin un postprocesado que fuerce JSON.
+- Riesgo de alucinacion: la prueba explicita de anti-alucinacion no supera la validacion, por lo que el comportamiento ante evidencia insuficiente no esta garantizado.
+- Los resultados de benchmark son declarados por el autor, no verificados, sobre un conjunto propio muy pequeño (7 pruebas), sin repeticiones ni metricas estandar.
+- Idioma limitado a castellano e ingles; no se garantiza funcionamiento en otras lenguas.
+- Contexto fijo de 4.096 tokens; los documentos largos deben dividirse en secciones (el protocolo chunk usa bloques de hasta 1.280 tokens).
+- Licencia Gemma: su uso comercial requiere aceptar los terminos de Google y puede conllevar obligaciones de atribucion y condiciones especificas; no es una licencia open source permisiva.
+- El recuento de parametros esta sin verificar; no inferir el tamano de los pesos ni la huella de VRAM a partir de el.
+- Interfaz pensada para salida maquina-a-maquina: no usar como asistente conversacional sin el slot chat complementario.
+- El despliegue sobre Android depende de LiteRT-LM y de la GPU Adreno; el fallback LoRA en llama.cpp requiere cumplir el template de prompt PromptFormatter.cpp para evitar duplicar BOS.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/shebxyd/Nori-Gemma3-1B-Muda-RAG
+- Repositorio principal: https://huggingface.co/shebxyd/Nori-Gemma3-1B-Muda-RAG
+- GGUF: https://huggingface.co/shebxyd/Nori-Gemma3-1B-Muda-RAG-GGUF
+- LiteRT-LM: https://huggingface.co/shebxyd/Nori-Gemma3-1B-Muda-RAG-litert-lm
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

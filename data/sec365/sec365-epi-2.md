@@ -2,58 +2,54 @@
 
 ## Resumen
 
-Sec365 EPI-2 es un modelo de deteccion de objetos especializado en equipos de proteccion individual (EPI) para manos, ojos y pies: guantes, gafas de proteccion y botas. Lo desarrolla Sec365, un autor independiente, y se publica como segundo modelo de una serie abierta de vision por computador orientada a seguridad laboral, complementaria a Sec365 EPI-1 (casco y chaleco). El modelo resuelve un hueco concreto: la mayoria de detectores abiertos de EPI se centran en el casco, mientras que los accidentes graves mas frecuentes afectan a manos, ojos y pies. EPI-2 no solo detecta la presencia del EPI, sino tambien su ausencia (mano sin guante, ojo sin gafas, pie sin bota).
+Sec365 EPI-2 es un detector de objetos especializado en equipos de proteccion individual (EPI) de manos, ojos y pies: guantes, gafas de proteccion y botas, junto con sus clases negativas correspondientes (mano sin guante, ojo sin gafas, pie sin bota). Lo desarrolla el equipo de SEC365 Tecnologia em Ciberseguranca Ltda., en colaboracion con investigadores de la Universidade Federal do Para, la Universidade Federal Rural da Amazonia y el Instituto Federal do Para. La model card esta documentada en portugues y busca cubrir un hueco: la mayoria de los detectores abiertos de EPI se centran en casco y chaleco, mientras que los accidentes graves mas frecuentes afectan a manos, ojos y pies.
 
-Tecnicamente es un detector RF-DETR en variante Small, exportado a ONNX en FP32 a resolucion de 512 px, con un peso de aproximadamente 114 MB. Se entrena sobre el dataset BIDJOE/ppe-14classes (28.821 imagenes), remapeado de 14 a 6 clases. La documentacion, las etiquetas y el pipeline estan en portugues, lo que lo hace directamente util para entornos de seguridad laboral en Brasil y Portugal.
+Tecnicamente es un detector basado en RF-DETR (variante Small a resolucion 512) exportado a ONNX en FP32, con un tamano de repositorio de aproximadamente 0,2 GB y un archivo de pesos de unos 114 MB. Se entrena sobre BIDJOE/ppe-14classes (28.821 imagenes), remapeado de 14 a 6 clases, y se distribuye bajo licencia CC-BY-NC-4.0, lo que restringe el uso comercial sin licencia separada.
 
-Es relevante ahora porque ofrece una licencia Apache-2.0 sin restricciones, un formato ONNX listo para despliegue en produccion y una documentacion honesta de sus limites, algo poco habitual en modelos de nicho con cero descargas y cero likes en el momento de la ficha.
+Su relevancia radica en que combina deteccion positiva y negativa en un unico modelo abierto, con pesos ONNX listos para inferencia sobre imagen y video, y con la posibilidad de reentrenar con el pipeline incluido. Las metricas publicadas son modestas (mAP50 de 0,599), por lo que se plantea como herramienta de apoyo al monitoreo y no como sistema de certificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RF-DETR (variante Small, transformer de deteccion) |
+| Arquitectura | RF-DETR (variant Small, resolucion 512) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada de imagen a 512 px) |
-| Tipos de cuantizacion | FP32 (ONNX); no se documentan otras cuantizaciones |
-| Idiomas soportados | portugues (documentacion y etiquetas de clase) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (`epi-2.onnx`) |
-| Tarea | object-detection |
-| Clases | luva, oculos, bota, sem_luva, sem_oculos, sem_bota |
-| Resolucion de entrada | 512 px |
-| Tamano del repo | 0,2 GB (~114 MB el modelo ONNX) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP32 (unico formato publicado) |
+| Idiomas soportados | pt (documentacion y etiquetas de clases) |
+| Licencia | CC-BY-NC-4.0 |
+| Formato de pesos | ONNX (epi-2.onnx, ~114 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en RF-DETR, un detector transformer con licencia Apache-2.0 que combina un backbone de extraccion de caracteristicas con un decoder DETR para prediccion de cajas y clases. La variante empleada es Small a 512 px de resolucion de entrada, exportada a ONNX en precision FP32. No se detallan en la informacion disponible el numero de parametros, la composicion exacta del backbone ni innovaciones adicionales de atencion o decodificacion.
+El modelo se construye sobre RF-DETR, un detector basado en transformer (DETR con backbone preentrenado de tipo BERT, segun la model card) distribuido bajo Apache-2.0. La variante empleada es la Small a 512 px, exportada a ONNX en precision FP32. La salida consta de 6 clases: `luva`, `oculos`, `bota` (positivas) y `sem_luva`, `sem_oculos`, `sem_bota` (negativas).
 
-El entrenamiento parte del dataset BIDJOE/ppe-14classes, con 28.821 imagenes en formato YOLO procedentes de Roboflow Universe ("PPEs", CC BY). Las 14 clases originales se remapean a 6 clases centradas en manos, ojos y pies, y se convierten a COCO. El pipeline de entrenamiento es reproducible mediante scripts (`download_dataset.py`, `yolo_to_coco.py`, `train.py`, `export_onnx.py`), con 16 epocas configuradas y entrenamiento sobre una RTX 3060 de 12 GB. El checkpoint final se selecciona en la epoca 2 por mejor mAP50:95 EMA, ya que las epocas posteriores muestran reflujo, atribuido a objetos pequenos (guantes y gafas en frames completos). No se documenta uso de RLHF, DPO ni tecnicas de aumento mas alla del remapeo y redimensionado a 416 px del dataset original.
+El entrenamiento parte de BIDJOE/ppe-14classes, un conjunto de 28.821 imagenes en formato YOLO (procedente de Roboflow Universe "PPEs", CC BY), convertido a COCO y remapeado de 14 a 6 clases. El pipeline publicado incluye scripts para descargar el dataset, convertirlo, entrenar (`--size small --epochs 16`) y exportar a ONNX. El entrenamiento se realizo en una RTX 3060 de 12 GB y el checkpoint final corresponde a la epoca 2, seleccionada por mejor mAP50:95 en EMA; las epocas posteriores mostraron reflujo, atribuido a los objetos pequenos del dataset. No se indica el uso de RLHF, DPO ni tecnicas de razonamiento adicionales.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes y video con seis clases: `luva`, `oculos`, `bota`, `sem_luva`, `sem_oculos`, `sem_bota`.
-- Deteccion de ausencia de EPI (mano sin guante, ojo sin gafas, pie sin bota), no solo de presencia.
-- Inferencia sobre imagenes individuales (`foto.jpg`) y sobre video (`video.mp4`) mediante `infer.py`.
-- Salida visual con codificacion por color: verde para EPI presente, rojo para EPI ausente.
-- Exportacion a ONNX para despliegue en entornos con runtime ONNX (no requiere PyTorch en produccion).
-- Capacidad multilingue limitada al portugues en documentacion y etiquetas; las clases son terminos en portugues.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision multimodal generativa ni audio.
+- Deteccion de objetos en imagenes y video con 6 clases: guantes, gafas y botas, y sus ausencias.
+- Inferencia sobre video mediante script incluido (`infer.py --input video.mp4`).
+- Salida visual anotada (verde para EPI presente, rojo para EPI ausente).
+- Entrenamiento y reentrenamiento reproducibles con scripts incluidos (dataset, conversion, entrenamiento, exportacion).
+- Exportacion a ONNX para despliegue fuera de frameworks Python.
+- No dispone de tool calling, capacidades de agente, generacion de texto ni modulo de razonamiento multi-paso: es exclusivamente un modelo de vision.
+- Soporte multilingue limitado a la documentacion y las etiquetas en portugues; las clases estan en portugues.
 
 ## Casos de uso
 
-- Monitorizacion de linea de produccion: el modelo procesa el flujo de video de una camara fija y marca en rojo las manos sin guante en puestos de manipulacion, permitiendo alertas al supervisor cuando se detecta `sem_luva` de forma sostenida.
-- Control de acceso a zonas de riesgo: en la entrada a areas con riesgo ocular o de pisada, se ejecuta inferencia sobre la imagen de la camara de acceso y se bloquea o registra el paso si aparece `sem_oculos` o `sem_bota`.
-- Auditoria de cumplimiento de EPI: procesamiento por lotes de grabaciones historicas para generar informes de incidencia por turno, usando las seis clases para cuantificar exposiciones sin proteccion.
-- Analitica de seguridad y formacion: extraccion de estadisticas de frecuencia de ausencia de EPI por puesto y franja horaria, para dirigir sesiones de formacion y ajustar la dotacion de equipos.
-- Integracion en sistemas de videovigilancia existentes: al ser ONNX y ligero (~114 MB), se puede desplegar en el mismo servidor de grabacion o en un mini PC con GPU de gama media, sin rehacer la infraestructura de camaras.
-- Prototipado rapido en obra o planta: el pipeline reproducible (`download_dataset.py`, `train.py`) permite hacer fine-tuning con fotos propias del centro de trabajo cuando el rendimiento del modelo base cae por iluminacion baja o EPI sucio.
-- Deteccion combinada con Sec365 EPI-1: ejecutar ambos modelos en paralelo para cubrir casco, chaleco, guantes, gafas y botas en un unico pipeline de seguridad.
+- Monitoreo de linea de produccion: deteccion continua de manos sin guantes o pies sin botas en video industrial, usando el modelo en ONNX para analizar fotogramas a razon fija y generar alertas al operador.
+- Auditoria de cumplimiento de EPI en cante de obra: analisis de fotos de inspeccion para marcar casos de ausencia de gafas, guantes o botas, reduciendo revision manual.
+- Integracion con sistemas de videovigilancia existentes: el formato ONNX permite incrustar el detector en pipelines de CCTV con backend de inferencia (ONNX Runtime, OpenCV DNN) sin dependencias de framework de entrenamiento.
+- Prevencion de riesgos en almacenes y logistica: deteccion de guantes y botas en zonas de manipulacion de mercancias, usando las clases negativas para disparar avisos en tiempo real.
+- Generacion de evidencias para informes de seguridad laboral: el modelo anota imagenes con etiquetas verdes y rojas, produciendo material visual reutilizable en reportes internos.
+- Prototipado de soluciones de seguridad para PYMES: al ser un modelo pequeno (~114 MB ONNX) y ejecutable en GPU consumer, permite validar casos de uso antes de invertir en soluciones propietarias.
+- Base para fine-tuning especifico: el pipeline incluido y la separacion en 6 clases permiten entrenar una version adaptada a un entorno concreto (chon de fabrica, luz baja) con fotos propias.
 
 ## Benchmarks y rendimiento
 
-Metricas reportadas por el autor en el split de validacion (imagenes no vistas en entrenamiento):
+Metricas publicadas en el split de validacion (segun la model card):
 
 | Metrica | Valor |
 |---|---|
@@ -61,46 +57,46 @@ Metricas reportadas por el autor en el split de validacion (imagenes no vistas e
 | mAP50:95 | 0,301 |
 | Precision | 0,678 |
 | Recall | 0,591 |
-| Tamano del modelo | ~114 MB (ONNX, FP32, RF-DETR Small @512) |
+| Tamano de pesos | ~114 MB (ONNX, FP32) |
 | Hardware de entrenamiento | RTX 3060 12 GB |
 
-No se han publicado resultados comparativos con otros detectores en la informacion disponible. Como referencia del mismo autor, Sec365 EPI-1 reporta un mAP50 de 0,938, pero sobre clases distintas (casco y chaleco), por lo que no es directamente comparable.
+No se han publicado resultados comparativos con otros modelos de deteccion de EPI en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (~114 MB en FP32) y la resolucion de 512 px, el consumo es bajo y cabe en GPUs consumer de gama baja.
-- GPU recomendadas: RTX 3060 12 GB (usada para entrenamiento); para inferencia es suficiente una GPU consumer de 4-8 GB o incluso CPU con runtime ONNX, aunque no se documentan latencias.
-- Cabe en GPU consumer: si, por tamano y formato ONNX.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime), con el script `infer.py` incluido; no se documenta soporte nativo de vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por tamano de pesos (114 MB FP32) es esperable que quepa en cualquier GPU con al menos unos pocos GB libres, aunque no se confirma una cifra concreta.
+- GPU recomendadas: no se especifican; el entrenamiento se realizo en una RTX 3060 12 GB, por lo que esta GPU es suficiente como referencia para entrenamiento.
+- Cabe en GPU consumer: si, segun el tamano del modelo; se recomienda al menos una GPU con 6-8 GB de VRAM para inferencia holgada, sin dato confirmado por el autor.
+- Opciones de despliegue: ONNX (ONNX Runtime, OpenCV DNN); scripts propios incluidos (`infer.py`); no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de vision).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tarea | Clases EPI | Licencia | Formato | mAP50 | Contexto / entrada |
-|---|---|---|---|---|---|---|
-| Sec365 EPI-2 | Deteccion de objetos | guantes, gafas, botas + ausencias | Apache-2.0 | ONNX | 0,599 | 512 px |
-| Sec365 EPI-1 | Deteccion de objetos | casco, chaleco + ausencias | no disponible | no disponible | 0,938 | no disponible |
-| RF-DETR (base) | Deteccion de objetos generica | no aplica | Apache-2.0 | safetensors / ONNX | no disponible | no disponible |
+| Modelo | Arquitectura | Clases | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Sec365 EPI-2 | RF-DETR Small @512, ONNX | 6 (guantes, gafas, botas y ausencias) | CC-BY-NC-4.0 | Hugging Face |
+| Sec365 EPI-1 | Detector de EPI (casco/chaleco) | no disponible | no disponible | Hugging Face (modelo complementario citado en la model card) |
+| Modelos abiertos genericos de deteccion de EPI | no disponible | no disponible | varian | no disponible |
 
-No se dispone de datos de otros detectores de EPI abiertos comparables en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos numericos de modelos comparables de la misma categoria, ni de parametros, contexto o licencias de terceros.
 
 ## Limitaciones y advertencias
 
-- El dataset es mayoritariamente de obra e industria generica; en planta real con luz baja o EPI sucio puede requerir fine-tuning con fotos propias.
-- Las clases `sem_luva`, `sem_oculos` y `sem_bota` solo funcionan si la mano, el rostro o el pie estan visibles en el encuadre; si el objeto no aparece, no hay deteccion de ausencia.
-- Las imagenes del dataset se redimensionaron a 416 px; los detalles pequenos (guante fino en un frame 4K) exigen recorte previo.
-- Riesgo de falsos negativos y positivos: precision 0,678 y recall 0,591, valores moderados que desaconsejan uso como unico mecanismo de control.
-- El autor indica explicitamente que el modelo es una ayuda de monitorizacion y no una certificacion regulatoria; no debe usarse como base unica para sanciones o decisiones laborales.
-- El entrenamiento se detuvo en la epoca 2 por reflujo posterior; el margen de mejora con mas datos o ajustes no esta documentado.
-- Sesgos conocidos: no se documentan analisis de sesgo por tono de piel, genero o tipo de EPI; el dataset de origen puede introducir sesgos de dominio (industria generica).
-- Licencia Apache-2.0: permite uso comercial sin restricciones adicionales, pero el dataset de origen (Roboflow Universe, CC BY) tiene su propia atribucion que debe respetarse.
-- Documentacion y etiquetas solo en portugues; la integracion en sistemas en castellano requiere mapeo de clases.
+- Dataset mayoritariamente de cante de obra e industria generica; en chon de fabrica real (luz baja, EPI sucio) puede requerir fine-tuning con imagenes propias.
+- Las clases "sem X" dependen de que la mano, el rostro o el pie esten visibles en el fotograma; si no se ve el miembro, no se emite la clase negativa.
+- Las imagenes del dataset fueron redimensionadas a 416 px; detalles pequenos (guante fino en fotogramas 4K) pueden requerir recorte previo.
+- Rendimiento modesto: mAP50 de 0,599 y mAP50:95 de 0,301; no apto como sistema de certificacion regulatoria, solo como apoyo al monitoreo.
+- Reflujo observado tras la epoca 2, atribuido a los objetos pequenos del dataset; el modelo publicado es un checkpoint temprano.
+- Licencia CC-BY-NC-4.0: prohibido el uso comercial salvo licenciamiento separado con los titulares de los derechos.
+- Componentes upstream (RF-DETR, BERT, dataset BIDJOE/ppe-14classes) mantienen sus licencias originales; la licencia CC-BY-NC-4.0 del repositorio no concede derechos sobre ellos.
+- Riesgo de alucinacion o falsos positivos/negativos en imagenes con oclusion, luz adversa o angulos extremos; no se han publicado estudios de robustez.
+- No se autoriza el uso de datos personales o protegidos por sigilo en el proceso de inferencia.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sec365/sec365-epi-2
 - Modelo complementario Sec365 EPI-1: https://huggingface.co/Sec365/sec365-epi-1
-- Modelo Sec365 SAC-1 (SLM con MoE): https://huggingface.co/Sec365/sec365-sac-1
 - Dataset BIDJOE/ppe-14classes: https://huggingface.co/datasets/BIDJOE/ppe-14classes
-- Dataset original PPEs en Roboflow Universe: https://universe.roboflow.com/personal-protective-equipment/ppes-kaxsi
-- Sitio del autor: https://Sec365.ia.br
+- DOI del repositorio (indicado en los tags): 10.57967/hf/12693
+- Licencia CC-BY-NC-4.0: https://creativecommons.org/licenses/by-nc/4.0/
+- ORCID autores: 0000-0002-4542-3926, 0000-0002-7068-8889, 0009-0006-6665-536X, 0009-0002-4479-1337, 0009-0007-7839-0749, 0009-0004-4840-0932, 0009-0002-9263-4299, 0009-0003-2352-5942, 0009-0008-9204-9122

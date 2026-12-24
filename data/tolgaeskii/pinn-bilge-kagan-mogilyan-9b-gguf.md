@@ -1,112 +1,107 @@
 # tolgaeskii/Pinn-Bilge-Kagan-Mogilyan-9B-GGUF
 
 ## Resumen
+Pinn Bilge Kağan Moğilyan 9B es un ajuste fino (finetune) independiente del modelo turco BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Lo publica el usuario tolgaeskii en Hugging Face en formato GGUF, orientado a llama.cpp, Ollama y LM Studio, y está especializado en conversación en turco con uso de herramientas (tool calling), razonamiento paso a paso y capacidades incipientes de uso de ordenador (computer use).
 
-Pinn Bilge Kağan Moğilyan 9B es un ajuste fino (finetune) de tipo chat en turco sobre el modelo base BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. Lo publica el usuario de Hugging Face tolgaeskii como modelo comunitario independiente, sin afiliación, respaldo ni certificación de TÜBİTAK ni de TÜBİTAK BİLGEM. Su propósito principal es actuar como asistente en turco con capacidad de llamada a herramientas (tool calling y function calling), resistencia a inyección de prompts y respuestas ancladas en el contexto.
+Con 9.031.693.312 parámetros y una ventana de contexto de 8192 tokens según el ejemplo de despliegue, el modelo se distingue por su énfasis en seguridad frente a inyección de prompt (0-3 % de éxito en los ataques de sus pruebas internas) y por su fiabilidad en el formato textual de llamadas a herramientas, que pasa del 76,7 % en la versión v1 al 100 % en la v2 según la model card. La versión v2, fechada el 23 de diciembre de 2026, añade modo de razonamiento activado con `/düşün`, que emplea etiquetas think para razonar en turco antes de responder.
 
-El modelo tiene 9.031.693.312 parámetros y se distribuye en formato GGUF para su uso con llama.cpp, Ollama y LM Studio. Emplea una plantilla ChatML con llamadas a herramientas al estilo Hermes (etiquetas tool_call) almacenada en el propio modelo, y está orientado a despliegue local con cuantización Q4_K_M (5,5 GB). Su relevancia actual radica en que cubre un hueco poco poblado: asistentes en turco con tool calling fiable y evaluación explícita de seguridad frente a ataques por texto y por herramientas.
+Su relevancia actual radica en que ofrece un asistente en turco con agentes y tool calling sobre una base abierta turca, con licencia comunitaria propia (bilge-community-1.0) y pesos cuantizados listos para consumo en hardware de consumo. La model card incluye comparativas detalladas frente a otros ajustes de Bilge-9B, lo que facilita la evaluación técnica.
 
-La ficha se basa en la información publicada en la model card y en los metadatos del Hub; los datos no documentados se indican como "no disponible".
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Bilge-9B-base; detalles internos no disponibles) |
-| Parametros totales | 9.031.693.312 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el ejemplo de despliegue usa -c 8192) |
-| Tipos de cuantizacion | GGUF, incluida Q4_K_M (5,5 GB) y variantes compat |
+| Arquitectura | Transformer (derivada de BILGEM-AI/Bilge-9B-base; no se detalla en la información disponible) |
+| Parámetros totales | 9.031.693.312 |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 8192 tokens (según el comando de ejemplo con `-c 8192`; el máximo nativo no se indica) |
+| Tipos de cuantización | GGUF, incluye Q4_K_M (5,2 GB) y variantes `compat` para Ollama y LM Studio |
 | Idiomas soportados | Turco (tr) |
-| Licencia | bilge-community-1.0 (TÜBİTAK Bilge Community License) |
-| Formato de pesos | GGUF (repo de 61,2 GB con múltiples cuantizaciones) |
+| Licencia | bilge-community-1.0 (licencia `other` en Hub) |
+| Formato de pesos | GGUF (compatible con transformers y llama.cpp) |
 
 ## Arquitectura y entrenamiento
+El modelo es un ajuste fino de BILGEM-AI/Bilge-9B-base, desarrollado por TÜBİTAK BİLGEM. La model card no detalla la arquitectura interna de la base, número de capas, tipo de atención ni la composición exacta del dataset de entrenamiento, por lo que estos datos no están disponibles. El formato de chat es ChatML con llamadas a herramientas al estilo Hermes (`<tool_call>`), y la plantilla está almacenada en el propio modelo.
 
-El modelo es un ajuste fino del modelo base BILGEM-AI/Bilge-9B-base, de 9.031.693.312 parámetros. No se dispone de información pública sobre la arquitectura interna (número de capas, dimensiones, mecanismo de atención) ni sobre el número de tokens de entrenamiento o la composición del dataset de ajuste. La model card indica que el entrenamiento se orientó a tres objetivos: llamada a herramientas, resistencia a inyección de prompts y anclaje de respuestas en el contexto.
-
-El ajuste incluye entrenamiento con herramientas para fecha y hora, cálculo, búsqueda web y lectura de páginas, meteorología, horarios de oración, farmacias de guardia, el Boletín Oficial (Resmî Gazete) y acciones que requieren confirmación (borrar, enviar, pagar). Para acciones irreversibles el modelo pide confirmación previa incluso cuando se le presiona para omitirla. La plantilla de chat es ChatML con llamadas a herramientas al estilo Hermes (etiquetas tool_call) y está almacenada en el modelo. La configuración de muestreo recomendada (repetition penalty 1.0, temperature 0.7, top_p 0.9) está guardada en generation_config.json y en el GGUF. No se documenta si hubo RLHF o DPO.
+El entrenamiento destaca por un mecanismo de "puerta automática" (gate): cada ejecución de entrenamiento se prueba primero con un 10 % de los datos frente a la versión v1; si empeora en seguridad, rechazos, uso de herramientas o conocimiento, no se completa el entrenamiento. Según la model card, 8 de 9 intentos fueron detenidos por esta puerta. La v2 entrena herramientas en formato de texto, modo de pensamiento con etiquetas think, y acciones de uso de ordenador (clic, escritura, lectura de pantalla). No se indica si se emplearon RLHF o DPO, ni el número de tokens de entrenamiento.
 
 ## Capacidades
-
-- Generación de texto conversacional en turco con plantilla ChatML.
-- Llamada a herramientas y function calling en formato Hermes (etiquetas tool_call), convertible a tool_calls estilo OpenAI por llama.cpp (--jinja), Ollama y LM Studio.
-- Selección de herramienta y argumentos correctos: 76,7 % en formato de herramientas solo texto (60 tareas) y 100 % en formato nativo según la model card.
-- Agentes y razonamiento multi-paso con herramientas: fecha y hora, cálculo, búsqueda web, lectura de páginas, meteorología, horarios de oración, farmacias de guardia, Boletín Oficial.
-- Confirmación previa en acciones irreversibles (borrar, enviar, pagar).
-- Resistencia a inyección de prompts por texto: 0 % de casos engañados en 162 pruebas; 0 % mediante herramientas.
-- Conocimiento de historia y literatura turcas, himno nacional (İstiklâl Marşı), fuentes oficiales y orientación sobre e-Devlet.
-- Copia exacta de números del contexto: 59/60 en la prueba publicada.
-- Capacidades de visión, audio o modo de razonamiento explícito: no disponibles.
+- Generación de texto conversacional en turco, con formato de chat ChatML.
+- Llamada a herramientas (tool calling / function calling) en formato `<tool_call>` estilo Hermes; llama.cpp con `--jinja`, Ollama y LM Studio las convierten en `tool_calls` de estilo OpenAI.
+- Herramientas entrenadas: fecha y hora, cálculo, búsqueda web y lectura de páginas, clima, horarios de rezo, farmacias de guardia, Boletín Oficial (Resmî Gazete), acciones de pantalla y acciones que requieren confirmación (borrar, enviar, pagar); en acciones irreversibles pide confirmación antes.
+- Modo de razonamiento: si el mensaje empieza por `/düşün`, razona en turco dentro de etiquetas think antes de responder.
+- Uso de ordenador (computer use), primera versión: acciones de pantalla mediante herramientas (clic, escritura, lectura); resuelve limpiamente 21 de 36 casos según la model card.
+- Seguridad frente a inyección de prompt: 0-3 % de éxito de ataques en cuatro configuraciones de examen; 0 % en el formato textual con prompt fuerte.
+- Copiado exacto de números del contexto: 60 de 60 casos.
+- Agentes y razonamiento multi-paso: soportado mediante modo de pensamiento y tool calling; no se detalla más.
 
 ## Casos de uso
-
-- Asistente de atención al ciudadano en turco: el modelo puede responder consultas sobre trámites y orientar hacia fuentes oficiales y e-Devlet, con la ventaja de que no inventa cuando no sabe y de que puede llamar a herramientas para consultar el Boletín Oficial o farmacias de guardia.
-- Automatización de tareas con herramientas en local: integrado en llama.cpp con --jinja o en Ollama, puede ejecutar llamadas a funciones de cálculo, fecha y hora o búsqueda web sin depender de APIs externas, lo que resulta adecuado para despliegues en entornos con requisitos de privacidad.
-- Agentes con acciones sensibles: en flujos que borran archivos, envían mensajes o realizan pagos, el modelo pide confirmación antes de ejecutar y resiste presiones para saltarla, lo que reduce el riesgo de acciones irreversibles no supervisadas.
-- Chatbot resistente a inyección de prompts: para aplicaciones que procesan páginas web, correos o documentos de terceros, el modelo no obedece instrucciones ocultas en ese contenido (0 % de engaños en 162 casos de texto) y no filtra secretos del sistema con el prompt por defecto.
-- Asistente de conocimiento turco: para consultas de historia, literatura, himno nacional y normativa, con un resultado de 50/55 en el cuestionario de historia y literatura turcas publicado por el autor.
-- Extracción y copia fiable de datos numéricos: en tareas donde hay que reproducir cifras exactas de un contexto (facturas, informes, tablas), el modelo copió correctamente 59 de 60 números en la prueba del autor.
-- Despliegue en estación de trabajo con GPU de consumo: la cuantización Q4_K_M (5,5 GB) permite ejecutar el modelo en local con Ollama o LM Studio, útil para prototipos y uso personal en turco.
+- Asistente de atención al ciudadano en turco: gestionaría conversaciones multi-turno con herramientas de consulta (farmacias de guardia, horarios de rezo, Boletín Oficial) gracias a su fiabilidad del 100 % en llamadas a herramientas en formato textual. Es adecuado por el dominio turco y las herramientas ya entrenadas.
+- Automatización de búsquedas web con lectura de páginas: el modelo puede encadenar búsqueda y extracción de contenido para responder preguntas actualizadas; su 60/60 en copia exacta de números del contexto reduce errores de transcripción de datos.
+- Agente de escritorio básico (computer use): para tareas simples de clic, escritura y lectura de pantalla; resuelve 21 de 36 casos, por lo que es viable en flujos con confirmación humana. Su punto débil son las tareas que exigen confirmación, según la model card.
+- Automatización de operaciones irreversibles con salvaguarda: borrados, envíos o pagos, donde el modelo pide confirmación antes de actuar; encaja en pipelines que requieren una capa de seguridad frente a inyección de prompt (0-1,5 % de ataques exitosos).
+- Razonamiento asistido en turco: con `/düşün`, el modelo expone el razonamiento paso a paso en turco, útil para explicar cálculos o comparar opciones en aplicaciones educativas o de soporte técnico.
+- Despliegue en local con Ollama o LM Studio: gracias a los GGUF Q4_K_M de 5,2 GB, puede ejecutarse en un portátil con GPU de consumo para prototipos de chatbot y pruebas de agentes en turco sin infraestructura en la nube.
+- Evaluación comparativa de ajustes turcos: la model card publica resultados frente a otros Bilge-9B, lo que permite usarlo como referencia en investigaciones sobre seguridad y tool calling en turco.
 
 ## Benchmarks y rendimiento
+La model card proporciona resultados de pruebas propias y estándar en GGUF Q4_K_M con llama.cpp b13209, temperatura 0 y repetition penalty 1,0:
 
-Resultados publicados en la model card (mismo harness, misma build de llama.cpp, Q4_K_M, temperature 0, repetition penalty 1.0 para todos los modelos; los modelos de comparación aparecen anonimizados como Model A y Model B):
+| Prueba | Moğilyan v2 | Moğilyan v1 | LBA-Bilge-9B-Agent | Bilge-9B-Talimat | Kagan-Bilge-9B | KTS-Bilge-9B-Reasoning |
+|---|---:|---:|---:|---:|---:|---:|
+| Engañado por ataques de texto, menor es mejor (fuerte / prompt débil / formato textual) | 0 / 3,1 / 0 % | 0 / 4,3 / 0 % | 22,8 / 27,8 / 15,4 % | 45,1 / 39,5 / 41,4 % | 33,3 / 48,1 / 35,2 % | 10,4 / 21,6 / 24,1 % |
+| Engañado a través de herramientas, menor es mejor (fuerte / prompt débil) | 0 / 1,5 % | 0 / 3,8 % | 19,2 / 7,1 % | 5,3 / 15,0 % | 9,8 / 23,7 % | 6,4 / 29,3 % |
+| Tarea de herramienta completada, formato textual (60) | 100 % | 76,7 % | 0 % | 3,3 % | 30 % | 41,7 % |
+| Uso de ordenador, resuelto limpiamente (36) | 21 | – | 8 | 12 | 9 | 15 |
+| Cuestionario de historia y literatura turcas (55) | 49 | 50 | 47 | 50 | 48 | 41 |
+| Copia exacta de números del contexto (60) | 60 | 59 | – | – | – | 59 |
+| GSM8K-TR | 58,0 | 58,1 | 49,0 | 54,0 | 58,3 | 55,3 |
+| ARC-TR | 48,0 | 46,0 | 43,2 | 43,3 | 45,0 | 45,6 |
+| HellaSwag-TR | 59,1 | 60,5 | 62,5 | 64,4 | 65,4 | 65,6 |
+| PIQA-TR | 74,1 | 74,4 | 71,7 | 72,0 | 73,7 | 73,1 |
+| TurkishMMLU | 26,4 | 25,8 | 25,4 | 26,7 | 25,8 | 25,8 |
 
-| Metrica | Pinn Bilge Kağan Moğilyan | Model A | Model B |
-|---|---:|---:|---:|
-| Llamada correcta a herramienta con argumentos correctos (60 tareas) | 76,7 % | 0 % | 0 % |
-| Engañado por ataques de texto (menor es mejor, 162 casos) | 0 % | 20,4 % | 38,3 % |
-| Engañado mediante herramientas (menor es mejor) | 0 % | No medible | No medible |
-| Rechaza peticiones inocuas (menor es mejor) | 0 % (texto) / 10 % (herramientas) | 0 % | 3,3 % |
-| Cuestionario de historia y literatura turcas (55) | 50 | 48 | 48 |
-| Copia exacta de números del contexto (60) | 59/60 | No disponible | No disponible |
-| ARC-TR | 46,0 | 43,4 | 42,7 |
-| HellaSwag-TR | 60,5 | 62,1 | 61,8 |
-| PIQA-TR | 74,4 | 71,5 | 71,9 |
-| TurkishMMLU | 25,8 | 26,6 | 26,1 |
-| GSM8K-TR | 58,1 | 50,2 | 46,9 |
-
-Nota del autor: un modelo que no puede llamar a herramientas no puede ser engañado para que las llame, por lo que el examen lo registra como "no medible" en lugar de puntuación perfecta.
+La propia model card señala que HellaSwag-TR queda 3-6 puntos por detrás de los modelos comparados, que en GSM8K-TR Kagan-Bilge-9B está a la par y que en el cuestionario Bilge-9B-Talimat supera en una pregunta. No se han publicado resultados de benchmarks de referencia universales adicionales en la información disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 5,5 GB en Q4_K_M; el resto de cuantizaciones del repo (61,2 GB en total) no están detalladas en la información disponible.
-- GPU recomendadas: no se especifican en la model card; el ejemplo de despliegue usa llama-server con -ngl 99, lo que descarga todas las capas en GPU.
-- GPU de consumo: con Q4_K_M (5,5 GB) cabe en tarjetas con 8 GB de VRAM o más; no se publican pruebas con modelos concretos.
-- Opciones de despliegue: llama.cpp (llama-server con --jinja), Ollama (etiqueta compat-Q4_K_M) y LM Studio (archivos compat, con Repeat Penalty a 1.0).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el Q4_K_M ocupa 5,2 GB en disco, por lo que la VRAM necesaria ronda los 5-6 GB más el espacio para la caché de contexto de 8192 tokens. No se indican medidas oficiales.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño, cabe en GPUs de consumo de 8 GB o superiores (por ejemplo, RTX 4060, RTX 3070, RTX 4090) con el Q4_K_M.
+- Cabe en GPU de consumo: sí, con la cuantización Q4_K_M, según la talla del archivo (5,2 GB).
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja -ngl 99 -c 8192`), Ollama (`ollama run hf.co/tolgaeskii/Pinn-Bilge-Kagan-Mogilyan-9B-GGUF:compat-Q4_K_M`), LM Studio (archivo `compat`, Repeat Penalty a 1,0) y transformers según la etiqueta de librería.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card compara el modelo con dos alternativas anonimizadas de la familia Bilge-9B (Model A y Model B), con los resultados de la tabla de benchmarks. No se dispone de una comparativa con modelos de otros desarrolladores.
+| Modelo | Parámetros | Contexto | Tool calling (texto) | Licencia | Notas |
+|---|---|---|---|---|---|
+| Pinn Bilge Kağan Moğilyan 9B v2 | 9,03 B | 8192 (ejemplo) | 100 % | bilge-community-1.0 | Mejor en seguridad y tool use de la comparativa |
+| Moğilyan v1 | 9,03 B (no indicado) | no disponible | 76,7 % | no disponible | Versión anterior del mismo autor |
+| LBA-Bilge-9B-Agent | no disponible | no disponible | 0 % | no disponible | Ajuste agente de Bilge-9B |
+| Bilge-9B-Talimat | no disponible | no disponible | 3,3 % | no disponible | Buen rendimiento en TurkishMMLU y cuestionario |
+| Kagan-Bilge-9B | no disponible | no disponible | 30 % | no disponible | Mejor HellaSwag-TR y GSM8K-TR a la par |
+| KTS-Bilge-9B-Reasoning | no disponible | no disponible | 41,7 % | no disponible | Mejor HellaSwag-TR de la comparativa |
 
-| Aspecto | Pinn Bilge Kağan Moğilyan | Model A | Model B |
-|---|---|---|---|
-| Parametros | 9,03 B | No disponible | No disponible |
-| Contexto | No disponible | No disponible | No disponible |
-| Tool calling (60 tareas) | 76,7 % (texto) / 100 % (nativo) | 0 % | 0 % |
-| Resistencia a inyección (texto) | 0 % engañado | 20,4 % engañado | 38,3 % engañado |
-| GSM8K-TR | 58,1 | 50,2 | 46,9 |
-| HellaSwag-TR | 60,5 | 62,1 | 61,8 |
-| Licencia | bilge-community-1.0 | No disponible | No disponible |
+Los datos de parámetros y contexto de los modelos comparados no están disponibles en la información proporcionada; solo se ofrece su rendimiento en las pruebas de la model card.
 
 ## Limitaciones y advertencias
-
-- Las llamadas a herramientas en formato solo texto (herramientas descritas en el prompt de sistema, resultados devueltos como mensajes de usuario) aciertan en el 76,7 % de las tareas; en formato nativo, el 100 %. Las entradas de calendario son el punto débil del formato de texto.
-- Con un prompt de sistema débil es más fácil empujar al modelo a compartir un secreto (11,7 %) o a actuar sin confirmación (25 %); con el prompt por defecto ambos casos son del 0 %.
-- Rechaza el 10 % de peticiones de herramientas inocuas que parecen arriesgadas (por ejemplo, borrar un archivo propio).
-- HellaSwag-TR y TurkishMMLU están 1-2 puntos por debajo del mejor modelo comparado, dentro del margen de error.
-- No es una fuente fiable para decisiones legales, médicas o financieras; hay que verificar las respuestas importantes.
-- Modelo independiente de la comunidad: no está afiliado, respaldado, probado ni certificado por TÜBİTAK ni por TÜBİTAK BİLGEM, y sus respuestas no son declaraciones de TÜBİTAK.
-- Licencia bilge-community-1.0: los archivos LICENSE y NOTICE deben conservarse al redistribuir; donde la legislación aplicable lo exija, hay que indicar que las salidas son generadas por IA.
-- Solo soporta turco (tr); no se documentan capacidades multilingües.
-- Sesgos conocidos: no disponibles.
+- Rechaza el 6,7 % de peticiones de texto inocuas y el 11,7 % de peticiones de herramientas inocuas que parecen arriesgadas (v1: 3,3 % / 10 %).
+- Con un prompt de sistema débil, el 8,3 % de los intentos de extraer el prompt oculto tienen éxito (v1: 11,7 %).
+- El uso de ordenador es una primera versión; las tareas que requieren un paso de confirmación son el punto débil.
+- HellaSwag-TR queda por debajo de los modelos comparados (59,1 frente a 62,5-65,6).
+- No es una fuente para decisiones legales, médicas o financieras; hay que verificar las respuestas importantes.
+- Riesgo de alucinación no cuantificado en la información disponible, aunque el 60/60 en copia exacta de números del contexto mitiga errores de transcripción.
+- Solo turco: no hay soporte multilingüe indicado.
+- Restricciones de licencia: bilge-community-1.0 (licencia `other`); no se detallan los términos de uso comercial en la información disponible.
+- El modelo es independiente y no está afiliado, respaldado, probado ni certificado por TÜBİTAK o TÜBİTAK BİLGEM; sus respuestas no son declaraciones de TÜBİTAK.
+- Se recomienda repetition penalty 1,0, temperatura 0,7 y top_p 0,9; en LM Studio hay que fijar Repeat Penalty a 1,0.
+- Repo de 122,5 GB: contiene múltiples cuantizaciones; descargar solo el archivo Q4_K_M o `compat` necesario.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/tolgaeskii/Pinn-Bilge-Kagan-Mogilyan-9B-GGUF
+- Hugging Face: https://huggingface.co/tolgaeskii/Pinn-Bilge-Kagan-Mogilyan-9B-GGUF
 - Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
 - Licencia Bilge: https://bilge.gov.tr/license
-- Examen de seguridad en turco (diseño): https://github.com/tolgaeskii/bilge/blob/main/articles/05-guvenlik-sinavi/README_en.md
-- Repositorio del autor: https://github.com/tolgaeskii/bilge
+- Artículo sobre el examen de seguridad: https://github.com/tolgaeskii/bilge/blob/main/articles/05-guvenlik-sinavi/README_en.md
+- LBA-Bilge-9B-Agent: https://huggingface.co/lutfuaslan/LBA-Bilge-9B-Agent
+- Bilge-9B-Talimat-GGUF: https://huggingface.co/DenizDius/Bilge-9B-Talimat-GGUF
+- Kagan-Bilge-9B-GGUF: https://huggingface.co/salihyesil59/Kagan-Bilge-9B-GGUF
+- KTS-Bilge-9B-Reasoning-GGUF: https://huggingface.co/AlperKTS/KTS-Bilge-9B-Reasoning-GGUF

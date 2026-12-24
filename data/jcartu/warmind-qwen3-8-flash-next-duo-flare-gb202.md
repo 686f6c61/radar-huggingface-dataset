@@ -1,96 +1,89 @@
 # jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202
 
 ## Resumen
+WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202 es un checkpoint derivado de Qwen3.8-Flash-Next (base Qwen, familia Qwen3.8) exportado por jcartu para el runtime Flare sobre GPU NVIDIA RTX PRO 6000 Blackwell (gb202, sm_120). No es un modelo entrenado desde cero, sino una cuantización/derivación en 8 bits del checkpoint Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD de Local Inference Lab, empaquetada como "core" multi-despliegue con soporte de tensor parallel 1/2/4.
 
-WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202 es un core de despliegue derivado de Qwen/Qwen3.8-Flash-Next, publicado por el usuario jcartu dentro de la coleccion WARMIND de checkpoints locales para GPUs NVIDIA RTX PRO 6000 Blackwell (gb202, sm_120). No es un modelo entrenado desde cero: es un empaquetado de pesos cuantizados en 8 bits (herencia de la ruta NVFP4/MXFP8-CSF-QAD de Local Inference Lab) mas un sidecar de steering de 990.928 bytes que permite aplicar o desactivar la modificacion WARMIND por peticion HTTP mediante `core_parameters`.
+Su rasgo diferencial es el mecanismo DUO de steering por request: un sidecar de 990.928 bytes (warmind-qwen38-v1.2-steering.safetensors) embebido en el initial-state permite alternar entre el modelo sin steering (0.0) y el estado completamente ajustado WARMIND (1.0) en cada petición HTTP mediante core_parameters, sin reiniciar Flare ni duplicar el modelo en disco. Es un modelo abliterado y sin censura, orientado a inferencia local multimodal (pipeline image-text-to-text).
 
-Su interes tecnico esta en la infraestructura de servicio, no en una mejora de capacidades del modelo base. El core se exporta con el runtime Flare (NVIDIA hyperflare-inference, main posterior a v0.5.3) y las recetas hyperflare-recipes, e incluye tres variantes de tensor parallelism (TP1, TP2 y TP4) con concurrencia maxima nominal de 16, 16 y 32 peticiones respectivamente. Ademas incorpora un kernel Triton fusionado para el steering, compresion de KV en GPU sin perdida (codec GKV1) y kernels de prefill especificos para SM120.
-
-El pipeline declarado es image-text-to-text, por lo que el modelo base es multimodal, aunque la model card no detalla las capacidades de vision. El repositorio ocupa 379,4 GB, un tamano que refleja el almacenamiento de pesos canonicos TP1 mas derivaciones y excepciones de pesos para TP2/TP4, no el modelo en memoria.
+El repositorio ocupa 379,4 GB, lo que refleja la combinación de pesos en precisión de producción y derivaciones TP2/TP4; los parámetros reales no están verificados y no deben inferirse del tamaño del repo. La licencia es lil-license-1.0 con obligaciones de atribución a Local Inference Lab.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.8-Flash-Next; el repositorio describe el runtime Flare, no la arquitectura interna) |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y no debe inferirse de los pesos) |
+| Arquitectura | Transformer multimodal (image-text-to-text); arquitectura interna exacta no disponible |
+| Parametros totales | no disponible (recuento de parámetros sin verificar según el autor) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit; pesos derivados de NVFP4/MXFP8-CSF-QAD (formato CSF) |
-| Idiomas soportados | no disponibles |
-| Licencia | lil-license-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | safetensors; runtime Flare con `initial-state`, `flare.derivations` y `weights/exceptions/gb202-tp{2,4}` |
+| Tipos de cuantizacion | 8 bits; etiquetas NVFP4/MXFP8-CSF en el checkpoint base, más cuantización de KV lossless (GKV1) en runtime |
+| Idiomas soportados | no disponible |
+| Licencia | lil-license-1.0 (basada en Local Inference Lab License v1.0) |
+| Formato de pesos | safetensors (formato de core Flare; sidecar de steering en safetensors) |
 
 ## Arquitectura y entrenamiento
+El modelo hereda la arquitectura de Qwen3.8-Flash-Next y añade infraestructura de inferencia específica de Flare: kernel Triton fusionado para el steering (sustituye la ruta PyTorch FP32 no fusionada), prefilling SM120 con DMA row-sharded solapado, kernels Triton fusionados para PLE, combine_norm y hyperconnection down-proj/gate, y compresión lossless de KV en GPU mediante el codec GKV1 (kv_codec_gpu.cubin) aplicado en la frontera VRAM <-> DRAM del prefix-cache.
 
-El repositorio no documenta arquitectura, datos de entrenamiento, numero de tokens ni proceso de alineacion (RLHF/DPO) del modelo base. Lo que describe es la capa de despliegue: un core Flare exportado desde `main` (`17961ccd`, posterior a v0.5.3) combinado con recetas `hyperflare-recipes` `main` (`d248db65`). El core almacena los pesos canonicos TP1 y genera bajo demanda los payloads TP2 y TP4 mediante `flare.derivations` (34.187.932 bytes, 294 recetas) y el directorio `weights/exceptions/gb202-tp{2,4}`; `flare download` y `flare run` materializan esas variantes en la cache del core durante la adquisicion.
+La ruta de steering aplica el sidecar embebido con passthrough bit-exacto en 0.0 (verificado con torch.equal en los tests), sin colectivos TP adicionales. Soporta despliegue en TP1, TP2 y TP4: la rama @gb202/@main almacena los pesos canónicos TP1 más derivaciones (34.187.932 B, 294 recetas) y excepciones para TP2/TP4, que se materializan en caché durante la descarga.
 
-Las innovaciones tecnicas documentadas son de inferencia: prefill reescrito para SM120 con DMA por filas solapado, ultima capa QSA no terminal solo en cache, cola post-atencion de fila unica en prefill terminal no puntuado y kernels Triton fusionados para PLE, `combine_norm` y down-proj/gate de hyperconnection; compresion de KV en GPU sin perdida (`kv_codec_gpu.cubin`, flag `--lossless-kv-compression gpu`) en la frontera entre VRAM y cache de prefijo en DRAM; y un kernel Triton fusionado de steering que sustituye la ruta PyTorch FP32 anterior, con passthrough bit-exacto en `0.0` sin carga de bases y sin colectivos TP adicionales en la ruta de steering. El runtime incluye `AsyncTransfer`, muestreo `PreparedSampling` en un solo lanzamiento con FlashInfer y eviccion de cache de prefijo con doble turnover.
+No se documentan en la información disponible los datos de entrenamiento originales (volumen de tokens, composición del dataset, ni si hubo RLHF/DPO), ya que corresponden al modelo base Qwen3.8-Flash-Next y no al derivado.
 
 ## Capacidades
-
-- Generacion de texto y de imagen-a-texto segun el pipeline declarado (`image-text-to-text`); el detalle de capacidades de vision no esta documentado en la informacion disponible.
-- Steering por peticion: el valor `0.0` sirve el modelo base sin modificar y `1.0` aplica el steering WARMIND completo, conmutables en cada peticion HTTP via `core_parameters` sin reiniciar Flare ni duplicar el modelo en disco.
-- Variante "abliterated" y "uncensored" segun las etiquetas del repositorio, es decir, pesos con las direcciones de rechazo suprimidas.
-- Despliegue multi-GPU con tensor parallelism TP1, TP2 y TP4 sobre NVIDIA RTX PRO 6000 Blackwell (gb202, sm_120).
-- Concurrencia maxima nominal de 16 peticiones en TP1 y TP2, y 32 en TP4.
-- Soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues y modo de razonamiento extendido: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento multimodal (image-text-to-text) heredada de Qwen3.8-Flash-Next.
+- Steering por request: alternancia entre comportamiento sin ajustar (0.0) y WARMIND completo (1.0) mediante core_parameters sin reinicio.
+- Modo abliterado/uncensored: el ajuste elimina el comportamiento de rechazo típico del modelo base.
+- Servido concurrente: hasta 16 peticiones simultáneas en TP1/TP2 y 32 en TP4.
+- Compresión lossless de KV en GPU para reducir huella de memoria sin pérdida de calidad.
+- Sampling acelerado con PreparedSampling (FlashInfer, single-launch) y PreparedLogprobs.
+- Soporte de prefix-cache con evicción dual-turnover sticky.
+- Capacidad de tool calling y agentes: no documentada específicamente en la información disponible.
 
 ## Casos de uso
-
-- Servicio de inferencia multimodal en GPU Blackwell: el core esta optimizado para sm_120 con kernels de prefill Triton especificos, por lo que resulta adecuado para desplegar el modelo base en RTX PRO 6000 con `flare run` y alias de modelo `Qwen3.8-Flash-Next`.
-- A/B testing de comportamiento en produccion: al poder alternar steering `0.0` y `1.0` por peticion HTTP, se pueden comparar respuestas con y sin la modificacion WARMIND sobre el mismo trafico sin levantar dos instancias ni duplicar el almacenamiento de pesos.
-- Escalado horizontal por tensor parallelism: las ramas `gb202-tp2` y `gb202-tp4` permiten repartir el modelo entre 2 y 4 GPUs SM120, util cuando la concurrencia requerida supera las 16 peticiones simultaneas del despliegue TP1.
-- Pipelines con contexto largo y cache de prefijo: la compresion KV en GPU sin perdida (`--lossless-kv-compression gpu`) reduce el consumo de VRAM en la frontera con la cache de prefijo en DRAM, util en cargas con prefijos compartidos repetidos.
-- Inferencia con cuantizacion de 8 bits en memoria: al derivar de pesos NVFP4/MXFP8-CSF-QAD, el core reduce la huella de memoria frente a pesos de mayor precision, aunque el tamano exacto en VRAM no esta documentado.
-- Evaluacion de modelos sin filtros de rechazo: las etiquetas "abliterated" y "uncensored" indican que el checkpoint esta pensado para investigacion sobre comportamiento de rechazo y alineacion, no para despliegues comerciales orientados al publico general.
+- Servir dos modelos en uno: usar 0.0 para consultas sensibles a políticas y 1.0 para consultas creativas o sin filtros, cambiando por petición sin mantener dos copias en disco ni reiniciar el servidor.
+- Inferencia multimodal local en RTX PRO 6000 Blackwell: procesar imágenes junto con texto en un entorno de aula o laboratorio con GPU de estación de trabajo.
+- Evaluación de steering: permitir a investigadores comparar con precisión el mismo modelo con y sin steering sobre un mismo prompt, aprovechando el passthrough bit-exacto en 0.0.
+- Despliegue multi-GPU en TP2/TP4: escalar concurrencia a 32 peticiones para aplicaciones de atención al cliente o generación de contenido en un servidor con 4 GPU sm_120.
+- Pipeline de generación con prefix-cache compartido: reutilizar prefijos de conversación entre peticiones con el codec GKV1 lossless en la frontera VRAM/DRAM.
+- Investigación sobre abliteración: reproducir y auditar los efectos del ajuste WARMIND sobre el comportamiento del modelo base en tareas de generación abierta.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
-
-- GPU objetivo: NVIDIA RTX PRO 6000 Blackwell (gb202, sm_120). Las variantes TP1, TP2 y TP4 requieren 1, 2 y 4 GPUs SM120 respectivamente (`--gpus 0`, `--gpus 0,1`, `--gpus 0,1,2,3`).
-- VRAM estimada: no disponible. El repositorio ocupa 379,4 GB en disco, pero ese tamano incluye pesos canonicos TP1, derivaciones y excepciones de pesos, y no equivale a la VRAM necesaria en inferencia.
-- Compatibilidad con GPU de consumo: no disponible. El core esta construido para sm_120 y kernels Triton especificos de esa arquitectura; no se documenta soporte para A100, H100 ni RTX 4090.
-- Despliegue: runtime Flare (`flare download`, `flare run`, `flare inspect --tensor-parallel 2/4`), con FlashInfer (`5a8ceed8` y `local-inference-lab/flashinfer#206`) y kernels cubin embebidos (`kv_codec_gpu.cubin`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Concurrencia maxima nominal: 16 peticiones en TP1 y TP2, 32 en TP4.
-- Latencia y throughput: no disponibles. La model card menciona smokes en vivo sobre SM120, pero no publica cifras.
+- GPU específica requerida: NVIDIA RTX PRO 6000 Blackwell (gb202, sm_120). No hay evidencia de soporte en otras arquitecturas (Ampere, Hopper).
+- VRAM: no disponible como cifra cerrada; el repo ocupa 379,4 GB y el checkpoint base es de 8 bits, por lo que el despliegue en TP1 depende del tamaño real de pesos no verificado en la información.
+- Configuraciones oficiales: 1x SM120 (TP1), 2x SM120 (TP2) y 4x SM120 (TP4).
+- No cabe en GPU consumer convencionales; requiere GPU Blackwell de estación de trabajo.
+- Despliegue exclusivamente mediante Flare (https://github.com/NVIDIA/hyperflare-inference) con recetas hyperflare-recipes; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor documenta smoke tests SM120 pero sin métricas publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Hardware | Disponibilidad |
 |---|---|---|---|---|---|
-| WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202 | no disponible | no disponible | lil-license-1.0 | Hugging Face, 0 descargas, 2 likes | Core Flare para sm_120 con steering por peticion |
-| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | Hugging Face (modelo base) | Modelo original sin cuantizar ni steering |
-| local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD | no disponible | no disponible | Local Inference Lab License 1.0 | Hugging Face | Base cuantizada NVFP4/MXFP8-CSF-QAD sobre la que se construye este core |
-| jcartu/WARMIND-1017-DUO-FLARE-gb202 | no disponible | no disponible | no disponible | Hugging Face | Otro core DUO de la misma coleccion WARMIND |
-
-Los datos de parametros, contexto y rendimiento de los modelos comparables no estan disponibles en la informacion proporcionada.
+| WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202 | no disponible | no disponible | lil-license-1.0 | sm_120 (RTX PRO 6000) | HF, Flare |
+| Qwen/Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | diverso | HF |
+| local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD | no disponible | no disponible | Local Inference Lab License v1.0 | GPU con soporte NVFP4 | HF |
+| jcartu/WARMIND-1017-DUO-FLARE-gb202 | no disponible | no disponible | no disponible | sm_120 | HF |
 
 ## Limitaciones y advertencias
-
-- Licencia restrictiva: `lil-license-1.0` (Local Inference Lab License 1.0) con obligacion de atribucion a Local Inference Lab, Inc.; las condiciones exactas de uso comercial deben consultarse en el fichero LICENSE del repositorio.
-- El modelo esta marcado como "abliterated" y "uncensored": los pesos tienen suprimidas las direcciones de rechazo, lo que aumenta el riesgo de generar contenido inapropiado y lo hace inadecuado para productos expuestos a usuarios finales sin filtros adicionales.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; al ser una cuantizacion de 8 bits de un modelo base, puede degradar la fidelidad respecto al original, aunque no se publican evaluaciones.
-- Acoplamiento de hardware: el core depende de sm_120 (RTX PRO 6000 Blackwell) y de kernels Triton y cubin especificos; no hay evidencia de funcionamiento en otras arquitecturas.
-- La vista combinada `@gb202`/`@main` solo se sirvio en vivo con TP1 en esta release; la evidencia de TP2 y TP4 proviene de las ramas independientes.
-- `flare inspect --tensor-parallel 2/4` sobre el directorio crudo informa de ubicaciones de payload ausentes por diseno, ya que los payloads TP2/TP4 se materializan durante la adquisicion.
-- Cambio de alias rompedor: el id de modelo servido por defecto es ahora `Qwen3.8-Flash-Next`; los clientes que pidan `WARMIND-Qwen3.8-Flash-Next-DUO` deben ajustar su configuracion.
-- Idiomas soportados no documentados; el comportamiento multilingue no puede evaluarse con la informacion disponible.
-- Repositorio con 0 descargas y 2 likes: no hay evidencia de uso en produccion ni de validacion comunitaria.
+- Patente, licencia: lil-license-1.0 obliga a mantener la atribución a Local Inference Lab y a referenciar la licencia de Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD; verificar términos de uso comercial antes de producir.
+- El modelo está abliterado y sin censura: el resultado puede incluir contenido ofensivo, sesgado o no seguro; no apto para aplicaciones cara al público sin filtros externos.
+- Dependencia dura de sm_120 (Blackwell): no se garantiza ejecución en otras GPU; el soporte de TP2/TP4 no se verificó en vivo en la rama combinada @gb202.
+- Alias roto: el identificador por defecto es ahora Qwen3.8-Flash-Next; los clientes antiguos deben actualizar la configuración.
+- Alucinación: riesgo habitual en modelos generativos, no cuantificado en la información disponible.
+- Recuento de parámetros sin verificar: el autor advierte explícitamente de no inferir tamaño ni VRAM del recuento.
+- Idiomas y longitud de contexto no documentados; no usar como referencia para aplicaciones multilingües o de contexto largo sin validación previa.
+- Compatibilidad con herramientas de terceros (vLLM, TGI) no disponible; requiere el stack Flare/Hyperflare.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-DUO-FLARE-gb202
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Base cuantizada: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
-- Coleccion WARMIND SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
-- Steering Sidecar: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-Steering-Sidecar
-- WARMIND 1.3 DUO: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
-- GitHub del autor: https://github.com/jcartu
+- Modelo base cuantizado: https://huggingface.co/local-inference-lab/Qwen3.8-Flash-Next-NVFP4-MXFP8-CSF-QAD
+- GitHub autor: https://github.com/jcartu
 - WARMIND Hub: https://github.com/jcartu/WARMIND
-- Runtime Flare (NVIDIA): https://github.com/NVIDIA/hyperflare-inference
-- Recetas Flare: https://github.com/local-inference-lab/hyperflare-recipes
-- Discord de Local Inference Lab: https://discord.gg/localinferencelab
+- Colección SM120: https://huggingface.co/collections/jcartu/warmind-local-checkpoints-and-flare-sm120-cores-6b0c6439f7764becbfd62ff3
+- Steering Sidecar: https://huggingface.co/jcartu/WARMIND-Qwen3.8-Flash-Next-Steering-Sidecar
+- WARMIND 1017 DUO: https://huggingface.co/jcartu/WARMIND-1017-DUO-FLARE-gb202
+- Discord LiL: https://discord.gg/localinferencelab
+- Flare: https://github.com/NVIDIA/hyperflare-inference
+- Recetas Hyperflare: https://github.com/local-inference-lab/hyperflare-recipes

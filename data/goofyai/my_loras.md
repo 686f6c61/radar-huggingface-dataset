@@ -2,90 +2,97 @@
 
 ## Resumen
 
-`goofyai/my_loras` no es un modelo base, sino una colección de 219 LoRAs (Low-Rank Adaptation) para modelos de difusión de generación de imagen (text-to-image) de temática anime y estética ilustrada. El autor, Goofy_Ai, la publica como espejo de su carpeta local `models/Lora/my lora` de WebUI, incluyendo únicamente los archivos con la cadena "goofy" en el nombre. El repositorio ocupa 22,8 GB y está organizado por familia de modelo base: Illustrious (164 LoRAs), Pony XL (27), Tensor.art (15), SDXL (9), Anima (2), Moss Image (1) y Z-Image Turbo (1).
+`goofyai/my_loras` es un repositorio agregado de adaptadores LoRA para modelos de difusion text-to-image, mantenido por el usuario goofyai. No se trata de un modelo base con pesos completos, sino de una coleccion de cientos de LoRAs individuales en formato `.safetensors` que cubren estilos artisticos, personajes, conceptos y prendas de vestir sobre distintas familias de checkpoints: SDXL, Pony XL, Illustrious, Anima, Tensor.art, Moss Image y Z-Image Turbo.
 
-Cada LoRA está clasificado por categoría (character, clothing, concept, styles) y enlaza directamente a su archivo `.safetensors`. Las palabras de activación (trigger words) provienen de la página de Civitai del autor, con la marca `†` para las derivadas del nombre de archivo. La fuerza recomendada de aplicación es de 0,6 a 1,0.
+El repositorio ocupa 22,8 GB y segun la model card contiene 9 LoRAs para SDXL, 27 para Pony XL, 164 para Illustrious, 15 para Tensor.art, 2 para Anima, 1 para Moss Image y 1 para Z-Image Turbo. Cada fila de la galeria enlaza directamente a su archivo `.safetensors` dentro del arbol del repositorio.
 
-Su relevancia es práctica: permite a desarrolladores y artistas aplicar rápidamente estilos, personajes y conceptos concretos sobre checkpoints SDXL, Illustrious o Pony sin entrenar desde cero, aunque la licencia "other" y la ausencia de documentación técnica detallada limitan su uso en producción sin revisión legal previa.
+Es relevante para desarrolladores e investigadores que construyan pipelines de generacion de imagen por la escala de la coleccion (mas de 200 LoRAs) y porque agrupa en un solo artefacto adaptadores compatibles con varios checkpoints distintos, lo que simplifica la gestion de estilos sin tener que descargar cada LoRA por separado. La fuerza de aplicacion recomendada por el autor es de 0,6 a 1,0. No dispone de descargas ni likes en el momento de la consulta y el repositorio se creo el 19 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelos de difusión text-to-image |
-| Parametros totales | no disponible (depende del LoRA individual) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | other |
+| Arquitectura | Adaptadores LoRA (Low-Rank Adaptation) sobre modelos de difusion text-to-image del tipo SDXL, Pony XL, Illustrious, Anima, Tensor.art, Moss Image y Z-Image Turbo |
+| Parametros totales | No disponible (depende de cada LoRA individual; el repositorio completo ocupa 22,8 GB) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image, sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible; los adaptadores se distribuyen en `safetensors` con precision no especificada en la model card |
+| Idiomas soportados | No disponible |
+| Licencia | other (licencia no estandar, sin texto detallado en la informacion) |
 | Formato de pesos | safetensors |
+| Fuerza de aplicacion recomendada | 0,6 - 1,0 |
+| Tamano del repositorio | 22,8 GB |
+| Numero de LoRAs incluidos | SDXL: 9; Pony XL: 27; Illustrious: 164; Tensor.art: 15; Anima: 2; Moss Image: 1; Z-Image Turbo: 1 (total: 219) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de adaptadores LoRA entrenados sobre distintos modelos base de difusión: SDXL, Pony XL, Illustrious, Anima, Moss Image, Z-Image Turbo y modelos de Tensor.art. La distribución por familia y categoría es la siguiente: Illustrious con 164 LoRAs (26 character, 38 clothing, 41 concept, 59 styles), Pony XL con 27 (8 character, 1 clothing, 9 concept, 9 styles), Tensor.art con 15 (1 clothing, 4 concept, 10 styles), SDXL con 9 (1 character, 5 concept, 3 styles), Anima con 2 (styles), Moss Image con 1 (clothing) y Z-Image Turbo con 1 (styles).
+El repositorio no contiene un modelo de difusion entrenado desde cero, sino adaptadores LoRA que se aplican sobre checkpoints base preentrenados. La model card desglosa las categorias por checkpoint: Illustrious (26 personajes, 38 prendas, 41 conceptos, 59 estilos), Pony XL (8 personajes, 1 prenda, 9 conceptos, 9 estilos), SDXL (1 personaje, 5 conceptos, 3 estilos), Tensor.art (1 prenda, 4 conceptos, 10 estilos), Anima (2 estilos), Moss Image (1 prenda) y Z-Image Turbo (1 estilo).
 
-No se han publicado en la información disponible detalles sobre el dataset de entrenamiento, el número de pasos, el rango de los adaptadores, la tasa de aprendizaje ni si se emplearon técnicas como DreamBooth, fine-tuning con regularización o captions automáticas. Tampoco se documenta el proceso de curación de las imágenes de entrenamiento.
+No se detallan en la model card los datos de entrenamiento, el numero de imagenes, el learning rate, el rango LoRA, el optimizador ni si se aplico algun tipo de regularizacion o dataset de captions. La model card se limita a listar los adaptadores, enlazarlos y recomendar un rango de fuerza de 0,6 a 1,0. No se declaran innovaciones tecnicas adicionales (decodificacion especulativa, attention linear ni tecnicas analogas, propias de modelos de lenguaje, no aplicables aqui).
 
 ## Capacidades
 
-- Generación de imagen text-to-image condicionada por adaptadores LoRA sobre checkpoints SDXL, Pony XL, Illustrious, Anima y otros.
-- Aplicación de estilos artísticos concretos (59 LoRAs de estilo en Illustrious, 10 en Tensor.art, 9 en Pony XL).
-- Reproducción de personajes específicos de franquicias de anime y videojuegos (por ejemplo, Firefly de Honkai Star Rail, Hiyuki de Wuthering Waves, Hagakure Tooru).
-- Aplicación de conceptos (poses, expresiones faciales, elementos de escena) y prendas de ropa.
-- Control de intensidad mediante peso de LoRA, con fuerza recomendada de 0,6 a 1,0.
-- Activación mediante trigger words documentadas en Civitai o derivadas del nombre del archivo.
-- No dispone de capacidades de texto, razonamiento, código, tool calling, agentes ni multimodalidad más allá de la generación de imagen.
+- Generacion de imagenes text-to-image mediante aplicacion de LoRA sobre checkpoints SDXL, Pony XL, Illustrious, Anima, Tensor.art, Moss Image y Z-Image Turbo.
+- Reproduccion de estilos artisticos especificos (categoria mayoritaria: 59 estilos en Illustrious y 10 en Tensor.art).
+- Representacion de personajes concretos, incluidos personajes de videojuegos y anime (por ejemplo Firefly de Honkai Star Rail, Hiyuki de Wuthering Waves, Holo de Spice and Wolf, Hagakure Toru).
+- Aplicacion de conceptos visuales (poses, expresiones faciales, objetos) y prendas de vestir.
+- Aplicable en composicion con otros LoRAs del mismo repositorio sobre un mismo checkpoint.
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso: es un adaptador de generacion de imagen, no un modelo de lenguaje.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Generación de ilustraciones de personajes de anime en pipelines de Stable Diffusion WebUI: cargar el checkpoint base correspondiente (Illustrious, Pony XL o SDXL) y aplicar el LoRA de personaje con peso 0,6-1,0 y su trigger word para obtener consistencia de diseño entre imágenes.
-- Producción de fan art y contenido para comunidades de videojuegos: los LoRAs de personajes como Firefly o Hiyuki permiten mantener rasgos reconocibles sin reentrenar el modelo base.
-- Creación de estilos ilustrativos coherentes para proyectos de cómic o novela gráfica: los LoRAs de estilo (por ejemplo, `5t_style`, `araneesama`, `cutesexyrobutts_style`) aplican una estética uniforme a lo largo de una serie de viñetas.
-- Diseño de vestuario y variaciones de ropa en concept art: los LoRAs de clothing permiten explorar prendas concretas sobre un personaje base sin modificar el checkpoint.
-- Prototipado rápido de conceptos visuales para marketing o presentaciones: aplicar LoRAs de concept (poses, expresiones) sobre SDXL para generar variaciones en minutos.
-- Investigación sobre adaptadores de bajo rango en difusión: el repositorio sirve como corpus de 219 LoRAs etiquetados por familia y categoría para estudiar transferencia de estilo, composición de adaptadores y efectos del peso de LoRA.
-- Automatización de generación por lotes: al estar todos los archivos en `.safetensors` con nombres descriptivos y estructura de carpetas consistente, es posible scriptear la carga y aplicación de LoRAs en pipelines de ComfyUI o Diffusers.
+- Produccion de ilustracion anime con identidad de estilo coherente: aplicar el LoRA de estilo correspondiente al checkpoint Illustrious con fuerza 0,6-1,0 para obtener una estetica consistente en una serie de imagenes sin reentrenar el modelo base.
+- Generacion de personajes con apariencia fiel a la referencia: usar los LoRAs de personaje (por ejemplo los de Pony XL o Illustrious) combinados con prompts descriptivos para mantener rasgos de diseno concretos en merchandising, fan art o tarjetas de personaje.
+- Creacion de variaciones de vestuario sobre un mismo personaje: encadenar LoRA de personaje y LoRA de prenda (por ejemplo crop top style o prendas de la categoria clothing) sobre el mismo checkpoint para generar variantes de vestimenta.
+- Control de expresiones y poses en retratos: aplicar LoRAs de concepto como la expresion "disgusted face" o la pose "amen pose" para fijar la pose o expresion facial en una composicion.
+- Prototipado rapido de pipelines de generacion de imagen con soporte SDXL: integrar los `.safetensors` del repositorio en un pipeline ComfyUI o Diffusers y validar flujos de carga, mezcla y renderizado de LoRAs multiplos.
+- Generacion de assets para proyectos de fans o contenido de redes sociales: reutilizar adaptadores de estilo de Tensor.art o Z-Image Turbo segun el checkpoint base disponible para producir visuales con un estilo concreto a bajo coste computacional.
+- Flujos de generacion con contenido para adultos (los previews 18+ estan solo en la pestana Files): usar los LoRAs marcados como NSFW en entornos privados con la fuerza recomendada. Este caso requiere revisar licencia y politicas del checkpoint base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. Al tratarse de adaptadores LoRA de imagen, no aplican benchmarks de lenguaje tipo MMLU, HumanEval o GSM8K. La model card no incluye FID, CLIP score ni comparativas cuantitativas de calidad de imagen.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende del checkpoint base sobre el que se aplique el LoRA. Para SDXL e Illustrious se recomienda un mínimo de 8 GB de VRAM en fp16 (con optimizaciones como xformers o attention slicing), y 12-16 GB para mayor comodidad. Los LoRAs en sí añaden una sobrecarga mínima (decenas o cientos de MB).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070, RTX 4090, A100 o H100 para generación por lotes a gran escala.
-- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más para SDXL/Illustrious/Pony XL; para modelos más pequeños como SD 1.5 (no incluidos en este repo) bastaría con 4-6 GB.
-- Opciones de despliegue: Stable Diffusion WebUI (AUTOMATIC1111, Forge), ComfyUI, Diffusers, InvokeAI. No aplica vLLM, llama.cpp ni Ollama por no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible en la información proporcionada; dependen del checkpoint base, la GPU y la resolución.
+- VRAM para inferencia: no disponible de forma explicita. Cada LoRA individual anade una carga marginal de parametros sobre el checkpoint base; el requisito dominante es el del checkpoint SDXL o Pony/Illustrious asociado (tipicamente 6-10 GB en fp16 para inferencia en ComfyUI/Diffusers, dato no confirmado en la model card).
+- Almacenamiento: el repositorio completo requiere 22,8 GB en disco; conviene descargar solo los LoRAs necesarios del arbol de ficheros.
+- GPU recomendadas: no especificadas por el autor. Por compatibilidad con checkpoints SDXL/Illustrious/Pony, funcionarian GPUs con 8-16 GB como RTX 3060 12 GB, RTX 4070, RTX 4080 o RTX 4090; GPUs de datacenter como A100 o H100 son sobredimensionadas para este tipo de inferencia.
+- Cabe en GPU consumer: si, en GPUs con al menos 8 GB si el checkpoint base se ejecuta con tecnicas de ahorro de memoria.
+- Opciones de despliegue: ComfyUI, Automatic1111/Forge, Diffusers de Hugging Face, InvokeAI. No aplica vLLM, llama.cpp, Ollama ni TGI, orientados a modelos de lenguaje.
+- Latencia y throughput: no disponibles; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo / colección | Tipo | Número de adaptadores | Familias base | Licencia | Disponibilidad |
+| Repositorio / alternativa | Tipo | Numero de adaptadores | Checkpoints soportados | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| goofyai/my_loras | Colección de LoRAs | 219 | Illustrious, Pony XL, SDXL, Anima, Tensor.art, Moss Image, Z-Image Turbo | other | Hugging Face |
-| goofyai/Lora-collection | Colección de LoRAs | no disponible | SD 1.5 | other (según repo enlazado) | Hugging Face |
-| Civitai (repositorio general) | Plataforma de LoRAs | miles | múltiples | variable por autor | Civitai |
+| goofyai/my_loras | Coleccion LoRA imagen | 219 (segun model card) | SDXL, Pony XL, Illustrious, Anima, Tensor.art, Moss Image, Z-Image Turbo | other | Hugging Face (0 descargas) |
+| goofyai/Lora-collection | Coleccion LoRA SD 1.5 | No disponible | SD 1.5 | other (segun enlace de autor) | Hugging Face, enlazado desde la model card |
+| Civitai (perfil Goofy_Ai) | Plataforma de distribucion de LoRAs | Variable | SDXL, Pony, Illustrious y otros | Variable por modelo | https://civitai.com/user/Goofy_Ai |
+| Tensor.art | Plataforma de distribucion | Variable | Mencionada como categoria propia en la model card | Variable | https://tensor.art |
 
-No se dispone en la información proporcionada de comparativas cuantitativas con otras colecciones de LoRAs equivalentes.
+No se han identificado en la informacion proporcionada otras alternativas directas con datos cuantitativos comparables.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": no se especifican los términos exactos de uso comercial; es imprescindible revisar la licencia enlazada en el repositorio antes de cualquier despliegue en producción.
-- Contenido potencialmente sensible: la model card indica que existen previews 18+ en la pestaña de archivos, aunque la rejilla visible es SFW/PG13. El uso en productos comerciales o públicos requiere filtrado y moderación.
-- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta, artefactos y detalles incoherentes, especialmente con pesos altos o composiciones complejas.
-- Dependencia del modelo base: cada LoRA solo funciona correctamente sobre la familia para la que fue entrenado (Illustrious, Pony XL, SDXL, etc.); aplicar un LoRA de una familia sobre otra produce resultados degradados.
-- Trigger words incompletas: las marcadas con `†` se derivan del nombre del archivo y pueden no coincidir con las usadas en el entrenamiento, lo que afecta a la reproducibilidad.
-- Sesgos de estilo y personaje: los LoRAs de personajes y estilos reflejan los datos de entrenamiento del autor y pueden reproducir sesgos estéticos o de representación.
-- Sin documentación técnica: no hay información sobre rango, dataset, pasos de entrenamiento ni métricas; la evaluación de calidad es puramente visual.
-- Tamaño del repositorio: 22,8 GB, lo que complica su descarga completa en entornos con ancho de banda limitado; conviene descargar solo los LoRAs necesarios.
-- Sin soporte multilingüe ni de texto: no es un modelo de lenguaje; las capacidades se limitan a generación de imagen.
+- Licencia "other": no se proporciona el texto de la licencia en la model card, por lo que no se puede confirmar si el uso comercial esta permitido; es obligatorio consultar el archivo de licencia antes de desplegar.
+- El repositorio agrupa LoRAs de multiples checkpoints incompatibles entre si; aplicar un LoRA de Illustrious sobre un checkpoint Pony XL o SDXL producira resultados degenerados. Es necesario respetar la carpeta/checkpoint al que pertenece cada `.safetensors`.
+- Contenido para adultos: el autor indica que los previews 18+ estan solo en la pestana Files, lo que implica que algunos LoRAs generan contenido NSFW. Requiere filtrado y politicas de uso en produccion.
+- Riesgo de reproduccion de personajes con derechos de propiedad intelectual: los LoRAs de personajes de videojuegos y anime pueden entrar en conflicto con derechos de marca o copyright si se usan comercialmente.
+- Al ser adaptadores LoRA y no modelos completos, la calidad final depende por completo del checkpoint base y de los hiperparametros de muestreo; no hay garantias de calidad reportadas ni benchmarks.
+- No hay informacion sobre sesgos, idiomas soportados ni datos de entrenamiento, por lo que no se puede evaluar el sesgo de los adaptadores.
+- El repositorio tiene 0 descargas y 0 likes en la fecha de consulta y se creo hace pocos dias, por lo que no existe validacion comunitaria del contenido.
+- Riesgo de alucinacion en el sentido de artefactos visuales (anatomia incorrecta, coherencia de estilo pobre) no mitigado por metricas objetivas publicadas.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/goofyai/my_loras
-- Perfil del autor en Civitai: https://civitai.com/user/Goofy_Ai
+- Pestana Files (previews 18+): https://huggingface.co/goofyai/my_loras/tree/main
+- Coleccion LoRA SD 1.5 del mismo autor: https://huggingface.co/goofyai/Lora-collection
+- Perfil de Civitai del autor: https://civitai.com/user/Goofy_Ai
 - Tensor.art: https://tensor.art
-- Patreon del autor: https://www.patreon.com/GoofyAi
-- Colección de LoRAs SD 1.5: https://huggingface.co/goofyai/Lora-collection
-- Pestaña de archivos del repositorio: https://huggingface.co/goofyai/my_loras/tree/main
+- Ejemplo de fichero LoRA (estilo Illustrious): https://huggingface.co/goofyai/my_loras/blob/main/illustrious/styles/5t_style_ilxl_goofy.safetensors
+- Ejemplo de fichero LoRA (concepto Pony): https://huggingface.co/goofyai/my_loras/blob/main/pony/concept/amen_pose_pdxl_goofy.safetensors
+- Ejemplo de fichero LoRA (personaje SDXL): https://huggingface.co/goofyai/my_loras/blob/main/SDXL/character/hagakure_tooru_xl_v1_goofy.safetensors

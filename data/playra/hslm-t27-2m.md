@@ -2,90 +2,99 @@
 
 ## Resumen
 
-hslm_t27_2m es un modelo de lenguaje transformer ternario de tamano muy reducido (2 millones de parametros, segun el identificador) desarrollado por el usuario playra. Ha sido entrenado de extremo a extremo sobre el dataset TinyStories mediante programas escritos en t27, un lenguaje propio compilado con t27c que define tanto la arquitectura del modelo como el tokenizador, el bucle de entrenamiento, el formato del checkpoint y la evaluacion.
+HSLM t27 (IGLA-HSLM) es un modelo de lenguaje experimental de 2,13 millones de parámetros con pesos ternarios, desarrollado por el usuario playra dentro del proyecto GOLDEN CHAIN / IGLA y escrito con el lenguaje t27/Zig. Su propósito es servir de banco de pruebas (*spec-first training pipeline*) para validar el flujo completo de entrenamiento, evaluación y generación de un LM de juguete: el propio README se genera automáticamente a partir de los artefactos de entrenamiento, de modo que cada métrica queda trazada hasta el log de ejecución.
 
-El modelo se presenta explicitamente como un checkpoint de investigacion, no como un generador de historias util. Segun la model card, en texto de validacion supera a un modelo de conteo de bigramas entrenado sobre los mismos tokens, pero pierde frente a un trigrama. Su relevancia es metodologica: demuestra un flujo completo de entrenamiento y evaluacion reproducible con un lenguaje de programacion dedicado, y sirve como banco de pruebas para experimentos de cuantizacion ternaria a escala minima.
+Resuelve un problema de infraestructura más que de capacidad: demuestra un pipeline reproducible de un LM pequeño entrenado íntegramente en CPU (sin backend CUDA ni Metal), con verificación de integridad por SHA256, controles de ruido (contexto barajado) y evaluación determinista con semilla fija. El modelo en sí está entrenado sobre TinyStories con un vocabulario BPE de 729 tokens y una ventana de contexto de solo 27 tokens, lo que lo sitúa como artefacto de investigación, no como herramienta de producción.
 
-La informacion disponible es escasa y procede casi toda de la model card; los datos numericos concretos (conteo de parametros, tamanos de fichero, aritmetica de entrenamiento) se remiten a `model_card.t27`, un modulo t27 verificable con `t27c test-report`, y no se reproducen en el README.
+Es relevante ahora por su enfoque de cuantización ternaria en un modelo diminuto (2,13 M parámetros) y por la documentación inusualmente exhaustiva de la metodología, los fallos detectados y las métricas comparadas contra líneas base n-gram (unigram y bigram). La última actualización del repositorio data del 18 de diciembre de 2026.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer ternario (segun tags y descripcion; detalles internos en `model_card.t27`) |
-| Parametros totales | 2 millones (segun el identificador del modelo; cifra exacta en `model_card.t27`) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria (pesos ternarios, segun tags `ternary` y `t27`) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Checkpoint propietario `ckpt_8000.state` (lectura por `eval_hslm` y `train_hslm`) y export MSLH parcial `ckpt_8000.bin` |
+| Arquitectura | Transformer de 3 bloques (embed 243, FF 729), pesos ternarios |
+| Parámetros totales | 2.130.138 (aprox. 2,13 M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 27 tokens |
+| Tipos de cuantización | Pesos ternarios (t27); no se detallan formatos de cuantización adicionales |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache-2.0 (specs); el dataset TinyStories tiene licencia CDLA-Sharing-1.0 |
+| Formato de pesos | Checkpoints propios con manifiesto SHA256SUMS (ckpt_24000, ckpt_28000, train.cfg); no consta formato safetensors ni GGUF |
+| Vocabulario | 729 tokens (HSLM BPE, marcador `<|endoftext|>`) |
+| Tamaño del repositorio | 4,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de pesos ternarios de unos 2 millones de parametros. Toda la definicion —forma del modelo, tokenizador, bucle de entrenamiento, formato de checkpoint y evaluacion— esta implementada como programas `.t27` compilados con `t27c`, cuyo repositorio fuente es gHashTag/t27. La model card no detalla el numero de capas, dimensiones de atencion, cabezas ni funcion de activacion; esos datos residen en `model_card.t27`.
+El modelo es un transformer de 3 bloques con dimensión de embedding de 243 y capa feed-forward de 729, con pesos ternarios (el formato propietario t27). El entrenamiento se realizó sobre TinyStories, tokenizado a `train.tok` / `valid.tok`, alcanzando 28.000 pasos con checkpoints cada 100 pasos y evaluación cada 250. La ejecución final partió del checkpoint 25.400 y terminó limpia en el paso 28.000 con una pérdida de validación de 3,0885 nats y una pérdida de entrenamiento final de 3,0204. La ventana de contexto es de 27 tokens.
 
-El entrenamiento se realizo sobre el dataset TinyStories (roneneldan/TinyStories, licencia CDLA-Sharing-1.0). El checkpoint publicado corresponde al paso 8000 (`ckpt_8000`). No se indica en la informacion disponible el numero de tokens vistos, la composicion exacta del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La evaluacion se realizo sobre texto de validacion (`eval_8000_w19683.txt`) y se compara contra lineas base de modelos de conteo de unigramas, bigramas y trigramas (`ngram.txt`).
+El pipeline es *spec-first*: el código del harness se genera a partir de especificaciones `.t27` compiladas con t27c y Zig (`zig build-exe`), y el README se regenera con `bin/tri gen readme` de forma fail-closed (una medición ausente bloquea la escritura). El entrenador es solo CPU, con una velocidad observada de 7,6 a 16,7 s/paso (causa desconocida, atribuida a carga térmica). No se documentan RLHF, DPO ni ajuste por preferencias. Entre las verificaciones aplicadas destacan: control de contexto barajado (la pérdida sube de 3,0885 a 8,6511, lo que confirma que el modelo lee la secuencia y no solo las frecuencias), reproducibilidad determinista con semilla 42 y hash `b026324c6904b2a9`, y ausencia de tokens fuera de vocabulario en 60 historias muestreadas.
 
 ## Capacidades
 
-- Generacion de texto en ingles a escala muy reducida, orientada a frases simples del dominio TinyStories.
-- Modelado de lenguaje autoregresivo con pesos ternarios.
-- Evaluacion reproducible mediante `t27c test-report`, que re-deriva conteo de parametros, tamanos de fichero, aritmetica de entrenamiento y ordenacion frente a las lineas base.
-- Reanudacion de entrenamiento desde el checkpoint `ckpt_8000.state` con `train_hslm`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
-- Capacidad multilingue limitada al ingles.
+- Generación de texto en inglés dentro de una ventana de 27 tokens, con pérdida de validación de 3,0885 nats (perplejidad 21,94) sobre 243 ventanas.
+- Modelado de siguiente token limitado a contexto corto; supera la línea base bigram en 0,82 nats (perplejidad 2,3× menor).
+- Generación de historias cortas: en 60 muestras, 0 % de historias con repeticiones intensas, distinct-2 de 0,942 y 33 % de historias terminadas en EOS.
+- Muestreo determinista reproducible (misma semilla produce los mismos IDs).
+- Conducta condicionada por prompt a nivel de contexto vivo (4 de 4 prompts producen continuaciones únicas).
+- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento explícito.
+- Multilingüismo: no; solo inglés.
 
 ## Casos de uso
 
-- Investigacion en cuantizacion ternaria: el modelo sirve como banco de pruebas a escala minima para estudiar el efecto de pesos ternarios en la perplejidad y la calidad de generacion, con un pipeline completamente reproducible en t27.
-- Validacion de herramientas t27: permite verificar el compilador `t27c` y sus programas de entrenamiento, evaluacion y exportacion mediante `t27c test-report`, que re-deriva los numeros de la model card.
-- Linea base para modelos de conteo de n-gramas: al publicarse junto a `ngram.txt` (unigramas, bigramas y trigramas), se usa como referencia para medir cuanto aporta un transformer ternario frente a modelos estadisticos simples sobre el mismo corpus.
-- Docencia sobre pipelines de entrenamiento: el repositorio contiene el bucle de entrenamiento, el tokenizador y el formato de checkpoint como programas legibles, lo que lo hace adecuado para explicar de extremo a extremo como se entrena y evalua un LM.
-- Estudio de reproducibilidad: el checkpoint, el log de entrenamiento (`run.log`) y la evaluacion (`eval_8000_w19683.txt`) permiten auditar la aritmetica de entrenamiento y comparar resultados en condiciones identicas.
-- Pruebas de integracion de exportacion MSLH: el fichero `ckpt_8000.bin` (export parcial del trainer) permite validar herramientas de conversion y carga de checkpoints parciales.
+- Banco de pruebas de pipelines de entrenamiento: el modelo y su harness sirven para validar de extremo a extremo un flujo spec-first (spec `.t27` → binario Zig → evaluación y generación) antes de escalar a modelos mayores.
+- Investigación sobre cuantización ternaria en el extremo inferior de escala: permite estudiar cómo se comportan 2,13 M de parámetros ternarios frente a líneas base n-gram con métricas documentadas y reproducibles.
+- Reproducción de experimentos educativos: las instrucciones de `scripts/restore_hslm_tmp.sh`, `build/eval_hslm` y `build/generate_hslm` permiten reproducir el entrenamiento, la evaluación (last_loss 3,0885) y la generación en máquinas sin GPU.
+- Control de calidad de métricas: su comparación explícita contra unigram (5,8069), bigram (3,9057) e interpolado (4,0714) lo convierte en un caso de estudio de evaluación con líneas base.
+- Generación de historias cortas de juguete: dado su entrenamiento en TinyStories, produce fragmentos cortos en inglés con baja repetición (distinct-2 0,942), útil solo como demostración de muestreo.
+- Auditoría de integridad de artefactos: el manifiesto `SHA256SUMS` (273 archivos presentes en HF, 407 entradas en git) documenta un flujo de verificación reutilizable en otros proyectos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica cifras numericas de benchmarks; solo indica cualitativamente que, en texto de validacion, el modelo supera a un modelo de conteo de bigramas sobre los mismos tokens y pierde frente a un trigrama. Los resultados detallados estan en `eval_8000_w19683.txt` y `ngram.txt`, no reproducidos en la informacion disponible.
+Evaluación con la misma vara de medir: 243 ventanas de 28 tokens, puntuadas en la última posición (nats, entropía cruzada).
 
-| Comparacion | Resultado |
-|---|---|
-| Frente a bigrama (mismos tokens) | Mejor |
-| Frente a trigrama (mismos tokens) | Peor |
-| MMLU, HumanEval, GSM8K u otros | no disponible |
+| Modelo | last_loss | Perplejidad |
+|---|---|---|
+| HSLM ckpt_28000 (este modelo) | 3,0885 | 21,94 |
+| Unigram (add-1) | 5,8069 | 332,57 |
+| Bigram (backoff) | 3,9057 | 49,69 |
+| Interpolado 0,8·bigram + 0,2·unigram | 4,0714 | 58,64 |
+| Control con contexto barajado | 8,6511 | no disponible |
+
+La pérdida completa en evaluación es 2,9997 sobre 243 ventanas. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en pesos ternarios; el repositorio completo ocupa 0,7 GB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe en CPU y en GPUs de gama baja (por ejemplo, GTX 1650 o superiores).
-- Cabe en consumer GPU: si, en practicamente cualquier GPU con al menos 1 GB de VRAM.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI; la evaluacion oficial se realiza con `eval_hslm` (programa t27). El formato de checkpoint es propietario (`ckpt_8000.state`) y el export MSLH (`ckpt_8000.bin`) es parcial.
-- Latencia y throughput estimados: no disponible.
+- VRAM: no se especifica; el modelo es CPU-only y de 2,13 M de parámetros, por lo que el tamaño de inferencia es muy inferior al gigabyte (el repositorio de 4,7 GB incluye múltiples checkpoints y artefactos, no solo el modelo).
+- GPU: no requerida; el entrenador no tiene backend CUDA ni Metal, y el port a GPU figura como tarea abierta.
+- Consumer GPU: cabe en cualquier GPU, aunque no está optimizado para ejecutarse en ella.
+- Despliegue: binarios propios generados con Zig (`build/eval_hslm`, `build/generate_hslm`). No constan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia observada: 5.393 ms para 30 tokens generados con seed 42 y temperatura 0,8 en CPU.
+- Tiempo de entrenamiento total: 29.484,61 s (unas 8 h 11 min) para 28.000 pasos; velocidad de 7,6 a 16,7 s/paso.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| hslm_t27_2m | 2 M | no disponible | Transformer ternario, TinyStories | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| Modelo de bigramas (linea base del propio repo) | no disponible | no aplica | Conteo estadistico | no disponible | Incluido en `ngram.txt` |
-| Modelo de trigramas (linea base del propio repo) | no disponible | no aplica | Conteo estadistico | no disponible | Incluido en `ngram.txt` |
+No se han identificado modelos comparables en la información disponible. Los únicos puntos de referencia publicados son las líneas base estadísticas de la tabla de benchmarks (unigram y bigram), que no son modelos neuronales comparables en arquitectura.
 
-No se dispone de datos sobre otros modelos ternarios comparables en la informacion proporcionada.
+| Referencia | Parámetros | Contexto | last_loss | Licencia |
+|---|---|---|---|---|
+| HSLM t27 (este modelo) | 2,13 M | 27 tokens | 3,0885 | Apache-2.0 |
+| Bigram backoff | n/a | 2 tokens | 3,9057 | n/a |
+| Unigram add-1 | n/a | 1 token | 5,8069 | n/a |
 
 ## Limitaciones y advertencias
 
-- El autor declara explicitamente que es un checkpoint de investigacion, no un generador de historias.
-- Rendimiento inferior a un modelo de trigramas en texto de validacion; la calidad de generacion es muy limitada.
-- Solo soporta ingles.
-- No se documentan sesgos especificos, pero el entrenamiento en TinyStories implica un dominio muy restringido (cuentos infantiles sinteticos) y vocabulario acotado.
-- Riesgo alto de alucinacion y de generar texto incoherente fuera del dominio de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero el dataset TinyStories tiene licencia CDLA-Sharing-1.0, cuyas condiciones deben revisarse para usos derivados.
-- El checkpoint usa un formato propietario (`ckpt_8000.state`) y el export MSLH es parcial; no hay soporte documentado para runtimes estandar de inferencia.
-- Los datos numericos clave (parametros exactos, contexto, aritmetica de entrenamiento) no estan en el README sino en `model_card.t27`, por lo que requieren ejecutar `t27c` para verificarlos.
+- No se ha realizado evaluación de seguridad ni auditoría de sesgos.
+- Riesgo de alucinación y pérdida de coherencia alta: la ventana de 27 tokens impide mantener un hilo largo, y la pérdida por posición no cae dentro de la ventana (solo la posición 0 es peor), con una meseta cerca de 3,09.
+- El condicionamiento por prompt a nivel de nombre o palabra de contenido no está confirmado: en 50 prompts con nombre y 50 controles intercambiados, la tasa de continuaciones coherentes con el nombre fue del 34 % en ambos casos, sin ventaja del prompt.
+- Vocabulario de 729 tokens y entrenamiento exclusivo en inglés: no apto para otros idiomas ni para texto fuera de TinyStories.
+- Licencia: los specs son Apache-2.0, pero el corpus TinyStories tiene licencia CDLA-Sharing-1.0 y no se redistribuye públicamente pendiente de revisión legal; no se hace ninguna afirmación de compatibilidad de licencias, lo que debe tenerse en cuenta para uso comercial o redistribución.
+- Los pesos se alojan en un repositorio de Hugging Face privado (ckpt_24000, ckpt_28000, train.cfg, SHA256SUMS), por lo que la disponibilidad pública del modelo puede no estar garantizada.
+- Ejecución única de entrenamiento y entrenador solo CPU; la causa de la variabilidad de velocidad (7,6 a 16,7 s/paso) es desconocida.
+- Nota de integridad: `ckpt_8000.state` tiene dos hashes válidos documentados (`9034e049` en HF frente a `e5bcdac0` migrado local), lo que exige atención al verificar artefactos.
+- El mejor punto de evaluación no siempre coincide con un paso de checkpoint (eval 25.250 frente a una rejilla de 100 pasos).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/playra/hslm-t27-2m
-- Repositorio fuente de los programas t27: https://github.com/gHashTag/t27
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
+- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la información disponible.

@@ -2,113 +2,124 @@
 
 ## Resumen
 
-Turath-dalil-reranker-nli-onnx es un cross-encoder multilingue (indonesio, arabe, ingles) de dos cabezas, desarrollado por ridloabelian y afinado a partir de cross-encoder/mmarco-mMiniLMv2-L12-H384-v1. Resuelve dos tareas dentro de un pipeline RAG de dominio islamico: la reordenacion de pasajes candidatos (reranking de etapa 2) y la verificacion de la fundamentacion de citas religiosas (dalil) mediante inferencia de entailment (NLI). Es relevante porque combina ambas funciones en un unico modelo compacto cuantizado en INT8 (112,95 MB en ONNX), lo que permite desplegarlo en entornos con recursos limitados.
+turath-dalil-reranker-nli-onnx (nombre interno turath-dalil-reranker-v1) es un cross-encoder multilingue de dos cabezas desarrollado por ridloabelian y pensado para la fase de reordenacion (stage-2) de pipelines RAG y la verificacion de citas religiosas (dalil) en dominio islamico. Se ha obtenido por fine-tuning de cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (Apache-2.0), congelando los word embeddings y entrenando 21,64 millones de parametros sobre Apple Silicon (MPS). El repositorio pesa 0,4 GB y los metadatos del Hub declaran 117.645.701 parametros de pesos.
 
-El modelo forma parte de un pipeline soberano de RAG y verificacion junto a turath-fiqh-embed-onnx y dalil-span-ner-onnx. Su cabeza de relevancia produce una puntuacion de cross-atencion entre consulta y candidato, mientras que su cabeza NLI clasifica la relacion entre la cita y la fuente en cuatro categorias epistemicas. Con 117,6 millones de parametros totales y 21,64 millones entrenables (embeddings congelados), esta disenado para integrarse como etapa de reordenacion y verificacion sobre los 20 mejores candidatos de un recuperador bi-encoder.
+El modelo resuelve dos tareas en una sola pasada: por un lado devuelve relevance_logits [B, 1] para reordenar los candidatos recuperados por un bi-encoder de primera fase; por otro, nli_logits [B, 4] que clasifican la relacion entre una cita y la fuente en cuatro clases (supported, partial_truncated, contradicted_or_altered y unrelated). Se distribuye en ONNX QInt8 por canal (112,95 MB) acompanado de safetensors FP16 (224,41 MB), lo que facilita el despliegue en CPU y en entornos con poca memoria.
 
-La licencia Apache-2.0 y la disponibilidad de pesos en ONNX (INT8) y safetensors (FP16 y FP32) facilitan su adopcion tanto en investigacion como en produccion. El autor declara una auditoria de cero fugas entre los conjuntos de entrenamiento y evaluacion, lo que refuerza la validez de las metricas reportadas.
+Su relevancia actual radica en que cubre un hueco poco atendido: la verificacion de groundings epistemicos en arabe, indonesio e ingles para textos de Coran, hadiz y fiqh, con auditorias de fuga cero (surah_overlap=0, hadith_chapter_overlap=0, dalil_bench_uri_overlap=0) y una paridad numerica documentada entre FP32 y INT8 (coseno minimo por cabeza de 0,999720). Junto a turath-fiqh-embed-onnx y dalil-span-ner-onnx forma un pipeline completo de recuperacion y verificacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder transformer de dos cabezas (relevance_logits y nli_logits), basado en mmarco-mMiniLMv2-L12-H384-v1 |
-| Parametros totales | 117.645.701 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 per-channel (QInt8), FP16 y FP32 |
-| Idiomas soportados | id, ar, en, multilingual |
+| Arquitectura | Cross-encoder transformer (MiniLMv2-L12-H384) con dos cabezas de clasificacion: relevance_logits [B, 1] y nli_logits [B, 4] |
+| Parametros totales | 117.645.701 (metadatos del Hub); 21,64 M entrenables con word_embeddings congelados |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no declarada en la model card) |
+| Tipos de cuantizacion | QInt8 por canal en ONNX (int8_qint8_per_channel_gather); safetensors en FP16 |
+| Idiomas soportados | indonesio (id), arabe (ar), ingles (en) y multilingue |
 | Licencia | Apache-2.0 |
-| Formato de pesos | ONNX (INT8: 112,95 MB; FP32) y safetensors (FP16: 224,41 MB) |
+| Formato de pesos | ONNX (112,95 MB QInt8) y safetensors (224,41 MB FP16) |
+
+| Metadato adicional | Valor |
+|---|---|
+| Modelo base | cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 |
+| Libreria | ONNX |
+| Pipeline | text-classification |
+| Tamano del repositorio | 0,4 GB |
+| Descargas | 126 |
+| Fecha de creacion | 2026-12-05 |
+| Ultima actualizacion | 2026-12-24 |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un cross-encoder basado en un transformer MiniLM de 12 capas y dimension oculta 384 (mmarco-mMiniLMv2-L12-H384-v1), sobre el que se anaden dos cabezas de clasificacion: una de relevancia (salida [B, 1]) y otra de NLI de cuatro clases (salida [B, 4]). El entrenamiento se realizo en Apple Silicon (MPS) con los word_embeddings congelados, dejando 21,64 millones de parametros entrenables, y aplicando WiSE-FT con alpha=1.00.
+El modelo es un cross-encoder estandar de 12 capas MiniLMv2 (dimension oculta 384) sobre el que se anaden dos cabezas lineales independientes: una de regresion para la relevancia query-documento y otra de clasificacion de cuatro clases para el NLI de grounding. Hereda el tokenizador multilingue (pair parity de 0/500 discrepancias frente a AutoTokenizer de Hugging Face) del modelo base mmarco-mMiniLMv2. El entrenamiento se realizo en Apple Silicon sobre backend MPS congelando los word_embeddings (21,64 M parametros entrenables) y aplicando WiSE-FT con alpha=1.00.
 
-El modelo se afino sobre los datasets ridloabelian/dalil-citation-bench, ridloabelian/fiqh-muashir y ridloabelian/indonesian-ziswaf-standards. El autor declara una auditoria de cero fugas (dataset_audit.json) con solapamiento nulo de suras, capitulos de hadiz, URIs del benchmark y textos de pares. La exportacion a ONNX mantiene paridad numerica con PyTorch: diferencia absoluta maxima de 1,14e-05 entre FP32 de ambos frameworks, invariancia a padding de 2,50e-06, y similitud coseno minima de 0,999720 entre FP32 y QInt8 per-channel. El tokenizador SentencePiece puro coincide con AutoTokenizer de Hugging Face en 500 de 500 pares.
+Los datos provienen de los datasets ridloabelian/dalil-citation-bench (210 casos citados), ridloabelian/fiqh-muashir y ridloabelian/indonesian-ziswaf-standards, con una auditoria documentada de fuga cero entre particiones y evaluacion (surah_overlap=0, hadith_chapter_overlap=0, dalil_bench_uri_overlap=0, pair_text_overlap=0, fiqh_muashir_overlap=0, forbidden_hits=0). La cuantizacion QInt8 por canal se valida con una similitud coseno minima por cabeza de 0,999720 frente a FP32. La model card tambien documenta paridad numerica: diferencia maxima absoluta PyTorch FP32 frente a ONNX FP32 de 1,14e-05, invarianza a padding por lotes de 2,50e-06.
 
 ## Capacidades
 
-- Reranking de etapa 2: puntua la relevancia entre una consulta y un candidato dalil mediante cross-atencion.
-- Verificacion NLI de citas: clasifica la relacion entre cita y fuente en supported, partial_truncated, contradicted_or_altered y unrelated.
-- Fusión hibrida: admite combinacion 50/50 por z-score con la etapa 1 (0,5 * z(S1) + 0,5 * z(S2)).
-- Multilingue: consultas en indonesio, arabe e ingles sobre pasajes en arabe.
-- Dominio islamico: entrenado sobre corpus de Coran, tafsir, hadiz y fiqh (AAOIFI/DSN-MUI).
-- Clasificacion de texto (pipeline text-classification).
-- Inferencia cuantizada INT8 con paridad casi exacta respecto a FP32.
-- No dispone de generacion de texto, tool calling ni capacidades de agente: es un modelo discriminativo.
+- Reordenacion de fragmentos (stage-2 reranking): puntua pares (query, candidato) mediante relevance_logits [B, 1], pensada para reordenar el Top-20 devuelto por un bi-encoder de primera fase.
+- Verificacion de citas (NLI de grounding): nli_logits [B, 4] distingue supported, partial_truncated, contradicted_or_altered y unrelated, permitiendo rechazar citas invalidas o manipuladas.
+- Razonamiento hibrido: el autor recomienda combinar z-scores de stage-1 y stage-2 (0,5 * z(S1) + 0,5 * z(S2)), con mejoras documentadas en 7 de 8 suites respecto a la primera fase.
+- Multilingue de cobertura limitada al triangulo id / ar / en, con tareas cruzadas como consulta en indonesio contra fuente en arabe (id -> ar) y en ingles contra fuente en arabe (en -> ar).
+- Tramitacion clasica de clasificacion de texto via pipeline text-classification.
+- Integracion en pipeline ONNX Runtime con cuantizacion QInt8 lista para produccion en CPU.
+- No dispone de tool calling, generacion de texto, capacidades de vision, audio, modo razonamiento explicito ni agentes multi-paso: por su arquitectura es un modelo de clasificacion y puntuacion.
 
 ## Casos de uso
 
-- Verificacion de citas religiosas en asistentes: dado un fragmento citado por un LLM y la fuente original, el modelo emite un veredicto NLI (supported, partial_truncated, contradicted_or_altered, unrelated) para bloquear o marcar respuestas no fundamentadas antes de mostrarlas al usuario.
-- Reordenacion en RAG juridico islamico: sobre los 20 mejores candidatos de un bi-encoder, el cross-encoder recalcula la relevancia y mejora el MRR@10; el autor reporta mejoras de +0,0990 en tafsir y +0,0702 en hadiz ID->AR con la fusion hibrida.
-- Busqueda multilingue de hadices: consultas en indonesio o ingles recuperan pasajes en arabe con MRR@10 de 0,9321 (en->ar) y 0,9105 (id->ar) en etapa 2 pura.
-- Moderacion de contenido religioso: deteccion de citas alteradas o truncadas (F1 de invalid-citation de 0,9801 en zero-shot) para revision editorial.
-- Auditoria de bases documentales: clasificacion masiva de pares cita-fuente para identificar pasajes desconectados o mal atribuidos.
-- Despliegue en dispositivos con recursos limitados: el modelo INT8 de 112,95 MB cabe en CPU y en GPUs de consumo, permitiendo verificacion en el borde sin depender de la nube.
-- Filtrado previo en pipelines de atencion al cliente sobre normativa financiera islamica (ZISWAF/PSAK): reordenacion de fragmentos normativos con MRR@10 de 0,3406 en etapa 2 pura.
+- Reordenador de stage-2 en un pipeline RAG de dominio islamico: tras recuperar los 20 mejores fragmentos con turath-fiqh-embed-onnx, el modelo pontua pares (consulta, dalil) y reordena por relevance_logits; el autor documenta mejoras de MRR@10 en 7 de 8 suites con la combinacion hibrida 50/50.
+- Verificacion automatica de citas en respuestas generadas: el NLI de cuatro clases permite descartar citas contradictorias o alteradas antes de publicarlas; con 0,9919 de recall de rechazo y 0,9801 de F1 sobre citas invalidas en zero-shot.
+- Moderacion de contenido religioso: filtrar respuestas de un chatbot donde la cita aportada no respalda la afirmacion, usando la clase unrelated o contradicted_or_altered para activar un aviso.
+- Busqueda de hadiz tranliterado en indonesio o ingles contra corpus en arabe: el modelo obtiene 0,9105 MRR@10 en la suite Test Hadith ID->AR y 0,9321 en EN->AR, util para un buscador filologico que cruza idiomas.
+- Recuperacion en tafsir y comentarios coranicos: mejora la reordenacion de fragmentos de tafsir (MRR@10 pasa de 0,1910 en stage-1 a 0,2900 en hibrido S1+S2 en la suite Test Quran Tafsir).
+- Analisis de conformidad normativa financiera islamica: aplicado al dataset ziswaf PSAK (0,3471 MRR@10 en hibrido), sirve para localizar referencias en documentos contables o regulatorios.
+- Evaluacion offline de sistemas RAG: como discriminador de citas, sirve de juez en conjuntos de validacion para medir si las fuentes recuperadas respaldan las respuestas generadas.
+- Despliegue en entornos con poca CPU o notebooks: el modelo ONNX QInt8 de 112,95 MB corre en CPU sin GPU dedicada, adecuado para portales web con trafico moderado.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente). Todas las metricas corresponden a INT8 salvo donde se indique.
+Tabla de reordenacion (top-20 reranking). Datos declarados por el autor, verificados=false; cifras en formato MRR@10 / R@1.
 
-| Metrica | Conjunto | Valor |
-|---|---|---|
-| Invalid-citation F1 (zero-shot) | dalil-citation-bench (210 casos) | 0,9801 |
-| Strict 3-class macro F1 (zero-shot) | dalil-citation-bench (210 casos) | 0,9732 |
-| 4-class macro F1 (held-out) | test_dalil_nli (1200) | 0,9759 |
-| MRR@10 | Test Quran Tafsir hibrido S1+S2 | 0,2900 |
-| MRR@10 | Test Hadith ID->AR etapa 2 pura | 0,9105 |
+| Suite | Consultas | Stage-1 INT8 | Stage-2 FP32 | Stage-2 INT8 | Hibrido S1+S2 | Pool@20 |
+|---|---:|---:|---:|---:|---:|---:|
+| Test Quran (id -> ar) | 300 | 0,9106 / 0,8667 | 0,8998 / 0,8600 | 0,9005 / 0,8633 | 0,9342 / 0,9000 | 0,9867 |
+| Test Quran Tafsir (id -> ar) | 300 | 0,1910 / 0,1233 | 0,2244 / 0,1400 | 0,2228 / 0,1333 | 0,2900 / 0,2233 | 0,4533 |
+| Test Hadith (id -> ar) | 300 | 0,8403 / 0,7867 | 0,9118 / 0,9000 | 0,9105 / 0,8967 | 0,9028 / 0,8800 | 0,9400 |
+| Test Hadith (en -> ar) | 300 | 0,8853 / 0,8133 | 0,9395 / 0,9033 | 0,9321 / 0,8900 | 0,9435 / 0,9067 | 0,9900 |
+| Zero-Shot fiqh-muashir (ar -> id) | 59 | 0,7909 / 0,6949 | 0,7288 / 0,5763 | 0,7341 / 0,5932 | 0,8297 / 0,7119 | 1,0000 |
+| Zero-Shot fiqh-muashir (en -> id) | 59 | 0,7896 / 0,6780 | 0,8566 / 0,7797 | 0,8473 / 0,7627 | 0,8482 / 0,7458 | 1,0000 |
+| Zero-Shot fiqh -> primary dalil | 59 | 0,2048 / 0,0452 | 0,0505 / 0,0000 | 0,0475 / 0,0000 | 0,1319 / 0,0254 | 0,6949 |
+| Zero-Shot ziswaf PSAK | 153 | 0,3079 / 0,2362 | 0,3425 / 0,2222 | 0,3406 / 0,2213 | 0,3471 / 0,2400 | 0,6275 |
 
-Rendimiento de recuperacion por suite (MRR@10 / R@1):
+Tabla de grounding y verificacion NLI.
 
-| Suite | Etapa 1 | Etapa 2 INT8 | Hibrido S1+S2 |
-|---|---|---|---|
-| Test Quran (id->ar) | 0,9106 / 0,8667 | 0,9005 / 0,8633 | 0,9342 / 0,9000 |
-| Test Quran Tafsir (id->ar) | 0,1910 / 0,1233 | 0,2228 / 0,1333 | 0,2900 / 0,2233 |
-| Test Hadith (id->ar) | 0,8403 / 0,7867 | 0,9105 / 0,8967 | 0,9028 / 0,8800 |
-| Test Hadith (en->ar) | 0,8853 / 0,8133 | 0,9321 / 0,8900 | 0,9435 / 0,9067 |
-| Zero-shot fiqh-muashir (ar->id) | 0,7909 / 0,6949 | 0,7341 / 0,5932 | 0,8297 / 0,7119 |
-| Zero-shot fiqh-muashir (en->id) | 0,7896 / 0,6780 | 0,8473 / 0,7627 | 0,8482 / 0,7458 |
-| Zero-shot fiqh->primary dalil | 0,2048 / 0,0452 | 0,0475 / 0,0000 | 0,1319 / 0,0254 |
-| Zero-shot ZISWAF PSAK | 0,3079 / 0,2362 | 0,3406 / 0,2213 | 0,3471 / 0,2400 |
+| Suite | N | Metrica | Stage-2 FP32 | Stage-2 INT8 |
+|---|---:|---|---:|---:|
+| Held-Out test_dalil_nli (suras y capitulos disjuntos) | 1200 | 4-Class Acc / Macro F1 | 0,9750 / 0,9751 | 0,9758 / 0,9759 |
+| Zero-Shot dalil-citation-bench (210 citas) | 210 | Strict 3-Class Macro F1 | 0,9732 | 0,9732 |
+| Zero-Shot dalil-citation-bench (210 citas) | 210 | Invalid F1 / Rej Recall / FRR | 0,9801 / 0,9919 / 0,0465 | 0,9801 / 0,9919 / 0,0465 |
+
+Paridad declarada: PyTorch FP32 vs ONNX FP32 max abs diff 1,14e-05; invarianza a padding 2,50e-06; paridad de tokenizador 0/500 discrepancias; coseno minimo por cabeza FP32 vs QInt8 0,999720.
 
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB en INT8 (112,95 MB de pesos mas activaciones), en torno a 0,5 GB en FP16.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100 y RTX 4090 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: si, incluidas GTX 1650, RTX 3050 y superiores; tambien funciona en CPU.
-- Opciones de despliegue: ONNX Runtime (formato nativo), llama.cpp no aplica (no es modelo generativo), vLLM y TGI no estan orientados a cross-encoders de clasificacion; se recomienda ONNX Runtime o un servidor de inferencia compatible con ONNX.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en inferencia: no disponible. El ONNX QInt8 pesa 112,95 MB y el safetensors FP16 224,41 MB; con batch pequeno cabe comodamente en 1-2 GB de RAM/VRAM.
+- GPU recomendadas: no disponibles en la documentacion. Al ser un cross-encoder MiniLM de 12 capas es ejecutable en una RTX 4090, A100 o H100 sin problemas de capacidad, pero no se declaran cifras de throughput en esas tarjetas.
+- GPU de consumo: cabe en cualquier GPU consumer (por ejemplo GTX 1660, RTX 3060 o superiores) por el reducido tamano del modelo, y en CPU pura con ONNX Runtime.
+- Opciones de despliegue: ONNX Runtime (formato nativo del repositorio), y por herencia del modelo base el safetensors puede cargarse en frameworks PyTorch/Transformers. La model card no menciona vLLM, llama.cpp, Ollama ni TGI; cross-encoder en formato ONNX tampoco es el objetivo habitual de vLLM o TGI.
+- Latencia y throughput: no disponibles.
+- Entrenamiento: documentado en Apple Silicon con backend MPS, sin cifras de tiempo ni de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
-|---|---|---|---|---|---|
-| turath-dalil-reranker-nli-onnx | 117,6 M | no disponible | Reranking + NLI | Apache-2.0 | ONNX, safetensors |
-| cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 (base) | ~117 M | 512 tokens (tipico de MiniLM) | Reranking | Apache-2.0 | safetensors |
-| turath-fiqh-embed-onnx (etapa 1 del mismo autor) | no disponible | no disponible | Bi-encoder de recuperacion | no disponible | ONNX |
-| dalil-span-ner-onnx (mismo autor) | no disponible | no disponible | NER de spans dalil | no disponible | ONNX |
+| Modelo | Parametros | Contexto | Licencia | Uso |
+|---|---|---|---|---|
+| turath-dalil-reranker-nli-onnx | 117,6 M (21,64 M entrenables) | no disponible | Apache-2.0 | Reranking + NLI dalil (id/ar/en) |
+| Base: cross-encoder/mmarco-mMiniLMv2-L12-H384-v1 | ~117,6 M | no disponible | Apache-2.0 | Reranking multilingue general |
+| turath-fiqh-embed-onnx | no disponible | no disponible | no disponible | Stage-1 bi-encoder del mismo pipeline |
 
-No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
+El modelo es una especializacion del cross-encoder general (mmarco-mMiniLMv2) con dos cabezas (relevancia + NLI) frente a la unica cabeza de relevancia del base; no se dispone de comparativa cuantitativa frente a otros rerankers de dominio islamico.
 
 ## Limitaciones y advertencias
 
-- El modelo es discriminativo: no genera texto ni soporta tool calling; debe combinarse con un LLM generador.
-- En descubrimiento abstracto fiqh->primary dalil, la etapa 2 pura rinde peor que la etapa 1 (0,0475 frente a 0,2048); el autor recomienda usar la etapa 1 para descubrimiento grueso y la etapa 2 solo para reordenar los 20 mejores candidatos.
-- La fusion hibrida 50/50 por z-score mejora a la etapa 1 en 7 de 8 suites, pero no en todas; requiere calibracion de las puntuaciones de ambas etapas.
-- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al operar sobre textos religiosos, los errores de clasificacion pueden tener consecuencias sensibles.
-- Cobertura linguistica limitada a indonesio, arabe e ingles; el rendimiento fuera de estos idiomas no esta evaluado.
-- Longitud de contexto no documentada; el modelo base MiniLM suele limitarse a 512 tokens.
-- Metricas declaradas por el autor y no verificadas de forma independiente (verified: false en el model-index).
-- Licencia Apache-2.0 permite uso comercial, pero la responsabilidad sobre la exactitud de las citas religiosas recae en el integrador.
+- Idiomas acotados a indonesio, arabe e ingles; cobertura fuera de esos idiomas no documentada.
+- Razonamiento de fiqh abstracto a dalil primario: Stage-1 (0,2048) supera a stage-2 (0,0475) y al hibrido (0,1319) en zs_fiqh_to_dalil; en ese caso se recomienda usar turath-fiqh-embed-onnx para descubrimiento y reservar el reranker para el Top-20 y NLI.
+- En Test Quran Tafsir, el MRR@10 hibrido alcanza solo 0,2900 con Pool@20 de 0,4533, de modo que la recuperacion previa limita el rendimiento; conviene no usar el modelo sin stage-1.
+- Resultados declarados por el autor con verified=false en el model-index; no cuentan con verificacion independiente.
+- No dispone de generacion de texto: no puede usarse como modelo generativo ni como agente.
+- Licencia Apache-2.0: permite uso comercial con atribucion y sin restricciones de modificacion; no se detectan clausulas adicionales en el repositorio.
+- Sesgos y tasa de alucinacion no documentados; la verificacion NLI puede dar falsos positivos (FRR=0,0465 en citas invalidas) y requiere umbral configurable.
+- Audit de fuga realizado sobre conjuntos propios del autor, no sobre benchmarks externos; no se documentan evaluaciones en BEIR u otros benchmarks generales.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/turath-dalil-reranker-nli-onnx
 - Modelo base: https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1
-- Modelo complementario de recuperacion: https://huggingface.co/ridloabelian/turath-fiqh-embed-onnx
-- Modelo complementario de NER: https://huggingface.co/ridloabelian/dalil-span-ner-onnx
+- Componente de stage-1 del pipeline: https://huggingface.co/ridloabelian/turath-fiqh-embed-onnx
+- Componente NER del pipeline: https://huggingface.co/ridloabelian/dalil-span-ner-onnx
 - Dataset dalil-citation-bench: https://huggingface.co/datasets/ridloabelian/dalil-citation-bench
 - Dataset fiqh-muashir: https://huggingface.co/datasets/ridloabelian/fiqh-muashir
 - Dataset indonesian-ziswaf-standards: https://huggingface.co/datasets/ridloabelian/indonesian-ziswaf-standards
+- Articulo referenciado: arXiv:2612.34617 (https://arxiv.org/abs/2612.34617)

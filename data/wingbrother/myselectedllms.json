@@ -5,7 +5,7 @@
   "author": "wingbrother",
   "url": "https://huggingface.co/wingbrother/MySelectedLLMs",
   "created_at": "2026-09-06T10:17:47.000Z",
-  "updated_at": "2026-12-23T14:55:40.000Z",
+  "updated_at": "2026-12-24T14:36:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,13 +18,13 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 13282,
+  "downloads_30d": 14144,
   "trending_score": 0,
-  "parameters": 26895998464,
-  "parameters_human": "26.90B",
-  "storage_bytes": 141478635040,
-  "storage_human": "141.5 GB",
-  "context_length": 262144,
+  "parameters": 7463013674,
+  "parameters_human": "7.46B",
+  "storage_bytes": 166410164384,
+  "storage_human": "166.4 GB",
+  "context_length": 131072,
   "base_model": null,
   "formats": [
     "gguf"

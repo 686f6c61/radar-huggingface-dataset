@@ -2,82 +2,85 @@
 
 ## Resumen
 
-El modelo `cyttic/exp39-ctc-human10uninoaug-hhdgeom-llmgen-25k` es un checkpoint de 87.279.756 parámetros (aproximadamente 87,3 millones) publicado por el usuario cyttic en Hugging Face. Por la nomenclatura del identificador —que incluye los términos "ctc", "human10uninoaug", "hhdgeom" y "llmgen"—, todo apunta a un modelo de reconocimiento automático de habla (ASR) basado en CTC (Connectionist Temporal Classification), probablemente entrenado sobre datos sintéticos generados por un LLM ("llmgen") con 25.000 muestras ("25k"). Sin embargo, esta interpretación es una inferencia a partir del nombre y no está confirmada por la model card, que es una plantilla sin rellenar.
+`cyttic/exp39-ctc-human10uninoaug-hhdgeom-llmgen-25k` es un checkpoint publicado en Hugging Face por el usuario `cyttic` el 26 de octubre de 2026 y actualizado el 17 de diciembre de 2026. Por la nomenclatura del identificador (prefijo `exp39`, componente `ctc`, `human10`, `uninoaug`, `hhdgeom`, `llmgen` y sufijo `25k`) y por el tag `arxiv:1910.09700`, todo apunta a un modelo experimental de reconocimiento de voz o de modelado de secuencias con funcion de perdida CTC, probablemente entrenado sobre 25.000 pasos o con 25.000 unidades de datos, e incorporando algun tipo de aumento de datos y geometria de representaciones. Ninguno de estos extremos esta confirmado por el autor.
 
-La model card del autor es la plantilla estándar de Hugging Face sin ningún campo completado: no especifica arquitectura, datos de entrenamiento, idiomas, casos de uso ni resultados de evaluación. El repositorio ocupa 0,3 GB, lo que es coherente con un modelo de ~87 M de parámetros en precisión de 16 bits, y los pesos están en formato safetensors. La licencia declarada es MIT, lo que permite uso comercial sin restricciones significativas.
+El modelo tiene 87.279.756 parametros almacenados en el Hub (aproximadamente 87,3 millones) y un repositorio de 0,3 GB en formato safetensors. No es, por tanto, un modelo de lenguaje de gran escala: por tamano encaja en la categoria de modelos pequenos tipo encoder o seq2seq, desplegables en GPU de consumo. A fecha de consulta el repositorio registra 0 descargas y 0 me gusta, lo que indica que es un artefacto de investigacion sin adopcion publica.
 
-Por tanto, esta ficha debe leerse como un documento de evaluación con información muy limitada: la mayoría de los apartados técnicos se marcan como "no disponible" y el lector debe tratar cualquier detalle funcional como no verificado hasta que el autor publique documentación. El modelo no tiene descargas ni likes en el momento de la consulta, lo que sugiere que es un experimento interno o un checkpoint de investigación sin difusión pública.
+Su relevancia actual es limitada y de caracter experimental: la model card es la plantilla generica de Hugging Face sin cumplimentar (todos los campos contienen el marcador `[More Information Needed]`), no se declaran idiomas, pipeline ni datos de entrenamiento, y la licencia CC BY-NC-SA 4.0 prohibe el uso comercial. Debe tratarse como un checkpoint de laboratorio para reproducir o auditar un experimento concreto, no como un modelo listo para produccion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere CTC para ASR; sin confirmar) |
-| Parámetros totales | 87.279.756 |
-| Parámetros activos | no aplica (no hay indicios de MoE) |
+| Arquitectura | no disponible (la nomenclatura sugiere un modelo con funcion de perdida CTC; no confirmado) |
+| Parametros totales | 87.279.756 (aproximadamente 87,3 M) |
+| Parametros activos | no aplica (no hay indicios de que sea un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (pesos en safetensors, probablemente fp16/fp32) |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
+| Tipos de cuantizacion | no disponible (el repo solo contiene safetensors; no se publican variantes GGUF ni cuantizadas) |
+| Idiomas soportados | no disponibles |
+| Licencia | CC BY-NC-SA 4.0 |
 | Formato de pesos | safetensors |
-| Tamaño del repositorio | 0,3 GB |
-| Pipeline declarado | no disponible |
-| Fecha de creación | 2026-10-26 |
-| Última actualización | 2026-10-30 |
 
 ## Arquitectura y entrenamiento
 
-No hay información publicada sobre la arquitectura en la model card. El identificador del modelo contiene la cadena "ctc", lo que en la práctica totalidad de los casos en el ecosistema Hugging Face hace referencia a Connectionist Temporal Classification, una función de pérdida habitual en modelos de reconocimiento de voz que permite alinear secuencias de audio con transcripciones sin necesidad de alineamientos fonéticos previos. El sufijo "hhdgeom" podría referirse a un tipo de features geométricas o a un dataset concreto, y "human10uninoaug" sugiere un conjunto de datos con habla humana, posiblemente con 10 unidades o hablantes, sin aumentación de datos ("unaug").
+No se ha publicado informacion sobre la arquitectura en la model card: todos los apartados de descripcion, detalles tecnicos y procedimiento de entrenamiento contienen el marcador `[More Information Needed]`. Los unicos indicios disponibles son indirectos: el identificador incluye `ctc`, sigla habitual de *Connectionist Temporal Classification*, y el tag `arxiv:1910.09700` corresponde al articulo de Lacoste et al. (2019) sobre estimacion de emisiones de carbono, citado en la plantilla estandar de Hugging Face, no a un paper del modelo. El sufijo `llmgen` podria indicar datos generados por un LLM y `hhdgeom` alguna forma de regularizacion o representacion geometrica, pero son hipotesis no verificadas.
 
-El término "llmgen" apunta a que los datos de entrenamiento fueron generados sintéticamente mediante un modelo de lenguaje, y "25k" probablemente indica el número de muestras o el número de pasos de entrenamiento. No se dispone de información sobre el número de tokens de audio procesados, la composición del dataset, el uso de RLHF/DPO (poco probable en un modelo CTC de ASR) ni innovaciones técnicas como decodificación especulativa o atención lineal. Tampoco se documenta la infraestructura de cómputo ni los hiperparámetros de entrenamiento.
+Tampoco hay informacion sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. El unico dato cuantitativo de entrenamiento inferible es el sufijo `25k` del nombre, que sugiere 25.000 pasos de entrenamiento o 25.000 muestras, sin poder determinar cual de las dos interpretaciones es correcta.
 
 ## Capacidades
 
-- Reconocimiento automático de habla (ASR): si la interpretación del nombre es correcta, el modelo estaría diseñado para transcribir audio a texto mediante decodificación CTC.
-- Generación de texto: no confirmada; el sufijo "llmgen" sugiere relación con generación mediante LLM, pero no hay evidencia de que el modelo en sí genere texto libre.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (thinking mode, visión, audio): el audio es plausible por el nombre, pero no está documentado.
+- No se declara ninguna capacidad de forma explicita en la model card.
+- La presencia del token `ctc` en el identificador sugiere transcripcion de secuencias (tipicamente reconocimiento automatico del habla) sin alineamiento previo, aunque no esta confirmado.
+- No hay evidencia de soporte de generacion de texto libre, razonamiento, codigo ni matematicas.
+- No hay evidencia de soporte de *tool calling* ni de funcion calling.
+- No hay evidencia de capacidades de agente o razonamiento multi-paso.
+- Soporte multilingue: no disponible.
+- Capacidades especiales (modo de razonamiento con etiquetas think, vision, audio): no disponibles.
 
 ## Casos de uso
 
-Dado que no hay documentación funcional, los casos de uso se plantean como hipótesis condicionadas a la confirmación de que el modelo es un sistema CTC de ASR. No deben tomarse como aplicaciones validadas.
-
-- Transcripción de audio a texto en dominios acotados: si el modelo fue entrenado con un dataset específico ("human10uninoaug"), podría emplearse para transcribir habla de un dominio concreto con vocabulario limitado, siempre que se valide previamente contra un conjunto de test propio.
-- Prototipado de pipelines ASR: por su tamaño reducido (~87 M de parámetros), es adecuado para experimentar con decodificación CTC en entornos con recursos limitados antes de escalar a modelos mayores.
-- Investigación en datos sintéticos: el sufijo "llmgen" sugiere que el modelo sirve para estudiar el impacto de entrenar ASR con datos generados por LLM, un caso de uso académico claro.
-- Evaluación comparativa de checkpoints: al ser un experimento numerado ("exp39"), puede usarse como referencia en estudios de ablación sobre arquitecturas CTC.
-- Despliegue en dispositivos de borde: con 0,3 GB de pesos, cabría en dispositivos con poca memoria si la arquitectura es compatible con cuantización, aunque no se documentan formatos GGUF ni ONNX.
-- Filtrado o segmentación de audio: un modelo CTC puede emplearse para detectar si un segmento contiene habla y transcribirlo, integrándose en pipelines de preprocesamiento.
+- Reproduccion de experimentos de investigacion: el checkpoint permite replicar el experimento `exp39` del autor y comparar variantes de la misma familia (`human10`, `uninoaug`, `hhdgeom`) dentro de un entorno controlado de laboratorio.
+- Auditoria de modelos pequenos: con 87,3 M de parametros y pesos safetensors, es viable inspeccionar sesgos y comportamiento en un entorno academico sin coste elevado de computo.
+- Prototipado docente: sirve como ejemplo practico de entrenamiento con perdida CTC en asignaturas de aprendizaje profundo, siempre que el uso sea no comercial.
+- Punto de partida para *fine-tuning* academico: su tamano reducido permite reentrenarlo en una unica GPU de consumo con datasets pequenos de tareas de secuencias.
+- Evaluacion comparativa de tecnicas de aumento de datos: el sufijo `uninoaug` sugiere que el autor lo compara con variantes con aumento de datos; el modelo permite reproducir esa ablacion.
+- Estudio de eficiencia energetica: al ser un modelo pequeno con pesos publicados, encaja en analisis de coste de entrenamiento e inferencia usando la metodologia del articulo citado en la model card (Lacoste et al., 2019).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de WER, CER, MMLU, HumanEval ni ninguna otra evaluación.
+No se han publicado resultados de benchmarks en la informacion disponible. La seccion de evaluacion de la model card esta completamente vacia (`[More Information Needed]` en datos de test, factores, metricas y resultados).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión, pero con 87,3 M de parámetros, en fp32 ocuparía ~350 MB y en fp16 ~175 MB; el repositorio de 0,3 GB es coherente con esta estimación.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre debería ser suficiente para inferencia en fp32, aunque no se documenta el backend.
-- ¿Cabe en GPU de consumo? Sí, previsiblemente en cualquier GPU consumer moderna (GTX 1050 en adelante), dado el tamaño reducido.
-- Opciones de despliegue: no disponible. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI; al ser un posible modelo CTC, requeriría un pipeline específico de ASR (por ejemplo, `transformers` con `Wav2Vec2ForCTC` o similar) que no está confirmado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0,35 GB en FP32 (87,3 M x 4 bytes), unos 0,17 GB en FP16/BF16 y alrededor de 0,09 GB en cuantizacion de 8 bits. El repositorio ocupa 0,3 GB en disco.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM es suficiente; no se requiere A100 ni H100. Una RTX 4090, una RTX 3060 o incluso una GPU integrada moderna pueden ejecutarlo.
+- Cabe en GPU de consumo: si, con amplio margen, en practicamente cualquier GPU de los ultimos diez anos y en CPU.
+- Opciones de despliegue: al publicarse solo en safetensors, la via natural es `transformers` con PyTorch. No se han publicado pesos GGUF, por lo que llama.cpp u Ollama requeririan conversion previa. No hay pipeline declarado en el Hub, por lo que la carga mediante `pipeline()` puede fallar sin especificar la clase de modelo.
+- Latencia y throughput estimados: no disponibles. Con 87,3 M de parametros se espera una inferencia del orden de milisegundos por muestra en GPU de consumo, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se conocen modelos comparables de forma fiable porque la arquitectura y la tarea exacta del modelo no están documentadas. Como referencia de tamaño, modelos ASR como wav2vec2-base (~95 M de parámetros) o Whisper tiny (~39 M) operan en un rango similar, pero no hay datos para comparar rendimiento, contexto ni licencia de forma rigurosa.
+No hay datos suficientes para establecer una comparativa fiable: se desconoce la tarea exacta, la arquitectura y el rendimiento del modelo, y no se identifican en la informacion proporcionada modelos comparables de la misma familia.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| cyttic/exp39-ctc-human10uninoaug-hhdgeom-llmgen-25k | 87,3 M | no disponible | no disponible | CC BY-NC-SA 4.0 | 0 descargas, 0 me gusta |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card está vacía: no hay información sobre sesgos, datos de entrenamiento ni evaluación, lo que impide auditar el modelo.
-- Riesgo de alucinación: en un modelo CTC de ASR, el riesgo se traduce en transcripciones incorrectas o inventadas en segmentos con ruido o silencio; no cuantificado.
-- Limitaciones de contexto o idioma: desconocidas; el nombre sugiere un dominio muy específico ("human10uninoaug"), lo que probablemente limite la generalización.
-- Restricciones de licencia: la licencia MIT permite uso comercial, modificación y redistribución con atribución; no obstante, al no haber documentación sobre la procedencia de los datos de entrenamiento, el usuario asume el riesgo de posibles reclamaciones de terceros.
-- Caveat para producción: no debe desplegarse en producción sin una evaluación propia de WER/CER sobre datos representativos del dominio objetivo.
-- El modelo tiene 0 descargas y 0 likes, lo que indica que no ha sido validado por la comunidad.
+- La model card es la plantilla generica de Hugging Face y no contiene informacion util: no hay descripcion, casos de uso, datos de entrenamiento ni evaluacion.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir derivados bajo la misma licencia. No es apta para productos ni servicios de pago.
+- Riesgo de alucinacion y de salidas incorrectas: no evaluado por el autor; sin benchmarks no puede acotarse.
+- Sesgos conocidos: no disponibles. Al no declararse idiomas ni composicion del dataset, no puede descartarse sesgo de dominio o de idioma.
+- Longitud de contexto: desconocida, lo que impide planificar entradas largas.
+- Adopcion nula (0 descargas, 0 me gusta) y ausencia de pipeline declarado: no hay evidencia de que el modelo cargue correctamente con las utilidades estandar sin codigo adicional.
+- Nomenclatura ambigua: `25k`, `human10` y `uninoaug` no estan definidos en ningun lugar del repositorio.
+- Para produccion: no recomendado en su estado actual; requiere auditoria, documentacion y una licencia compatible con uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10uninoaug-hhdgeom-llmgen-25k
-- Referencia citada en la model card (Machine Learning Impact calculator): https://mlco2.github.io/impact#compute
-- Paper citado en la model card (Lacoste et al., 2019): https://arxiv.org/abs/1910.09700
+- Hugging Face: https://huggingface.co/cyttic/exp39-ctc-human10uninoaug-hhdgeom-llmgen-25k
+- Articulo citado en la model card (Lacoste et al., 2019, sobre emisiones de carbono): https://arxiv.org/abs/1910.09700
+- Calculadora de impacto de aprendizaje automatico: https://mlco2.github.io/impact
+- Repositorio, paper y demo del modelo: no disponibles.

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "SrivatsaOO5/merlin-fermo",
+  "slug": "srivatsaoo5-merlin-fermo",
+  "author": "SrivatsaOO5",
+  "url": "https://huggingface.co/SrivatsaOO5/merlin-fermo",
+  "created_at": "2026-12-24T13:43:54.000Z",
+  "updated_at": "2026-12-24T14:00:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "merlin",
+    "mixture-of-experts",
+    "sparse",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 10526336,
+  "parameters_human": "10.5M",
+  "storage_bytes": 21056024,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

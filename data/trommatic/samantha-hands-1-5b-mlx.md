@@ -2,87 +2,101 @@
 
 ## Resumen
 
-Samantha-hands-1.5b-mlx es un modelo de generacion de texto conversacional de 1.543.714.304 parametros (aproximadamente 1,5 mil millones), publicado por el usuario trommatic en Hugging Face. Se distribuye en formato MLX, la libreria de Apple para ejecutar modelos de aprendizaje automatico de forma nativa en silicio Apple (M-series), y esta construido sobre la arquitectura Qwen2, segun indican las etiquetas del repositorio. El modelo se ofrece cuantizado en 4 bits, lo que reduce el peso en disco y memoria a costa de cierta perdida de precision.
+Samantha hands 1.5B es un ajuste fino de Qwen2.5-1.5B-Instruct publicado por el usuario trommatic (desarrollador del proyecto Turing) que especializa el modelo base en la selección de herramientas (tool calling) para un asistente local de escritorio. El modelo recibe una petición en lenguaje natural y decide qué herramienta de Samantha debe ejecutarse y con qué argumentos, actuando como el componente de "enrutamiento de herramientas" de su aplicación.
 
-La model card publicada por el autor es practicamente vacia: solo declara el idioma (ingles), la etiqueta de pipeline (text-generation) y la libreria (mlx). No se documentan datos de entrenamiento, composicion del dataset, proceso de alineacion ni resultados de evaluacion. El repositorio tiene un tamano de 5,2 GB y apenas 16 descargas, lo que sugiere un proyecto personal o experimental de baja difusion.
+Está distribuido en formato MLX cuantizado a 4 bits (unos 850 MB en disco), pensado para ejecutarse en Mac con Apple Silicon y 16 GB de memoria unificada. Se entrenó sobre GPUs gratuitas de Kaggle y se publica bajo licencia Apache 2.0, lo mismo que el modelo base, lo que facilita su reutilización comercial. Su relevancia actual reside en que demuestra un patrón de despliegue muy concreto: modelos pequeños (1,5B) ajustados para una tarea estrecha y ejecutados 100% en local, sin coste de API ni envío de datos a la nube.
 
-Su relevancia practica es limitada y muy especifica: sirve como ejemplo de modelo pequeno conversacional empaquetado para inferencia local en Mac mediante MLX. Para cualquier evaluacion seria de capacidades o de calidad, la ausencia total de documentacion tecnica y de benchmarks impide sacar conclusiones fiables.
+La documentación del autor es deliberadamente minimalista: no hay arquitectura propia (hereda la de Qwen2.5), no se describe el dataset de ajuste ni el proceso de entrenamiento más allá de la mención a Kaggle, y no se publican benchmarks estándar (MMLU, HumanEval, GSM8K).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (transformer decoder-only, segun etiqueta del repo) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (unica variante publicada) |
-| Idiomas soportados | ingles (en) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors en formato MLX (4-bit) |
+| Arquitectura | Transformer decoder-only (Qwen2, heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1,5B (denominación del repo; el recuento de parámetros no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | 4 bits (formato MLX); cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Inglés (según la model card y los tags) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors en formato MLX (cuantizado 4 bits); existe una variante GGUF de 0,5B en otro repo |
+
+Datos adicionales del repositorio: tamaño del repo 5,2 GB (incluye artefactos no cuantizados o intermedios), librería `mlx`, pipeline `text-generation`, 34 descargas y 0 likes en el momento de la consulta. Fecha de creación: 5 de octubre de 2026; última actualización: 24 de diciembre de 2026.
 
 ## Arquitectura y entrenamiento
 
-La unica informacion disponible sobre la arquitectura es la etiqueta `qwen2` del repositorio, que corresponde a un transformer decoder-only con atencion causal, habitual en la familia Qwen2 de Alibaba. Con 1.543.714.304 parametros, el modelo encaja en el rango de los modelos pequenos de esa familia (cercano a la variante de 1,5B). No se dispone de datos sobre el numero de capas, dimensiones ocultas, cabezas de atencion ni sobre el uso de atencion con ventana deslizante o de mecanismos de RoPE.
+El modelo hereda la arquitectura Qwen2 con 1.500 millones de parámetros del checkpoint Qwen/Qwen2.5-1.5B-Instruct, un transformer decoder-only con atención de tipo GQA (el detalle exacto de cabezas y dimensiones no se detalla en la información disponible). Sobre ese modelo base se aplica un ajuste fino orientado a una tarea única: dado un enunciado del usuario, mapearlo a una llamada de herramienta con sus argumentos.
 
-Respecto al entrenamiento, no hay informacion publicada: se desconoce el volumen de tokens, la composicion del corpus, si hubo ajuste supervisado, RLHF o DPO, y si el modelo es un ajuste fino de una base Qwen2 o un entrenamiento desde cero. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento. La unica decision tecnica verificable es la cuantizacion en 4 bits empaquetada para MLX.
+No se especifican en la model card el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF, DPO o SFT supervisado. El autor solo indica que el entrenamiento se realizó en GPUs gratuitas de Kaggle y que el modelo se guarda en 4 bits (aproximadamente 850 MB). Tampoco se mencionan innovaciones técnicas propias (decodificación especulativa, atención lineal, etc.). El único dato metodológico relevante es la evaluación: el autor informa de un 94% de acierto en la selección de herramienta sobre 420 peticiones "selladas" (no vistas durante el entrenamiento), medida el 18 de noviembre de 2026.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun la etiqueta `conversational` del repositorio.
-- Generacion de texto autoregresiva estandar (pipeline `text-generation`).
-- Ejecucion nativa en Apple Silicon mediante MLX, con pesos ya cuantizados en 4 bits.
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingues: no disponibles; el modelo declara unicamente ingles.
-- Capacidades especiales (vision, audio, thinking mode): no disponibles.
+- Selección de herramientas (tool calling / function calling): el objetivo principal; el modelo elige qué herramienta de Samantha ejecutar y con qué parámetros.
+- Generación de texto conversacional: capacidad heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Integración en agentes de escritorio: forma parte de la aplicación Turing v10.26.1 como componente de enrutamiento de acciones.
+- Ejecución en local (on-device) en Apple Silicon mediante la librería MLX.
+- Capacidad multilingüe: limitada al inglés según los tags y la model card.
+- Razonamiento complejo, matemáticas avanzadas y generación de código de calidad "de modelo grande": explícitamente descartadas por el autor en la sección de límites.
+- Modo de razonamiento (etiquetas think), visión o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Prototipado local en Mac: el modelo puede cargarse con MLX en un equipo Apple Silicon para experimentar con generacion de texto conversacional sin depender de la nube, gracias a sus pesos en 4 bits y su tamano reducido.
-- Chatbot de demostracion en ingles: adecuado para montar una interfaz conversacional simple en local con fines de prueba, dado su caracter conversacional declarado.
-- Evaluacion de la libreria MLX: sirve como banco de pruebas para medir latencia y consumo de memoria de un modelo de 1,5B cuantizado en 4 bits en distintos chips Apple.
-- Base para ajuste fino experimental: al ser un modelo pequeno, puede servir como punto de partida para experimentos de fine-tuning en ingles sobre tareas acotadas, siempre que se verifique la licencia (actualmente no disponible).
-- Generacion de texto auxiliar sin requisitos de calidad alta: borradores, respuestas cortas o completado de texto en entornos de desarrollo donde la privacidad local prime sobre la precision.
-- Educacion y aprendizaje: util para estudiar como se empaqueta y distribuye un modelo Qwen2 cuantizado en MLX, revisando la estructura del repositorio safetensors.
+- **Asistente de escritorio local con herramientas**: el caso de uso nativo del modelo. El usuario pide "créame una carpeta en el escritorio" y el modelo devuelve la herramienta correspondiente con sus argumentos; encaja porque está entrenado específicamente sobre el catálogo de herramientas de Samantha.
+- **Enrutamiento de comandos en asistentes personales**: para aplicaciones que exponen un conjunto cerrado de acciones (abrir apps, leer notas, gestionar ficheros), un 1,5B ajustado permite clasificar la intención en local sin depender de un LLM en la nube ni exponer datos privados.
+- **Prototipado de agentes con presupuesto de memoria muy bajo**: con ~850 MB de pesos en 4 bits, cabe holgadamente en un Mac de 16 GB y deja casi toda la memoria para el resto de la aplicación, algo útil en demos o proyectos personales.
+- **Capa de fallback offline**: en aplicaciones que normalmente llaman a un modelo grande para tool calling, esta variante puede servir de respaldo cuando no hay conectividad, manteniendo la funcionalidad básica de selección de herramientas.
+- **Experimentos de fine-tuning especializado**: al estar bajo Apache 2.0 y partir de un modelo base también abierto, sirve como punto de partida reproducible para otras tareas de clasificación de acciones sobre catálogos propios.
+- **Aplicación de escritorio con privacidad por diseño**: al ejecutarse íntegramente en el Mac mediante MLX, ninguna petición del usuario abandona el dispositivo, lo que lo hace apto para entornos domésticos con datos sensibles.
+- **Evaluación de patrones de guardas**: el autor menciona una guarda externa que rechaza selecciones incoherentes; el modelo puede usarse como caso de estudio de cómo combinar un modelo pequeño con validaciones deterministas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estándar en la información disponible. El único dato de rendimiento publicado por el autor es la tasa de acierto en su tarea específica:
+
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Acierto en selección de herramienta | 94% | 420 peticiones selladas, no vistas en entrenamiento (medición del 18 de noviembre de 2026) |
+| MMLU | No disponible | — |
+| HumanEval | No disponible | — |
+| GSM8K | No disponible | — |
+
+El autor remite a un documento de benchmarks en el repositorio de Turing (enlace en la sección final) con las puntuaciones y los fallos individuales.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: con 1,543 mil millones de parametros en 4 bits, el peso de los pesos ronda los 0,8-1 GB; sumando overhead de inferencia (KV cache y buffers), cabe holgadamente en 2-4 GB de memoria.
-- GPU recomendadas: al estar en formato MLX, el destino natural son chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada. No es un formato pensado para GPU NVIDIA.
-- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada; en el ecosistema NVIDIA requeriria conversion previa del formato.
-- Opciones de despliegue: MLX y `mlx-lm` son las vias nativas; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto.
-- Latencia y throughput: no disponibles.
+- **VRAM/RAM estimada**: los pesos cuantizados a 4 bits ocupan aproximadamente 850 MB; en Apple Silicon comparten memoria unificada, por lo que encaja sin problema en un Mac de 16 GB (requisito que el propio autor indica para la app).
+- **GPUs recomendadas**: Apple Silicon (chip M series) con 16 GB o más de memoria unificada para la ejecución vía MLX. No es un modelo pensado para GPUs NVIDIA/AMD, ya que los pesos están en formato MLX.
+- **Cabe en GPU de consumo**: sí en cualquier Mac Apple Silicon con 16 GB; no hay indicación de compatibilidad con GPUs de consola NVIDIA en el repositorio principal (sí existe una variante GGUF de 0,5B para Windows y Linux, pero no es este modelo).
+- **Opciones de despliegue**: librería MLX (mlx_lm) en macOS; la app de escritorio SamanthaGUI lo descarga automáticamente. Opciones como vLLM, llama.cpp, Ollama o TGI no están indicadas para este checkpoint concreto.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Licencia | Formato | Especializacion |
 |---|---|---|---|---|---|
-| trommatic/samantha-hands-1.5b-mlx | 1,54B | no disponible | MLX 4-bit | no disponible | Model card vacia, sin benchmarks |
-| Qwen2-1.5B (base oficial) | 1,54B | 32.768 tokens (segun documentacion publica de Qwen2) | safetensors, GGUF, etc. | Apache 2.0 (segun publicacion de Qwen) | Modelo de referencia con documentacion y evaluaciones publicas |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens (segun su model card publica) | safetensors, GGUF | Apache 2.0 | Alternativa pequena con benchmarks publicados |
-| Llama 3.2 1B | 1,24B | 128.000 tokens (segun su model card publica) | safetensors, GGUF | Llama 3.2 Community License | Modelo pequeno ampliamente soportado por herramientas |
+| Samantha hands 1.5B (este) | 1,5B | No disponible | Apache 2.0 | MLX 4 bits | Tool calling para Samantha/Turing, inglés, on-device |
+| Qwen/Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens (característica habitual del base) | Apache 2.0 | Safetensors, MLX, GGUF | Instrucciones generales, multilingüe |
+| Samantha hands 0.5B (GGUF) | 0,5B aprox. | No disponible | No disponible en la información | GGUF | Misma tarea, para Windows/Linux |
 
-Nota: los datos de los modelos comparativos provienen de sus fichas publicas conocidas; los de samantha-hands-1.5b-mlx no estan documentados y no pueden contrastarse.
+El único comparable claro documentado es el propio modelo base Qwen2.5-1.5B-Instruct, del que este checkpoint es un ajuste fino. No hay otros modelos ajustados para la misma tarea mencionados en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, alineacion ni evaluacion, lo que impide validar su calidad o seguridad.
-- Licencia no disponible: no se puede determinar si el uso comercial esta permitido; desaconsejado en produccion hasta aclararlo.
-- Solo ingles declarado: no hay evidencia de capacidades multilingues; el rendimiento en castellano es impredecible.
-- Riesgo de alucinacion: sin datos de alineacion ni evaluaciones, se desconoce el grado de fiabilidad factual.
-- Sesgos desconocidos: al no documentarse el corpus de entrenamiento, no se pueden identificar sesgos conocidos.
-- Contexto no documentado: se desconoce la ventana maxima, lo que limita el diseno de aplicaciones con contexto largo.
-- Formato restrictivo: los pesos estan en MLX 4-bit, lo que dificulta su uso fuera del ecosistema Apple sin conversion.
-- Baja adopcion: 16 descargas y 0 likes; sin comunidad que reporte incidencias ni mejoras.
+- **Alcance muy acotado**: el autor advierte explícitamente de que el modelo "elige herramientas" y no razona, no hace matemáticas difíciles ni escribe código como un modelo grande. No debe usarse fuera de su tarea de tool calling sin validar.
+- **Sin salvaguardas propias**: el modelo por sí solo no verifica acciones destructivas (escribir, enviar o borrar); la app de Turing añade una confirmación al usuario y una guarda que rechaza selecciones incoherentes. En una integración propia es obligatorio implementar controles equivalentes antes de ejecutar acciones.
+- **Sesgos**: no hay información publicada sobre sesgos del ajuste; al heredar el modelo base, arrastra los sesgos habituales de Qwen2.5-1.5B-Instruct, especialmente hacia el inglés.
+- **Riesgo de alucinación de herramientas**: al ser un modelo pequeño de clasificación, puede invocar herramientas inexistentes o con argumentos inválidos; el 94% medido implica un 6% de fallos aun sobre peticiones de su dominio.
+- **Idioma**: solo inglés según la model card; no se espera buen rendimiento en castellano sin un ajuste adicional.
+- **Licencia**: Apache 2.0, permisiva para uso comercial, pero conviene conservar los avisos de atribución y verificar las condiciones del modelo base.
+- **Repositorio con pocas señales de mantenimiento**: 34 descargas y 0 likes en la fecha de consulta; tamaño del repo 5,2 GB frente a los ~850 MB que menciona la card, presumiblemente por pesos adicionales en el árbol de ficheros. Verificar qué artefactos descargas antes de integrarlo en producción.
+- **Hardware**: los pesos en formato MLX no son directamente portables a entornos con CUDA ni a servidores Linux estándar sin reconvertir o recurrir a la variante GGUF (que es otro modelo, de 0,5B).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/trommatic/samantha-hands-1.5b-mlx
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
-- Documentacion de Qwen2 (arquitectura base declarada): https://huggingface.co/Qwen/Qwen2-1.5B
+- Repositorio Hugging Face: https://huggingface.co/trommatic/samantha-hands-1.5b-mlx
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
+- Variante GGUF 0.5B para Windows/Linux: https://huggingface.co/trommatic/samantha-hands-gguf
+- Proyecto Turing: https://github.com/nulljosh/turing
+- Documento de benchmarks del autor: https://github.com/nulljosh/turing/blob/main/docs/BENCHMARKS.md
+- Descarga de la app para Mac: https://github.com/nulljosh/turing/releases/download/mac-app/SamanthaGUI.zip
+- Demo en navegador: https://turing.jaybulb.com

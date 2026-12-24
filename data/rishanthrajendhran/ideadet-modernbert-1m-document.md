@@ -2,98 +2,97 @@
 
 ## Resumen
 
-ProseLens-ModernBERT-L es un clasificador de texto especializado en detectar si un documento ha sido escrito por una persona o generado por un modelo de lenguaje. Lo desarrolla Rishanth Rajendhran y forma parte del ecosistema IdeaLens, un conjunto de herramientas para atribuir la procedencia de textos largos. El modelo se publica en Hugging Face bajo el identificador `rishanthrajendhran/ideadet-modernbert-1m-document` y se apoya en `answerdotai/ModernBERT-large` como modelo base.
+ProseLens-ModernBERT-L es un detector de texto generado por IA a nivel de documento desarrollado por Rishanth Rajendhran dentro del proyecto IdeaLens. Se construye mediante ajuste fino de `answerdotai/ModernBERT-large` con una cabeza de clasificacion de secuencias y devuelve una probabilidad de autoría humana (P(human)); un documento se marca como IA cuando esa probabilidad cae por debajo de un umbral calibrado.
 
-A diferencia de los detectores de nivel de idea del mismo proyecto, este modelo es un detector de prosa: lee directamente el texto del documento, sin necesidad de esquemas ni estructuras auxiliares, y emite una probabilidad de que el fragmento sea humano. La decisión de marcar un documento como generado por IA se toma aplicando un umbral calibrado sobre esa probabilidad; el umbral global por defecto corresponde a una tasa de falsos positivos del 1 % (0,18790).
+El modelo aborda la procedencia del texto escrito en prosa: lee el documento completo y estima quién escribió las palabras, sin necesidad de esquemas o resúmenes previos. Es la contraparte, basada en ModernBERT, de ProseLens y el punto de comparación para los detectores a nivel de idea del mismo ecosistema.
 
-El modelo tiene 395.833.346 parámetros (aproximadamente 396 M), un tamaño contenido que permite ejecutarlo en cualquier GPU e incluso en CPU para trabajos pequeños. Se entrenó sobre la partición de entrenamiento del corpus WildOutlines y se acompaña de umbrales calibrados sobre 80.000 documentos humanos de la partición de calibración. Su relevancia actual reside en la creciente necesidad de verificar la autoría de contenido en entornos editoriales, académicos y de moderación.
+Su relevancia actual radica en su empaquetado operativo: incluye umbrales calibrados a tasas de falsos positivos de 0,1 %, 0,5 %, 1 %, 2 % y 5 % sobre el split de calibración de WildOutlines (80.000 documentos humanos), y se integra con el paquete Python `idealens` para puntuar ficheros JSONL. El repositorio ocupa 1,6 GB y los metadatos del Hub indican 395.833.346 parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificación de secuencias |
-| Parametros totales | 395.833.346 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | CC BY-NC-SA 4.0 |
+| Arquitectura | Transformer encoder (ModernBERT-large) con cabeza de clasificacion de secuencias |
+| Parametros totales | 395.833.346 (según metadatos del Hub) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de ModernBERT-large) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MIT |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de ModernBERT-large, un encoder transformer de la familia BERT con mejoras de eficiencia propias de ModernBERT, al que se le añade una cabeza de clasificación de secuencias para la tarea binaria de atribución de autoría. La salida es una probabilidad de que el documento sea humano, P(human), y la clasificación como IA se realiza cuando esa probabilidad cae por debajo de un umbral predefinido.
+El modelo parte de `answerdotai/ModernBERT-large` (licencia Apache 2.0) y anade una cabeza de clasificacion de secuencias para la tarea `text-classification`. El pipeline declarado es de deteccion de texto IA y procedencia de prosa (`ai-text-detection`, `prose-provenance`). La salida es una probabilidad `P(human)` por documento; el umbral global por defecto es 0,18790, fijado para una tasa de falsos positivos del 1 %.
 
-El entrenamiento utiliza la partición de entrenamiento del corpus WildOutlines, un conjunto de datos orientado a la detección de texto generado por IA en escritura de formato largo. La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO; al tratarse de un clasificador, lo habitual sería un ajuste supervisado con pares de documentos humanos y generados, pero este extremo no se confirma en la información disponible. Los umbrales de decisión se ajustan sobre 80.000 documentos humanos de la partición de calibración, con cortes globales y por formato para tasas de falsos positivos del 0,1 %, 0,5 %, 1 %, 2 % y 5 %.
+El ajuste se realiza sobre el split `train` del dataset `rishanthrajendhran/WildOutlines`. No se detallan en la información disponible el numero de tokens de entrenamiento, la composición del dataset ni si se emplearon tecnicas como RLHF o DPO. El repositorio incluye un fichero `thresholds.json` con umbrales calibrados sobre los 80.000 documentos humanos del split `calibration` de WildOutlines: un corte global por tasa (0,1 %, 0,5 %, 1 %, 2 % y 5 %) y cortes por formato. El autor advierte que los umbrales no son transferibles entre modelos y que, para dominios distintos del texto web en inglés, deben recalibrarse con `idealens calibrate`.
 
 ## Capacidades
 
-- Clasificación binaria de autoría: distingue entre texto humano y texto generado por IA a nivel de documento completo.
-- Detección de prosa sin necesidad de esquema previo: a diferencia de los detectores de nivel de idea, lee el texto directamente.
-- Salida de probabilidad calibrada P(human), apta para umbralización configurable según la tasa de falsos positivos tolerada.
-- Umbrales por formato: el repositorio incluye cortes específicos para distintos formatos de documento, además del corte global.
-- Integración con la librería `idealens` para puntuar lotes de documentos en JSONL desde línea de comandos o desde Python.
-- Compatibilidad con `transformers` y con Text Embeddings Inference (endpoints compatibles).
-- Capacidad monolingüe en inglés; no se declaran capacidades multilingües.
-- No es un modelo generativo: no produce texto, solo puntuaciones de clasificación.
+- Clasificacion binaria de documentos en prosa: distingue texto humano de texto generado por IA mediante `P(human)`.
+- Puntuacion a nivel de documento completo, sin requerir esquemas ni anotaciones auxiliares.
+- Salida con veredicto y probabilidad, integrable mediante el paquete `idealens`.
+- Umbrales precalibrados a distintas tasas de falsos positivos (0,1 % a 5 %) y por formato.
+- Uso por lote sobre ficheros JSONL con campo `text`.
+- Inferencia en GPU o en CPU para trabajos pequenos.
+- No dispone de capacidades de generacion, tool calling, agentes ni vision; es exclusivamente un clasificador.
+- Capacidad multilingue limitada: el modelo esta orientado a ingles.
 
 ## Casos de uso
 
-- Moderación de contenido editorial: puntuar automáticamente manuscritos o artículos recibidos para señalar posibles envíos generados por IA antes de la revisión humana, usando el umbral de 1 % de falsos positivos como filtro inicial.
-- Verificación académica: analizar ensayos o trabajos de estudiantes con un umbral conservador (0,1 % o 0,5 % de falsos positivos) para reducir acusaciones erróneas, dado que el modelo permite elegir el corte según el coste del error.
-- Auditoría de contenido web: procesar lotes de páginas o artículos en JSONL con la CLI de `idealens` para estimar la proporción de texto generado por IA en un corpus, por ejemplo en estudios de calidad de contenido.
-- Control de calidad en agencias de contenido: clasificar borradores entregados por redactores y freelancers para verificar que cumplen las políticas de autoría humana del cliente.
-- Investigación sobre procedencia de texto: usar las puntuaciones como variable en estudios sobre la prevalencia de texto sintético, con la ventaja de disponer de umbrales calibrados y reproducibles.
-- Filtrado de datos para entrenamiento: descartar documentos sospechosos de ser generados por IA en la construcción de corpus de entrenamiento o de evaluación, aplicando cortes por formato.
-- Integración en pipelines de publicación: llamar al detector desde Python en el proceso de aceptación de artículos, registrando P(human) junto con la decisión para trazabilidad.
+- Moderacion de contenido editorial: filtrar articulos y entradas de blog antes de su publicacion, aplicando el umbral global al 1 % de falsos positivos para marcar textos con alta probabilidad de ser generados por IA.
+- Auditoria academica y editorial: revisar lotes de trabajos o manuscritos de forma masiva mediante `idealens score docs.jsonl`, priorizando los documentos por debajo del umbral para revision humana.
+- Deteccion en plataformas de contenido generado por usuarios: puntuar publicaciones largas de forma asincrona con un clasificador de encoder ligero frente a un modelo generativo, reduciendo el coste por documento.
+- Verificacion de procedencia en pipelines de datos: etiquetar corpus recopilados de la web en dominios de texto en prośa para distintos experimentos de entrenamiento o analisis.
+- Control de calidad en flujos de generacion asistida: detectar si un documento finalizado conserva la firma estadística de texto sintetico antes de entregarlo a un cliente.
+- Investigacion en deteccion: servir como linea base de comparacion frente a detectores a nivel de idea (IdeaLens) y frente a ProseLens en experimentos de evaluacion reproducibles.
+- Despliegue en entornos con recursos limitados: el autor indica que funciona en cualquier GPU y que una CPU basta para trabajos pequenos, lo que permite ejecutarlo en estaciones de trabajo sin acelerador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la configuracion de umbrales: corte global por defecto de 0,18790 para una tasa de falsos positivos del 1 %, con cortes adicionales a 0,1 %, 0,5 %, 2 % y 5 % calibrados sobre 80.000 documentos humanos de WildOutlines, ademas de cortes por formato.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en precisión completa (fp32): en torno a 1,6 GB para los pesos, más memoria para activaciones; el tamaño del repositorio es de 1,6 GB.
-- En fp16/bf16 la huella de pesos se reduce aproximadamente a la mitad (unos 0,8 GB), aunque la información disponible no detalla cuantizaciones soportadas.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de memoria libre es suficiente; una RTX 4090 o una A100 están sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1660, RTX 3060, RTX 4090, etc.), y la model card indica que una CPU es suficiente para trabajos pequeños.
-- Opciones de despliegue: `transformers` (librería declarada), Text Embeddings Inference (endpoints compatibles) y la CLI o API de Python del paquete `idealens`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Inferencia en precision completa: con 395.833.346 parametros y un repositorio de 1,6 GB, se estiman del orden de 1,6 GB en fp32 para pesos, mas memoria de activaciones segun la longitud de secuencia.
+- GPU: el autor indica que sirve cualquier GPU; por tamano, encaja sin problemas en tarjetas de consumo como RTX 4090, RTX 3090 o inferiores con al menos 4 GB de VRAM en fp16/bf16.
+- CPU: soportada para trabajos pequenos, con la latencia dependiente de la longitud del documento.
+- Opciones de despliegue: compatible con `transformers`, con el paquete `idealens` (`pip install "idealens[hf]"`), con `text-embeddings-inference` (segun los tags del Hub) y con Endpoints Compatible.
+- Cuantizacion: no disponible en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Parametros | Licencia | Enfoque | Disponibilidad |
 |---|---|---|---|---|---|
-| ProseLens-ModernBERT-L | 395.833.346 | no disponible | Detección de texto IA a nivel de prosa | CC BY-NC-SA 4.0 | Hugging Face, 102 descargas |
-| ProseLens | no disponible | no disponible | Detección de texto IA a nivel de prosa (contraparte del mismo proyecto) | no disponible | Hugging Face |
-| IdeaLens | no disponible | no disponible | Detección de ideas generadas por IA en escritura larga | no disponible | Hugging Face |
-| answerdotai/ModernBERT-large (base) | no disponible | no disponible | Encoder de propósito general | Apache 2.0 | Hugging Face |
+| ProseLens-ModernBERT-L (este modelo) | ModernBERT-large + cabeza de clasificacion | 395.833.346 | MIT | Deteccion a nivel de documento en prosa | Hugging Face, paquete `idealens` |
+| ProseLens | No disponible | No disponible | No disponible | Contraparte en prosa del ecosistema IdeaLens | Hugging Face (`rishanthrajendhran/ProseLens`) |
+| IdeaLens | No disponible | No disponible | No disponible | Detector a nivel de idea en escritura de formato largo | Hugging Face (`rishanthrajendhran/IdeaLens`) |
+| ModernBERT-large (base) | ModernBERT encoder | No disponible | Apache 2.0 | Encoder de proposito general, sin cabeza de deteccion | Hugging Face (`answerdotai/ModernBERT-large`) |
 
-La información disponible no incluye datos de rendimiento comparativo entre estos modelos, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+Los datos de contexto, parametros y rendimiento de ProseLens e IdeaLens no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia CC BY-NC-SA 4.0: prohíbe el uso comercial; cualquier uso en producción con fines lucrativos requiere una licencia distinta.
-- El modelo base ModernBERT-large es Apache 2.0, pero la licencia del modelo ajustado es más restrictiva y prevalece para los pesos derivados.
-- Solo soporta inglés; los umbrales están calibrados sobre texto web en inglés y no se garantiza su validez en otros idiomas o dominios.
-- Los umbrales de un modelo no son transferibles a otro: la model card advierte explícitamente que un corte ajustado para un modelo no sirve para las puntuaciones de otro.
-- Para documentos alejados del texto web inglés (dominios técnicos, literarios, jurídicos), se recomienda recalibrar con `idealens calibrate` sobre documentos humanos propios.
-- Riesgo de falsos positivos inherente a la tarea: incluso con el corte al 1 %, una fracción de documentos humanos será marcada como IA; en contextos con consecuencias graves (académico, laboral) conviene usar cortes más conservadores.
-- Riesgo de falsos negativos ante texto generado y posteriormente editado por humanos, o ante modelos generativos no representados en el corpus de entrenamiento.
-- No se dispone de información sobre sesgos demográficos o estilísticos del modelo, ni sobre su comportamiento con textos de autores no nativos.
-- El modelo no es generativo y no debe usarse para otras tareas de clasificación distintas de la detección de autoría.
-- No se han publicado benchmarks en la información disponible, lo que impide validar su rendimiento frente a alternativas.
+- Idioma: el modelo esta orientado exclusivamente a ingles; su comportamiento en otros idiomas no esta documentado.
+- Dominio: los umbrales se calibraron sobre documentos humanos de WildOutlines, que el propio autor describe como texto web en ingles. Para dominios distintos o textos que no se parezcan al texto web en ingles, hay que recalibrar dichos umbrales.
+- Transferencia de umbrales: un umbral calibrado para este modelo no se puede aplicar directamente a las puntuaciones de otro modelo; es necesario usar `thresholds.json` o recalibrar.
+- Tasa de falsos positivos: aun con el corte al 1 %, se espera que aproximadamente uno de cada cien documentos humanos se marque como IA. Los cortes mas estrictos (0,1 % y 0,5 %) reducen este riesgo a cambio de menor recall.
+- Sesgos: no se documentan analisis de sesgos en la informacion disponible.
+- Uso en produccion: un veredicto automatizado no deberia emplearse como prueba definitiva de autoría; conviene tratar la salida como senal de priorizacion junto con revision humana.
+- Alcance: el modelo no genera texto ni realiza razonamiento o tool calling; cualquier expectativa de ese tipo queda fuera de sus capacidades.
+- Tamano del repositorio: 1,6 GB, lo que implica un costo de descarga y almacenamiento considerable para un clasificador.
+- Adopcion limitada: 138 descargas y 0 likes en el momento de la consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/rishanthrajendhran/ideadet-modernbert-1m-document
-- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
-- ProseLens: https://huggingface.co/rishanthrajendhran/ProseLens
-- IdeaLens: https://huggingface.co/rishanthrajendhran/IdeaLens
-- Repositorio del paquete idealens: https://github.com/RishanthRajendhran/IdeaLens
-- Paquete en PyPI: https://pypi.org/project/idealens/
-- Dataset WildOutlines: https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
-- Colección IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
 - Paper (arXiv 2610.06778): https://arxiv.org/abs/2610.06778
-- Licencia CC BY-NC-SA 4.0: https://creativecommons.org/licenses/by-nc-sa/4.0/
+- Repositorio idealens: https://github.com/RishanthRajendhran/IdeaLens
+- Paquete PyPI: https://pypi.org/project/idealens/
+- Detector a nivel de idea (IdeaLens): https://huggingface.co/rishanthrajendhran/IdeaLens
+- Contraparte en prosa (ProseLens): https://huggingface.co/rishanthrajendhran/ProseLens
+- Dataset de entrenamiento (WildOutlines): https://huggingface.co/datasets/rishanthrajendhran/WildOutlines
+- Coleccion IdeaLens: https://huggingface.co/collections/rishanthrajendhran/idealens-6abee785ce6196fc0be9200f
+- Modelo base: https://huggingface.co/answerdotai/ModernBERT-large
+- Licencia MIT: https://opensource.org/license/mit

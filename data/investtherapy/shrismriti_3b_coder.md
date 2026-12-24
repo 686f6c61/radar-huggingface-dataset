@@ -2,102 +2,98 @@
 
 ## Resumen
 
-ShriSmriti Coder 3B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-3B de Alibaba, publicado por el desarrollador independiente Abhijit Chowdhury bajo el identificador `investtherapy/shrismriti_3b_Coder`. El objetivo declarado es ofrecer un asistente de programación que se ejecute en local, sin conexión a internet, sin clave de API y sin suscripción, sobre equipos de gama baja como un portátil con 4 GB de RAM o un teléfono Android. Se distribuye en formato GGUF y en dos variantes empaquetadas en archivos ZIP (Lite y Pro) que incluyen el modelo, una interfaz y una librería propia.
+ShriSmriti Coder 3B es un ajuste fino (fine-tune) del modelo Qwen2.5-Coder-3B, publicado por el usuario investtherapy (Abhijit Chowdhury) en Hugging Face. Se trata de un modelo especializado en generación de código, empaquetado en formato GGUF y distribuido junto a una interfaz propia, pensado para ejecutarse de forma totalmente offline en dispositivos con pocos recursos, como portátiles con 4 GB de RAM o teléfonos Android.
 
-El proyecto se presenta explícitamente como una beta experimental de una sola persona, orientada a tareas de programación acotadas: funciones y programas pequeños en Python, corrección de errores sencillos, JavaScript para formularios y validación, CSS para maquetación responsiva y páginas HTML de una sola página. El autor publica además resultados internos honestos de pruebas cualitativas (sin benchmarks estandarizados) y reconoce limitaciones como la debilidad en la identidad Hinglish, la invención de detalles no proporcionados y el fallo en algunas tareas interactivas.
+El autor lo presenta como una alternativa de código abierto para entornos sin conexión, sin claves API y sin suscripciones tras la descarga. El repositorio incluye dos variantes empaquetadas en ZIP: Lite (1.929.901.376 bytes sin comprimir, 1.8 GB en ZIP) y Pro (2.185.153.920 bytes sin comprimir, 2.0 GB en ZIP), diferenciadas por tamaño y velocidad en hardware limitado.
 
-Su relevancia radica en el enfoque de despliegue: un modelo de 3B parámetros cuantizado que cabe en memoria de dispositivos muy limitados, con licencia Apache 2.0 heredada del modelo base, lo que permite uso comercial sin restricciones adicionales más allá de las del propio Qwen2.5-Coder-3B.
+Su relevancia radica en la propuesta de ejecución local en dispositivos de gama baja y su licencia no comercial derivada de Qwen Research, lo que lo sitúa como una pieza experimental de investigación y evaluación más que como un modelo listo para producción. El modelo tiene 3.000 millones de parámetros nominales (heredados de la base) y su contexto no está especificado en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-Coder-3B; detalles de capas y cabezas no disponibles) |
-| Parametros totales | 3B (según el modelo base Qwen2.5-Coder-3B; cifra exacta no disponible) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el modelo base Qwen2.5-Coder-3B soporta hasta 32 768 tokens, pero no se confirma en esta ficha) |
-| Tipos de cuantizacion | GGUF; variantes Lite (1 929 901 376 bytes) y Pro (2 185 153 920 bytes); niveles de cuantización concretos (Q4_K_M, Q5_K_M, etc.) no disponibles |
-| Idiomas soportados | Inglés (`en`) según la model card; respuestas parciales en Hinglish declaradas como capacidad débil |
-| Licencia | Apache 2.0 para los pesos; MIT para el código del sistema (agent loop, runner, interfaz, filtro de prompts, retriever) |
+| Arquitectura | Transformer (derivado de Qwen2.5-Coder-3B); detalles de capas y atención no disponibles |
+| Parametros totales | 3B nominales (según el modelo base Qwen2.5-Coder-3B); recuento exacto del fine-tune no disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF; niveles concretos de cuantización no disponibles |
+| Idiomas soportados | Inglés (etiqueta `en`); el autor menciona respuestas parciales en Hinglish |
+| Licencia | Qwen Research License Agreement (uso no comercial para investigación y evaluación; uso comercial requiere licencia aparte de Alibaba Cloud) |
 | Formato de pesos | GGUF, empaquetado en archivos ZIP (Lite y Pro) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen2.5-Coder-3B, un transformer decoder-only denso de aproximadamente 3 000 millones de parámetros desarrollado por el equipo Qwen de Alibaba. ShriSmriti Coder es un fine-tune de ese modelo base, pero la model card no documenta el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de alineación como RLHF, DPO o SFT supervisado. Tampoco se detallan innovaciones técnicas propias más allá del empaquetado del sistema (agent loop, interfaz, filtro de prompts y retriever) que acompaña a los pesos en los ZIP.
+ShriSmriti Coder 3B es un fine-tune de Qwen2.5-Coder-3B, un transformer decoder-only de la familia Qwen2.5-Coder desarrollada por el equipo Qwen de Alibaba. La información disponible no detalla el número de capas, la configuración de atención (GQA/MQA), el tokenizador ni la longitud de contexto máxima de la base.
 
-El autor describe el proceso como un proyecto unipersonal construido en un portátil de gama baja y un teléfono con herramientas gratuitas, y anuncia una versión V2 con mejor velocidad, mayor soporte de Hinglish y generación web mejorada, sin fecha comprometida. No hay información pública sobre hiperparámetros, duración del entrenamiento ni datos de validación cuantitativos.
+Tampoco se especifican los datos de entrenamiento del ajuste: no se indica el volumen de tokens, la composición del dataset, ni si se emplearon técnicas como SFT, RLHF o DPO. El autor describe el modelo como una "beta honesta" y experimental, y menciona que la versión V2 está planificada con mejoras de velocidad, soporte de Hinglish y generación de sitios web. El repositorio separa la licencia de los pesos (Qwen Research) de la del código del sistema (MIT), que incluye el bucle de agente, el runner, la interfaz, el filtro de prompts y el retriever.
 
 ## Capacidades
 
-- Generación de funciones y programas pequeños en Python.
-- Corrección de errores (bug fixing) en código Python de pequeña escala; el autor indica que la corrección fue parcial en sus pruebas internas.
+- Generación de funciones y pequeños programas en Python.
+- Corrección de errores (bug-fix) en código Python de pequeña escala.
 - Generación de JavaScript para botones, formularios y validación.
-- Generación de CSS para barras de navegación, tarjetas, maquetación y diseño responsivo.
-- Construcción de sitios HTML de una sola página (panadería, contacto, calculadora, login, portfolio).
-- Respuestas a algunas preguntas de programación en Hinglish, aunque el propio autor califica esta capacidad como débil desde los pesos.
-- Rechazo de peticiones de trampas en exámenes, ofreciendo ayuda de estudio en su lugar.
-- Ejecución completamente offline en dispositivo local, sin API key ni suscripción.
-- No se declara soporte de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido (etiquetas think).
+- Generación de CSS para barras de navegación, tarjetas, layouts y diseño responsivo.
+- Creación de páginas HTML de una sola página (panadería, contacto, calculadora, login, portafolio).
+- Respuesta a algunas preguntas de programación en Hinglish.
+- Rechazo de peticiones de copia en exámenes, ofreciendo ayuda de estudio en su lugar.
+- No se documentan capacidades de tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistente de programación offline en portátiles de 4 GB de RAM: el modelo se carga en local mediante un runtime GGUF y permite escribir funciones Python o fragmentos JavaScript sin conexión, útil en entornos con conectividad intermitente o con requisitos de privacidad.
-- Generación de páginas HTML estáticas de una sola página: el autor reporta resultados correctos en pruebas internas para landing pages, páginas de contacto, calculadoras y formularios de login, lo que lo hace adecuado para prototipado rápido de sitios sencillos.
-- Maquetación CSS responsiva: puede generar estilos para barras de navegación, tarjetas y layouts, integrándose en un flujo de edición manual posterior para ajustar detalles.
-- Corrección de errores en scripts Python pequeños: útil como primera pasada en scripts de menos de unas decenas de líneas, siempre con revisión humana posterior dado que el autor reporta corrección parcial.
-- Educación y ayuda al estudio: el modelo rechaza peticiones de trampas en exámenes y ofrece explicaciones alternativas, lo que permite usarlo como apoyo en entornos educativos con supervisión.
-- Prototipado en dispositivos móviles Android: al ejecutarse offline en un teléfono, sirve para probar ideas de código o generar fragmentos HTML/CSS en movilidad sin depender de servicios en la nube.
-- Entornos air-gapped o con requisitos de soberanía de datos: al no requerir conexión, el modelo mantiene los datos en el dispositivo, adecuado para organizaciones que no pueden enviar código a APIs externas.
+- Generación de utilidades Python locales en entornos sin conexión: el modelo puede escribir funciones pequeñas y programas breves ejecutándose en un portátil de 4 GB de RAM con las variantes Lite o Pro, sin depender de servicios en la nube.
+- Prototipado rápido de componentes web: generación de HTML, CSS y JavaScript para páginas sencillas (formularios de contacto, calculadoras, pantallas de login) que se pueden revisar y probar en local.
+- Corrección de errores en scripts Python de pequeña escala: el autor documenta que la corrección de bugs funciona de forma parcial, por lo que es adecuado como asistente de primera pasada en código acotado, siempre con revisión humana.
+- Asistencia educativa en programación: el modelo rechaza peticiones de copia en exámenes y ofrece ayuda de estudio, lo que lo hace apropiado para entornos de aprendizaje supervisados.
+- Despliegue en teléfonos Android y dispositivos de gama baja: la distribución GGUF y los tamaños de 1.8 GB y 2.0 GB en ZIP permiten ejecución local sin conexión, útil para demostraciones y entornos con conectividad limitada.
+- Evaluación e investigación de fine-tunes pequeños: al estar bajo Qwen Research License, es adecuado para experimentos académicos de ajuste y comparación de modelos de 3B en tareas de código, sin uso comercial.
+- Generación de maquetas CSS responsivas: el autor reporta resultados positivos en barras de navegación CSS y estructura de portafolio, útil para esbozos de interfaz que luego se refinan manualmente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible. El autor únicamente reporta pruebas cualitativas internas con una puntuación propia sobre 194 puntos:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona únicamente una puntuación interna propia sobre 194 puntos:
 
-| Variante | Puntuación interna | Tamaño | Pruebas superadas destacadas |
-|---|---:|---:|---|
-| ShriSmriti 3B Coder Lite | 129/194 | 1 929 901 376 bytes | Panadería, contar vocales, contar líneas de notes.txt, toggle de contraseña, navbar CSS, página de contacto, Hinglish "largest", calculadora, login |
-| ShriSmriti 3B Coder Pro | 133/194 | 2 185 153 920 bytes | Landing page AK Bakery, navbar CSS, Hinglish "largest", estructura de portfolio |
+| Variante | Puntuación interna | Tamaño sin comprimir |
+|---|---|---|
+| ShriSmriti 3B Coder Lite | 129/194 | 1.929.901.376 bytes |
+| ShriSmriti 3B Coder Pro | 133/194 | 2.185.153.920 bytes |
 
-Fallos reportados por el autor: explicación de `IndexError` fallida en Lite; detalles inventados en el portfolio y fallo de la página de login como código Python en Pro. Estas cifras provienen de una evaluación propia no reproducible públicamente, por lo que no deben compararse con benchmarks estándar.
+Pruebas internas reportadas por el autor: Lite superó casos de panadería, contar vocales, contar líneas de `notes.txt`, alternar contraseña, barra de navegación CSS, página de contacto, "Hinglish largest", calculadora y login; la corrección de bugs fue parcial y falló la explicación de `IndexError`. Pro superó la landing de AK Bakery, barra de navegación CSS, "Hinglish largest" y estructura de portafolio; inventó detalles no proporcionados en el portafolio y falló la página de login como código Python. Estas pruebas no son comparables con benchmarks públicos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el autor indica que funciona en un portátil con 4 GB de RAM y en un teléfono Android; la variante Lite (1,8 GB en ZIP) es la recomendada para 4 GB de RAM y la Pro (2,0 GB en ZIP) requiere algo más de memoria y es más lenta en dispositivos de gama baja.
-- GPU recomendadas: no se especifican GPU concretas; el enfoque es CPU y dispositivos de gama baja. No hay datos sobre rendimiento en A100, H100 ni RTX 4090.
-- GPU de consumo: no hay información sobre compatibilidad con GPU de consumo; el proyecto está orientado a ejecución en CPU y móvil.
-- Opciones de despliegue: el proyecto se distribuye con su propio sistema (agent loop, runner, interfaz, filtro de prompts y retriever) empaquetado en los ZIP; no se menciona compatibilidad explícita con vLLM, llama.cpp, Ollama o TGI, aunque el formato GGUF es compatible con runtimes GGUF habituales.
-- Latencia y throughput: no disponibles; el autor advierte que la velocidad depende del calor del dispositivo, la RAM y el tamaño del prompt.
+- VRAM/RAM estimada: el autor indica ejecución en portátiles con 4 GB de RAM y teléfonos Android; Lite (1.8 GB en ZIP) es la opción recomendada para 4 GB de RAM, Pro (2.0 GB en ZIP) es más grande y lenta en dispositivos de gama baja.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- GPU de consumo: no se especifica compatibilidad con GPU concretas; el enfoque declarado es CPU/RAM en dispositivos de gama baja.
+- Opciones de despliegue: el repositorio distribuye archivos ZIP con modelo GGUF, sistema ShriSmriti, interfaz, librería y guía paso a paso; no se mencionan vLLM, llama.cpp, Ollama ni TGI de forma explícita.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad depende del calor del dispositivo, la RAM y el tamaño del prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ShriSmriti Coder 3B | ~3B | No disponible | Apache 2.0 (pesos) / MIT (código) | Hugging Face (ZIP, GGUF) | Fine-tune de Qwen2.5-Coder-3B, orientado a offline y gama baja |
-| Qwen2.5-Coder-3B | ~3B | 32 768 tokens (según documentación del modelo base) | Apache 2.0 | Hugging Face | Modelo base; sin el empaquetado de sistema de ShriSmriti |
-| Qwen2.5-Coder-1.5B | ~1,5B | 32 768 tokens (según documentación del modelo base) | Apache 2.0 | Hugging Face | Alternativa más ligera para dispositivos muy limitados |
-| DeepSeek-Coder-1.3B | ~1,3B | 16 384 tokens (según documentación del modelo base) | DeepSeek License | Hugging Face | Alternativa de tamaño similar para código, con licencia propia |
+| ShriSmriti 3B Coder (Lite/Pro) | 3B nominales | No disponible | 129/194 y 133/194 en evaluación interna propia | Qwen Research (no comercial) | Hugging Face (ZIP), GitHub |
+| Qwen2.5-Coder-3B (base) | 3B | No disponible en la información | No disponible | Qwen Research / Qwen License según variante | Hugging Face |
+| Otras alternativas de 3B para código | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita a modelos de la misma familia y tamaño porque no hay benchmarks públicos de ShriSmriti que permitan comparaciones de rendimiento fiables frente a otros modelos de código.
+La única comparación directa posible en la información disponible es con su modelo base Qwen2.5-Coder-3B, del que hereda arquitectura y licencia; no hay datos públicos de benchmarks para comparar el fine-tune con otras alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El autor califica el modelo como beta experimental y prototipo, no como producto terminado; puede generar código incorrecto, incompleto o inseguro.
-- Riesgo de alucinación: el autor reporta invención de detalles cuando no se proporcionan (por ejemplo, en la generación de un portfolio).
-- Identidad Hinglish débil desde los pesos; el soporte multilingüe se limita al inglés declarado y a respuestas parciales en Hinglish.
-- Algunas páginas interactivas pueden fallar; la página de login falló como código Python en las pruebas del autor.
-- La explicación de `IndexError` falló en la variante Lite.
-- La longitud de contexto no está documentada en la model card; no debe asumirse un valor concreto sin verificar el modelo base.
-- La licencia Apache 2.0 permite uso comercial de los pesos, pero el código del sistema es MIT y el proyecto no está afiliado a Alibaba, Qwen, Google, Meta, Microsoft ni OpenAI.
-- El autor desaconseja su uso en trabajos críticos (banca, pagos, medicina, seguridad o datos reales de usuarios) sin pruebas seguras previas.
-- No hay garantía de resultados: velocidad, precisión y calidad varían según dispositivo, tarea, prompt, RAM y temperatura.
-- El proyecto tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y poca validación comunitaria.
+- El autor la describe explícitamente como una beta experimental y no un producto terminado; puede generar código incorrecto, incompleto o inseguro.
+- Riesgo de alucinación documentado: Pro inventó detalles no proporcionados en la generación de un portafolio web; el autor advierte de que se pueden omitir o inventar detalles exactos.
+- La identidad en Hinglish desde los pesos es débil; el soporte multilingüe es limitado y no se garantiza fuera del inglés.
+- Fallos documentados: la corrección de bugs es parcial, la explicación de `IndexError` falló en Lite y la página de login falló como código Python en Pro.
+- La generación de webs multipágina y LaTeX queda pospuesta a la V2.
+- Restricción de licencia: los pesos están bajo Qwen Research License Agreement, solo para investigación y evaluación no comercial; el uso comercial requiere licencia adicional de Alibaba Cloud y la redistribución debe incluir el acuerdo, atribución y avisos de modificación.
+- El código del sistema (agente, runner, interfaz, filtro de prompts, retriever) está bajo licencia MIT, separada de la licencia de los pesos.
+- No debe usarse en trabajos críticos (banca, pagos, medicina, seguridad o datos reales de usuarios) sin pruebas seguras; uso bajo responsabilidad del usuario y sin garantía.
+- El modelo no está afiliado a Alibaba, Qwen, Google, Meta, Microsoft ni OpenAI.
+- Descargas registradas: 0 en el momento de la consulta, con 1 like, lo que indica una adopción mínima y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/investtherapy/shrismriti_3b_Coder
+- Repositorio en Hugging Face: https://huggingface.co/investtherapy/shrismriti_3b_Coder
+- Descarga variante Lite: https://huggingface.co/investtherapy/shrismriti_3b_Coder/resolve/main/ShriSmriti-3B-Coder-Lite.zip
+- Descarga variante Pro: https://huggingface.co/investtherapy/shrismriti_3b_Coder/resolve/main/ShriSmriti-3B-Coder-Pro.zip
 - Repositorio GitHub: https://github.com/investtherapy/shrismriti_3b_Coder
-- Descarga Lite (ZIP): https://huggingface.co/investtherapy/shrismriti_3b_Coder/resolve/main/ShriSmriti-3B-Coder-Lite.zip
-- Descarga Pro (ZIP): https://huggingface.co/investtherapy/shrismriti_3b_Coder/resolve/main/ShriSmriti-3B-Coder-Pro.zip
-- Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-3B
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Apoyo al autor: https://paypal.me/abhijitchowdhury013
+- Modelo base Qwen2.5-Coder-3B: https://huggingface.co/Qwen/Qwen2.5-Coder-3B (referenciado en los metadatos del repositorio)

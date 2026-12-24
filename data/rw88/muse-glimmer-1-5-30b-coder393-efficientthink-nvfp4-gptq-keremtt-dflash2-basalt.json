@@ -5,7 +5,7 @@
   "author": "rw88",
   "url": "https://huggingface.co/rw88/Muse-Glimmer-1.5-30B-Coder393-EfficientThink-NVFP4-GPTQ-KeremTT-DFlash2-Basalt",
   "created_at": "2026-12-23T19:19:23.000Z",
-  "updated_at": "2026-12-23T19:37:22.000Z",
+  "updated_at": "2026-12-23T19:43:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

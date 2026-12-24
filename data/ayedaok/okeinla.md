@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Okeinla 1.1 es un modelo de restauracion de imagen RAW desarrollado por Ayeda Okambawa (usuario AyedaOk en Hugging Face) que realiza de forma conjunta el denoising y el demosaicing de imagenes RAW con patron Bayer. El modelo parte de los pesos de Okeinla 1.0 (`iter_2940000.pt`) y su estado de Adam, y se ha ajustado finamente durante 100.000 actualizaciones del optimizador sobre los conjuntos RawNIND y Okeinla, con el termino perceptual VGG fijado a cero.
+Okeinla 1.2 es un modelo de restauracion de imagenes RAW desarrollado por Ayda Okambawa (AyedaOk), construido sobre RawNIND y la arquitectura NAFNet. Resuelve dos tareas criticas del pipeline fotografico computacional: el denoising y demosaicing conjunto de RAWs Bayer en una sola pasada, y el denoising de imagenes en espacio lineal Rec.2020 tras el demosaicing, incluyendo capturas de sensores X-Trans.
 
-La arquitectura se basa en NAFNet, una red de restauracion de imagenes sin normalizacion por lotes, y se distribuye en formato PyTorch y ONNX (opset 20, float32), ademas de un paquete listo para usar en darktable. El repositorio ocupa 1,3 GB e incluye los pesos, el estado del optimizador, metadatos del adaptador RAW y configuraciones de entrenamiento.
+La version 1.2 conserva el modelo Bayer de la version 1.1 y anade un denoiser adicional para RGB lineal. El paquete esta disenado para integrarse en darktable mediante un archivo `.dtmodel` descargable, lo que facilita su adopcion por parte de flujos de revelado RAW basados en software libre. Se distribuye en formato ONNX y pesos PyTorch, con licencia GPL-3.0-only.
 
-Su relevancia radica en que integra en un unico modelo dos etapas tradicionalmente separadas del pipeline RAW (reduccion de ruido y demosaicing), lo que simplifica el procesado fotografico y permite desplegarlo en herramientas de revelado open source como darktable. La licencia GPL-3.0-only condiciona su uso en productos propietarios.
+El interes actual reside en que combina dos operaciones tradicionalmente separadas (denoising y demosaicing) dentro de un modelo de restauracion ligero basado en NAFNet, con pesos exportados a ONNX para inferencia portable y una integracion directa en darktable. La informacion disponible no detalla el numero de parametros ni la longitud de contexto, por lo que esos datos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | NAFNet (red de restauracion de imagen basada en bloques sin normalizacion por lotes) |
+| Arquitectura | NAFNet (restauracion de imagenes basada en redes sin normalizacion), con dos variantes: Bayer y Linear RGB |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32) |
-| Idiomas soportados | no disponible (modelo de imagen, sin capacidades linguisticas) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y ONNX) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | GPL-3.0-only |
-| Formato de pesos | PyTorch (`.pt`), ONNX (opset 20, float32), paquete darktable (`.dtmodel`) |
+| Formato de pesos | ONNX (`.onnx`), PyTorch (`.pt`) y estado Adam (`.pt.opt`) |
 
 ## Arquitectura y entrenamiento
 
-Okeinla emplea la arquitectura NAFNet (Chen et al., ECCV 2022), un diseno de restauracion de imagen que prescinde de capas de normalizacion por lotes y utiliza bloques de atencion simplificada. El modelo toma imagenes RAW con patron Bayer como entrada y produce una salida conjunta de denoising y demosaicing en una sola pasada.
+Okeinla se basa en NAFNet, una arquitectura de restauracion de imagenes presentada en ECCV 2022 ("Simple Baselines for Image Restoration"). El diseno elimina las capas de normalizacion tradicionales para reducir coste computacional y mejorar la calidad de reconstruccion. Sobre esa base, la implementacion de Okeinla sigue el enfoque de RawNIND (de Benoit Brummer y Christophe De Vleeschouwer, 2025), que aprende conjuntamente el denoising, el demosaicing y la compresion sobre el Raw Natural Image Noise Dataset.
 
-El entrenamiento parte de los pesos de Okeinla 1.0 (`iter_2940000.pt`) y su estado de Adam, con 100.000 actualizaciones adicionales del optimizador sobre los datos de RawNIND y el conjunto propio de Okeinla. El paso final de Adam es 111.425. La receta de perdidas proviene de RawForge/Restorer; en versiones anteriores se usaba VGG16 de torchvision con pesos de ImageNet como termino perceptual, pero el ajuste fino de la version 1.1 elimino ese termino. El repositorio incluye `training/args.yaml` con la configuracion de arquitectura para exportacion y `training/configs/` con las configuraciones de ajuste fino.
+El modelo se ofrece en dos variantes: una variante Bayer, que denoisa y demosaica RAWs Bayer en una sola pasada, y una variante Linear RGB, que denoisa imagenes en espacio lineal Rec.2020 ya demosaiqueadas, incluyendo capturas de sensores Fujifilm X-Trans. La variante Linear RGB corresponde al checkpoint `iter_1224802.pt`, mientras que la Bayer corresponde a `iter_100000.pt`. Segun el historial de versiones, la variante Bayer se ajusto en la version 1.1 durante 100.000 actualizaciones Adam sin utilizar la perdida perceptual VGG; la receta de perdidas proviene del codigo de entrenamiento de RawForge/Restorer. No se especifica el numero total de tokens de entrenamiento (no aplica) ni el tamano exacto del dataset, pero se enlaza un dataset publico de Okeinla.
 
 ## Capacidades
 
-- Denoising de imagenes RAW con ruido real (basado en RawNIND).
-- Demosaicing de patrones Bayer, integrado en la misma inferencia que el denoising.
-- Procesado conjunto denoising + demosaicing en una sola pasada.
-- Exportacion a ONNX (opset 20, float32) para despliegue fuera de PyTorch.
-- Integracion directa en darktable mediante el paquete `.dtmodel`.
-- Reanudacion de entrenamiento con el estado de Adam incluido.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling ni agentes.
+- Denoising de imagenes RAW Bayer con demosaicing integrado en una sola pasada.
+- Denoising de imagenes lineales en espacio Rec.2020 tras el demosaicing.
+- Soporte para imagenes procedentes de sensores X-Trans.
+- Exportacion a ONNX para inferencia portable en distintos entornos.
+- Integracion con darktable mediante un archivo `.dtmodel` oficial.
+- Compatible con flujos de entrenamiento en PyTorch (incluye estado Adam para reanudar entrenamiento).
+- No dispone de capacidades de lenguaje, tool calling, agentes ni vision generativa; es un modelo de restauracion de imagen.
 
 ## Casos de uso
 
-- Revelado fotografico en darktable: el paquete `okeinla.dtmodel` permite aplicar denoising y demosaicing conjuntos dentro del flujo de revelado RAW de darktable, sustituyendo dos pasos separados por uno solo.
-- Pipelines de fotografia computacional en Python: los pesos PyTorch permiten integrar el modelo en scripts de procesado por lotes de archivos RAW Bayer antes de la conversion a RGB.
-- Despliegue en produccion con ONNX Runtime: el modelo `model_bayer.onnx` (opset 20, float32) se puede ejecutar en entornos C++, movil o servidor sin dependencia de PyTorch.
-- Investigacion en restauracion de imagen: el codigo y las configuraciones de entrenamiento permiten reproducir o extender el ajuste fino sobre RawNIND y otros conjuntos RAW.
-- Mejora de imagenes de camaras con sensores pequenos: el denoising aprendido sobre ruido real de RawNIND es adecuado para fotografia con ISO alto donde el ruido del sensor degrada el demosaicing.
-- Preprocesado para vision por computador: reducir ruido y reconstruir color antes de tareas posteriores (deteccion, segmentacion) en imagenes RAW de alta relacion senal-ruido.
-- Evaluacion comparativa de metodos JDDC (joint denoising, demosaicing and compression): el modelo sirve como referencia open source frente a propuestas de la literatura.
+- Revelado RAW en darktable: el archivo `.dtmodel` permite aplicar el modelo directamente sobre RAWs Bayer del usuario final, reduciendo ruido y demosaiqueando en una sola operacion sin salir del flujo de trabajo.
+- Pipeline de fotografia de alta ISO: el denoising conjunto Bayer evita segregar la etapa de demosaicing y reduce artefactos de ruido en capturas con iluminacion escasa.
+- Procesado de imagenes X-Trans: la variante Linear RGB cubre capturas de sensores Fujifilm que otros denoisers RAW Bayer no tratan de forma nativa.
+- Integracion en aplicaciones de escritorio o web via ONNX: los archivos `.onnx` permiten desplegar el modelo en entornos sin PyTorch, con inferencia portable en CPU o GPU.
+- Investigacion en restauracion de imagen: la inclusion de pesos PyTorch y estado Adam facilita reproducir entrenamiento y extender el enfoque RawNIND.
+- Generacion de datasets limpios: usar la variante Linear RGB para preprocesar imagenes antes de tareas de vision por computador que requieran entradas de baja relacion senal-ruido.
+- Comparativas de calidad percibida en pipelines fotograficos: evaluar el impacto de omitir la perdida perceptual VGG en la variante Bayer 1.1 frente a la version 1.0.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 1,3 GB e incluye pesos PyTorch, estado de Adam, ONNX y paquete darktable, por lo que los pesos de inferencia son una fraccion de ese total.
-- GPU recomendadas: no disponible; al ser un modelo NAFNet de restauracion de imagen, es compatible con GPU consumer y profesionales, pero no se especifican modelos concretos.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano del repositorio, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: PyTorch, ONNX Runtime (opset 20), darktable (`.dtmodel`). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vision.
+- VRAM estimada para inferencia: no disponible en la documentacion proporcionada; al tratarse de NAFNet y un repo de 1.9 GB, es necesario consultar los archivos de modelo para estimar requisitos reales.
+- GPU recomendadas: no disponible; la disponibilidad de ONNX permite ejecucion en CPU, lo que sugiere que se puede operar sin GPU dedicada.
+- Compatibilidad con GPU de consumo: no disponible explicitamente, pero la exportacion a ONNX y la integracion en darktable apuntan a ejecucion viable en hardware de consumo.
+- Opciones de despliegue: ONNX Runtime (via modelo `.onnx`), PyTorch, y darktable (`.dtmodel`).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Okeinla 1.1 | NAFNet, denoising + demosaicing RAW Bayer | no disponible | no aplica | GPL-3.0-only | Hugging Face, ONNX, darktable |
-| NAFNet (original) | NAFNet, restauracion de imagen general | no disponible | no aplica | MIT (arquitectura) | GitHub megvii-research |
-| RawForge / Restorer | Restauracion RAW | no disponible | no aplica | no disponible | GitHub rymuelle/Restorer |
-| RawNIND (metodo de referencia) | JDDC sobre RAW | no disponible | no aplica | dataset CC BY-SA 4.0 | paper arXiv:2501.08924 |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Okeinla 1.2 | NAFNet / RawNIND (denoising RAW) | no disponible | no aplica | no disponible | GPL-3.0-only | Hugging Face, ONNX + PyTorch |
+| RawNIND (referencia base) | Metodo de investigacion | no disponible | no aplica | no disponible | segun repo original | Codigo y dataset publicos |
+| NAFNet (arquitectura base) | Red de restauracion generica | no disponible | no aplica | resultados en paper ECCV 2022 | MIT (aviso de arquitectura) | Codigo en GitHub |
+| RawForge / Restorer | Receta de perdidas para RAW | no aplica | no aplica | no disponible | no disponible | Codigo en GitHub |
 
 ## Limitaciones y advertencias
 
-- Licencia GPL-3.0-only: el uso en productos propietarios o distribuidos sin liberar codigo fuente queda restringido por las obligaciones copyleft.
-- Los datasets RawNIND y Okeinla se distribuyen bajo CC BY-SA 4.0, con obligaciones de atribucion y compartir igual.
-- El modelo esta especializado en imagenes RAW con patron Bayer; no se documenta soporte para otros patrones de sensor (X-Trans, Foveon, etc.).
-- No se han publicado metricas de calidad (PSNR, SSIM) en la informacion disponible, por lo que el rendimiento real frente a alternativas no esta cuantificado.
-- El ajuste fino 1.1 elimino el termino perceptual VGG; no se documenta el impacto de esa decision en la fidelidad perceptual.
-- No se especifican sesgos, limitaciones de resolucion de entrada ni requisitos de normalizacion de los datos RAW.
-- El modelo no tiene capacidades linguisticas ni de generacion de texto; no debe evaluarse con benchmarks de LLM.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de usuarios muy reducido y soporte comunitario limitado.
+- Sesgos conocidos: no se documentan sesgos especificos; el dataset utilizado carece de personas identificables, segun el autor.
+- Riesgo de alucinacion: no aplica en el sentido linguistico, pero el modelo puede introducir artefactos o texturas sinteticas al reconstruir ruido; no se documentan evaluaciones de fidelidad.
+- Limitaciones de contexto o idioma: no es un modelo de lenguaje; no tiene capacidades multilingues ni de contexto textual.
+- Restricciones de licencia: GPL-3.0-only para los pesos, estado Adam y ONNX; implica obligaciones de copyleft en productos derivados. Los datasets RawNIND y Okeinla usan CC BY-SA 4.0.
+- Caveats para produccion: no se han publicado benchmarks; faltan datos de parametros, cuantizacion y requisitos de hardware, por lo que la evaluacion de rendimiento en produccion requiere pruebas propias. La version 1.2 solo anade el denoiser Linear RGB; la Bayer proviene de la 1.1.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AyedaOk/okeinla
-- Paper RawNIND: https://arxiv.org/abs/2501.08924
+- Paquete darktable: https://huggingface.co/AyedaOk/okeinla/resolve/v1.2/darktable/okeinla.dtmodel
+- Repositorio de inferencia, exportacion y entrenamiento: https://github.com/AyedaOk/okeinla/tree/okeinla-1.2/release
+- Checksums: https://huggingface.co/AyedaOk/okeinla/blob/main/SHA256SUMS
+- Dataset Okeinla: https://huggingface.co/datasets/AyedaOk/okeinla-dataset
+- Version 1.1: https://huggingface.co/AyedaOk/okeinla/tree/v1.1
+- Version 1.0: https://huggingface.co/AyedaOk/okeinla/tree/v1.0
+- Paper RawNIND (arXiv 2501.08924): https://arxiv.org/abs/2501.08924
 - Codigo RawNIND: https://github.com/trougnouf/rawnind_jddc
 - Dataset RawNIND: https://doi.org/10.14428/DVN/DEQCIM
 - Codigo NAFNet: https://github.com/megvii-research/NAFNet
-- Codigo RawForge / Restorer: https://github.com/rymuelle/Restorer
+- Codigo RawForge/Restorer: https://github.com/rymuelle/Restorer

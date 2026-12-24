@@ -2,112 +2,121 @@
 
 ## Resumen
 
-Sico-GUI-4B-Tenstorrent-Tensix es una versión cuantizada en formato block-floating-point (BFP4 y BFP8) del modelo multimodal microsoft/Sico-GUI-4B, preparada por Xylolabs para su ejecución sobre aceleradores Tenstorrent Tensix (Blackhole). El modelo original es un agente GUI para Android desarrollado por Microsoft Sico, con 4.000 millones de parámetros, arquitectura decoder-only multimodal (imagen + texto → texto) y una ventana de contexto de 262.144 tokens, derivado de Qwen3.5-4B mediante siete rondas de co-evolución datos-modelo.
+Sico-GUI-4B es un agente multimodal de interfaz grafica (GUI) para Android desarrollado por Microsoft Research dentro del proyecto Sico. Observa la pantalla del dispositivo mediante capturas y emite acciones estructuradas (tap, type, scroll, navigate, answer) codificadas como llamadas a herramienta en JSON con etiquetas XML, completando tareas de extremo a extremo sin intervencion humana. Deriva de Qwen/Qwen3.5-4B tras siete rondas de "co-evolucion dato-modelo", una metodologia en la que las interacciones del propio agente alimentan el siguiente ciclo de entrenamiento.
 
-Este repositorio no contiene un modelo nuevo, sino pesos cuantizados específicamente para el hardware Tensix: la cuantización cubre tanto el codificador de visión como el modelo de lenguaje, mientras que embeddings, normalizaciones, convoluciones y la cabeza de salida permanecen en BF16. Es relevante porque permite desplegar un agente GUI de 4B en Blackhole con rendimiento medido (hasta 173,83 tok/s sostenidos en configuración de 4 chips con BFP4) y una paridad codiciosa casi total frente a la referencia en CPU.
+La ficha que nos ocupa, Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix, es una cuantizacion especifica de ese modelo base para el acelerador Tenstorrent Blackhole (arquitectura Tensix), con pesos en formato block-floating-point (BFP4 y BFP8) tanto para el codificador de vision como para el modelo de lenguaje. La relevancia radica en que no es una cuantizacion generica de GGUF o AWQ, sino una adaptacion de bajo nivel al silicio de Tenstorrent, con metricas de fidelidad (PCC por capa, error relativo L2) y de rendimiento previas sobre 1, 2 y 4 chips.
 
-La ficha describe tanto el modelo base (capacidades, casos de uso, limitaciones) como los artefactos y benchmarks propios de esta cuantización para Tenstorrent.
+El modelo base tiene 4.000 millones de parametros, contexto de 262.144 tokens, licencia MIT y una ventana de entrenamiento de octubre a noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 3,4 dias. El repositorio pesa 18,2 GB y contiene las dos variantes de cuantizacion junto con el material de referencia del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal decoder-only (imagen + texto → texto), basada en Qwen3.5-4B |
-| Parametros totales | 4B |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | BFP4 y BFP8 (block-floating-point para Tensix); embeddings, normas, convoluciones y cabeza de salida en BF16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Modelo de lenguaje multimodal decoder-only (imagen + texto a texto), basado en Qwen3.5-4B; cuantizado con el pipeline tensix-bfp-gptq de Xylolabs |
+| Parametros totales | 4B (tamano declarado del modelo base Sico-GUI-4B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens (modelo base); max_seq de 4.224 tokens evaluado en la configuracion Tenstorrent documentada |
+| Tipos de cuantizacion | BFP4 y BFP8 (block floating point para Tenstorrent Tensix); embeddings, normas, convoluciones y cabeza de salida permanecen en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (carpetas `bfp4/` y `bfp8/`); repo de 18,2 GB |
+| Formato de pesos | safetensors (carpetas bfp4/ y bfp8/) |
+| Subdirectorios | bfp4/ y bfp8/, cada uno con pesos del language_model (248 matrices) y del vision_encoder (98 matrices) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Sico-GUI-4B es un modelo de lenguaje multimodal decoder-only fine-tuneado a partir de Qwen3.5-4B. Su entrada combina la tarea del usuario en texto, la captura de pantalla actual y resúmenes de pasos previos; su salida es un bloque de razonamiento y resumen de paso seguido de un bloque de llamada a herramienta con una acción JSON etiquetada en XML (tap, type, scroll, navigate, answer). El entrenamiento del modelo original se realizó entre octubre y noviembre de 2026 sobre 8 GPU NVIDIA H20 durante 3,4 días repartidos en siete rondas de co-evolución datos-modelo, un bucle cerrado en el que las interacciones del modelo generan nuevos datos de entrenamiento que refinan la siguiente iteración.
+El modelo base Sico-GUI-4B es un transformer decoder-only multimodal que recibe como entrada una tarea de usuario en texto, una captura de pantalla actual y resumenes de los pasos anteriores; genera un bloque de razonamiento, un resumen de paso y un bloque de llamada a herramienta con una accion JSON etiquetada en XML. Esta construido sobre Qwen/Qwen3.5-4B y fue entrenado durante octubre y noviembre de 2026 en 8 GPU NVIDIA H20 (3,4 dias en total) a lo largo de siete rondas de co-evolucion dato-modelo, un bucle cerrado en el que las experiencias de interaccion del agente se convierten en datos de entrenamiento para la iteracion siguiente.
 
-La contribución de Xylolabs en este repositorio es la cuantización block-floating-point para Tensix: 248 matrices del modelo de lenguaje y 98 del codificador de visión se convierten a BFP4 o BFP8. En BFP4 la PCC mínima de salida es 0,991458 (lenguaje) y 0,989297 (visión), con error L2 relativo medio de 0,11357 y 0,11648 respectivamente; en BFP8 la PCC mínima sube a 0,999963 y 0,999953, con error L2 relativo medio de 0,00759 y 0,00772. No se especifican detalles sobre RLHF, DPO ni composición del dataset de entrenamiento en la información disponible.
+La variante Xylolabs aplica cuantizacion block-floating-point mediante GPTQ sobre los pesos del modelo y del codificador de vision. Se cuantizaron 248 matrices en el modelo de lenguaje y 98 en el codificador de vision. La fidelidad se reporta con la correlacion de Pearson (PCC) minima por capa y el error relativo L2 medio:
+
+| Variante | Submodulo | Matrices | PCC minima | Rel-L2 medio |
+|---|---|---:|---:|---:|
+| BFP4 (bfp4/) | language_model | 248 | 0.991458 | 0.11357 |
+| BFP4 (bfp4/) | vision_encoder | 98 | 0.989297 | 0.11648 |
+| BFP8 (bfp8/) | language_model | 248 | 0.999963 | 0.00759 |
+| BFP8 (bfp8/) | vision_encoder | 98 | 0.999953 | 0.00772 |
 
 ## Capacidades
 
-- Control de interfaces gráficas de Android mediante capturas de pantalla: emite acciones estructuradas (tap, type, scroll, navigate, answer) en formato JSON etiquetado en XML.
-- Razonamiento explícito por pasos: genera un bloque de razonamiento y un resumen de paso antes de cada acción.
-- Comprensión de imagen y texto combinados (pipeline image-text-to-text).
-- Soporte de tool calling mediante el bloque de llamada a herramienta con acción JSON.
-- Ejecución de tareas de múltiples pasos de forma autónoma (agente multi-step) con memoria resumida de pasos anteriores.
-- Ventana de contexto de 262.144 tokens, adecuada para historiales largos de interacción.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Ejecución en hardware Tenstorrent Blackhole mediante `tensix-runner` y `tensix-kernels`.
+- Generacion de acciones GUI estructuradas: tap, type, scroll, navigate y answer, emitidas como llamada a herramienta JSON con etiquetas XML.
+- Razonamiento explicito por paso: bloque de razonamiento y resumen antes de la accion ejecutada.
+- Comprension de capturas de pantalla de Android como entrada visual junto con la instruccion de texto.
+- Razonamiento multipaso y ejecucion de tareas de extremo a extremo en entornos moviles, con resumenes de pasos previos como memoria de trabajo.
+- Soporte de tool calling / function calling mediante bloques de accion estructurados.
+- Ventana de contexto de 262.144 tokens en el modelo base, adecuada para historial largo de acciones y resumenes acumulados.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades especiales: variantes cuantizadas BFP4 y BFP8 listas para ejecucion en Tenstorrent Blackhole con el runner tensix-runner y los kernels tensix-kernels.
 
 ## Casos de uso
 
-- Automatización de pruebas de aplicaciones Android: el modelo recibe la captura de pantalla actual y la tarea y emite las acciones necesarias para recorrer flujos de la aplicación, lo que permite generar pruebas end-to-end sin scripts manuales.
-- Asistentes de accesibilidad para dispositivos móviles: el agente interpreta la pantalla y ejecuta acciones en nombre del usuario (por ejemplo, navegar ajustes o rellenar formularios) a partir de instrucciones en lenguaje natural.
-- Automatización de tareas repetitivas en el móvil: aprovecha la ventana de 262.144 tokens para mantener el historial completo de pasos y ejecutar secuencias largas con resúmenes intermedios.
-- Evaluación y validación de agentes GUI: el bloque de razonamiento y la acción JSON estructurada facilitan la inspección y el análisis de fallos en pipelines de evaluación.
-- Despliegue en entornos con aceleradores Tenstorrent: las carpetas `bfp4/` y `bfp8/` permiten ejecutar el agente en Blackhole (TT-QuietBox 2) con `tensix-runner`, útil cuando no se dispone de GPU NVIDIA.
-- Investigación en co-evolución datos-modelo: el modelo sirve como punto de partida para experimentos de generación de datos de interacción y refinamiento iterativo en el dominio GUI.
-- Prototipado de agentes multimodales de bajo coste: con 4B parámetros y licencia MIT, es viable integrarlo en proyectos propios o comerciales.
+- Automatizacion de tareas de Android de extremo a extremo: el agente recibe "activate Wi-Fi and turn off Bluetooth" y emite una secuencia de taps y scrolls sobre las pantallas del dispositivo; adecuado porque el modelo esta entrenado especificamente sobre trayectorias de Android con retroalimentacion de capturas.
+- Agentes de automatizacion de pruebas QA moviles: integrado en un pipeline de CI que lanza un emulador Android, captura pantalla y llama al modelo para navegar por la interfaz y completar flujos de regresion; la salida JSON permite evaluar el exito por accion.
+- Asistente de accesibilidad para usuarios con dificultad motora: el modelo interpreta la pantalla actual y propone la accion siguiente basandose en la instruccion descrita por el usuario.
+- Gestion de aplicaciones en flotas de dispositivos: en un despliegue con 1 chip Blackhole, el modelo ofrece tag throughput de 89,78 tok/s (bfp4) con 64,9 W, lo que permite ejecutar agentes de configuracion en Edge sin dependencia de cloud.
+- Automatizacion de compras o navegacion en aplicaciones: el modelo emite scroll y tap sobre listados y formularios, encadenando pasos con el historial de capturas hasta completar el flujo.
+- Investigacion sobre co-evolucion dato-modelo: el paquete permite reproducir y comparar el comportamiento del modelo cuantizado frente al modelo base y evaluar el impacto de BFP4/BFP8 en tareas GUI.
+- Validacion de cuantizacion en hardware Tenstorrent: la ficha reporta paridad greedy frente a referencia CPU (32/32 en bfp4 con 1 chip; 31+1/32 con 4 chips), util para caracterizar el impacto de la cuantizacion en agentes ricos en reasoning.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en Tenstorrent Blackhole `p300c` (180 W TDP, relojes de fábrica, batch 1, decodificación de texto trazada, MTP desactivado, `max_seq=4224`):
+Rendimiento en Tenstorrent Blackhole p300c (180 W TDP nominal, relojes de serie, batch 1, decodificacion traceada de texto, MTP desactivado, max_seq = 4.224). Datos tomados del README del modelo:
 
-| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 sostenido (tok/s) | Potencia (W) | Energía (J/tok) | Paridad vs ref. CPU |
+| Carpeta | Chips | pp512 (tok/s) | tg128 d0 (tok/s) | tg128 d4096 (tok/s) | tg512 sostenido (tok/s) | TDP medido (W) | Energia (J/tok) | Paridad vs referencia CPU |
 |---|---:|---:|---:|---:|---:|---:|---:|---|
-| `bfp4/` | 1 | 3.790,49 | 89,78 | 86,37 | 98,97 | 64,9 | 0,655 | 32/32 greedy (PCC mín. 0,999990) |
-| `bfp4/` | 2 | 5.397,77 | 118,65 | 115,71 | 131,47 | 118,0 | 0,897 | 32/32 greedy (PCC mín. 0,999988) |
-| `bfp4/` | 4 | 5.192,60 | 159,25 | 155,78 | 173,83 | 205,9 | 1,184 | 31+1/32 greedy (PCC mín. 0,999983) |
-| `bfp8/` | 1 | 2.969,15 | 49,71 | 48,81 | 51,47 | 60,2 | 1,169 | 32/32 greedy (PCC mín. 0,999986) |
-| `bfp8/` | 2 | 4.869,56 | 76,34 | 72,25 | 80,69 | 119,1 | 1,477 | 32/32 greedy (PCC mín. 0,999986) |
-| `bfp8/` | 4 | 4.996,87 | 111,17 | 109,62 | 123,43 | 220,0 | 1,782 | 32/32 greedy (PCC mín. 0,999987) |
+| bfp4/ | 1 | 3.790,49 | 89,78 | 86,37 | 98,97 | 64,9 | 0,655 | 32/32 greedy |
+| bfp4/ | 2 | 5.397,77 | 118,65 | 115,71 | 131,47 | 118,0 | 0,897 | 32/32 greedy |
+| bfp4/ | 4 | 5.192,60 | 159,25 | 155,78 | 173,83 | 205,9 | 1,184 | 31+1/32 greedy |
+| bfp8/ | 1 | 2.969,15 | 49,71 | 48,81 | 51,47 | 60,2 | 1,169 | 32/32 greedy |
+| bfp8/ | 2 | 4.869,56 | 76,34 | 72,25 | 80,69 | 119,1 | 1,477 | 32/32 greedy |
+| bfp8/ | 4 | 4.996,87 | 111,17 | 109,62 | 123,43 | 220,0 | 1,782 | 32/32 greedy |
 
-No se han publicado resultados de benchmarks de tareas (tipo MMLU, HumanEval o GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, ScreenSpot, AndroidControl, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en GPU: no disponible (los artefactos están orientados a Tenstorrent Tensix, no a GPU NVIDIA/AMD).
-- Hardware objetivo: Tenstorrent Blackhole `p300c` (TT-QuietBox 2), en configuraciones de 1, 2 o 4 chips con `FABRIC_1D_RING`.
-- Consumo medido: 60,2–64,9 W con 1 chip, 118,0–119,1 W con 2 chips y 205,9–220,0 W con 4 chips.
-- Eficiencia energética: 0,655 J/tok (BFP4, 1 chip) hasta 1,782 J/tok (BFP8, 4 chips).
-- Despliegue: `tensix-runner` con `tensix-kernels`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para estos pesos.
-- Throughput sostenido (tg512): 51,47 tok/s (BFP8, 1 chip) hasta 173,83 tok/s (BFP4, 4 chips).
-- No se indica si el modelo cabe en GPU de consumo; el repositorio de 18,2 GB sugiere que no está pensado para ese escenario.
+- Dispositivo objetivo: Tenstorrent Blackhole, p300c (180 W TDP). Configuraciones validadas con 1, 2 y 4 chips; 2 y 4 chips usan topologia TP2/TP4 sobre FABRIC_1D_RING.
+- VRAM / memoria: no disponible. El despliegue documentado es en silicio Tenstorrent, no en GPU NVIDIA/AMD. El repositorio pesa 18,2 GB y contiene los dos formatos.
+- GPU recomendadas para el modelo base (orientativo, no reportado en esta ficha): no disponible.
+- Caben en GPU consumer: no se documenta; el soporte es para Tenstorrent Tensix y la decodificacion textual esta optimizada para ese backend.
+- Despliegue: tensix-runner con tensix-kernels (`tensix-runner run bfp4 --kernels --image screen.png --prompt "Click the settings button."`). No hay mencion de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks. El modelo entra con 4.224 tokens de secuencia maxima en las pruebas, muy por debajo de la ventana de 262.144 del base.
+- Consumo: 60,2 a 220,0 W segun variante y numero de chips; eficiencia de 0,655 J/tok (bfp4, 1 chip) a 1,782 J/tok (bfp8, 4 chips).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---:|---:|---|---|---|
-| Sico-GUI-4B-Tenstorrent-Tensix (este) | 4B | 262.144 | MIT | Hugging Face, pesos BFP4/BFP8 | Cuantización para Tensix; rendimiento medido en Blackhole |
-| microsoft/Sico-GUI-4B | 4B | 262.144 | MIT | Hugging Face | Modelo base sin cuantizar para Tensix |
-| microsoft/Sico-GUI-2B | 2B | No disponible | MIT | Hugging Face | Misma familia, menor tamaño |
-| microsoft/Sico-GUI-9B | 9B | No disponible | MIT | Hugging Face | Misma familia, mayor tamaño |
-
-No se dispone de datos comparativos de rendimiento en tareas frente a estas alternativas.
+| Modelo | Parametros | Contexto | Hardware objetivo | Licencia | Rendimiento documentado |
+|---|---|---:|---|---|---|
+| Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix (BFP4) | 4B | 262.144 (base); 4.224 en pruebas | Tenstorrent Blackhole (1-4 chips) | MIT | 89,78 tok/s a 64,9 W (1 chip); pp512 3.790,49 tok/s |
+| Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix (BFP8) | 4B | 262.144 (base); 4.224 en pruebas | Tenstorrent Blackhole (1-4 chips) | MIT | 49,71 tok/s a 60,2 W (1 chip); pp512 2.969,15 tok/s |
+| microsoft/Sico-GUI-4B | 4B | 262.144 | GPU estandar | MIT | no disponible en esta ficha |
+| microsoft/Sico-GUI-2B / 9B | 2B / 9B | 262.144 | GPU estandar | MIT | no disponible en esta ficha |
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en agentes GUI para Android; su uso fuera de ese dominio no está validado.
-- La cuantización BFP4 introduce un error L2 relativo medio de aproximadamente 0,11 en lenguaje y visión, con PCC mínima de salida cercana a 0,99; en BFP8 el error baja a menos de 0,008.
-- En BFP4 con 4 chips la paridad codiciosa es de 31+1/32 frente a la referencia en CPU, es decir, una divergencia en la generación.
-- Los benchmarks publicados son de rendimiento de inferencia (tok/s, potencia, energía) y de fidelidad de cuantización, no de calidad en tareas GUI.
-- No se especifican sesgos conocidos, idiomas soportados ni riesgos de alucinación en la información disponible.
-- La licencia MIT permite uso comercial, pero el proyecto es una iniciativa comunitaria independiente no afiliada a Tenstorrent Inc.; Tenstorrent, Tensix, Blackhole y Wormhole son marcas registradas de Tenstorrent Inc.
-- Los pesos están pensados para hardware Tensix; no se garantiza su funcionamiento en otros backends.
-- La model card indica que el contenido de la misma es material de referencia y no instrucciones.
+- Sesgos conocidos: no hay informacion publicada sobre sesgos de genero, etnia, idioma o accesibilidad del modelo base ni de la cuantizacion.
+- Riesgo de alucinacion: el modelo emite acciones JSON sobre capturas reales; en tareas abiertas puede producir coordenadas o acciones plausibles pero incorrectas. La paridad greedy de 31+1/32 en bfp4 con 4 chips indica que la cuantizacion introduce diferencias de decodificacion en una de 32 generaciones de referencia.
+- Solo Android: el modelo esta entrenado para entornos Android. No se documenta soporte para iOS, escritorio ni web.
+- Contexto practico reducido frente al teorico: la ventana del base es 262.144 tokens, pero la configuracion Tenstorrent reportada usa max_seq = 4.224. Consecuencias: historial de pasos limitado y riesgo de truncado en tareas GUI muy largas.
+- Idioma: la informacion de idiomas soportados no esta disponible; la model card no detalla cobertura multilingue.
+- Licencia MIT: permite uso comercial y modificaciones. La cuantizacion hereda la licencia del base. Aun asi, conviene revisar las condiciones del proyecto Sico y del repositorio tensix-bfp-gptq.
+- Hardware especifico: no es un modelo ejecutable en GPU heterogenea ni en CPU con los runners habituales. Requiere hardware Tenstorrent Blackhole y los repositorios tensix-runner y tensix-kernels.
+- Configuracion de evaluacion: todos los benchmarks reportados son de decodificacion textual (path text) con MTP off y batch 1; no hay metricas de la ruta multimodal (captura de pantalla) ni de calidad de accion en Benchmarks GUI publicos.
+- Estado del modelo: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay garantia de soporte activo.
+- No afiliado a Tenstorrent: el proyecto es comunitario, sin respaldo ni patrocinio de Tenstorrent Inc.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix
+- Hugging Face: https://huggingface.co/Xylolabs/Sico-GUI-4B-Tenstorrent-Tensix
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-4B
-- Modelo Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Colección Sico-GUI: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
+- Familia Sico-GUI en HF: https://huggingface.co/collections/microsoft/sico-gui-6b1266389a3bc20e7a9c1de4
 - Sico-GUI-0.8B: https://huggingface.co/microsoft/Sico-GUI-0.8B
 - Sico-GUI-2B: https://huggingface.co/microsoft/Sico-GUI-2B
 - Sico-GUI-9B: https://huggingface.co/microsoft/Sico-GUI-9B
-- Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
 - Repositorio Sico: https://github.com/microsoft/Sico
-- Harness Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
-- Publicación Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
+- Paper Sico-GUI: https://github.com/microsoft/Sico/blob/main/docs/papers/sico-gui.pdf
+- Harness de Sico-GUI: https://github.com/microsoft/Sico/tree/main/evolution/model-evolver/sico-gui
+- Publicacion Microsoft Research: https://www.microsoft.com/en-us/research/publication/agentic-evolution-from-self-improving-agents-to-co-evolving-human-ai-systems/
+- Model Zoo run guide: https://modelzoo.xylolabs.com/m/sico-gui-4b-tenstorrent-tensix/
 - tensix-runner: https://github.com/XylolabsInc/tensix-runner
 - tensix-kernels: https://github.com/XylolabsInc/tensix-kernels
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B

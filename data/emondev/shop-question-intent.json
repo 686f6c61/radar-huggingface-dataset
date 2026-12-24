@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "emondev/shop-question-intent",
+  "slug": "emondev-shop-question-intent",
+  "author": "emondev",
+  "url": "https://huggingface.co/emondev/shop-question-intent",
+  "created_at": "2026-12-24T13:44:29.000Z",
+  "updated_at": "2026-12-24T14:58:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "intent-classification",
+    "customer-support",
+    "e-commerce",
+    "text-classification",
+    "en",
+    "dataset:emondev/online-shop-questions",
+    "base_model:thenlper/gte-small",
+    "base_model:finetune:thenlper/gte-small",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "thenlper/gte-small",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Online Shop Questions",
+      "metric": null,
+      "value": 0.85
+    }
+  ],
+  "sources": []
+}

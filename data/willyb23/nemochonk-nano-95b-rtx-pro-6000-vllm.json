@@ -5,7 +5,7 @@
   "author": "willyb23",
   "url": "https://huggingface.co/willyb23/NemoChonk-Nano-95B-RTX-PRO-6000-vLLM",
   "created_at": "2026-12-18T15:12:22.000Z",
-  "updated_at": "2026-12-18T17:50:50.000Z",
+  "updated_at": "2026-12-24T05:59:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "vllm",
+    "mistral-5",
     "nemochonk",
     "mistral",
     "rtx-pro-6000",
@@ -43,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "willyb23/Mistral-5-Nano-95B",
+  "renamed_at": "2026-12-24T14:46:58.463Z",
   "benchmarks": [],
   "sources": []
 }

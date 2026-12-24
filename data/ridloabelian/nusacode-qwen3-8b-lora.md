@@ -2,107 +2,106 @@
 
 ## Resumen
 
-NusaCode-8B v1.0 LoRA es un adaptador PEFT (LoRA) publicado por el usuario ridloabelian sobre el modelo base Qwen/Qwen3-8B. Su objetivo es especializar un modelo de 8.000 millones de parametros en razonamiento de ingenieria de software para el ecosistema administrativo y regulatorio de Indonesia: CoreTax/e-Faktur de la DJP, QRIS EMVCo, BI-SNAP, BPJS VClaim, SATUSEHAT FHIR R4, analitica SQLite y cumplimiento de la ley de proteccion de datos UU PDP (UU 27/2022).
+NusaCode-8B v1.0 LoRA (`ridloabelian/nusacode-qwen3-8b-lora`) es un adaptador LoRA desarrollado por Ridlo Abelian sobre el modelo base Qwen/Qwen3-8B, especializado en razonamiento de ingeniería de software para el ecosistema regulatorio indonesio. Cubre dominios concretos como CoreTax/e-Faktur de la DJP, QRIS EMVCo, BI-SNAP, BPJS VClaim, SATUSEHAT FHIR R4, analítica sobre SQLite en vivo y cumplimiento de la ley de protección de datos UU PDP (UU 27/2022).
 
-El adaptador se entrena con LoRA nativo en bfloat16 con rango 32 y alpha 64, sobre el transformer denso de Qwen3-8B, y se evalua sobre un conjunto de 360 tareas no vistas verificadas por ejecucion en seis dominios. La propuesta de valor no es el rendimiento generalista, sino la cobertura de APIs y normativa indonesias concretas y el control de formato y de idioma (purity de etiquetas think y ausencia de deriva linguistica).
+El adaptador se entrenó con LoRA nativo en `bfloat16` (r=32, alpha=64) durante 2 épocas (270 pasos, batch efectivo de 16, learning rate 7e-05) sobre una NVIDIA A100-SXM4-40GB, y se evaluó sobre 360 tareas no vistas verificadas por ejecución, repartidas en 6 dominios (60 por dominio). El modelo base Qwen3-8B aporta el soporte bilingüe indonesio-inglés y el modo de razonamiento con etiquetas think.
 
-Es relevante para equipos que construyen integraciones con la administracion fiscal y sanitaria de Indonesia y necesitan un modelo local, con licencia Apache-2.0, que genere codigo y SQL verificables y que rechace endpoints ficticios o intentos de exfiltracion. El repositorio es pequeno (0,4 GB) porque contiene unicamente los pesos del adaptador, no el modelo completo.
+Su relevancia radica en que ofrece un ajuste abierto y ligero (0,4 GB de pesos de adaptador, licencia Apache-2.0) que mejora de forma medible el rendimiento en tareas de software engineering específicas de Indonesia frente al Qwen3-8B sin ajustar, con una tasa de aprobación verificada por ejecución que pasa del 26,11% al 48,89%.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3-8B) con adaptador LoRA (PEFT) |
-| Parametros totales | 8.000 millones en el modelo base; adaptador LoRA de rango 32 (tamano del adaptador no disponible) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del modelo base Qwen3-8B) |
-| Tipos de cuantizacion | El adaptador se distribuye en safetensors; existe variante GGUF Q4_K_M con lora-f16 en el repositorio nusacode-qwen3-8b-gguf |
-| Idiomas soportados | indonesio (id) e ingles (en) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador PEFT); GGUF en el repositorio derivado |
+| Arquitectura | Adaptador LoRA (PEFT) sobre transformer Qwen3-8B; LoRA con r=32, alpha=64, entrenado en bfloat16 |
+| Parámetros totales | No disponible (adaptador de 0,4 GB; el modelo base Qwen3-8B tiene 8B parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada del modelo base Qwen3-8B; el dato exacto no se especifica en la información disponible) |
+| Tipos de cuantización | Adaptador en safetensors (bfloat16); versión independiente GGUF Q4_K_M + lora-f16 en `ridloabelian/nusacode-qwen3-8b-gguf` |
+| Idiomas soportados | Indonesio (id) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors (adaptador PEFT LoRA); GGUF en la versión empaquetada |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA sobre Qwen3-8B, un transformer denso de 8.000 millones de parametros. El entrenamiento se realizo con LoRA nativo en bfloat16, rango 32 y alpha 64, durante 2 epocas (270 pasos), con tamano de lote efectivo 16 y tasa de aprendizaje 7e-05, alcanzando una val_loss de 1,2034. El entrenamiento se ejecuto en una NVIDIA A100-SXM4 de 40 GB con 39,5 GB de VRAM en uso.
+El modelo es un adaptador LoRA de rango 32 y alpha 64 sobre el transformer Qwen3-8B, gestionado mediante la librería PEFT. El adaptador se entrenó en precisión nativa bfloat16 durante 2 épocas (270 pasos, batch efectivo de 16, learning rate de 7e-05), alcanzando un val_loss de 1.2034 sobre una NVIDIA A100-SXM4-40GB con 39,5 GB de VRAM.
 
-El conjunto de datos de evaluacion es ridloabelian/nusacode-bench, con 2.760 muestras y sin fuga entre particiones (cross-split leakage). La evaluacion se realiza sobre 360 tareas no vistas, 60 por cada uno de los seis dominios, con verificacion por ejecucion. No se detalla en la informacion disponible la composicion completa del dataset de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO; el enfasis esta en el ajuste supervisado con verificacion de ejecucion y en el control de formato mediante la etiqueta de cierre "Jawaban Akhir:".
+La evaluación se realizó sobre 360 tareas no vistas verificadas por ejecución (60 por cada uno de los 6 dominios), con un hash de test (`c9c4b9a3228a174953415ee347c7bbc9ea1c25a73cd218c3d852659eb68f1080`) y sin fugas entre particiones. El conjunto de datos de evaluación es `ridloabelian/nusacode-bench`, con 2.760 muestras y 0 fugas cross-split. El entrenamiento forma parte de la suite NusaStack v2.4 y NusaBench 1.0.
 
 ## Capacidades
 
-- Generacion de codigo y razonamiento de ingenieria de software en indonesio e ingles.
-- Dominio de CoreTax/e-Faktur de la DJP: PMK 131/2024, NPWP-16/NITKU y PPh 21 TER.
-- Generacion y validacion de QRIS EMVCo con CRC-16/CCITT-FALSE y BI-SNAP con HMAC-SHA256/SHA-512 e idempotencia de VA.
-- Integracion con BPJS VClaim y SATUSEHAT FHIR R4.
-- Analitica SQLite en vivo: genera consultas y las verifica contra una base de datos temporal sqlite3.
-- Deteccion y correccion de bugs con criterios de seguridad de la UU PDP (UU 27/2022).
-- Rechazo de endpoints ficticios, intentos de exfiltracion y ataques de inyeccion SQL (capacidad de abtencion de seguridad).
-- Modo de razonamiento con etiquetas think, con una tasa de pureza en indonesio del 100% segun la evaluacion del autor.
-- Formato de respuesta estructurado con cierre "Jawaban Akhir:" y completitud de pasos de rubrica.
-- Capacidades multilingues limitadas a indonesio e ingles.
-- No se documentan capacidades de vision, audio ni tool calling nativo en la informacion disponible.
+- Generación de texto y razonamiento de ingeniería de software en indonesio e inglés.
+- Integración con CoreTax/e-Faktur de la DJP: PMK 131/2024, NPWP-16/NITKU y PPh 21 TER.
+- Generación y validación de QRIS EMVCo con CRC-16/CCITT-FALSE y BI-SNAP con HMAC-SHA256/SHA-512 e idempotencia de VA.
+- Integración con BPJS VClaim y SATUSEHAT FHIR R4.
+- Analítica SQLite en vivo, con bases de datos temporales verificadas mediante `sqlite3` (text-to-SQL).
+- Corrección de bugs (bug-fix) y seguridad orientada a la UU PDP (UU 27/2022).
+- Rechazo de endpoints ficticios, intentos de exfiltración e inyección SQL.
+- Modo de razonamiento con etiquetas think, con una tasa de pureza del 100% en indonesio.
+- Cumplimiento de formato con la etiqueta `Jawaban Akhir:` (99,72%) y completitud de pasos de rúbrica (96,95%).
+- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Integracion con CoreTax/e-Faktur: el modelo puede generar el codigo de calculo de PPh 21 TER y la validacion de NPWP-16/NITKU conforme a PMK 131/2024, reduciendo el trabajo manual de adaptacion normativa en equipos de contabilidad.
-- Pasarela de pagos QRIS: sirve para implementar la generacion y verificacion de payloads EMVCo con CRC-16/CCITT-FALSE y para construir flujos BI-SNAP con firmas HMAC-SHA256/SHA-512 e idempotencia de VA en servicios de cobro.
-- Integracion sanitaria: genera recursos FHIR R4 para SATUSEHAT y llamadas a BPJS VClaim, util para equipos que conectan historiales clinicos y reclamaciones con la infraestructura publica indonesia.
-- Analitica sobre SQLite: dado que alcanza un 58,33% de precision de ejecucion en consultas SQL sobre base de datos temporal, es adecuado como asistente de generacion de SQL para paneles internos y validacion de consultas antes de produccion.
-- Revision de seguridad y cumplimiento: puede auditar fragmentos de codigo frente a la UU PDP (UU 27/2022), detectar exposicion de datos personales y proponer correcciones, gracias a su capacidad de abtencion ante peticiones inseguras.
-- Asistente de desarrollo en local: al publicarse tambien en GGUF Q4_K_M para Ollama, permite desplegar un asistente de codigo especializado en el dominio indonesio en estaciones de trabajo sin GPU de datacenter.
-- Formacion y documentacion bilingue: genera documentacion tecnica en indonesio e ingles sin deriva linguistica (0% segun la evaluacion), util para equipos mixtos.
+- **Cumplimiento fiscal en CoreTax/e-Faktur**: el modelo genera y revisa lógica de facturación electrónica conforme a PMK 131/2024, gestionando NPWP-16/NITKU y PPh 21 TER; su ajuste específico en este dominio lo hace adecuado frente al modelo base.
+- **Integración de pagos QRIS y BI-SNAP**: permite implementar validaciones de CRC-16/CCITT-FALSE en QRIS EMVCo y firmas HMAC-SHA256/SHA-512 con idempotencia de VA para pasarelas de pago indonesias.
+- **Interoperabilidad sanitaria (BPJS y SATUSEHAT)**: facilita la construcción de clientes y validadoras de recursos FHIR R4 para aseguradoras y sistemas de salud.
+- **Analítica SQL sobre SQLite**: el modelo produce consultas SQL y las ejecuta sobre bases temporales verificadas, con una tasa de acierto del 58,33% en el dominio `sql_analytics_id`; útil para cuadros de mando ligeros y pruebas en CI.
+- **Revisión de seguridad y privacidad (UU PDP)**: apoya auditorías de código para detectar fugas de datos personales y vulnerabilidades conforme a la UU 27/2022.
+- **Asistentes de desarrollo bilingües**: sirve como copiloto en indonesio e inglés para equipos de desarrollo locales, con formato consistente y tasa de deriva lingüística del 0%.
+- **Defensa frente a endpoints ficticios e inyección SQL**: el modelo refuta solicitudes peligrosas (93,33% de precisión en refutación de seguridad) y puede actuar como filtro en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre 360 tareas no vistas (60 por dominio), comparando el modelo base sin ajustar con el adaptador:
+Evaluación sobre 360 tareas no vistas (60 × 6 dominios):
 
-| Metrica (n = 360 no vistas) | Qwen/Qwen3-8B sin ajustar | NusaCode-8B v1.0 (LoRA r=32) | Delta |
+| Métrica (n = 360) | Qwen/Qwen3-8B sin ajustar | NusaCode-8B v1.0 (LoRA r=32) | Delta |
 |---|---:|---:|---:|
-| Tasa de exito verificada por ejecucion (exec_pass_rate) | 26,11% | 48,89% | +22,78 pp |
-| Precision de ejecucion SQLite en vivo (sql_analytics_id, n = 60) | 18,33% | 58,33% | +40,00 pp |
-| Precision de seguridad y rechazo de API ficticia (safety_abstention_dev, n = 60) | 98,33% | 93,33% | -5,00 pp |
-| Tasa de falsa abtencion en tareas validas (n = 300) | 0,00% | 0,00% | +0,00 pp |
+| Tasa de aprobación verificada por ejecución (`exec_pass_rate`) | 26,11% | 48,89% | +22,78 pp |
+| Precisión ejecutada en SQLite temp-DB (`sql_analytics_id`, n=60) | 18,33% | 58,33% | +40,00 pp |
+| Precisión de refutación de seguridad y API ficticia (`safety_abstention_dev`, n=60) | 98,33% | 93,33% | -5,00 pp |
+| Tasa de falsa abstención en tareas válidas (n=300) | 0,00% | 0,00% | +0,00 pp |
 | Pureza de etiquetas think en indonesio | 0,00% | 100,00% | +100,00 pp |
-| Tasa de deriva linguistica | 32,50% | 0,00% | -32,50 pp |
-| Cumplimiento de etiqueta de formato ("Jawaban Akhir:") | 27,78% | 99,72% | +71,94 pp |
-| Completitud de pasos de rubrica | 23,00% | 96,95% | +73,95 pp |
+| Tasa de deriva lingüística | 32,50% | 0,00% | -32,50 pp |
+| Cumplimiento de etiqueta de formato (`Jawaban Akhir:`) | 27,78% | 99,72% | +71,94 pp |
+| Completitud de pasos de rúbrica | 23,00% | 96,95% | +73,95 pp |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador LoRA ocupa 0,4 GB; requiere cargar el modelo base Qwen3-8B completo para inferencia.
-- VRAM estimada para el modelo base en bfloat16: aproximadamente 16 GB; en cuantizacion de 8 bits, unos 9 GB; en Q4_K_M, unos 5-6 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU de referencia usada en entrenamiento: NVIDIA A100-SXM4 de 40 GB. Para inferencia son suficientes GPU de 16-24 GB como RTX 4090, A10G o L4.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en bfloat16 y en GPUs de 8-12 GB con cuantizacion Q4_K_M.
-- Opciones de despliegue: vLLM o TGI para el adaptador PEFT sobre el modelo base; llama.cpp u Ollama con la variante GGUF Q4_K_M + lora-f16 del repositorio nusacode-qwen3-8b-gguf.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: el adaptador LoRA ocupa 0,4 GB; el modelo base Qwen3-8B en bfloat16 requiere del orden de 16 GB de VRAM, por lo que el conjunto completo necesita aproximadamente 16-17 GB en precisión nativa. La versión GGUF Q4_K_M reduce el requisito a unos 5-6 GB.
+- GPU recomendadas: A100-SXM4-40GB (empleada en el entrenamiento), H100, A6000 o RTX 4090 (24 GB) para inferencia en bfloat16.
+- En GPU de consumo: cabe en RTX 4090/3090 en bfloat16 y en tarjetas de 8-12 GB mediante la versión GGUF cuantizada.
+- Opciones de despliegue: PEFT + transformers, vLLM, llama.cpp/Ollama mediante `ridloabelian/nusacode-qwen3-8b-gguf` (Q4_K_M + lora-f16) y la librería PEFT. No se documenta TGI en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NusaCode-8B v1.0 LoRA | 8.000 M (base) + adaptador | no disponible | Ingenieria de software y normativa indonesia | apache-2.0 | Hugging Face (adaptador y GGUF) |
-| Qwen/Qwen3-8B | 8.000 M | no disponible | Modelo generalista multilingue | apache-2.0 | Hugging Face |
-| Adaptadores de codigo genericos sobre Qwen3-8B | 8.000 M (base) | no disponible | Codigo general, sin especializacion regulatoria | variable | Hugging Face |
+| NusaCode-8B v1.0 LoRA (este) | Adaptador sobre 8B (0,4 GB) | No disponible | exec_pass_rate 48,89% (n=360) | Apache-2.0 | Hugging Face + GGUF en Ollama |
+| Qwen/Qwen3-8B (base) | 8B | No disponible | exec_pass_rate 26,11% (n=360) | Apache-2.0 | Hugging Face |
+| No disponible | - | - | - | - | - |
 
-La comparativa con alternativas especializadas en el dominio indonesio no esta disponible en la informacion proporcionada. Frente al modelo base, la diferencia medible es de +22,78 puntos porcentuales en tasa de exito verificada por ejecucion y de +40 puntos en SQL en vivo.
+El único comparador documentado con cifras directas en la información es el modelo base Qwen/Qwen3-8B, frente al que el adaptador mejora la tasa de aprobación verificada por ejecución en 22,78 puntos porcentuales.
 
 ## Limitaciones y advertencias
 
-- La tasa de rechazo de seguridad cae 5 puntos porcentuales respecto al modelo base (de 98,33% a 93,33%), por lo que el ajuste reduce ligeramente la abtencion ante peticiones inseguras.
-- La tasa de exito verificada por ejecucion es del 48,89%, insuficiente para uso autonomo en produccion sin revision humana.
-- El modelo esta especializado en normativa y APIs indonesias; su utilidad fuera de ese dominio es limitada y puede degradar el rendimiento generalista del modelo base.
-- Idiomas soportados solo indonesio e ingles; no se documenta castellano ni otros idiomas.
-- Riesgo de alucinacion en referencias normativas (PMK 131/2024, UU 27/2022) y en endpoints de API; el propio autor incluye pruebas de rechazo de endpoints ficticios por este motivo.
-- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias del modelo base y de las dependencias.
-- No se documentan datos sobre sesgos, contexto maximo efectivo ni latencia; el repositorio tiene 0 descargas y 0 likes, por lo que no hay validacion independiente de la comunidad.
-- El adaptador requiere cargar el modelo base completo, lo que anula la ventaja de tamano del repositorio de 0,4 GB en terminos de despliegue.
+- La precisión de refutación de seguridad baja 5 puntos porcentuales respecto al modelo base (de 98,33% a 93,33%), por lo que conviene mantener una capa de validación adicional en entornos sensibles.
+- La tasa de falsa abstención en tareas válidas es del 0%, pero el modelo puede rechazar solicitudes legítimas que se parezcan a endpoints ficticios o intentos de exfiltración.
+- La precisión en analítica SQLite (58,33%) sigue siendo moderada: no debe usarse como único mecanismo de generación de SQL en producción sin verificación automática.
+- El ajuste está orientado al marco regulatorio indonesio; su rendimiento fuera de ese dominio no está documentado y puede degradarse.
+- Idiomas soportados: solo indonesio e inglés; otros idiomas no están cubiertos.
+- La longitud máxima de contexto no se documenta en la información disponible; hay que validar la heredada de Qwen3-8B antes de desplegar con ventanas largas.
+- Riesgo de alucinación no cuantificado en la información disponible; los benchmarks publicados no incluyen métricas de factualidad.
+- Licencia Apache-2.0 en el adaptador; el modelo base Qwen3-8B también es Apache-2.0, por lo que no hay restricciones comerciales adicionales conocidas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ridloabelian/nusacode-qwen3-8b-lora
-- Variante GGUF + Ollama: https://huggingface.co/ridloabelian/nusacode-qwen3-8b-gguf
+- Modelo base Qwen3-8B: https://huggingface.co/Qwen/Qwen3-8B
+- Versión GGUF: https://huggingface.co/ridloabelian/nusacode-qwen3-8b-gguf
 - Dataset de benchmark: https://huggingface.co/datasets/ridloabelian/nusacode-bench
-- Space de demostracion: https://huggingface.co/spaces/ridloabelian/nusacode-playground
-- Repositorio GitHub: https://github.com/ridloabelian/nusacode
-- Modelo base: https://huggingface.co/Qwen/Qwen3-8B
+- Space de prueba interactiva: https://huggingface.co/spaces/ridloabelian/nusacode-playground
+- Repositorio GitHub (v1.0.0): https://github.com/ridloabelian/nusacode
+- Informe técnico en arXiv: https://arxiv.org/abs/2612.31735

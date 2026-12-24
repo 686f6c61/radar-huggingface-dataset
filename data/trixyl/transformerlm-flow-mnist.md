@@ -2,77 +2,82 @@
 
 ## Resumen
 
-TransformerLM (Flow 784, 256) - MNIST es un modelo generativo de imagenes de tipo DiT (Diffusion Transformer) entrenado con el objetivo de flow matching sobre el conjunto de datos MNIST. Lo desarrolla el usuario trixyL como parte del proyecto open source triloy8/transformerlm, y se distribuye en Hugging Face bajo licencia Apache 2.0. No es un modelo de lenguaje en sentido estricto: es un transformer pequeno que modela la distribucion de imagenes de digitos manuscritos de 28x28 pixeles representadas como una secuencia fija de 784 valores en escala de grises de 8 bits.
+`trixyL/transformerlm-flow-mnist` es un modelo generativo de imágenes de tipo DiT (Diffusion Transformer) entrenado con el objetivo de *flow matching* sobre el conjunto MNIST. Lo publica el usuario `trixyL` bajo licencia Apache 2.0 y está pensado como modelo de juguete o de referencia para experimentar con flow matching en lugar de difusión clásica. Genera dígitos manuscritos de 28x28 píxeles condicionados por clase, con soporte para *classifier-free guidance* (CFG) mediante una etiqueta nula.
 
-El modelo resuelve la generacion condicional de digitos MNIST mediante class-conditional generation con etiqueta nula para classifier-free guidance (CFG). Su relevancia es principalmente educativa y de investigacion: sirve como referencia minima y reproducible de un pipeline completo de flow matching con arquitectura transformer, entrenado en una sola GPU NVIDIA A40 en aproximadamente 3 horas. Con 8 capas, 16 cabezas, d_model de 256 y d_ff de 1024, es un ejemplo compacto para estudiar difusion y flow matching sin la complejidad de modelos de gran escala.
+El modelo trabaja con representaciones de 784 valores (los píxeles de la imagen aplanada) y una dimensión interna `d_model` de 256. Es un transformer pequeño de 8 capas y 16 cabezas con `d_ff` de 1024, entrenado en una única NVIDIA A40 durante unas 3 horas, lo que lo convierte en un caso didáctico útil para estudiar arquitecturas DiT y probar pipelines de generación condicional con CFG.
 
-## Especificaciones tecnicas
+Su relevancia radica en la combinación de *flow matching* con una arquitectura transformer para datos de baja dimensión: sirve como baseline reproducible, permite inspeccionar checkpoints intermedios (el repo incluye estados de optimizador y RNG) y es apto para experimentos docentes o de investigación en modelos generativos, no para aplicaciones de producción.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT-style flow-matching Transformer (image_dit) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 784 valores (28x28 pixeles) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (segun metadatos de la model card) |
+| Arquitectura | DiT (*image_dit*), transformer para flow matching |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | 784 valores (28x28 píxeles) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (etiqueta del repo; el modelo genera imágenes, no texto) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (checkpoint completo con estado de optimizador y RNG) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer de tipo DiT (Diffusion Transformer) con 8 capas, 16 cabezas de atencion, dimension de modelo d_model = 256 y dimension de feed-forward d_ff = 1024. El objetivo de entrenamiento es flow matching, una formulacion continua de modelos generativos equivalente a difusion en la que se aprende un campo vectorial que transporta ruido hacia datos. La entrada es una imagen MNIST aplanada de 784 valores (28x28 pixeles con valores de 8 bits, 256 niveles), tratada como una secuencia de contexto fija.
+El modelo es un transformer DiT con 8 capas, 16 cabezas de atención, `d_model` de 256 y `d_ff` de 1024. La entrada es una representación de 784 valores correspondientes a los píxeles de una imagen MNIST de 28x28 aplanada, y el objetivo de entrenamiento es *flow matching* (regresión de un campo vectorial que transporta ruido a datos, en lugar de la parametrización epsilon o v de la difusión clásica). Es un modelo condicional por clase, con una etiqueta nula que permite aplicar *classifier-free guidance* durante la inferencia.
 
-El condicionamiento por clase se implementa con etiqueta nula para classifier-free guidance (CFG), lo que permite controlar la clase de digito generado y ajustar la fuerza del condicionamiento en inferencia. El entrenamiento se realizo sobre el dataset ylecun/mnist completo en una unica NVIDIA A40 de 48 GB durante aproximadamente 3 horas. El repositorio incluye el checkpoint completo de 8k pasos con pesos safetensors, estado del optimizador y estado RNG, la configuracion de la ejecucion, y alias de checkpoint best (`v007000`) y latest (`v008000`).
+El entrenamiento se realizó sobre el dataset MNIST completo con valores de píxel de 8 bits (256 niveles), durante aproximadamente 3 horas en una única NVIDIA A40 de 48 GB. No se indica en la información disponible el número total de tokens, la composición de datos más allá de MNIST, ni si hubo fases de RLHF o DPO (no aplican en un modelo de generación de imágenes). El repo incluye checkpoints intermedios (por ejemplo, alias `v007000` como mejor checkpoint y `v008000` como último) junto con la configuración de ejecución, el estado del optimizador y el estado RNG.
 
 ## Capacidades
 
-- Generacion de imagenes de digitos manuscritos MNIST (28x28, escala de grises de 8 bits).
-- Generacion condicional por clase (digitos 0-9) mediante etiquetas de clase.
-- Classifier-free guidance (CFG) con etiqueta nula para ajustar la fidelidad al condicionamiento.
-- Muestreo por flow matching (integracion del campo vectorial aprendido).
-- No soporta generacion de texto, codigo, matematicas ni vision general.
-- No soporta tool calling, function calling ni razonamiento multi-paso.
-- No dispone de modo thinking ni capacidades de audio.
-- El campo "language: en" de la model card es un metadato del repositorio; el modelo no procesa lenguaje natural.
+- Generación condicional de dígitos manuscritos MNIST (28x28, valores de 0 a 255).
+- Generación incondicional o con etiqueta nula para *classifier-free guidance* (CFG).
+- Muestreo por integración numérica de un campo vectorial de flow matching (ODEs).
+- Inspección y reanudación de entrenamiento gracias a los estados de optimizador y RNG incluidos.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- No es un modelo de lenguaje: no genera texto ni presenta capacidades multilingües reales más allá de la etiqueta "en" del repo.
 
 ## Casos de uso
 
-- Docencia e investigacion en modelos generativos: el modelo permite reproducir de principio a fin un pipeline de flow matching con transformer en una sola GPU, ideal para explicar difusion, CFG y arquitecturas DiT en cursos o laboratorios.
-- Generacion sintetica de datos MNIST: puede usarse para aumentar conjuntos de entrenamiento de clasificadores de digitos con muestras condicionadas por clase, util cuando se necesita balancear clases escasas.
-- Estudio de classifier-free guidance: al incluir etiqueta nula, permite experimentar con distintos valores de escala de guia y medir su efecto en diversidad y fidelidad de las muestras.
-- Benchmark de infraestructura de entrenamiento: su coste bajo (~3 horas en A40) lo convierte en una carga de trabajo reproducible para validar pipelines de entrenamiento, checkpoints y reanudacion con estado RNG y de optimizador.
-- Pruebas de integracion de safetensors: el repositorio incluye pesos en safetensors con estado de optimizador y RNG, lo que sirve para validar flujos de carga, versionado de checkpoints y alias best/latest en herramientas de MLOps.
-- Experimentos de arquitectura DiT a escala reducida: con 8 capas y d_model 256, es un banco de pruebas asequible para comparar variantes de atencion, normalizacion o schedules de flow matching antes de escalar a modelos mayores.
+- Estudio educativo de flow matching: usar el checkpoint como referencia para comparar la dinámica de integración de ODEs frente a la difusión clásica sobre un dataset pequeño y manejable.
+- Reproducción de experimentos con CFG: entrenar y comparar variantes con y sin etiqueta nula para entender el efecto del guidance en el muestreo condicionado.
+- Baseline para investigación en DiT: servir como punto de partida para probar mejoras en arquitectura transformer aplicadas a datos de baja dimensión antes de escalar a datasets de imagen reales.
+- Docencia sobre checkpoints y trazabilidad: inspeccionar los alias `v007000` y `v008000`, el estado de optimizador y el RNG para explicar cómo se guarda y reanuda un entrenamiento reproducible.
+- Pruebas de pipelines de muestreo: validar implementaciones de integradores ODE/Euler/Midpoint en código propio usando un modelo pequeño con resultados inspeccionables visualmente.
+- Generación de figuras ilustrativas para documentación técnica: producir plantillas de dígitos controlados por clase para ejemplos en blogs o notebooks.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas como FID, precision de muestreo ni comparaciones cuantitativas con otros modelos.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del repositorio (1.0 GB, que incluye pesos, estado de optimizador y RNG) y la arquitectura (8 capas, d_model 256), la inferencia cabe holgadamente en GPUs consumer.
-- GPU recomendadas para entrenamiento: NVIDIA A40 de 48 GB (hardware usado por el autor, ~3 horas de entrenamiento).
-- GPU consumer: por el tamano reducido del modelo, es previsible que quepa en GPUs consumer como RTX 3090, RTX 4090 o inferiores, aunque no se han publicado requisitos minimos exactos.
-- Opciones de despliegue: no disponible; la model card no menciona vLLM, llama.cpp, Ollama ni TGI, y estos frameworks estan orientados a modelos de lenguaje, no a DiT de imagenes.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible; el repo ocupa 1.0 GB, pero no se detalla el tamaño del checkpoint ni la memoria de inferencia.
+- GPU recomendadas para entrenamiento: NVIDIA A40 (48 GB), que es la usada por el autor durante unas 3 horas.
+- Cabe en GPU de consumo doméstico: no disponible (al ser un modelo de juguete, probablemente sí, pero no se confirma en la información proporcionada).
+- Opciones de despliegue: no disponibles; solo se indica carga desde safetensors. No hay integración documentada con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado modelos comparables en la informacion disponible. Como referencia cualitativa, el modelo pertenece a la familia de DiT aplicados a MNIST, pero no se dispone de datos de parametros, contexto ni rendimiento de alternativas para establecer una comparativa rigurosa.
+No se dispone de información sobre modelos comparables en la información proporcionada.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| trixyL/transformerlm-flow-mnist | no disponible | 784 valores (28x28) | sin benchmarks | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: solo genera imagenes de digitos MNIST de 28x28 en escala de grises; no es util para imagenes naturales ni para tareas de lenguaje.
-- Riesgo de alucinacion en el sentido generativo: al ser un modelo generativo, puede producir muestras poco plausibles o artefactos, especialmente con escalas de CFG extremas.
-- El campo de idioma "en" es un metadato del repositorio y no implica capacidades linguisticas.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no esta pensado para produccion real dada su naturaleza de artefacto de entrenamiento.
-- El repositorio incluye estado de optimizador y RNG junto con los pesos, lo que incrementa el tamano (1.0 GB) y requiere filtrar los tensores necesarios para inferencia.
-- No se han publicado metricas de calidad (FID u otras), por lo que no hay evidencia cuantitativa de rendimiento.
-- El pipeline de Hugging Face no esta definido ("no disponible"), lo que puede complicar el uso directo con las utilidades estandar de la libreria transformers.
+- Modelo de juguete entrenado solo con MNIST; no generaliza a otras distribuciones de imagen ni a dominios reales.
+- No es un modelo de lenguaje: no genera texto, no hace tool calling ni mantiene conversaciones.
+- La etiqueta de idioma "en" del repo no implica capacidades multilingües ni de procesamiento de lenguaje.
+- El marcado del repo como `flow-matching` y `dit` sin benchmarks publicados impide garantizar calidad subjetiva del muestreo sin evaluación propia.
+- La licencia Apache 2.0 permite uso comercial, pero la utilidad práctica fuera de investigación y docencia es limitada.
+- Riesgo de alucinación en el sentido de generar dígitos implausibles si el CFG o la integración ODE están mal configurados; no hay guía de inferencia documentada en la información disponible.
+- No hay información sobre cuantización, requisitos de memoria ni latencias, lo que complica planificar despliegues.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/trixyL/transformerlm-flow-mnist
-- Repositorio del proyecto: https://github.com/triloy8/transformerlm
-- Dataset: https://huggingface.co/datasets/ylecun/mnist
+- Repositorio en Hugging Face: https://huggingface.co/trixyL/transformerlm-flow-mnist
+- Dataset MNIST: https://huggingface.co/datasets/ylecun/mnist
+- No se han encontrado otros enlaces (papers, blogs, demos o repos) en la información proporcionada.

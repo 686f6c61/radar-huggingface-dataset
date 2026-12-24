@@ -2,93 +2,94 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Refract-HINT8 es un checkpoint cuantizado a 8 bits puros del modelo multimodal Muse-Glimmer-1.5-30B de Meta Superintelligence Labs, empaquetado por el proyecto comunitario CerebralCoding para su motor de inferencia Refract. El modelo original es un transformer de aproximadamente 29,6B de parámetros con capacidad de entrada texto e imagen, ventana de contexto de más de 1M de tokens y un cabezal de visión ViT-G/14 de 50 capas y 1,8B de parámetros.
+Muse-Glimmer-1.5-30B-Refract-HINT8 es un checkpoint cuantizado a 8 bits puros en formato `RFRT v1` del modelo multimodal Muse-Glimmer-1.5-30B, elaborado por el usuario CerebralCoding a partir de los pesos oficiales BF16 de meta-models. El modelo combina un backbone de alrededor de 29,6B de parámetros con un codificador visual ViT-G/14 de 50 capas (1,8B) y un borrador de decodificación especulativa DFlash-2 de 5 capas (2,8B), todo empaquetado en un único archivo de 30,42 GiB.
 
-Este checkpoint no es un modelo nuevo, sino una conversión a formato binario propio `RFRT v1` con cuantización `HINT8-PC`: pesos int8 simétricos con escalado por canal en FP32, transformada rápida de Walsh-Hadamard de 256 puntos y kernels `W8A8` específicos para los Neural Accelerators de Apple M5 con Metal 4. Incluye además el borrador especulativo `DFlash-2` (5 capas, ~2,8B) pre-cuantizado a INT8, todo en un único fichero de 30,42 GiB.
+Su propósito es ejecutar inferencia multimodal (texto e imagen) sobre Apple Silicon con el motor Refract, escrito en Zig y Metal 4, sin dependencias de Python, PyTorch, MLX ni llama.cpp. La cuantización emplea transformadas de Walsh-Hadamard de 256 puntos y pesos int8 con escalado simétrico por canal (esquema HINT8-PC), lo que permite kernels W8A8 nativos en los Neural Accelerators del M5. Declara soporte para contextos de hasta 1M de tokens mediante cuantización de KV, además de visión, tool calling y batching continuo.
 
-Su relevancia es doble: por un lado, demuestra una vía de despliegue de un modelo de 30B con visión y contexto de 1M en Macs Apple Silicon de 48-64 GiB de memoria unificada sin dependencias de Python, MLX, PyTorch ni llama.cpp; por otro, es software experimental (Refract 0.5.2-experimental) con 0 descargas y 0 likes en el momento de la consulta, por lo que debe tratarse como material de investigación y no como artefacto listo para producción.
+La relevancia actual reside en que es una pre-release experimental (Refract 0.5.9) orientada a desarrolladores que quieran evaluar inferencia local de gran escala en Mac con memoria unificada de 48-64 GiB, aunque el propio autor advierte de que el formato, las CLI y las APIs no son estables ni aptas para producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión), con torre ViT-G/14 de 50 capas y borrador especulativo DFlash-2 de 5 capas |
-| Parámetros totales | ~29,6B en el modelo base; ~2,8B en el borrador DFlash-2; 1,8B en el codificador de visión |
-| Parámetros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | 1M+ tokens (soporte de configuración hasta 1.048.576 tokens; 32.768 tokens en la configuración por defecto) |
-| Tipos de cuantización | HINT8-PC (int8 simétrico W8A8 con FWHT-256 y escalado por canal FP32); KV cache en i8, q4 (Q4-G32) o f32; embeddings en affine U8 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer multimodal con codificador visual ViT-G/14 (50 capas) y borrador DFlash-2 bloque-difusión (5 capas); inferencia sobre Metal 4 (Zig) |
+| Parametros totales | ~29,6B en el modelo principal; ~1,8B en el vision encoder; ~2,8B en el drafter DFlash-2 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 1.048.576 tokens (configurable con `--max-context`); verificado hasta 73,8K con KV `Q4-G32` |
+| Tipos de cuantizacion | Pesos HINT8-PC (int8 simétrico por canal con FWHT-256 y escala FP32); KV cache `q4`, `i8` o `f32` |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | RFRT v1 (fichero único binario `muse-glimmer-1.5-30b-hint8.rfrt`, 32.665.143.264 bytes) |
+| Formato de pesos | `RFRT v1` (archivo único `.rfrt` de 30,42 GiB, 2.289 tensores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal de ~29,6B de parámetros que acepta texto e imagen y genera texto. La torre de visión es un ViT-G/14 de 50 capas y 1,8B de parámetros (`muse_glimmer_vision`), cuantizada también a HINT8-PC y acelerada con kernels de Vision FlashAttention `hd=96` sobre Metal 4 NAX. El checkpoint incluye un borrador especulativo `DFlash-2` de 5 capas y ~2,8B de parámetros, con bloque de 16 tokens, que comparte `embed_tokens` y `lm_head` con el modelo objetivo sin duplicar VRAM.
+El checkpoint parte de los pesos BF16 oficiales de meta-models/Muse-Glimmer-1.5-30B y de su variante assistant. Sobre el backbone multimodal se ha aplicado una cuantización pura a 8 bits denominada HINT8-PC: transformada de Walsh-Hadamard firmada de 256 puntos con matriz diagonal dependiente de semilla (`H_256 · D(seed)`) y cuantización int8 simétrica con escalas FP32 por canal. El vision encoder ViT-G/14 (50 capas) también está cuantizado al mismo esquema, con 1.112 tensores dedicados a visión y un total de 1.046 tensores de texto y 131 del drafter.
 
-La cuantización aplica una transformada rápida de Walsh-Hadamard de 256 puntos con signo y matriz diagonal dependiente de semilla (`H_256 · D(seed)`) antes de la cuantización int8, y usa kernels GEMM `int8 × int8 → int32` con bloques `BK=128 SG=4` y `BK=64` de 8 subgrupos. El motor Refract está escrito en Zig y Metal 4, sin dependencias de Python, MLX, PyTorch ni llama.cpp, y está diseñado para los Neural Accelerators `MTLGPUFamilyApple10` de Apple M5. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El motor de inferencia asociado, Refract, implementa kernels Metal 4 para Neural Accelerators Apple M5: GEMM `int8 × int8 → int32` (W8A8) con bloques `BK=128 SG=4` y `BK=64`, FlashAttention de prefill con tiles `BM=64×BN=64`, SDPA Split-K en modo `M=1`, FlashAttention de visión con cabeza `hd=96` y kernels fusionados para normalización residual, reducciones Split-K y aplicación de penalizaciones. Incorpora además decodificación especulativa DFlash-2 con ventana de vocabulario adaptativa en cuatro niveles, detección nativa de llamadas a herramientas mediante etiquetas XML `<atem:function_calls>`, batching continuo de 2 a 8 flujos concurrentes, caché de prefijo con rollback y aislación GuestScope. La carga en frío indicada por el autor es de aproximadamente 2,0-2,5 s en Apple M5 Max.
+
+No se han detallado en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; el proceso de cuantización es responsabilidad del autor del checkpoint, no del modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con ventana de contexto de hasta 1M de tokens.
-- Comprensión de imágenes mediante el codificador ViT-G/14 embebido (pipeline `image-text-to-text`).
-- Razonamiento y generación de código (capacidades heredadas del modelo base; no se detallan benchmarks).
-- Tool calling nativo mediante detección de XML `<atem:function_calls>`, manteniendo activa la decodificación especulativa durante flujos agénticos.
-- Decodificación especulativa con DFlash-2 y SuffixDecoding en cascada, con kernels GPU para Top-K (`K <= 64`), `sum_exp` y penalizaciones incrementales (`presence_penalty`, `frequency_penalty`, `repetition_penalty`).
-- Decodificación estocástica (`T > 0`, `top_p`, `top_k`, `min_p`) sin escaneos CPU sobre el vocabulario de 202K.
-- Batching continuo con `B=2..8` streams concurrentes y aislamiento GuestScope para peticiones sidecar disjuntas.
-- Caché de prefijos con rollback en vivo y sin blit, con holgura de rollback para SWA.
-- Capacidades multilingües: no disponible.
+- Generación de texto multimodal: acepta entrada de imagen y texto (pipeline `image-text-to-text`).
+- Razonamiento y generación conversacional de múltiples turnos con contexto largo.
+- Soporte de tool calling y function calling nativo mediante etiquetas XML, manteniendo activa la decodificación especulativa durante flujos de agentes.
+- Decodificación especulativa con DFlash-2, también con muestreo estocástico (`T > 0`, `top_p`, `top_k`, `min_p`) y penalizaciones (`presence_penalty`, `frequency_penalty`, `repetition_penalty`).
+- Batching continuo para servir entre 2 y 8 solicitudes concurrentes.
+- Gestión de caché de prefijo con rollback en vivo y caché de ventana deslizante.
+- Aislamiento de solicitudes *sidecar* mediante GuestScope.
+- Contextos extensibles hasta 1M de tokens con cuantización de KV.
+- Idiomas específicamente soportados: no disponibles.
 
 ## Casos de uso
 
-- Asistente multimodal local en Mac: el modelo acepta imagen y texto en una sola petición y mantiene conversaciones multi-turno con contexto largo, lo que permite usarlo como asistente personal con capturas de pantalla o documentos escaneados sin salir del equipo.
-- Agente con tool calling en flujos de automatización: la detección nativa de `<atem:function_calls>` mantiene activa la decodificación especulativa durante llamadas a herramientas, útil para agentes que encadenan búsquedas, ejecución de código y consultas a APIs.
-- Análisis de documentos extensos: con contexto configurable hasta 1.048.576 tokens y KV cache en Q4-G32 (29,17 GiB de VRAM a 73,8K tokens activos), es adecuado para resumir o interrogar repositorios de documentos largos en un solo pase.
-- Servidor de inferencia local con batching continuo: con `B=2..8` streams concurrentes y carga en frío de ~2,0-2,5 s en M5 Max, puede servir a un pequeño equipo de desarrollo en red local.
-- Evaluación de decodificación especulativa: el checkpoint incluye el borrador DFlash-2 y kernels de verificación fusionados, por lo que sirve como banco de pruebas para medir aceleración especulativa en Metal 4.
-- Investigación en cuantización W8A8: al ser un checkpoint HINT8-PC con FWHT-256, es un caso de estudio reproducible para comparar calidad y latencia frente a BF16 en Apple Silicon.
-- Prototipado de pipelines visión-lenguaje: el pipeline `image-text-to-text` y el codificador ViT-G/14 embebido permiten experimentar con tareas de descripción de imágenes o VQA sin montar infraestructura GPU dedicada.
+- Análisis de documentos con imágenes en local: el modelo admite entrada de imagen y texto con ventanas de hasta 1M de tokens, lo que permite procesar informes extensos con gráficos en un Mac sin salida a la nube.
+- Asistentes de desarrollo con tool calling: la detección nativa de `<atem:function_calls>` y la decodificación especulativa mantenida permiten integrar el modelo en flujos agénticos de edición de código y ejecución de herramientas dentro de un entorno local.
+- Servicio de chat multiusuario en estaciones de trabajo Mac: con batching continuo de 2 a 8 flujos y 29,17 GiB de VRAM en contexto de 73,8K, se puede atender a varios usuarios concurrentes en un M5 Max de 64 GiB.
+- Pipelines de visión por computador con descripción y razonamiento: el ViT-G/14 integrado permite tareas de descripción de imágenes, extracción de información de capturas y QA visual sin descargar modelos adicionales.
+- Agentes autónomos con memoria larga: la caché de prefijo con rollback y la ventana de contexto de hasta 1M son adecuadas para agentes que reutilicen el mismo contexto entre pasos y requieran recuperar estados anteriores.
+- Evaluación e investigación de cuantización: investigadores que analicen el impacto de W8A8 con Hadamard pueden usar este checkpoint como referencia experimental frente a los pesos BF16 originales.
+- Despliegue de demostraciones aisladas: GuestScope permite servir solicitudes *sidecar* sin compartir estado, útil para bancos de pruebas y *sandboxes* de terceros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-Los únicos datos de rendimiento proporcionados son de sistema: carga en frío de ~2,0-2,5 s en Apple M5 Max, 31,05 GiB de residencia de pesos en GPU, 31,8-32,3 GiB de pico de memoria GPU a 32.768 tokens de contexto con `--kv-quant i8`, y +2,39 ms de sobrecoste de decodificación por KV cache Q4-G32 a 73,8K tokens de contexto activo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta métricas de carga y memoria: 2,0-2,5 s de carga en frío en M5 Max, 31,05 GiB de pesos residentes en GPU, 32,31 GiB de pico con contexto de 32K y KV `i8`, y 29,17 GiB de VRAM con 73,8K de contexto activo y KV `Q4-G32`, con un sobrecoste de 2,39 ms de decodificación por KV. No se han facilitado resultados de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
 
-- Memoria unificada recomendada: Apple Silicon Mac con al menos 48 GiB; el autor recomienda la serie Apple M5 para los kernels NAX W8A8.
-- Residencia de pesos en GPU: 31,05 GiB; pico de memoria GPU de 31,8-32,3 GiB a 32.768 tokens de contexto con KV en i8 (incluyendo torre de visión y borrador DFlash-2).
-- Configuración de contexto largo: 29,17 GiB de VRAM a 73,8K tokens activos con KV en Q4-G32 y `--max-context 1048576`.
-- GPU compatibles: exclusivamente Apple Silicon con Metal 4 (`macOS 26.0+ arm64`); no hay soporte para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en Macs Apple Silicon de 48-64 GiB de memoria unificada; no cabe en GPUs de consumo con 24 GiB de VRAM.
-- Opciones de despliegue: motor Refract (Zig + Metal 4) mediante el fichero `muse-glimmer-1.5-30b-hint8.rfrt`; no hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles más allá de los tiempos de carga y el sobrecoste de KV citados.
+- Memoria unificada mínima recomendada: 48 GiB; el autor recomienda Macs con Apple M5 para aprovechar los kernels NAX.
+- Pesos residentes en GPU: 31,05 GiB; pico en contexto de 32K: 32,31 GiB con KV `i8` y visión + DFlash-2 activos.
+- Contexto de 73,8K con KV `Q4-G32`: 29,17 GiB de VRAM y 2,39 ms adicionales por paso de decodificación.
+- Contextos de 1M de tokens: configurables con `--kv-quant q4|i8|f32` y `--max-context 1048576`, sin cifras concretas de memoria reportadas para ese límite.
+- Hardware certificado: Apple M5 Max sobre macOS 26.0+ arm64; no se indica soporte para GPU NVIDIA, AMD ni CPU genérica.
+- Motores de despliegue: únicamente Refract (0.5.9-experimental); no hay soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: la carga en frío es de 2,0-2,5 s en M5 Max; no se reportan cifras de tok/s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / motor | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Refract-HINT8 | ~29,6B + 2,8B borrador + 1,8B visión | 1M+ | RFRT v1 (int8 W8A8) | Apache 2.0 | Hugging Face, 0 descargas |
-| Muse-Glimmer-1.5-30B (base BF16) | ~29,6B | 1M+ | BF16 (safetensors, presumible) | No disponible en la información | Hugging Face (meta-models) |
-| Muse-Glimmer-1.5-30B-assistant | ~2,8B (borrador) | No disponible | No disponible | No disponible | Hugging Face (meta-models) |
+| Muse-Glimmer-1.5-30B-Refract-HINT8 (este) | ~29,6B + 1,8B visión + 2,8B drafter | hasta 1M | Apache 2.0 | RFRT v1 / Refract (Metal 4) | Mac Apple Silicon |
+| meta-models/Muse-Glimmer-1.5-30B (BF16 original) | ~29,6B | no disponible en esta ficha | Apache 2.0 (según el checkpoint derivado) | safetensors (BF16) | Multiplataforma con frameworks habituales |
+| meta-models/Muse-Glimmer-1.5-30B-assistant | ~2,8B (drafter) | no disponible | no disponible | no disponible | no disponible |
+| Modelo alternativo equivalente en 8 bits para Mac | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables de la misma categoría en la información proporcionada.
+La información disponible no aporta referencias de otros modelos de 30B cuantizados a 8 bits para Apple Silicon, por lo que la comparativa con alternativas con nombre propio queda marcada como no disponible.
 
 ## Limitaciones y advertencias
 
-- Software experimental: Refract 0.5.2-experimental y el esquema binario RFRT v1 no son aptos para producción; los formatos binarios, flags de CLI y APIs de servido pueden cambiar antes de la versión 1.0.
-- Exclusivo de Apple Silicon: requiere macOS 26.0+ arm64 con Metal 4 y, para los kernels NAX, Apple M5; no funciona en Linux, Windows ni GPUs NVIDIA o AMD.
-- Empaquetado comunitario sin afiliación ni respaldo de Meta Superintelligence Labs ni de Apple.
-- Riesgo de alucinación: no se han publicado evaluaciones de calidad del checkpoint cuantizado frente al BF16 original.
-- Idiomas soportados no documentados; no se puede garantizar cobertura multilingüe.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero el estado experimental del motor y del formato binario desaconseja su uso en producción.
-- 0 descargas y 0 likes en el momento de la consulta: sin validación comunitaria ni informes independientes de calidad.
+- Pre-release experimental: Refract y el esquema `RFRT v1` están en desarrollo activo; según el propio autor no son aptos para producción y los binarios, flags y APIs pueden cambiar antes de la versión 1.0.
+- Sin soporte fuera de Apple Silicon: los kernels dependen de Metal 4 y de los Neural Accelerators del Apple M5; no hay rutas de despliegue para NVIDIA, AMD ni CPU.
+- Envases no estándar: el formato `.rfrt` no es compatible con ecosistemas comunes (vLLM, llama.cpp, Ollama, TGI), lo que limita su interoperabilidad.
+- Idiomas soportados no documentados en esta información; no se garantiza calidad multilingüe.
+- Sesgos y riesgo de alucinación no evaluados en la información proporcionada; cualquier despliegue real exige evaluaciones internas.
+- Cuantización W8A8 aplicada sobre el modelo base: puede degradar precisión frente al BF16 original, especialmente en razonamiento y matemáticas; no se han publicado evaluaciones de la pérdida de calidad.
+- Sin afiliación: el autor declara que el empaquetado es independiente y no está respaldado ni afiliado con Meta Superintelligence Labs ni con Apple.
+- Número de descargas y likes en cero en el momento de la consulta, por lo que el ecosistema de validación externa es inexistente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/CerebralCoding/Muse-Glimmer-1.5-30B-Refract-HINT8
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Borrador asistente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Motor Refract: https://github.com/CerebralCoding/refract
+- Checkpoint en Hugging Face: https://huggingface.co/CerebralCoding/Muse-Glimmer-1.5-30B-Refract-HINT8
+- Modelo base BF16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Modelo assistant (drafter DFlash-2): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Repositorio del motor Refract: https://github.com/CerebralCoding/refract

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "habibe19/se-primer-riskli-karar",
+  "slug": "habibe19-se-primer-riskli-karar",
+  "author": "habibe19",
+  "url": "https://huggingface.co/habibe19/se-primer-riskli-karar",
+  "created_at": "2026-12-24T15:45:53.000Z",
+  "updated_at": "2026-12-24T15:47:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "onnx",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "onnx",
+    "scikit-learn",
+    "logistic-regression",
+    "education",
+    "tabular-classification",
+    "tr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 553,
+  "storage_human": "553 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,98 @@
 
 ## Resumen
 
-STOMA-VoxCPM2-F-LoRA es un adaptador LoRA para el modelo de síntesis de voz VoxCPM2 (desarrollado por OpenBMB), entrenado por el usuario aangelakis para adaptar la voz del modelo base a la hablante femenina identificada como "speaker F" del corpus griego STOMA. El adaptador no es un modelo independiente: contiene únicamente los pesos LoRA y requiere cargar el modelo base `openbmb/VoxCPM2` para funcionar.
+STOMA-VoxCPM2-F-LoRA es un adaptador LoRA para el modelo de sintesis de voz VoxCPM2 (openbmb/VoxCPM2) que especializa el modelo base en la voz de la hablante F, voz femenina principal del corpus de habla griega STOMA. Lo desarrolla el usuario aangelakis y se publica en Hugging Face bajo licencia Apache-2.0, con fecha de creacion el 19 de diciembre de 2026. El problema que resuelve es acotado pero relevante: adaptar un TTS generico a una voz concreta en griego moderno sin reentrenar el modelo completo, algo asequible con una sola GPU de consumo.
 
-El objetivo es la síntesis de voz en griego moderno con una voz concreta y consistente, partiendo de un modelo base que ya soporta text-to-speech. El adaptador modifica el modelo de lenguaje y el transformer de difusión del sistema VoxCPM2 mediante LoRA de rango 8, entrenado sobre aproximadamente 3.900 clips de voz leída en griego de entre 3 y 30 segundos.
+El repositorio contiene unicamente los pesos del adaptador; es necesario descargar tambien el modelo base VoxCPM2. El adaptador se entreno sobre aproximadamente 3.900 clips de habla leida de la hablante F, con fragmentos de 3 a 30 segundos, y modifica tanto el modelo de lenguaje como el diffusion transformer del TTS (no la proyeccion). La evaluacion publicada se limita a inteligibilidad medida con Whisper large-v3-turbo, sin pruebas formales de escucha.
 
-Es relevante porque demuestra un flujo de trabajo de adaptación de voz de bajo coste (entrenado en una única RTX 4070 Ti de 12 GB) para una lengua con menos recursos que el inglés, con evaluación de inteligibilidad publicada y licencia Apache-2.0.
+Su interes practico reside en que demuestra un flujo reproducible de adaptacion de voz con LoRA a resolucion 48 kHz sobre una GPU de 12 GB (RTX 4070 Ti), con resultados medibles en CER y WER frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre VoxCPM2 (modelo de lenguaje + diffusion transformer) |
-| Parametros totales | No disponible (solo pesos LoRA; rango 8, alpha 16) |
-| Parametros activos | No disponible |
+| Arquitectura | Adaptador LoRA sobre VoxCPM2 (language model + diffusion transformer) |
+| Parametros totales | No disponible (adaptador LoRA con rango 8; no se indica el numero de parametros totales del base) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Griego (el) |
+| Idiomas soportados | Griego (codigo `el`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | No disponible (pesos LoRA; tamano del repo 0.0 GB) |
+| Formato de pesos | No disponible (repositorio de adaptador; se carga con la libreria `voxcpm`) |
+
+Datos adicionales del adaptador: rango 8, alpha 16, dropout 0.0; modulos activados `enable_lm: true`, `enable_dit: true`, `enable_proj: false`. Frecuencia de salida del modelo: 48 kHz; frecuencia de entrada del encoder AudioVAE: 16 kHz.
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre `openbmb/VoxCPM2`, un sistema text-to-speech que combina un modelo de lenguaje y un diffusion transformer (DiT) junto con un decoder AudioVAE. El LoRA se activa sobre ambos componentes (`enable_lm: true`, `enable_dit: true`) y no sobre las proyecciones (`enable_proj: false`), con rango 8, alpha 16 y dropout 0.0.
+El adaptador es un LoRA aplicado sobre el modelo base VoxCPM2, un sistema text-to-speech que combina un modelo de lenguaje y un diffusion transformer (dit) en su pipeline de generacion. El LoRA modifica ambos componentes (`enable_lm` y `enable_dit` activados) con rango 8, alpha 16 y dropout 0.0, dejando sin adaptar el modulo de proyeccion.
 
-Los datos de entrenamiento provienen del corpus STOMA, concretamente la hablante F: voz leída en griego, clips de 3 a 30 segundos, aproximadamente 3.900 clips. El audio se remuestreó a 16 kHz (tasa del encoder AudioVAE), aunque el modelo genera salida a 48 kHz. Se usó una tasa de aprendizaje de 1e-4, weight decay de 0.01, warm-up de 100 pasos y `max_batch_tokens: 2048` en una única RTX 4070 Ti de 12 GB. El checkpoint publicado corresponde al paso 1500 de un plan de 2000. El preprocesado de texto normalizó espacios y mapeó letras latinas visualmente similares a letras griegas, dejando intactos extranjerismos y acrónimos. La validación se realizó con sesiones de grabación completas reservadas (aproximadamente el 5 % de los grupos de sesión).
+El entrenamiento se realizo sobre la voz de la hablante F del corpus STOMA (habla leida en griego), con unos 3.900 clips de 3 a 30 segundos, remuestreados a 16 kHz para el encoder. Se uso tasa de aprendizaje 1e-4, weight decay 0.01, warm-up de 100 pasos y `max_batch_tokens: 4096`, en una unica RTX 4070 Ti de 12 GB. El checkpoint publicado corresponde al paso 1500 de un plan de 2.000. El preprocesado del texto normalizo espacios y mapeo letras latinas visualmente identicas a griegas (como "H" u "O") a sus equivalentes griegos, dejando intactos palabras y siglas extranjeras. La validacion se hizo con sesiones de grabacion completas apartadas (aproximadamente el 5% de los grupos de sesion), evitando compartir sesion entre entrenamiento y validacion.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en griego moderno con la voz de la hablante F del corpus STOMA.
-- Generación de audio a 48 kHz a partir de texto griego.
-- Adaptación de estilo de voz mediante LoRA sobre el modelo base VoxCPM2.
-- Carga y descarga dinámica del adaptador en tiempo de ejecución (`load_lora`, `unload_lora`, `set_lora_enabled`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo más allá del griego.
+- Sintesis de voz (text-to-speech) en griego moderno con la voz de la hablante F.
+- Generacion de audio a 48 kHz (el encoder del pipeline trabaja a 16 kHz).
+- Carga del adaptador en tiempo de ejecucion mediante `lora_weights_path`, `load_lora(...)`, `unload_lora()` y `set_lora_enabled(False)`.
+- Compatible con el pipeline `text-to-speech` de Hugging Face y la libreria `voxcpm`.
+- Solicitud explicita de etiquetado como audio generado por IA.
+- No hay constancia en la informacion disponible de soporte de tool calling, agentes, vision ni audio de entrada.
 
 ## Casos de uso
 
-- Audiolibros y narración en griego: el adaptador permite generar narraciones con una voz femenina consistente a partir de texto griego, usando el modelo base VoxCPM2 con el LoRA cargado.
-- Locuciones para contenidos educativos: generación de material de audio en griego para cursos, con la ventaja de que la evaluación de inteligibilidad reportada (CER 1,60 %, WER 4,65 %) es cercana a la de grabaciones reales.
-- Prototipado de asistentes de voz en griego: integración en pipelines de TTS para probar interfaces conversacionales en griego antes de invertir en grabaciones profesionales.
-- Accesibilidad y lectura de textos: conversión de documentos griegos a audio para personas con discapacidad visual, aprovechando la salida a 48 kHz.
-- Investigación en síntesis de voz de bajos recursos: el adaptador sirve como referencia reproducible de ajuste LoRA de VoxCPM2 para una lengua con menos datos, entrenado en una GPU de consumo.
-- Generación de datos sintéticos para entrenamiento: producción de audio griego etiquetado como sintético para aumentar corpus de ASR, con la advertencia de etiquetar el audio como generado por IA.
-- Demostraciones y pruebas de calidad de voz: los ejemplos publicados en la model card permiten evaluar la voz antes de integrarla en un producto.
+- Narracion de contenidos en griego: el adaptador permite generar locuciones en griego moderno con una voz femenina consistente, util para audiolibros, anuncios o videos divulgativos con un flujo de inferencia desde Python.
+- Sistemas de lectura de noticias o articulos: con entradas de texto normalizado (numeros escritos en palabras, letras griegas en lugar de latinas) se puede automatizar la locucion de boletines informativos en griego.
+- Prototipado de voces sinteticas en investigacion: sirve como ejemplo reproducible de adaptacion LoRA de un TTS de 48 kHz, entrenado en una GPU de 12 GB, para validar metodologias de voz personalizada.
+- Evaluacion de inteligibilidad de TTS en griego: el adaptador, junto con Whisper large-v3-turbo como transcritor, permite medir CER y WER sobre frases de validacion y comparar frente al modelo base.
+- Datasets de voz sintetica para pruebas de ASR: se puede usar para ampliar datos de evaluacion o entrenamiento de sistemas de reconocimiento del habla en griego, siempre etiquetando el audio como generado por IA.
+- Demostraciones academicas del corpus STOMA: los clips de ejemplo del repositorio (frases sobre el clima, la Universidad de Creta o relatos) sirven para mostrar el corpus y el adaptador en publicaciones o clases, citando STOMA (CC-BY-4.0).
 
 ## Benchmarks y rendimiento
 
-Evaluación de inteligibilidad únicamente: 40 frases de validación reservadas, transcritas con `openai/whisper-large-v3-turbo` sin ajuste, y puntuadas con CER y WER tras normalizar mayúsculas, acentos y puntuación.
+Los unicos datos publicados miden inteligibilidad con 40 frases de validacion transcritas con `openai/whisper-large-v3-turbo` (sin fine-tuning), tras pasar a minusculas y eliminar acentos y puntuacion:
 
 | Sistema | CER | WER |
 |---|---|---|
-| Grabaciones reales (suelo del evaluador) | 1,70 % | 5,14 % |
-| Modelo base VoxCPM2 | 2,53 % | 6,90 % |
-| Este adaptador (paso 1500) | 1,60 % | 4,65 % |
+| Grabaciones reales (suelo del evaluador) | 1,70% | 5,14% |
+| VoxCPM2 base | 2,53% | 6,90% |
+| Este adaptador (paso 1500) | 1,60% | 4,65% |
 
-La muestra es pequeña y diferencias de décimas están dentro del ruido. No se realizó prueba de escucha formal.
+El propio autor advierte de que la muestra es pequena y que diferencias de decimas de punto entran dentro del ruido; ademas, puntuar por debajo del suelo de grabaciones reales no implica que la voz sintetica sea mejor que la humana. No se realizo prueba formal de escucha ni hay benchmarks de MMLU, HumanEval o GSM8K por tratarse de un modelo TTS.
 
 ## Requisitos de hardware
 
-- Entrenamiento realizado en una única RTX 4070 Ti de 12 GB, lo que indica que el ajuste LoRA es viable en GPU de consumo.
-- VRAM de inferencia: no disponible en la información proporcionada; depende del modelo base VoxCPM2 y de la precisión usada.
-- GPU recomendadas: no disponible; el entrenamiento se hizo en RTX 4070 Ti, pero no se documentan requisitos de inferencia.
-- Opciones de despliegue: librería `voxcpm` (instalación vía `pip install voxcpm huggingface_hub soundfile`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: no disponible de forma explicita para el adaptador; el entrenamiento se realizo en una RTX 4070 Ti de 12 GB, lo que indica que el modelo base con el LoRA cabe con holgura en 12 GB en modo de entrenamiento.
+- GPU recomendadas: no hay datos de inferencia publicados; el entrenamiento se ejecuto en RTX 4070 Ti (12 GB). No se documenta rendimiento en A100, H100 u otras GPU.
+- GPU de consumo: el adaptador se entreno en una unica GPU de consumo de 12 GB.
+- Opciones de despliegue: libreria `voxcpm` con `VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False, lora_weights_path=...)`. En Windows conviene pasar `optimize=False` si aparece un error de `torch.compile` o Triton. No hay informacion sobre vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
-- Nota práctica: en Windows puede fallar la carga por errores de `torch.compile` o Triton; se recomienda pasar `optimize=False` a `VoxCPM.from_pretrained`.
+- Requisito de disco: el repositorio del adaptador ocupa 0,0 GB (solo pesos del LoRA), pero hay que descargar el modelo base VoxCPM2 completo.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros adaptadores o modelos TTS en la información disponible. Como referencia interna, el propio modelo base VoxCPM2 sin adaptador obtiene CER 2,53 % y WER 6,90 % en la misma evaluación, frente a 1,60 % y 4,65 % del adaptador.
+No disponemos de datos de otros adaptadores comparables en la informacion proporcionada. Como referencia de la misma categoria si hay cifras del modelo sobre el que se apoya:
 
-| Modelo | Parametros | Contexto | Rendimiento (CER/WER) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| STOMA-VoxCPM2-F-LoRA | No disponible (LoRA rango 8) | No disponible | 1,60 % / 4,65 % | Apache-2.0 | Hugging Face |
-| VoxCPM2 (base) | No disponible | No disponible | 2,53 % / 6,90 % | Apache-2.0 | Hugging Face |
-| Otros modelos TTS en griego | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Tipo | Idiomas | Parametros | Contexto | CER (griego) | WER (griego) | Licencia |
+|---|---|---|---|---|---|---|---|
+| STOMA-VoxCPM2-F-LoRA | Adaptador LoRA para TTS | Griego (`el`) | No disponible (LoRA rango 8) | No disponible | 1,60% | 4,65% | Apache-2.0 |
+| VoxCPM2 base | TTS | No disponible en la informacion | No disponible | No disponible | 2,53% | 6,90% | Apache-2.0 (segun la model card del adaptador) |
+| Otros TTS griegos comparables | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con voz leída de una hablante y un único entorno de grabación; no se ha probado con otros estilos, emociones ni condiciones ruidosas.
-- La pronunciación de números, abreviaturas y nombres extranjeros puede ser poco fiable; se recomienda escribir números como palabras.
-- Los clips de entrenamiento tenían entre 3 y 30 segundos, por lo que entradas muy cortas (una sola palabra) pueden ser menos estables.
-- Es necesario escribir letras griegas reales, no caracteres latinos visualmente similares.
-- La calidad y el ancho de banda del audio dependen en gran medida del decoder preentrenado de VoxCPM2; el adaptador solo modifica el modelo de lenguaje y el diffusion transformer.
-- La evaluación es solo de inteligibilidad, con 40 frases y un transcriptor automático; no sustituye a una prueba de escucha humana.
-- Riesgo de uso indebido: reproduce la voz de una persona real; el autor advierte de no usarlo para suplantación, fraude o desinformación, y de etiquetar el audio como generado por IA.
-- Restricciones de licencia: los pesos del adaptador son Apache-2.0 (licencia del modelo base); el corpus STOMA es CC-BY-4.0 y requiere atribución.
-- Sesgos conocidos: no disponibles en la información proporcionada.
+- Entrenado con habla leida de una sola hablante y en una unica configuracion de grabacion; no se ha probado con otros estilos, emociones ni condiciones ruidosas.
+- La pronunciacion de numeros, abreviaturas y nombres extranjeros puede ser poco fiable; el autor recomienda escribir numeros en palabras y usar letras griegas en lugar de latinas visualmente similares.
+- Los clips de entrenamiento duran entre 3 y 30 segundos, por lo que entradas muy cortas (una sola palabra) no se vieron en entrenamiento y pueden ser inestables.
+- La calidad de audio y el ancho de banda dependen en gran medida del decoder preentrenado de VoxCPM2; el adaptador solo modifica el modelo de lenguaje y el diffusion transformer.
+- Riesgo de alucinacion o artefactos no evaluado formalmente: solo hay metricas de inteligibilidad via Whisper y con una muestra pequena de 40 frases.
+- La voz reproduce a una persona real grabada para STOMA; el propio autor pide uso respetuoso y prohíbe su uso para suplantacion, fraude o desinformacion, en linea con la licencia del modelo base.
+- El audio es sintetico y debe etiquetarse como generado por IA.
+- Restricciones de licencia: los pesos del adaptador son Apache-2.0 (licencia del modelo base); el corpus STOMA esta bajo CC-BY-4.0 y requiere atribucion.
+- El checkpoint publicado es el paso 1500 de un plan de 2.000; puede no ser la version final.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aangelakis/STOMA-VoxCPM2-F-LoRA
-- Modelo base: https://huggingface.co/openbmb/VoxCPM2
+- Repositorio del adaptador: https://huggingface.co/aangelakis/STOMA-VoxCPM2-F-LoRA
+- Modelo base VoxCPM2: https://huggingface.co/openbmb/VoxCPM2
 - Dataset STOMA: https://huggingface.co/datasets/aangelakis/STOMA
-- Artículo STOMA (DOI): https://doi.org/10.1007/s10579-026-09973-1
-- Muestras de audio: samples/001.wav, samples/002.wav, samples/003.wav, samples/004.wav, samples/005.wav (en el repositorio del modelo)
+- Articulo del corpus STOMA (DOI): https://doi.org/10.1007/s10579-026-09973-1
+- Muestras de audio del adaptador: carpeta `samples/` dentro del repositorio (001.wav a 005.wav)

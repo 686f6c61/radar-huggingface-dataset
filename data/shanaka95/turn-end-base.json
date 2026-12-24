@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "shanaka95/turn-end-base",
+  "slug": "shanaka95-turn-end-base",
+  "author": "shanaka95",
+  "url": "https://huggingface.co/shanaka95/turn-end-base",
+  "created_at": "2026-12-24T12:50:04.000Z",
+  "updated_at": "2026-12-24T12:51:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "turn-detection",
+    "end-of-turn",
+    "voice-agents",
+    "streaming",
+    "cuelight",
+    "audio-classification",
+    "en",
+    "base_model:sshah03/cuelight-base",
+    "base_model:finetune:sshah03/cuelight-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 88174806,
+  "parameters_human": "88.2M",
+  "storage_bytes": 352718040,
+  "storage_human": "353 MB",
+  "context_length": null,
+  "base_model": "sshah03/cuelight-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

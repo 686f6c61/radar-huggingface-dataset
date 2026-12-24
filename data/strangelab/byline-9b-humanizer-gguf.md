@@ -2,119 +2,118 @@
 
 ## Resumen
 
-byline-9b-humanizer-GGUF es la version cuantizada en formato GGUF del modelo byline-9b-humanizer, desarrollado por Strange Lab (strangelab) y publicado en Hugging Face. Se trata de un modelo de 8.953.803.264 parametros (aproximadamente 9B) orientado a la reescritura de texto y a la "humanizacion" de borradores generados por IA, con enfasis declarado en la preservacion de hechos, cifras y cadenas literales durante la reescritura. Los tags del repositorio apuntan a una base Qwen 3.5 de 9B (qwen3.5-9b) y a un linaje de modelos de escritura denominado cadence-9b / smaug-humanizer.
+Byline-9B-humanizer-GGUF es la version cuantizada en formato GGUF del modelo strangelab/byline-9b-humanizer, un modelo de 8.953.803.264 parametros (aproximadamente 9B) disenado especificamente como "humanizador" de texto: reescribe borradores generados por IA para darles una cadencia mas natural y eliminar el llamado "slop". Lo desarrolla el usuario strangelab y se distribuye bajo licencia Apache 2.0, con foco declarado en ingles.
 
-El modelo resuelve un problema concreto: reescribir notas, borradores o texto generado por IA para que suenen naturales (variacion de cadencia, prosa fluida, ausencia de "slop") sin perder la informacion factual del original. La model card incide especialmente en la conservacion de cadenas obligatorias y de cifras en textos largos, un punto debil tipico de los modelos de reescritura.
+El modelo esta etiquetado como derivado de la familia Qwen 3.5 (tags qwen3.5 y qwen3.5-9b), con arquitectura transformer de 9B parametros, y orientado a casos de escritura asistida, transferencia de estilo y conversion de notas en prosa. Su relevancia practica radica en que se ofrece en cuantizaciones Q4_K_M (5,68 GB) y Q8_0 (9,53 GB) listas para ejecutarse en local con llama.cpp, Ollama o LM Studio, mientras el autor reporta conservacion del 100% de ciertas cadenas obligatorias (35/35) incluso en Q4.
 
-La relevancia practica de esta publicacion es que ofrece pesos cuantizados listos para ejecucion local en Ollama, llama.cpp y LM Studio, con dos variantes documentadas (Q4_K_M de 5,68 GB y Q8_0 de 9,53 GB) y mediciones de velocidad y de fidelidad de contenido realizadas por el autor sobre Apple M4. La licencia es Apache 2.0.
+Al ser un modelo recien publicado (diciembre de 2026) por un autor pequeno, la informacion disponible es limitada: no se detalla la longitud de contexto, los datos de entrenamiento se desconoce, y los benchmarks publicados son pruebas internas de preservacion de literales y numeros, no evaluaciones academicas estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base declarada Qwen 3.5 9B; detalles de capas y atencion no disponibles) |
+| Arquitectura | Transformer (derivado de la familia Qwen 3.5 segun los tags) |
 | Parametros totales | 8.953.803.264 (aproximadamente 9B) |
-| Parametros activos | no disponible (no se declara que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q4_K_M (5,68 GB) y Q8_0 (9,53 GB) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp, Ollama, LM Studio) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | strangelab/byline-9b-humanizer |
+| Relacion con el modelo base | Cuantizado (quantized) |
+| Tamano del repositorio | 30,4 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo original: los tags del repositorio identifican la base como Qwen 3.5 9B y el pipeline como text-generation, pero no se publican en la model card el numero de capas, el tipo de atencion, la longitud de contexto nativa ni el esquema de entrenamiento (tokens de preentrenamiento, composicion del dataset, uso de SFT, RLHF o DPO). Tampoco se documenta si el ajuste se realizo por fine-tuning completo o mediante adaptadores.
+El modelo base es un transformer de 9B parametros que los tags asocian a Qwen 3.5 (qwen3.5-9b), aunque la model card no detalla la configuracion interna (numero de capas, dimensiones, atencion). Esta version concreta es una reempaquetacion en GGUF de los pesos originales, preparada para inferencia local con llama.cpp y sus derivados (Ollama, LM Studio).
 
-Lo que si se documenta es el proposito del ajuste: el modelo esta especializado en reescritura de prosa y en conversion de notas a parrafos (notes-to-prose), con un objetivo explicito de preservacion de hechos (fact-preservation) y de "cadencia" natural. La model card menciona un modo de razonamiento controlable mediante la etiqueta think (se ejecuta con `--think=false` en Ollama), lo que sugiere que el modelo base incorpora un mecanismo de thinking que puede desactivarse para reducir latencia en tareas de reescritura. No hay informacion disponible sobre tecnicas de decodificacion especulativa, atencion lineal u otras innovaciones en el modelo original; las mediciones de velocidad comparan configuraciones de inferencia (default, prompt lookup y DFlash Q4) en llama.cpp, no cambios en la arquitectura.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Tampoco se describen innovaciones tecnicas propias; si aparece una referencia a un modo de razonamiento mediante "etiquetas think" en el ejemplo de Ollama (`ollama run --think=false`), lo que sugiere que hereda el mecanismo de razonamiento de la familia Qwen. El trabajo del autor se centra en afinar el modelo para tareas de reescritura estilistica y preservacion factual en textos largos, con pruebas propias de conservacion de cadenas literales y de numeros.
 
 ## Capacidades
 
-- Reescritura de texto: transforma borradores, notas o texto generado por IA en prosa mas natural, con control de estilo y cadencia.
-- Humanizacion / anti-slop: orientado a eliminar patrones reconocibles de texto generado por IA.
-- Notes-to-prose: convierte listas de puntos en parrafos cohesionados.
-- Preservacion de hechos: mantiene cadenas literales obligatorias y cifras del texto fuente (35/35 cadenas y 19/20 salidas sin cifras perdidas en Q4_K_M segun el autor).
-- Escritura tecnica y asistencia de redaccion (tags technical-writing, writing-assistant).
-- Conversacional: el tag conversational indica soporte de interaccion en formato dialogo.
-- Modo thinking controlable: puede ejecutarse con la etiqueta think desactivada (`--think=false`) para respuestas mas rapidas.
-- Generacion de texto en ingles unicamente (idioma declarado: en).
-- No se documentan capacidades de vision, audio, tool calling, function calling ni uso como agente multi-paso.
+- Generacion y reescritura de texto en ingles con estilo natural y "deshumanizador" de borradores de IA (anti-slop).
+- Transferencia de estilo y conversion de notas o esquemas en vinetas a prosa (notes-to-prose).
+- Preservacion de hechos: mantiene cadenas y numeros del texto fuente al reescribir, segun las pruebas internas del autor.
+- Asistencia de escritura tecnica y conversacional.
+- Posible modo de razonamiento mediante "etiquetas think" (desactivado por defecto en el ejemplo de Ollama).
+- Ejecucion local optimizada para llama.cpp, Ollama y LM Studio.
+- Capacidades multilingues: limitadas al ingles segun los metadatos.
+- No se declaran capacidades de vision, audio, tool calling ni uso agente.
 
 ## Casos de uso
 
-- Reescritura local de borradores generados por IA: el modelo se ejecuta en Ollama o llama.cpp sobre hardware de consumo y reescribe un texto para reducir marcas de estilo "IA" sin salir de la maquina, lo que resulta adecuado para contenido sensible que no debe enviarse a APIs externas.
-- Conversion de notas a prosa en documentacion tecnica: a partir de una lista de puntos, el modelo produce parrafos con cadencia natural; la preservacion de cadenas literales (35/35 en las pruebas del autor) lo hace util para documentacion con identificadores, nombres de funciones o comandos que no deben alterarse.
-- Asistencia de redaccion en editores tipo Writing Tools: la model card documenta su uso como proveedor de reescritura en Writing Tools 6.1 sobre Ollama, con 12/12 llamadas de preset devolviendo texto en menos de 25 segundos y una mediana de 4,0 segundos por llamada en un M4.
-- Reescritura de informes con cifras: en textos con datos numericos, el Q4_K_M conservo todas las cifras fuente en 19 de 20 salidas, lo que lo hace apto para borradores de informes donde la perdida de un numero es critica (siempre con revision humana).
-- Redaccion de correos y comunicaciones internas: el modelo convierte notas breves en mensajes con tono natural en ingles, aprovechando su especializacion en prosa y su bajo coste de ejecucion local.
-- Generacion de variantes de estilo para pruebas A/B de contenido: al ser un modelo de style-transfer, permite producir varias versiones de un mismo texto con distinta cadencia para evaluar cual funciona mejor.
-- Prototipado de pipelines de reescritura en llama.cpp: las mediciones del autor con prompt lookup y DFlash Q4 (13,22 s frente a 26,77 s en default para seis textos cortos) permiten estimar el coste de integrar el modelo en un flujo de reescritura por lotes.
+- Humanizacion de borradores de IA antes de publicar: el modelo reescribe textos generados por otros LLM eliminando patrones repetitivos y mejorando cadencia; las pruebas del autor muestran conservacion total de literales, lo que reduce el riesgo de alterar datos clave.
+- Redaccion tecnica a partir de notas: conversion de vinetas o esquemas de documentacion en parrafos coherentes para guias, wikis o release notes en ingles.
+- Reescritura estilo "humanizer" en plataformas editoriales: ajuste de tono para articulos, newsletters o posts en formato ingles manteniendo terminologia exacta.
+- Edicion local privada en equipos sin GPU dedicada: el archivo Q4_K_M (5,68 GB) permite procesar textos sensibles en un portatil Apple Silicon o en una GPU consumer sin enviar datos a la nube.
+- Integracion en flujos de trabajo con Ollama o LM Studio: reescritura por lotes de documentos breves; el autor reporta un tiempo mediano de 4,0 s por llamada preset en un Mac M4 (12/12 completadas).
+- Generacion de variantes de texto para A/B testing editorial: dado un texto fuente con cifras y citas obligatorias, el modelo produce versiones reescritas con preservacion verificable de numeros (19/20 en Q4).
+- Preprocesado de contenido en pipelines de CMS: normalizar descripciones y parrafos generados automaticamente conservando los datos fuente antes de la publicacion.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes son mediciones declaradas por el autor del modelo (campo `verified: false` en el model-index). No son benchmarks academicos estandar.
+Los unicos datos disponibles proceden del model-index declarado por el autor (no verificados de forma independiente). Las pruebas son internas ("Strange Lab"), no benchmarks academicos como MMLU o HumanEval.
 
-| Prueba (Strange Lab) | Q4_K_M | Q8_0 |
+| Prueba | Q4_K_M | Q8_0 |
 |---|---|---|
 | Tamano de pesos (GB) | 5,68 | 9,53 |
 | Cadenas obligatorias preservadas en seis textos largos | 35/35 | 35/35 |
-| Salidas sin cifras fuente perdidas (sobre 20) | 19/20 | 18/20 |
+| Salidas sin numeros del fuente perdidos (20 prompts) | 19/20 | 18/20 |
 
-Prueba de Writing Tools 6.1 Rewrite (Ollama 0.40.22, Q4, Apple M4, seis entradas cortas dos veces):
+Pruebas de velocidad en Apple M4 con llama.cpp b13269 (herramienta Writing Tools 6.1, servidor caliente; solo acuerdo de salida, no calidad):
 
-| Metrica | Valor |
-|---|---|
-| Llamadas de preset con texto en menos de 25 s | 12/12 |
-| Mediana de tiempo por llamada de preset (incluye primeras cargas) | 4,0 s |
-| Llamadas default completadas antes del primer timeout | 0/1 (se detuvo tras el primer timeout) |
-
-Prueba de velocidad de reescritura (Apple M4, Byline Q4, llama.cpp b13269, servidor caliente):
-
-| Configuracion | Seis textos cortos (s) | Mismos seis en orden inverso (s) | Tres extractos largos (s) | Coincidencias con default (sobre 15) |
+| Metodo | 6 textos cortos (total s) | 6 textos en orden inverso (total s) | 3 extractos largos (total s) | Coincidencias con modo por defecto |
 |---|---|---|---|---|
-| Default | 26,77 | 28,25 | 32,40 | referencia |
+| Decodificacion por defecto | 26,77 | 28,25 | 32,40 | 15/15 (referencia) |
 | Prompt lookup | 17,13 | 18,07 | 18,46 | 14/15 |
 | DFlash Q4 | 13,22 | 12,43 | 12,72 | 14/15 |
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Prueba de presets en Writing Tools 6.1 sobre Ollama 0.40.22, Q4 en M4 Mac:
+
+| Prueba | Resultado |
+|---|---|
+| Llamadas preset con texto en menos de 25 s | 12/12 |
+| Tiempo mediano por llamada preset (incluye primeras cargas) | 4,0 s |
+| Llamadas por defecto completadas en menos de 25 s | 0/1 (timeout y detencion) |
+
+Nota del autor: la presencia de numeros no mide significado, solo conservacion literal.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5,7 GB para Q4_K_M y 9,5 GB para Q8_0 solo en pesos; hay que sumar el espacio de la cache KV, que depende del contexto y no esta documentado.
-- GPU recomendadas: no se especifican en la model card; por tamano, Q4_K_M cabe en GPUs consumer de 8 GB o mas y Q8_0 en GPUs de 12 GB o mas. No hay datos publicados para A100, H100 ni RTX 4090.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB (Q4_K_M) y 12 GB (Q8_0), segun el tamano de pesos declarado.
-- Opciones de despliegue: Ollama (`ollama run --think=false`), llama.cpp (probado con build b13269), LM Studio (incluye instrucciones para Apple Silicon) y Unsloth Studio.
-- Latencia y throughput estimados: en Apple M4 con Q4 y llama.cpp, la reescritura de seis textos cortos tardo 26,77 s en configuracion default, 17,13 s con prompt lookup y 13,22 s con DFlash Q4; en Writing Tools 6.1 sobre Ollama la mediana por llamada de preset fue de 4,0 s. No hay datos de throughput en tokens por segundo ni mediciones en GPU dedicada.
+- VRAM estimada: aproximadamente 5,7 GB para Q4_K_M y 9,5 GB para Q8_0 solo de pesos; con contexto amplio y overhead de KV cache se recomienda reservar algo mas (el autor no detalla la longitud de contexto, por lo que no se puede dar una cifra exacta).
+- GPU recomendadas: no se publican recomendaciones del autor. Dado el tamano, cualquier GPU con 8 GB o mas de VRAM puede ejecutar Q4_K_M; Q8_0 requiere 10-12 GB o mas.
+- GPU consumer: cabe en RTX 3070/3080, RTX 4060 Ti 16 GB, RTX 4080/4090 y en Apple Silicon (M4 probado por el autor y funcionando en Ollama).
+- Opciones de despliegue: llama.cpp, Ollama (ejemplo `ollama run --think=false`), LM Studio y Unsloth Studio (el autor advierte que Unsloth puede seleccionar primero el Q8 de 9,53 GB; recomienda elegir Q4_K_M manualmente).
+- Latencia y throughput: en M4 con llama.cpp b13269 y Q4, 6 reescrituras cortas en 26,77 s (aproximadamente 4,5 s cada una) por defecto, 17,13 s con prompt lookup y 13,22 s con DFlash Q4; tres extractos largos en 32,40 s por defecto y 12,72 s con DFlash. En Writing Tools con Ollama, mediana de 4,0 s por llamada preset. El autor indica que las llamadas no-deterministas solo miden acuerdo de salida, no calidad.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales conocidas de la categoria de modelos de reescritura de 7-9B en GGUF.
+No se han publicado comparativas en la informacion disponible. Como contexto, el propio autor referencia enfoques alternativos de aceleracion (prompt lookup, DFlash Q4) en lugar de otros modelos, y los tags sugieren relacion de nombre con "smaug-humanizer" y "cadence-9b", pero no hay datos de esos modelos para comparar.
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| byline-9b-humanizer-GGUF | 8,95B | no disponible | Reescritura y humanizacion con preservacion de hechos | Apache 2.0 | GGUF en Hugging Face (Ollama, llama.cpp, LM Studio) |
-| Modelos de reescritura de la familia Qwen 3.5 9B | aproximadamente 9B | no disponible | Generacion general y escritura | segun variante | GGUF en Hugging Face |
-| Modelos humanizer de 7-8B en GGUF | 7-8B | no disponible | Reescritura de estilo | variable | GGUF en Hugging Face |
-
-No hay benchmarks comunes publicados que permitan comparar el rendimiento de byline-9b-humanizer frente a estas alternativas.
+| Modelo | Parametros | Contexto | Licencia | Relevancia |
+|---|---|---|---|---|
+| byline-9b-humanizer-GGUF | 8,95B | no disponible | Apache 2.0 | Modelo objeto de esta ficha |
+| Alternativas de humanizacion textual | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles declarado; no hay soporte documentado de castellano ni de otros idiomas.
-- Contexto: la longitud de contexto no esta documentada, por lo que no se puede garantizar el comportamiento en textos muy largos.
-- Datos de benchmarks no verificados: todas las metricas del model-index figuran con `verified: false`; son mediciones del autor sobre un conjunto propio de 20 prompts, no evaluaciones independientes.
-- La prueba de fidelidad numerica del autor advierte explicitamente que la presencia de numeros no prueba que se conserven su significado ni su contexto; la perdida de una cifra ocurrio en 1 de 20 salidas en Q4_K_M y en 2 de 20 en Q8_0.
-- En la prueba de Writing Tools, la configuracion default no completo ninguna llamada antes del primer timeout, lo que indica que los tiempos pueden degradarse con configuraciones no optimizadas o cargas en frio.
-- Riesgo de alucinacion en reescritura: aunque el modelo esta orientado a preservar hechos, no hay evaluacion independiente de fidelidad semantica; en produccion se recomienda revision humana o comprobacion automatica de cifras y cadenas criticas.
-- Sesgos: no se documentan sesgos conocidos ni evaluaciones de seguridad.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento no estan documentados en detalle, por lo que conviene revisar la procedencia antes de usos regulados.
-- Sin soporte documentado de tool calling, agentes ni multimodalidad; no es adecuado para tareas que requieran esas capacidades.
-- El tag de modelo base apunta a Qwen 3.5 9B y a un linaje cadence-9b / smaug-humanizer; la model card no detalla el proceso de ajuste ni las condiciones de entrenamiento.
+- Solo soporta ingles segun los metadatos; el uso en castellano no esta respaldado y no debe asumirse.
+- Longitud de contexto desconocida: no se puede garantizar el rendimiento en documentos muy largos; el autor solo prueba textos "largos" sin especificar tamano.
+- Los benchmarks publicados son internos, no verificados y de autor, midiendo conservacion literal de cadenas y numeros; no hay datos de calidad estilistica objetiva ni de evaluaciones academicas.
+- El autor advierte que la presencia de numeros no mide significado: puede conservar cifras pero alterar el sentido del texto.
+- En una prueba por defecto la llamada no completo dentro de 25 s y se detubo tras el primer timeout, lo que indica posibles problemas de latencia en configuraciones concretas.
+- Riesgo de alucinacion no cuantificado; para tareas criticas conviene revisar las salidas y usar la preservacion de literales solo como senal complementaria.
+- Posible comportamiento no determinista: las pruebas de aceleracion solo miden acuerdo de salida y no calidad.
+- Licencia Apache 2.0 permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia; no se declaran restricciones adicionales.
+- Repositorio grande (30,4 GB) aunque el archivo Q4 es manejable; Unsloth Studio puede seleccionar primero Q8, incrementando el consumo a 9,53 GB.
+- Es un modelo de autor independiente y reciente (publicado en diciembre de 2026), sin comunidad ni validacion externa amplia: conviene tratarlo con cautela en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
-- Modelo base: https://huggingface.co/strangelab/byline-9b-humanizer
+- Hugging Face: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF
 - Descarga directa Q4_K_M: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/resolve/main/byline-9b-Q4_K_M.gguf?download=true
-- Model card (fuente de mediciones): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/8eba27b0466ef7c68688acc71e1bef2d18405d51/README.md
-- Datos de Writing Tools: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/main/writing-tools.json
+- Datos de pruebas de escritura: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/main/writing-tools.json
 - Datos de velocidad de reescritura: https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/main/rewrite-speed.json
+- Model card (referencia de metricas): https://huggingface.co/strangelab/byline-9b-humanizer-GGUF/blob/8eba27b0466ef7c68688acc71e1bef2d18405d51/README.md

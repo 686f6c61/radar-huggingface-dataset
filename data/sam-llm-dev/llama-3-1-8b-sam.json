@@ -5,7 +5,7 @@
   "author": "sam-llm-dev",
   "url": "https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM",
   "created_at": "2026-12-14T20:25:35.000Z",
-  "updated_at": "2026-12-20T15:23:37.000Z",
+  "updated_at": "2026-12-23T18:09:10.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 294,
+  "downloads_30d": 335,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

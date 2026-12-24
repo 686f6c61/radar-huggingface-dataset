@@ -2,61 +2,59 @@
 
 ## Resumen
 
-stealth-tts es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por shadow-line, diseñado para ejecutarse en un único núcleo de CPU sin necesidad de GPU. Con solo 103.076 parámetros y 0,44 MB de pesos, es un modelo extremadamente compacto que prioriza la eficiencia y la baja latencia sobre la expresividad o la variedad de voces.
+Stealth TTS es un modelo de síntesis de voz (text-to-speech) en inglés desarrollado por el usuario shadow-line, diseñado para funcionar en un único núcleo de CPU sin necesidad de GPU. Con tan solo 103.076 parámetros y 0,44 MB de pesos, el modelo genera audio a 24 kHz con una voz fija y soporte de salida en streaming. Su propuesta principal es la eficiencia extrema: según la model card, procesa audio unas 229 veces más rápido que el tiempo real en un solo hilo de CPU y comienza a emitir audio unos 1,5 ms después de la petición (mediana).
 
-El modelo resuelve el problema de la síntesis de voz en entornos con recursos muy limitados, como dispositivos embebidos, sistemas en tiempo real o aplicaciones donde el coste computacional y la latencia son críticos. Su arquitectura combina un modelo acústico neuronal compacto con síntesis mediante procesamiento de señal ligero y un front-end de texto basado en reglas y léxico para inglés.
+El modelo combina un compacto modelo acústico neuronal con síntesis mediante procesamiento de señal ligero y un front-end de texto en inglés basado en reglas y léxico. Esto le permite leer correctamente números, fechas, horas, divisas, unidades y símbolos como palabras. Es relevante ahora porque demuestra que es posible obtener una calidad de voz razonable (UTMOS de 4,205 sobre 5) con un consumo de recursos mínimo, lo que abre la puerta a despliegues en dispositivos embebidos, entornos sin GPU y aplicaciones de baja latencia.
 
-Es relevante porque demuestra que es posible obtener una calidad de voz razonable (UTMOS 4,205) con un modelo de apenas 0,44 MB, un factor de tiempo real de 229x en un solo hilo de CPU y un tiempo hasta el primer audio de 1,5 ms en mediana. Está publicado bajo licencia GPL-3.0 y solo soporta inglés con una única voz fija.
+El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y su tamaño es de 0,0 GB. La licencia es GPL-3.0, con posibilidad de contactar al autor para usos comerciales u otras licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo acustico neuronal compacto con sintesis por procesamiento de senal y front-end de texto basado en reglas y lexico |
+| Arquitectura | Modelo acústico neuronal compacto con síntesis por procesamiento de señal y front-end de texto basado en reglas y léxico |
 | Parametros totales | 103.076 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
-| Tipos de cuantizacion | No disponible (pesos en 0,44 MB, formato nativo) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | GPL-3.0 |
-| Formato de pesos | safetensors (lectura via checkpoint); runtime en NumPy |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (0,44 MB de pesos en precisión original) |
+| Idiomas soportados | Inglés (en) |
+| Licencia | GPL-3.0 (contacto para uso comercial: zigglyjack@gmail.com) |
+| Formato de pesos | No disponible en la información proporcionada; el runtime de Python usa NumPy y el paquete pip incluye kernels C++ para Linux x86-64 |
 | Frecuencia de muestreo | 24 kHz |
 | Voces | Una voz fija |
-| Streaming | Si, salida en streaming |
-| Tamano de pesos | 0,44 MB |
+| Streaming | Sí |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un "compacto modelo acustico neuronal con sintesis ligera mediante procesamiento de senal y un front-end de texto basado en reglas y lexico para ingles". El runtime de inferencia es `engine/np_runtime.py`, implementado en NumPy puro, lo que elimina la dependencia de frameworks de deep learning en produccion (aunque se requiere PyTorch solo para leer el checkpoint safetensors).
+La model card describe un modelo acústico neuronal compacto acompañado de síntesis mediante procesamiento de señal ligero y un front-end de texto en inglés basado en reglas y léxico. El runtime se ejecuta con NumPy en Python, y el paquete `stealth-tts` incluye kernels C++ para Linux x86-64; en otras máquinas se usa NumPy puro. Para minimizar la latencia se recomienda limitar BLAS de NumPy a un solo hilo (por ejemplo, `OMP_NUM_THREADS=1`).
 
-El front-end de texto convierte numeros, fechas, horas, monedas, unidades y simbolos a palabras habladas mediante reglas y lexico. Para nombres raros y grafias inusuales, el modelo recurre a un "adivinador de pronunciacion aprendido" que puede producir errores. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si la arquitectura emplea transformers, SSM u otra variante, mas alla de la descripcion generica de "modelo acustico neuronal".
+No se proporcionan detalles sobre el conjunto de datos de entrenamiento, el número de tokens, la composición del dataset ni si hubo técnicas de ajuste como RLHF o DPO. Tampoco se describen innovaciones técnicas concretas más allá de la eficiencia extrema del modelo y el front-end de normalización de texto. La evaluación se realizó con los scripts del Open TTS Leaderboard en un solo hilo de un Intel Xeon Gold 5317.
 
 ## Capacidades
 
-- Sintesis de voz en ingles a 24 kHz con una unica voz fija.
-- Salida en streaming con baja latencia (1,5 ms mediana hasta el primer audio).
-- Lectura correcta de numeros, fechas, horas, monedas, unidades y simbolos mediante front-end basado en reglas y lexico.
-- Ejecucion en un solo nucleo de CPU sin GPU, con un factor de tiempo real de 229x.
-- Runtime en NumPy puro, sin dependencias de frameworks de deep learning en inferencia.
-- No soporta clonacion de voz.
-- No soporta otros idiomas distintos del ingles.
-- No dispone de capacidades de razonamiento, codigo, vision ni tool calling (es un modelo TTS puro).
+- Síntesis de voz en inglés a 24 kHz con una voz fija.
+- Salida en streaming con baja latencia (tiempo hasta el primer audio de 1,5 ms en mediana y 2,1 ms en el percentil 95 según la model card).
+- Lectura de texto real: números, fechas, horas, divisas, unidades y símbolos se pronuncian como palabras.
+- Ejecución en un solo núcleo de CPU, sin GPU.
+- Inferencia extremadamente rápida: aproximadamente 229 veces el tiempo real en un solo hilo de CPU.
+- No soporta clonación de voz.
+- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo más allá del inglés.
 
 ## Casos de uso
 
-- **Sistemas embebidos y dispositivos IoT**: el modelo cabe en 0,44 MB de pesos y se ejecuta en un solo hilo de CPU con runtime NumPy, lo que permite integrarlo en dispositivos con recursos muy limitados (Raspberry Pi, microcontroladores con Linux, etc.) para anuncios de voz locales sin conexion a la nube.
-- **Aplicaciones de accesibilidad en tiempo real**: gracias a su latencia de 1,5 ms hasta el primer audio y su capacidad de streaming, puede usarse para leer en voz alta texto de pantalla, notificaciones o mensajes en aplicaciones de asistencia a personas con discapacidad visual, donde la inmediatez es critica.
-- **Avisos y notificaciones en produccion**: el front-end basado en reglas convierte correctamente numeros, fechas, horas y monedas a palabras, lo que lo hace adecuado para sistemas de alertas (por ejemplo, "El presupuesto es 2,5 millones de dolares" o "La reunion se movio a las 3:45 pm del 12/18") sin necesidad de preprocesar el texto manualmente.
-- **Sintesis de voz en pipelines de bajo coste**: al no requerir GPU y consumir un solo hilo de CPU, puede desplegarse en contenedores ligeros o funciones serverless para generar locuciones bajo demanda en aplicaciones de lectura de articulos, resumenes o correos.
-- **Prototipado y demos de TTS**: su instalacion sencilla (NumPy, scipy, safetensors, soundfile) y su runtime sin dependencias pesadas lo hacen util para prototipos rapidos de interfaces habladas o pruebas de concepto de asistentes de voz en entornos de desarrollo con recursos limitados.
-- **Generacion de audio para pruebas automatizadas**: en pipelines de CI/CD o tests de integracion de aplicaciones de audio, el modelo puede generar locuciones de referencia de forma rapida y determinista en CPU, sin necesidad de infraestructura GPU.
-- **Locucion de contenido en ingles en entornos offline**: aplicaciones de lectura de noticias, manuales o documentacion que deban funcionar sin conexion y con un unico idioma pueden usar el modelo para sintetizar voz localmente.
+- Asistentes de voz en dispositivos embebidos: el modelo se ejecuta en un solo núcleo de CPU con 0,44 MB de pesos, lo que permite integrarlo en hardware con recursos muy limitados, como Raspberry Pi o microcontroladores con Linux, sin necesidad de GPU.
+- Lectura de notificaciones y alertas en tiempo real: la latencia de 1,5 ms hasta el primer audio y el soporte de streaming permiten leer avisos de forma casi instantánea en aplicaciones de monitorización o sistemas de alertas.
+- Accesibilidad en aplicaciones de escritorio: se puede integrar como motor de lectura de pantalla para personas con discapacidad visual, ya que el consumo de CPU es mínimo y no requiere hardware especializado.
+- Normalización de texto hablado: su front-end basado en reglas y léxico convierte correctamente números, fechas, horas, divisas y unidades en palabras, lo que lo hace adecuado para leer informes financieros, horarios o datos meteorológicos.
+- Sistemas de megafonía y anuncios automatizados: en entornos como transporte público o comercios, el modelo puede generar anuncios en inglés en tiempo real sobre hardware de bajo coste.
+- Pruebas y prototipado de interfaces de voz: para desarrolladores que necesitan un motor TTS ligero en entornos de CI/CD o entornos de pruebas sin GPU, el paquete pip facilita la integración rápida.
+- Aplicaciones de lectura de contenido largo: el streaming permite reproducir texto extenso mientras se sigue generando el audio, con un rendimiento de 229 veces el tiempo real que reduce el tiempo de espera.
 
 ## Benchmarks y rendimiento
 
-Los datos de evaluacion provienen de los scripts del Open TTS Leaderboard, medidos en un hilo de un Intel Xeon Gold 5317. El WER se obtiene con el modelo ASR del leaderboard y UTMOS es la naturalidad predicha (escala 1-5).
+Los datos de evaluación provienen de los scripts del Open TTS Leaderboard ejecutados en un solo hilo de un Intel Xeon Gold 5317. El WER se mide con el modelo ASR del leaderboard y el UTMOS es la naturalidad predicha (escala 1-5).
 
-| Conjunto de prueba | WER (%) |
+| Test set | WER (%) |
 |---|---|
 | Seed-TTS eval (en) | 0,85 |
 | CV3 eval (en) | 1,21 |
@@ -68,41 +66,34 @@ Los datos de evaluacion provienen de los scripts del Open TTS Leaderboard, medid
 | Metrica | Valor |
 |---|---|
 | UTMOS | 4,205 |
-| Factor de tiempo real (1 hilo CPU, frases completas) | 229x |
+| Factor de tiempo real (1 hilo de CPU, frases completas) | 229x |
 | Tiempo hasta el primer audio en streaming (CV3 en, p50 / p95) | 1,5 / 2,1 ms |
 
-No se han publicado resultados de benchmarks comparativos con otros modelos TTS en la informacion disponible.
+No se proporcionan comparativas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM**: no requiere GPU; el modelo se ejecuta en CPU con runtime NumPy. Los pesos ocupan 0,44 MB.
-- **GPU recomendadas**: no aplica; el modelo esta disenado para CPU. No se han publicado datos de rendimiento en GPU.
-- **Consumer GPU**: no es necesario; funciona en cualquier CPU moderna.
-- **CPU**: un unico hilo de CPU es suficiente (medido en Intel Xeon Gold 5317). Se recomienda limitar BLAS de NumPy a un hilo (`OMP_NUM_THREADS=1`) para minimizar la latencia.
-- **Opciones de despliegue**: runtime propio en NumPy (`engine/np_runtime.py`); no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de estas caracteristicas).
-- **Latencia y throughput**: 229x tiempo real en un hilo de CPU para frases completas; tiempo hasta el primer audio en streaming de 1,5 ms (p50) y 2,1 ms (p95).
-- **Dependencias**: numpy, scipy, safetensors, verbalis, soundfile, huggingface_hub; PyTorch solo para leer el checkpoint.
+- VRAM estimada para inferencia: 0 MB (no requiere GPU; los pesos ocupan 0,44 MB y se ejecutan en CPU).
+- GPU recomendadas: no aplica; el modelo está diseñado para CPU.
+- Cabe en cualquier CPU consumer: funciona en un solo núcleo de CPU, incluyendo procesadores de escritorio, portátiles y dispositivos embebidos.
+- Opciones de despliegue: paquete pip `stealth-tts` con runtime NumPy y kernels C++ para Linux x86-64; en otras plataformas se usa NumPy puro.
+- Latencia y throughput estimados: 229 veces el tiempo real en un solo hilo de CPU; tiempo hasta el primer audio de 1,5 ms (mediana) y 2,1 ms (percentil 95) en streaming.
+- Recomendación de rendimiento: limitar BLAS de NumPy a un hilo (`OMP_NUM_THREADS=1`) para obtener la latencia mínima.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparativos con otros modelos TTS en la informacion proporcionada. Como referencia cualitativa, el modelo se posiciona en la categoria de TTS ultraligeros para CPU, donde alternativas habituales como Piper, eSpeak NG o modelos TTS de tamano reducido suelen ocupar ordenes de magnitud mas de espacio (decenas o cientos de MB) y no siempre ofrecen streaming con latencias de milisegundos. Sin embargo, no se han proporcionado numeros de esos modelos en la informacion disponible para una comparacion rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stealth-tts | 103.076 | No aplica (TTS) | GPL-3.0 | Hugging Face |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. No obstante, por su tamaño (103.076 parámetros) y su enfoque en CPU, se diferencia de la mayoría de modelos TTS neuronales, que suelen requerir GPU y tienen millones de parámetros. No se han encontrado datos de benchmarks de alternativas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- **Solo ingles**: el modelo no soporta otros idiomas; cualquier texto en otro idioma producira una pronunciacion incorrecta o fallida.
-- **Una unica voz fija**: no hay variedad de voces ni control de estilo, emocion o prosodia mas alla de la voz entrenada.
-- **Sin clonacion de voz**: no es posible adaptar la voz a un hablante concreto.
-- **Pronunciacion de nombres raros**: los nombres poco comunes y grafias inusuales recurren a un adivinador de pronunciacion aprendido y pueden pronunciarse mal.
-- **Riesgo de alucinacion**: no aplica en el sentido de generacion de texto, pero el front-end basado en reglas puede producir lecturas erroneas de simbolos o formatos no contemplados.
-- **Licencia GPL-3.0**: el uso comercial requiere contactar con el autor (zigglyjack@gmail.com) para obtener otra licencia; la GPL-3.0 impone obligaciones de copyleft sobre el codigo y los pesos.
-- **Madurez del proyecto**: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor indica que los numeros oficiales del leaderboard se enlazaran cuando se publiquen; conviene tratar los resultados como preliminares.
-- **Dependencias de terceros**: existen componentes de terceros con sus propias licencias recogidas en `THIRD_PARTY_NOTICES`, que deben revisarse antes de un uso en produccion.
-- **Sin datos de entrenamiento**: no se ha publicado informacion sobre el dataset, el numero de tokens ni el proceso de entrenamiento, lo que dificulta evaluar sesgos o cobertura linguistica.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Una única voz fija; no soporta clonación de voz ni selección de hablante.
+- Nombres poco comunes y grafías inusuales recurren a un predictor de pronunciación aprendido y pueden pronunciarse incorrectamente.
+- El WER en el conjunto Gradium hard sentences es de 7,75 %, notablemente superior a la media de 2,43 %, lo que indica dificultades con frases complejas.
+- La licencia GPL-3.0 puede restringir el uso comercial; el autor indica que hay que contactar por correo para usos comerciales u otras licencias.
+- No se dispone de información sobre sesgos del modelo, riesgo de alucinación en el sentido de errores de pronunciación o limitaciones de contexto.
+- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es un proyecto reciente o poco validado por la comunidad.
+- Los kernels C++ solo están disponibles para Linux x86-64; en otras plataformas el rendimiento depende de NumPy puro.
 
 ## Enlaces
 
@@ -110,6 +101,6 @@ No se dispone de datos de benchmarks comparativos con otros modelos TTS en la in
 - Muestras de audio: https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/hello.wav
 - Muestras de audio (historia): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/story.wav
 - Muestras de audio (pregunta): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/question.wav
-- Muestras de audio (numeros): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/numbers.wav
-- Muestras de audio (tiempo): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/weather.wav
+- Muestras de audio (números): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/numbers.wav
+- Muestras de audio (meteorología): https://huggingface.co/shadow-line/stealth-tts/resolve/main/samples/weather.wav
 - Contacto para licencias comerciales: zigglyjack@gmail.com

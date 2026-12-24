@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Aether-Labs-AI/Aetheris-Q4_K_M",
+  "slug": "aether-labs-ai-aetheris-q4_k_m",
+  "author": "Aether-Labs-AI",
+  "url": "https://huggingface.co/Aether-Labs-AI/Aetheris-Q4_K_M",
+  "created_at": "2026-12-24T13:35:44.000Z",
+  "updated_at": "2026-12-24T13:42:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "text-generation",
+    "conversational",
+    "local-ai",
+    "qwen",
+    "aetheris",
+    "en",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 986054720,
+  "storage_human": "986 MB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

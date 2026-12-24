@@ -2,49 +2,50 @@
 
 ## Resumen
 
-VidCore Models es un repositorio de paquetes de modelos opcionales para VidCore, una aplicacion de procesamiento de video para macOS. No se trata de un modelo de lenguaje generativo, sino de una coleccion de tres paquetes de modelos de vision por computador convertidos a CoreML y Metal para tareas de mejora de video: superresolucion (upscaling) y colorizacion. El autor del repositorio es el usuario ptaru, y los pesos originales provienen de proyectos upstream de terceros (CuNNy, FSRCNNX y DDColor).
+VidCore optional models es un repositorio de paquetes de modelos auxiliares distribuidos por el proyecto VidCore, alojado bajo el identificador `ptaru/vidcore-models`. No se trata de un unico modelo de lenguaje, sino de un conjunto de pesos convertidos a formatos nativos de Apple (CoreML `.mlmodelc`, `.mlpackage` y shaders Metal) que la aplicacion VidCore descarga bajo demanda desde su menu "Settings → Models". El repositorio ocupa 0,5 GB y fue creado el 8 de diciembre de 2026, con ultima actualizacion el 23 de diciembre de 2026.
 
-Cada paquete se distribuye como un archivo Apple Archive (`.aar` con compresion LZFSE) que la aplicacion VidCore descarga bajo demanda desde su menu de ajustes y verifica mediante SHA-256 contra un `manifest.json` antes de instalarlo. El repositorio tiene un tamano de 0,4 GB y no registra descargas ni likes en el momento de la consulta.
+Las tareas cubiertas son procesado de video y audio: reescalado (super-resolution) mediante CuNNy y FSRCNNX, colorizacion de video en blanco y negro con DDColor, y separacion de fuentes vocales para karaoke con VocalSplit. Cada paquete se empaqueta como Apple Archive (`.aar` con compresion LZFSE o LZMA) y se valida contra un SHA-256 incluido en `manifest.json` antes de instalarse.
 
-La relevancia de este repositorio es acotada: sirve como canal de distribucion de artefactos binarios para una aplicacion concreta, no como modelo reutilizable de forma general. Las licencias son mixtas y heredan las de los proyectos upstream (LGPL-3.0, GPL-3.0 y Apache-2.0), lo que condiciona su reutilizacion.
+Su relevancia es practica: ofrece una via reproducible de llevar pesos de investigacion open source (upscalers, modelos de colorizacion, separacion de audio) a inferencia acelerada en hardware Apple (Metal/CoreML) sin que la aplicacion principal tenga que embarcar todos los pesos. La licencia es mixta: cada pack conserva la licencia de su proyecto upstream (LGPL-3.0, GPL-3.0, Apache-2.0, MIT).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales convolucionales para superresolucion (CuNNy DS/NVL/SOFT, FSRCNNX 8-0-4-1) y colorizacion (DDColor Artistic temporal); convertidas a CoreML y shaders Metal |
+| Arquitectura | no disponible (coleccion de modelos: redes neuronales de super-resolution, colorizacion y separacion de fuentes; shaders Metal) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | no disponible (se distribuyen como `.mlmodelc` y shaders Metal compilados) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | mixta: LGPL-3.0 (CuNNy), GPL-3.0 (FSRCNNX), Apache-2.0 (DDColor) |
-| Formato de pesos | CoreML (`.mlmodelc`) y shaders Metal, empaquetados en Apple Archive (`.aar`, LZFSE) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos convertidos a CoreML `.mlmodelc` / `.mlpackage` y shader Metal) |
+| Idiomas soportados | no disponible |
+| Licencia | mixta por paquete: LGPL-3.0 (CuNNy), GPL-3.0 (FSRCNNX), Apache-2.0 (DDColor), MIT (VocalSplit) |
+| Formato de pesos | CoreML (`.mlmodelc`, `.mlpackage`), shader Metal, empaquetado en Apple Archive `.aar` |
 
 ## Arquitectura y entrenamiento
 
-Los paquetes incluidos corresponden a arquitecturas convolucionales de vision. CuNNy aporta tres variantes de upscaler (DS, NVL y SOFT) convertidas a CoreML; FSRCNNX 8-0-4-1 se distribuye como shader Metal; y DDColor Artistic temporal es un modelo de colorizacion CoreML acompanado de un shader de refinamiento de croma. Las conversiones se realizan mediante los scripts `Scripts/Rendering/convert-cunny-coreml.py` y `convert-ddcolor-coreml.py`, que reproducen los modelos CoreML a partir de las fuentes upstream.
+El repositorio agrupa cuatro paquetes con origen y tecnologia distintos. `CuNNy.aar` incluye los upscalers CuNNy en variantes DS, NVL y SOFT compilados como `.mlmodelc` para CoreML, derivados del proyecto `funnyplanter/CuNNy` (licencia LGPL-3.0). `FSRCNNX.aar` contiene el shader Metal de FSRCNNX 8-0-4-1, derivado de `igv/FSRCNN-TensorFlow` (GPL-3.0), orientado a reescalado en GPU mediante shaders. `DDColor.aar` incorpora un modelo CoreML temporal de colorizacion "DDColor Artistic" junto con un shader de refinado de croma, derivado de `piddnad/DDColor` (Apache-2.0). `VocalSplit.aar` contiene un modelo `.mlpackage` y un manifiesto `.stems.json` para separacion de voz en modo karaoke, basado en investigacion de Roman Solovyev et al. (MIT).
 
-No se dispone de informacion sobre el numero de tokens, la composicion del dataset de entrenamiento ni sobre tecnicas de alineacion (RLHF/DPO) en la informacion proporcionada, ya que los modelos originales fueron entrenados por sus autores upstream y este repositorio solo contiene las conversiones. No se documentan innovaciones tecnicas adicionales mas alla de la conversion a CoreML y Metal para aceleracion en hardware Apple.
+Los modelos no se entrenan en este repositorio: son conversiones de pesos upstream a CoreML/Metal. La model card indica que los scripts de conversion (`Scripts/Rendering/convert-cunny-coreml.py` y `convert-ddcolor-coreml.py`) permiten reproducir los modelos CoreML a partir de las fuentes originales. No se documentan detalles de datasets de entrenamiento, numero de tokens, ni tecnicas de RLHF/DPO, ya que no son modelos de lenguaje y la informacion proporcionada no incluye esos datos.
 
 ## Capacidades
 
-- Superresolucion de video mediante upscalers CuNNy en tres variantes (DS, NVL, SOFT) ejecutados como modelos CoreML.
-- Upscaling mediante FSRCNNX 8-0-4-1 implementado como shader Metal.
-- Colorizacion de video con DDColor Artistic temporal, orientada a metraje en blanco y negro.
-- Refinamiento de croma mediante un shader complementario que acompana al modelo DDColor.
-- Verificacion de integridad de los paquetes mediante SHA-256 antes de la instalacion.
-- Descarga bajo demanda desde la interfaz de la aplicacion VidCore.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues.
+- Super-resolution / reescalado de video mediante CuNNy (variantes DS, NVL, SOFT) en CoreML y FSRCNNX 8-0-4-1 como shader Metal.
+- Colorizacion de video en blanco y negro con DDColor Artistic, incluyendo un shader de refinado de croma para coherencia temporal.
+- Separacion de fuentes vocales (voz vs. instrumental) para funcionalidad de karaoke mediante VocalSplit.
+- Empaquetado en Apple Archive `.aar` (LZFSE o LZMA) con verificacion de integridad SHA-256 contra `manifest.json`.
+- Descarga bajo demanda desde la interfaz de VidCore (Settings → Models), evitando embeber todos los pesos en la aplicacion.
+- Ejecucion acelerada en hardware Apple mediante CoreML y Metal.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, tool calling, agentes ni multilingues, al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Restauracion de metraje antiguo en blanco y negro: el paquete DDColor permite colorizar video historico o de archivo dentro de VidCore, con el shader de refinamiento de croma para reducir artefactos de color.
-- Mejora de resolucion de video de baja calidad: los upscalers CuNNy (DS, NVL o SOFT) permiten aumentar la resolucion de clips SD a HD o superior, eligiendo la variante segun el equilibrio deseado entre velocidad y calidad.
-- Escalado en tiempo real con Metal: el shader FSRCNNX 8-0-4-1 se ejecuta sobre la GPU mediante Metal, adecuado para previsualizacion o procesamiento interactivo en equipos Apple.
-- Postproduccion de material de archivo para documentales: combinacion de colorizacion y upscaling para preparar metraje historico antes de su integracion en un montaje.
-- Mejora de contenido para redes sociales: upscaling de clips grabados a baja resolucion antes de su publicacion, aprovechando la aceleracion CoreML en Mac.
-- Flujos de trabajo locales sin conexion: al descargarse una sola vez y verificarse por hash, los paquetes permiten procesar video en local sin depender de servicios en la nube.
+- Reescalado de video en edicion domestica: aplicar CuNNy o FSRCNNX a material de baja resolucion (por ejemplo, 480p a 1080p/4K) en un Mac con GPU Metal, aprovechando la aceleracion nativa de CoreML.
+- Restauracion de archivo en blanco y negro: colorizar peliculas o grabaciones antiguas con DDColor Artistic, usando el shader de refinado de croma para reducir parpadeo temporal entre fotogramas.
+- Karaoke y separacion de pistas: aislar la voz principal de una mezcla musical con VocalSplit para generar pistas instrumentales o vocales en un flujo de edicion de audio.
+- Pipeline de postproduccion automatizado: integrar los paquetes en scripts de VidCore para procesar lotes de clips (upscale + colorizacion) sin salir del entorno Apple.
+- Prototipado de shaders de reescalado: usar FSRCNNX 8-0-4-1 como referencia Metal para comparar calidad y coste computacional frente a los upscalers CoreML.
+- Distribucion controlada de modelos: el mecanismo de descarga bajo demanda con verificacion SHA-256 permite a VidCore ofrecer modelos opcionales sin aumentar el tamano base de la aplicacion.
+- Reproducibilidad de conversion: emplear los scripts `convert-cunny-coreml.py` y `convert-ddcolor-coreml.py` para regenerar los modelos CoreML desde los pesos upstream y auditar el proceso.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Requiere hardware Apple compatible con CoreML y Metal (Mac con GPU integrada o discreta de Apple, o Apple Silicon).
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; el repositorio no especifica modelos de GPU concretos.
-- Compatibilidad con GPU de consumo: orientado a hardware Apple; no se documenta soporte para GPU NVIDIA o AMD en este repositorio.
-- Opciones de despliegue: integracion exclusiva en la aplicacion VidCore; los modelos se ejecutan via CoreML y shaders Metal.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible en la informacion proporcionada; el repo completo ocupa 0,5 GB, lo que da una cota superior del espacio en disco necesario para todos los paquetes.
+- GPU recomendadas: hardware Apple con soporte Metal y CoreML (Mac con chip Apple Silicon o GPU AMD/Intel compatible con Metal); no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: los modelos estan disenados para ejecutarse en hardware Apple; no se documenta soporte para GPUs NVIDIA/AMD en Linux o Windows.
+- Opciones de despliegue: aplicacion VidCore con descarga de paquetes `.aar` desde Settings → Models; ejecucion via CoreML (`.mlmodelc`, `.mlpackage`) y shaders Metal. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| VidCore Models (este repo) | Paquetes de upscaling y colorizacion para VidCore | no disponible | no aplica | Mixta (LGPL-3.0, GPL-3.0, Apache-2.0) | Hugging Face, integrado en VidCore |
-| CuNNy (upstream) | Upscaler convolucional | no disponible | no aplica | LGPL-3.0 | GitHub (funnyplanter/CuNNy) |
-| FSRCNNX (upstream) | Upscaler convolucional | no disponible | no aplica | GPL-3.0 | GitHub (igv/FSRCNN-TensorFlow) |
-| DDColor (upstream) | Colorizacion | no disponible | no aplica | Apache-2.0 | GitHub (piddnad/DDColor) |
+| Modelo / proyecto | Tipo | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VidCore optional models (este repo) | Paquetes de upscaling, colorizacion y separacion vocal para Apple | CoreML, Metal, `.aar` | Mixta (LGPL-3.0, GPL-3.0, Apache-2.0, MIT) | Hugging Face `ptaru/vidcore-models` |
+| funnyplanter/CuNNy | Upscalers de video (upstream) | Pesos originales | LGPL-3.0 | GitHub |
+| igv/FSRCNN-TensorFlow | Upscaler FSRCNN (upstream) | TensorFlow | GPL-3.0 | GitHub |
+| piddnad/DDColor | Colorizacion de imagenes/video (upstream) | Pesos originales | Apache-2.0 | GitHub |
+
+La comparativa se limita a los proyectos upstream citados en la model card; no se dispone de datos de rendimiento ni de otros paquetes equivalentes para Apple en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto, no razona y no soporta tool calling ni agentes.
-- Licencias mixtas con componentes GPL-3.0 y LGPL-3.0, lo que impone obligaciones de copyleft y puede restringir su integracion en productos propietarios.
-- Los paquetes estan disenados exclusivamente para la aplicacion VidCore y su formato (`.aar` con `.mlmodelc` y shaders Metal) no es directamente reutilizable fuera de ese entorno.
-- Dependencia de hardware Apple: CoreML y Metal no se ejecutan en plataformas no Apple.
-- Riesgo de artefactos visuales en la colorizacion y el upscaling, inherente a los modelos de vision; no se documentan evaluaciones de calidad en la informacion disponible.
-- No se dispone de informacion sobre sesgos, limites de resolucion de entrada o condiciones de uso comercial especificas mas alla de las licencias upstream.
-- El repositorio no registra descargas ni likes, por lo que no hay evidencia de validacion por parte de la comunidad.
+- Licencia mixta: cada paquete hereda la licencia de su upstream. CuNNy es LGPL-3.0, FSRCNNX es GPL-3.0 (copyleft fuerte, relevante si se redistribuye o integra en producto propietario), DDColor es Apache-2.0 y VocalSplit es MIT. Es necesario revisar cada licencia antes de uso comercial.
+- Los modelos estan orientados exclusivamente a hardware Apple (CoreML/Metal); no hay soporte documentado para otras plataformas.
+- No es un modelo de lenguaje: no ofrece generacion de texto, razonamiento, codigo, tool calling ni capacidades multilingues.
+- No se publican benchmarks, metricas de calidad (PSNR/SSIM, FID) ni requisitos de VRAM, por lo que la evaluacion de rendimiento requiere pruebas propias.
+- La colorizacion con DDColor puede introducir artefactos o decisiones cromaticas subjetivas; el shader de refinado reduce pero no elimina la incoherencia temporal.
+- La separacion vocal con VocalSplit puede dejar residuos de voz en el instrumental o de instrumentos en la pista vocal, especialmente en mezclas densas.
+- Al ser modelos convertidos, pueden existir diferencias numericas respecto a los pesos upstream originales.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado recientemente (diciembre de 2026): madurez y soporte de la comunidad no verificables.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/ptaru/vidcore-models
-- CuNNy (upstream): https://github.com/funnyplanter/CuNNy
-- FSRCNN-TensorFlow (upstream): https://github.com/igv/FSRCNN-TensorFlow
-- DDColor (upstream): https://github.com/piddnad/DDColor
+- Hugging Face: https://huggingface.co/ptaru/vidcore-models
+- Upstream CuNNy: https://github.com/funnyplanter/CuNNy
+- Upstream FSRCNN-TensorFlow: https://github.com/igv/FSRCNN-TensorFlow
+- Upstream DDColor: https://github.com/piddnad/DDColor
+- VocalSplit: basado en investigacion de Roman Solovyev et al. (sin URL concreta en la informacion proporcionada)
+- Papers, blogs y demos adicionales: no disponibles en la informacion proporcionada

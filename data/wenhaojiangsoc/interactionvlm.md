@@ -2,83 +2,92 @@
 
 ## Resumen
 
-interactionVLM es un adaptador LoRA (PEFT) sobre el modelo base allenai/Molmo3-4B, desarrollado por wenhaojiangsoc. Su tarea es estimar si dos personas en una fotografia parecen estar interactuando, y en caso afirmativo clasificar el tipo de interaccion en cuatro categorias: circulo de grupo, diada cara a cara, interaccion lado a lado o mirada compartida. Esta orientado a investigacion agregada en ciencias sociales computacionales, no a aplicaciones individuales.
+interactionVLM es un adaptador LoRA de tipo PEFT desarrollado por wenhaojiangsoc sobre el modelo base allenai/Molmo3-4B, un modelo vision-lenguaje de 4.000 millones de parametros. El adaptador se especializa en una tarea concreta de ciencias sociales computacionales: estimar si dos personas que aparecen en una fotografia parecen estar interactuando, y clasificar las interacciones positivas en circle, face-to-face dyad, side-by-side interaction o shared gaze.
 
-El adaptador se entreno exclusivamente con fotografias de conferencias, con 20.000 pares de entrenamiento y una seleccion de checkpoint en el paso 1.000. El modelo recibe dos recortes de la misma pareja: uno con el fondo enmascarado y otro con la escena circundante, ambos con la pareja objetivo delineada en rojo. La salida es una respuesta si/no seguida de la clasificacion del tipo de interaccion.
+El modelo resuelve el problema de medir interacciones sociales a nivel micro a partir de imagenes de forma agregada, algo relevante porque permite analizar grandes colecciones de fotografias sin anotacion manual. Se entrena exclusivamente con fotografias de conferencias y se publica como adaptador de bajo rango (rank 32, alpha 32) que requiere el modelo base para funcionar.
 
-Es relevante porque demuestra un caso de uso muy especifico de adaptacion LoRA sobre un VLM de 4B parametros para una tarea de percepcion social, con evaluacion en dominios distintos al de entrenamiento (fotografias de Nueva York) para medir generalizacion. El repositorio ocupa 0,4 GB y contiene solo pesos del adaptador y ficheros de procesador.
+La relevancia actual radica en su enfoque metodologico: dos vistas del mismo par de personas (una con el fondo enmascarado y otra con la escena circundante), ambos con el par objetivo contorneado en rojo, y una salida booleana con clasificacion posterior. El repositorio pesa 0,4 GB y se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre allenai/Molmo3-4B; el modelo base es un VLM image-text-to-text |
-| Parametros totales | no disponible (el adaptador LoRA tiene rango 32 y alpha 32; el modelo base es de 4B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el README indica BF16 en GPU) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA, libreria peft) |
+| Arquitectura | Adaptador LoRA (PEFT) sobre allenai/Molmo3-4B (modelo vision-lenguaje; arquitectura interna del base no disponible) |
+| Parametros totales | No disponible (el adaptador es LoRA; el base Molmo3-4B tiene 4B) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (entrenado en BF16; cuantizaciones publicadas no indicadas) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (PEFT/LoRA), 0,4 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre el modelo base Molmo3-4B de AllenAI, un modelo de vision-lenguaje de 4.000 millones de parametros. La tarea es de clasificacion binaria (interaccion si/no) mas clasificacion multiclase del tipo de interaccion. El modelo consume dos vistas de la misma pareja: un recorte con fondo enmascarado y otro con la escena completa, ambos con la pareja marcada en rojo.
+El modelo es un adaptador LoRA (rank 32, alpha 32) acoplado a allenai/Molmo3-4B. El flujo de inferencia recibe dos recortes del mismo par de personas: uno enmascara el fondo y otorga el contexto minimo, y otro conserva la escena circundante; ambos contornan el par objetivo en rojo. El modelo responde "yes" o "no" sobre si el par interactua y, en caso positivo, clasifica la interaccion en group circle, face-to-face dyad, side-by-side interaction o shared gaze.
 
-El entrenamiento uso 20.000 pares de fotografias de conferencias, con particion por fotografia en entrenamiento, validacion y test. Se evaluo la perdida de validacion sobre 500 pares de conferencia cada 100 pasos y se selecciono el paso 1.000. Hiperparametros: rango 32, alpha 32, tasa de aprendizaje 0,00002, tamano de lote efectivo 32 y peso de perdida cinco veces mayor sobre los tokens de si/no. No se menciona RLHF ni DPO. Las imagenes de Nueva York se excluyeron del ajuste fino y de la seleccion de checkpoint.
+El entrenamiento uso 20.000 pares extraidos de fotografias de conferencias, con particion train/validation/test separada por fotografia. La seleccion de checkpoint se hizo evaluando la perdida de validacion sobre 500 pares de conferencia cada 100 pasos, seleccionando el paso 1.000. Hiperparametros: LoRA rank 32, alpha 32, learning rate 0,00002, batch efectivo de 32 y un peso de perdida x5 sobre los tokens yes/no. No se indica el numero de tokens de entrenamiento ni si se uso RLHF o DPO; el adaptador se entrena solo con pares de conferencias y se excluyen las imagenes de NYC del ajuste y de la seleccion de checkpoint.
 
 ## Capacidades
 
-- Clasificacion binaria de interaccion social entre dos personas en una imagen (si/no).
-- Clasificacion del tipo de interaccion positiva en cuatro categorias: circulo de grupo, diada cara a cara, interaccion lado a lado y mirada compartida.
-- Procesamiento de dos vistas de la misma pareja (fondo enmascarado y escena completa) con la pareja delineada en rojo.
-- Agregacion de predicciones por pares en tablas de pares, personas y fotografias mediante el paquete Python asociado.
-- Capacidad multilingue limitada al ingles.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo thinking.
+- Generacion image-text-to-text: clasificacion booleana ("yes"/"no") de interaccion entre pares de personas en imagenes.
+- Clasificacion multiclase de interacciones positivas: group circle, face-to-face dyad, side-by-side interaction, shared gaze.
+- Razonamiento visual en dos vistas: par enmascarado y par con contexto, con contorno rojo del objetivo.
+- Agregacion a nivel de grupo: el paquete Python convierte predicciones por par en grupos de personas.
+- Salida estructurada en tablas para pares, personas y fotografias.
+- Modelo especifico para investigacion agregada; soporte de tool calling/function calling y loop de agentes no disponible.
+- Idiomas: solo ingles en la model card.
 
 ## Casos de uso
 
-- Investigacion en ciencias sociales computacionales: el modelo permite medir interacciones sociales micro-nivel en corpus de fotografias de eventos, agregando predicciones por pares y por fotografia para analisis estadistico. Es adecuado porque la salida esta disenada para agregacion, no para individuos.
-- Analisis de redes sociales presenciales: a partir de las predicciones por pares, el paquete construye grupos y relaciones cara a cara, util para estudiar formacion de grupos en conferencias y eventos.
-- Estudio de dinamica de grupos en eventos: con 4.920 pares de conferencia retenidos, el modelo alcanza un F1 de pares de 0,837 y un F1 de grupo de 0,836, suficiente para analisis agregado en el mismo dominio.
-- Evaluacion de generalizacion a otros dominios: las pruebas en 7.346 pares de fotografias de Nueva York con hasta 12 personas (F1 de pares 0,730) sirven para comparar familias de modelos en escenarios mas densos.
-- Anotacion asistida para investigadores: el modelo puede pre-anotar pares en un corpus nuevo antes de una revision manual, reduciendo el coste de codificacion humana si se valida en una muestra codificada a mano.
-- Comparacion de modelos de vision-lenguaje: el adaptador sirve como referencia para evaluar como distintos VLM base se adaptan a tareas de percepcion social con LoRA.
+- Analisis agregado de redes sociales en entornos academicos: procesar miles de fotografias de conferencias y obtener un grafo de interacciones por persona y por foto mediante las tablas que exporta el paquete, adecuado para estudios cuantitativos de interaccion a nivel micro.
+- Investigacion en sociologia computacional sobre la formacion de grupos: usar la clasificacion group circle frente a dyad face-to-face para cuantificar estructuras de reunion en eventos y comparar entre ediciones.
+- Validacion de protocolos de observacion: como preanotador sobre muestras codificadas a mano, el modelo reduce el coste de etiquetado previo a la codificacion humana, siempre con verificacion manual como recomienda el autor.
+- Segmentacion de fotografias para estudios de caso: a partir del par principal detectado y su clasificacion, seleccionar subconjuntos de imagenes representativas de conductas (contacto visual compartido, cara a cara) para analisis cualitativo posterior.
+- Estudio comparativo entre escenarios: la evaluacion en NYC (7.346 pares con hasta 12 personas, F1 de pares 0,730) permite estimar la degradacion del rendimiento al cambiar de dominio y disenar recogidas de datos adicionales.
+- Docencia y demos de ciencias sociales computacionales: el paquete Python y el ejemplo assets/example_input.png permiten reproducir el pipeline completo en una GPU BF16 y mostrar de forma visual como se construyen las graficas de interaccion.
 
 ## Benchmarks y rendimiento
 
-| Muestra de evaluacion | Pares | F1 de pares | F1 de grupo |
+| Muestra de evaluacion | Pares | Pair F1 | Group F1 |
 |---|---:|---:|---:|
 | Fotografias de conferencia retenidas | 4.920 | 0,837 | 0,836 |
-| Fotografias de Nueva York con hasta 12 personas | 7.346 | 0,730 | 0,727 |
+| Fotografias de NYC con hasta 12 personas | 7.346 | 0,730 | 0,727 |
 
-Las puntuaciones usan pares y recortes precalculados. Los resultados de Nueva York no se usaron para ajuste fino ni seleccion de checkpoint.
+Las puntuaciones se calculan sobre pares y recortes precomputados de estudio. Las imagenes de NYC se excluyeron del ajuste y de la seleccion de checkpoint.
 
 ## Requisitos de hardware
 
-- GPU con soporte BF16, segun el README; el modelo base es de 4B parametros.
-- VRAM estimada: no disponible de forma explicita; un modelo de 4B en BF16 requiere aproximadamente 8-10 GB solo para pesos, mas memoria para activaciones y procesamiento de imagen.
-- GPU recomendadas: no disponible en la informacion proporcionada; cualquier GPU con BF16 y VRAM suficiente para el modelo base.
-- Cabe en GPU de consumo con VRAM adecuada, aunque no se especifica un modelo concreto.
-- Opciones de despliegue: paquete Python del repositorio (predict.py); no se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Se necesita una GPU con soporte BF16 (el README indica Python 3.11 y GPU BF16-capable).
+- El adaptador ocupa 0,4 GB; con el modelo base Molmo3-4B los pesos en BF16 rondan los 8 GB, aunque el tamano exacto de VRAM no esta publicado.
+- El tamano de 4B permite ejecucion en GPU de consumo como RTX 4090 (24 GB) con holgura en BF16; en GPU de 16 GB (RTX 4080/4070 Ti Super) hay margen en BF16 pero no es dato publicado.
+- El despliegue oficial es el paquete Python del repositorio (descarga base y adaptador), no vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros modelos en la informacion disponible. El README menciona que los resultados de Nueva York sirvieron para comparar familias de modelos, pero no se detallan los modelos comparados ni sus resultados.
+| Modelo | Parametros | Tipo | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| interactionVLM (LoRA) | Adaptador sobre base 4B | LoRA/PEFT | Interaccion par a par en imagenes | Apache 2.0 | HF + repo GitHub |
+| allenai/Molmo3-4B | 4B | Modelo base VLM | Vision-lenguaje general | No disponible en esta ficha | HF |
+| Multi-modelos de deteccion de interacciones sociales | No disponible | No disponible | Deteccion de acciones/interacciones | No disponible | No disponible |
+
+No se dispone de alternativas directamente comparables publicadas en la informacion proporcionada; la referencia mas cercana es el modelo base Molmo3-4B, del que interactionVLM hereda arquitectura y pesos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el adaptador se entreno solo con fotografias de conferencias, por lo que el rendimiento cae en otros dominios (F1 de 0,837 en conferencia frente a 0,730 en Nueva York).
-- Riesgo de alucinacion: las etiquetas humanas describen solo indicios visibles; una fotografia no puede establecer intenciones ni relaciones entre personas.
-- Limitaciones de contexto e idioma: solo ingles; no se documenta longitud de contexto.
-- La oclusion, las multitudes y las diferencias entre entornos pueden alterar la precision.
-- Restricciones de licencia: apache-2.0, lo que permite uso comercial segun la licencia, aunque el uso previsto es investigacion agregada.
-- Caveat importante: no usar las predicciones para identificar, rastrear o tomar decisiones sobre personas. Validar con una muestra codificada a mano antes de extraer conclusiones.
-- El release contiene solo pesos del adaptador y ficheros de procesador; excluye fotografias, recortes y predicciones individuales.
+- Entrenado exclusivamente con fotografias de conferencias; el rendimiento cae al cambiar de dominio (Pair F1 0,837 en conferencias frente a 0,730 en NYC).
+- Las etiquetas humanas describen senales visuales; una fotografia no puede establecer intenciones ni relaciones entre personas.
+- Oclusion, aglomeraciones y diferencias de escenario alteran la precision.
+- El autor advierte de no usar las predicciones para identificar, rastrear o tomar decisiones sobre personas.
+- Uso previsto agregado y de investigacion; validar sobre una muestra codificada a mano antes de sacar conclusiones.
+- Solamente ingles en la model card; rendimiento multilingue no disponible.
+- Licencia Apache 2.0 permite uso comercial, pero las restricciones eticas del autor sobre identificacion y toma de decisiones individuales deben respetarse.
+- Requiere el modelo base allenai/Molmo3-4B; la distribucion es solo de pesos del adaptador y ficheros de procesador, sin fotografias, recortes ni predicciones individuales.
+- Riesgo de alucinacion en la salida del token yes/no no cuantificado; no hay tasas de falsos positivos/negativos desglosadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wenhaojiangsoc/interactionVLM
+- Repositorio Hugging Face: https://huggingface.co/wenhaojiangsoc/interactionVLM
+- Repositorio GitHub (paquete Python): https://github.com/wenhaojiangsoc/interactionVLM
 - Modelo base: https://huggingface.co/allenai/Molmo3-4B
-- Repositorio Python: https://github.com/wenhaojiangsoc/interactionVLM
+- Cita: Yu, Yue, Wenhao Jiang y Siwei Cheng. "Measuring Micro-Level Social Interactions: An Image-Driven Computational Approach." Working paper.

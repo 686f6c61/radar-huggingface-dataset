@@ -2,125 +2,124 @@
 
 ## Resumen
 
-El repositorio `ruisv/rcdl-pp-doc` no contiene un modelo de lenguaje, sino un conjunto de tres modelos de vision para analisis de documentos compilados especificamente para la NPU del SoC Rockchip RK3588 y RK3588S. Los desarrolla el autor `ruisv` como parte de RCDL, una biblioteca en C++17 y Python que gestiona la NPU, la RGA y la VPU de estas placas como un pipeline de copia cero. Los pesos se distribuyen en formato `.rnpu`, builds fp16 generados por el compilador de NPU propio de RCDL, y se ejecutan con su propio runtime, que accede directamente al driver de kernel rknpu sin pasar por librknnrt ni rknn-toolkit2.
+`ruisv/rcdl-pp-doc` es un paquete de tres modelos de vision para analisis de documentos, compilados especificamente para la NPU de los SoC Rockchip RK3588 y RK3588S. Lo publica el autor `ruisv` dentro del ecosistema RCDL, una biblioteca en C++17 y Python que controla directamente la NPU, el RGA y la VPU de estas placas como un pipeline sin copias de memoria. El repo no contiene pesos en safetensors ni GGUF, sino ficheros `.rnpu` en fp16 generados por el compilador de NPU de RCDL y ejecutados por su propio runtime, sin pasar por `librknnrt` ni `rknn-toolkit2`.
 
-Los tres modelos derivan de PaddleOCR: `PP-DocLayout_plus-L` (RT-DETR-L a 800 px, 20 clases de layout, 300 queries, sin NMS), `PP-DocLayout-S` (PicoDet-S a 480 px, 23 clases, NMS en CPU) y `PP-LCNet_x1_0_doc_ori` (orientacion de pagina en cuatro giros de 90 grados). El primero es el corte ONNX publicado antes del post-procesado; los otros dos son exportaciones paddle2onnx (opset 16) de los modelos de inferencia publicados.
+Los tres modelos provienen de PaddleOCR: `PP-DocLayout_plus-L` (RT-DETR-L a 800 px, 20 clases de layout, 300 queries), `PP-DocLayout-S` (PicoDet-S a 480 px, 23 clases, con NMS en CPU) y `PP-LCNet_x1_0_doc_ori` (clasificador de orientacion de pagina en cuatro clases, 224 px). El interes practico esta en que eliminan todo el proceso de exportacion a ONNX y conversion a RKNN: se descargan y se cargan directamente en la placa, con una fidelidad respecto a los modelos en coma flotante medida en F1 de 1.000 para el modelo grande y 0.992 para el pequeno.
 
-La relevancia practica esta en el rendimiento medido sobre hardware de borde: el modelo de layout rapido infiere en unos 19,5 ms en RK3588S y el de orientacion en 2,76 ms, con una concordancia con los modelos float de F1 1.000 (plus-L) y F1 0.992 (S). Esto permite montar pipelines de digitalizacion de documentos (deteccion de layout, orientacion y OCR posterior) en placas de bajo consumo, sin GPU dedicada ni exportacion manual a ONNX.
+El caso de uso es el procesamiento OCR en el borde: deteccion de bloques de texto, titulos, tablas, imagenes, formulas y sellos, mas correccion previa de la orientacion de la pagina, todo con licencia Apache-2.0 y redistribuible comercialmente. El repo ocupa 0.1 GB en total, y los modelos miden 94.3 MB, 2.8 MB y 3.4 MB respectivamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tres modelos: RT-DETR-L (PP-DocLayout_plus-L), PicoDet-S (PP-DocLayout-S) y PP-LCNet_x1_0 (orientacion de pagina) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelos de vision, no de lenguaje) |
-| Tipos de cuantizacion | fp16 (builds `.rnpu` compilados para NPU) |
-| Idiomas soportados | no disponible (el modelo card no declara idiomas; las clases son etiquetas de layout) |
+| Arquitectura | Tres modelos independientes: RT-DETR-L (deteccion de layout, 800 px), PicoDet-S (deteccion rapida, 480 px) y PP-LCNet_x1_0 (clasificacion de orientacion, 224 px) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no son modelos MoE) |
+| Longitud de contexto | No aplica (modelos de vision, no de lenguaje) |
+| Tipos de cuantizacion | fp16 (compilacion `.rnpu`); normalizacion de entrada uint8 RGB integrada en el build |
+| Idiomas soportados | No disponible (modelos de vision; las clases son etiquetas de layout) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.rnpu` (formato propio de RCDL para NPU Rockchip); no hay `.rknn` ni ONNX en el repo |
+| Formato de pesos | `.rnpu` (propietario de RCDL, compilado por su NPU compiler); no hay build `.rknn` ni ONNX en el repo |
 
-Otros datos del repositorio: tamano total de 0,1 GB, libreria `rcdl`, pipeline `object-detection`, creado y actualizado el 3 de diciembre de 2026, sin descargas ni likes.
+Detalle de ficheros del repo:
 
-Ficheros incluidos:
-
-| Fichero | Contenido | Entrada | Tamano |
+| Fichero | Funcion | Entrada | Tamano |
 |---|---|---|---|
-| `pp_doclayout_plus_l_800_fp16.rnpu` | Layout, 20 clases, 300 queries, sin NMS | 800x800 RGB, estirado | 94,3 MB |
-| `pp_doclayout_s_480_fp16.rnpu` | Layout rapido, 23 clases, NMS en CPU | 480x480 RGB, estirado | 2,8 MB |
-| `pp_lcnet_doc_ori_224_fp16.rnpu` | Orientacion: 0, 90, 180 o 270 grados | 224x224 RGB, recorte central | 3,4 MB |
-| `pp_doclayout_plus_l_labels.txt` | 20 nombres de clase en orden de indice | — | 186 B |
-| `pp_doclayout_s_labels.txt` | 23 nombres de clase en orden de indice | — | 218 B |
+| `pp_doclayout_plus_l_800_fp16.rnpu` | Layout, 20 clases, 300 queries, sin NMS | 800x800 RGB, estirada | 94.3 MB |
+| `pp_doclayout_s_480_fp16.rnpu` | Layout rapido, 23 clases, NMS en CPU | 480x480 RGB, estirada | 2.8 MB |
+| `pp_lcnet_doc_ori_224_fp16.rnpu` | Orientacion de pagina: 0, 90, 180 o 270 grados | 224x224 RGB, recorte central | 3.4 MB |
+| `pp_doclayout_plus_l_labels.txt` | Nombres de las 20 clases de PP-DocLayout_plus-L, en orden de indice | — | 186 B |
+| `pp_doclayout_s_labels.txt` | Nombres de las 23 clases de PP-DocLayout-S, en orden de indice | — | 218 B |
+
+Las dos listas de etiquetas no son identicas: PP-DocLayout-S anade `table_title`, `chart_title`, `header_image` y `footer_image`, y carece de `reference_content` respecto a PP-DocLayout_plus-L.
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena modelos nuevos: redistribuye pesos ya publicados por PaddleOCR, recompilados para la NPU. `PP-DocLayout_plus-L` corresponde a un RT-DETR-L con entrada de 800x800, 20 clases de layout y 300 queries, sin supresion de no maximos en el grafo (el corte ONNX publicado antes del post-procesado). `PP-DocLayout-S` es un PicoDet-S con entrada de 480x480, 23 clases y NMS por clase ejecutado en CPU. `PP-LCNet_x1_0_doc_ori` es un clasificador de orientacion de pagina que predice el giro en multiplos de 90 grados. Los tres reciben uint8 RGB y llevan la normalizacion dentro del build.
+Los tres modelos son modelos de deteccion y clasificacion de vision, no modelos de lenguaje, y por tanto no tienen fases de RLHF ni DPO asociadas a este repositorio. `PP-DocLayout_plus-L` es un RT-DETR-L (transformer de deteccion con queries) a resolucion de entrada 800x800, con 300 queries y 20 clases de layout, exportado a ONNX antes de su post-procesado; de ahi que el runtime aplique el decodificador DETR sin NMS. `PP-DocLayout-S` es un PicoDet-S a 480x480 con 23 clases, exportado con paddle2onnx en opset 16 y con NMS por clase ejecutado en CPU. `PP-LCNet_x1_0_doc_ori` es un clasificador PP-LCNet_x1_0 a 224x224 que devuelve la clase `k` cuando la pagina esta girada `k x 90` grados en sentido horario.
 
-La innovacion tecnica esta en el proceso de compilacion y ejecucion, no en el entrenamiento. RCDL compila los modelos a fp16 para la NPU del RK3588 y los ejecuta con su propio runtime, que maneja directamente el driver rknpu y combina segmentos de NPU con operadores de CPU intercalados. Las listas de clases provienen de la configuracion publicada de los propios modelos. Los dos conjuntos de etiquetas difieren: `PP-DocLayout-S` anade `table_title`, `chart_title`, `header_image` y `footer_image`, y no tiene `reference_content`. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni el uso de RLHF/DPO, que no aplican a esta categoria de modelos.
+No se indica en la informacion disponible el numero de tokens, el dataset de entrenamiento, la composicion de clases ni los hiperparametros de entrenamiento originales: los pesos proceden del pipeline de PaddleOCR y aqui solo se documenta su compilacion. La innovacion tecnica de este repositorio no esta en el entrenamiento sino en el despliegue: compilacion a fp16 para la NPU del RK3588 mediante el compilador propio de RCDL, con segmentos de NPU y operadores de CPU intercalados, y un runtime que habla directamente con el driver `rknpu` del kernel. La entrada se acepta en uint8 RGB con la normalizacion absorbida en el propio binario, lo que evita preprocesado adicional.
 
 ## Capacidades
 
-- Deteccion de layout de documentos con 20 clases (PP-DocLayout_plus-L): titulos de parrafo y de documento, texto, resumenes, tablas, imagenes, graficos, formulas y sus numeros, cabeceras, pies, notas al pie, sellos, referencias y mas.
-- Deteccion de layout rapida con 23 clases (PP-DocLayout-S), incluyendo las clases adicionales `table_title`, `chart_title`, `header_image` y `footer_image`.
-- Clasificacion de orientacion de pagina en cuatro clases (giro de 0, 90, 180 o 270 grados en sentido horario).
-- Salida de cajas con clase y score para las dos variantes de layout; la variante plus-L no aplica NMS y la S lo hace por clase en CPU.
-- Ejecucion sobre NPU Rockchip RK3588/RK3588S con pipeline de copia cero entre NPU, RGA y VPU.
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, agentes ni razonamiento multi-paso.
-- No dispone de capacidades multilingues declaradas; las etiquetas de clase estan en ingles.
+- Deteccion de layout de documentos con dos niveles de granularidad y coste: 20 clases (parrafos, titulos de documento y de parrafo, texto, resumenes, tablas, imagenes, graficos, formulas y su numeracion, cabeceras, pies, notas al pie, sellos, referencias, numeros, entre otras) y 23 clases en el modelo pequeno.
+- Clasificacion de orientacion de pagina en cuatro clases (0, 90, 180 y 270 grados), con probabilidades y puntuacion de confianza por clase.
+- Deteccion DETR sin NMS en el modelo plus-L (300 queries, umbral de score en el runtime) y deteccion con NMS por clase en CPU en el modelo S.
+- Ejecucion sobre NPU con escalado de un a tres nucleos: el modelo S pasa de 19 ms a 9 ms y el plus-L de 409 ms a 249 ms.
+- Preprocesado integrado: redimensionado y normalizacion en el build, con entrada uint8 RGB.
+- No dispone de generacion de texto, OCR de caracteres, tool calling, razonamiento multimodal ni capacidades linguisticas: es un componente de vision previo o posterior a un motor OCR como PaddleOCR.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados en dispositivos de borde: el pipeline detecta regiones de layout con PP-DocLayout_plus-L (415 ms en RK3588S) y las recorta para enviarlas a un motor OCR posterior, todo en la misma placa.
-- Preprocesado de OCR en tiempo real: PP-DocLayout-S infiere en 19,56 ms, lo que permite procesar lotes de paginas o flujos continuos de escaneo sin GPU dedicada.
-- Correccion automatica de orientacion: PP-LCNet doc_ori clasifica el giro de la pagina en 2,76 ms, de modo que un escaner o camara puede enderezar cada captura antes del OCR.
-- Analisis de estructura de facturas y formularios: la deteccion de tablas, cabeceras y bloques de texto permite segmentar campos y tablas para extraccion estructurada en equipos empotrados.
-- Indexacion de archivos documentales en el borde: un dispositivo con RK3588 puede etiquetar regiones (titulos, imagenes, formulas) y almacenar metadatos sin enviar las paginas a la nube.
-- Lectura asistida en kioscos o terminales de autoservicio: la combinacion de orientacion y layout permite guiar al usuario sobre donde colocar el documento y validar que la captura es correcta.
-- Procesamiento de documentos cientificos o tecnicos: la deteccion de formulas, numeros de formula y referencias facilita el recorte de regiones para su reconocimiento posterior.
+- Segmentacion previa de paginas escaneadas en un pipeline OCR: el modelo plus-L devuelve cajas por clase con las que se decide que regiones se envian al reconocedor de texto, que tablas se procesan con un parser de tablas y que formulas se derivan a un motor especifico. Aporta un F1 de 1.000 frente al modelo en coma flotante.
+- Normalizacion automatica de lotes escaneados: `pp_lcnet_doc_ori` detecta paginas giradas 90, 180 o 270 grados antes de cualquier otra etapa, con 2.76 ms de inferencia y acierto del 100 % en las 84 paginas giradas de la bateria de pruebas del autor.
+- Digitalizacion masiva de expedientes en un dispositivo empotrado: en un RK3588S, con el modelo S a 19.56 ms por pagina y el plus-L a 415.18 ms, se puede elegir entre priorizar el throughput (modelo S) o la precision de clases (modelo plus-L) segun el tipo de documento.
+- Clasificacion de documentos en el borde sin conexion: al ser Apache-2.0 redistribuible, se puede embarcar en productos comerciales que procesan documentos localmente sin enviar datos a la nube.
+- Control de calidad de digitalizacion: el modelo plus-L puede usarse para comprobar que una pagina contiene los elementos esperados (por ejemplo, cabecera, sellos y pie de firma) y marcar paginas incompletas o mal recortadas.
+- Extraccion de estructura de documentos tecnicos y academicos: la deteccion de `formula`, `formula_number`, `figure_title` y referencias permite ordenar el contenido antes de la conversion a Markdown o JSON.
+- Indexacion de archivo historico en placas de bajo consumo: el modelo S, con 2.8 MB y 21.6 ms de tarea completa en RK3588S, es adecuado para procesar lotes grandes con memoria limitada.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por RCDL 0.3.0 sobre NPU driver 0.9.8, un nucleo NPU, gobernador de CPU `performance` y proceso fijado a los nucleos A76; mediana de nueve ejecuciones tras al menos un segundo de calentamiento. RK3588S con kernel BSP 6.1.118 y RK3588 con 6.1.141.
+Rendimiento medido por el autor en RK3588S y RK3588 (RCDL 0.3.0, driver NPU 0.9.8, un nucleo NPU, gobernador de CPU `performance`, proceso fijado a los nucleos A76, mediana de nueve ejecuciones tras al menos un segundo de calentamiento):
 
 | Modelo | Inferencia RK3588S | Tarea completa RK3588S | Inferencia RK3588 | Tarea completa RK3588 |
 |---|---|---|---|---|
-| PP-DocLayout_plus-L | 415,18 ms | 417,4 ms | 408,68 ms | 411,2 ms |
-| PP-DocLayout-S | 19,56 ms | 21,6 ms | 19,27 ms | 21,4 ms |
-| PP-LCNet doc_ori | 2,76 ms | 3,2 ms | 2,81 ms | 3,2 ms |
+| PP-DocLayout_plus-L | 415.18 ms | 417.4 ms | 408.68 ms | 411.2 ms |
+| PP-DocLayout-S | 19.56 ms | 21.6 ms | 19.27 ms | 21.4 ms |
+| PP-LCNet doc_ori | 2.76 ms | 3.2 ms | 2.81 ms | 3.2 ms |
 
-La columna de inferencia mide los segmentos de NPU y los operadores de CPU intercalados; la tarea completa anade el redimensionado al tensor de entrada y la decodificacion.
+Fidelidad frente a los modelos en coma flotante:
 
-Concordancia con los modelos float (layout sobre 21 paginas; orientacion sobre 21 paginas giradas de cuatro formas):
-
-| Build | Concordancia con float | Diferencia mediana de score | Un nucleo / tres nucleos, RK3588 |
+| Build | Concordancia con float | Diferencia de score (mediana) | 1 / 3 nucleos, RK3588 |
 |---|---|---|---|
-| PP-DocLayout_plus-L | F1 1.000 | 0,0001 | 409 / 249 ms |
-| PP-DocLayout-S | F1 0,992 | 0,0016 | 19 / 9 ms |
-| PP-LCNet doc_ori | top-1 identico en las 84 paginas giradas; probabilidades dentro de 0,0005 | — | 3,2 / 1,3 ms |
+| PP-DocLayout_plus-L | F1 1.000 | 0.0001 | 409 / 249 ms |
+| PP-DocLayout-S | F1 0.992 | 0.0016 | 19 / 9 ms |
+| PP-LCNet doc_ori | top-1 identico en las 84 paginas giradas; probabilidades dentro de 0.0005 | — | 3.2 / 1.3 ms |
 
-Las detecciones de layout se emparejan con score 0,5 por clase e IoU 0,5; ambas variantes de PP-DocLayout-S usaron el mismo umbral y NMS. Los tiempos a uno y tres nucleos se tomaron con los gobernadores por defecto de las placas. No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K, que no aplican a esta categoria de modelo.
+Condiciones de la comparacion: los modelos de layout se evaluaron sobre 21 paginas (20 renderizadas y una etiqueta de producto en chino de la muestra OCR de RCDL), y el de orientacion sobre 21 paginas giradas de las cuatro formas (84 imagenes). Las detecciones se emparejan con score 0.5 por clase e IoU 0.5, y en el modelo S ambos lados usaron el mismo umbral y NMS. No hay datos de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje, al no tratarse de modelos de texto.
+
+Resultado de ejemplo sobre `doc_page.jpg`: el modelo plus-L detecta 4 `paragraph_title`, 4 `text`, 1 `header`, 1 `image`, 1 `figure_title`, 1 `formula`, 1 `formula_number` y 1 `number`; el modelo S detecta 4 `text`, 3 `paragraph_title`, 1 `header` y 1 `image`; el de orientacion acierta 4 de 4 orientaciones con score 0.93 cada una.
 
 ## Requisitos de hardware
 
-- SoC objetivo: Rockchip RK3588 o RK3588S con NPU; el runtime accede directamente al driver rknpu (probado con driver 0.9.8).
-- Memoria: los pesos ocupan 94,3 MB (plus-L), 2,8 MB (S) y 3,4 MB (doc_ori); el consumo de memoria de activaciones no esta detallado en la informacion disponible.
-- No cabe ni se ejecuta en GPU consumer (RTX 4090, etc.) ni en CPU x86: los ficheros `.rnpu` son especificos de la NPU Rockchip.
-- Despliegue: RCDL 0.3.1 o superior, instalable via conda en linux-aarch64 desde el canal `mirrors.ruis.ai/conda`; API Python con `rcdl.Engine(...).detr_detector()`, `.box_score_detector()` y las funciones `rcdl.detect_detr` y `rcdl.detect_boxes`.
-- No requiere exportacion ONNX, conversion ni rknn-toolkit2; no existe build `.rknn` de estos modelos.
-- Latencia: de 2,76 ms (orientacion) a 415 ms (layout plus-L) por pagina en un nucleo NPU; el uso de tres nucleos reduce el layout a 249 ms (plus-L) y 9 ms (S).
+- Unico entorno soportado: Rockchip RK3588 o RK3588S con kernel BSP (probado con 6.1.118 en RK3588S y 6.1.141 en RK3588) y driver NPU 0.9.8.
+- Memoria: no se indica consumo de VRAM ni de memoria unificada; el repo completo ocupa 0.1 GB y el modelo mayor pesa 94.3 MB, de modo que la huella es minima frente a los 4 a 8 GB tipicos de estas placas.
+- No cabe en GPU de consumo ni en NVIDIA: es exclusivo de la NPU Rockchip; no existe build `.rknn` alternativo ni pesos ONNX en este repositorio.
+- Despliegue: paquetes conda de RCDL 0.3.1 o superior en linux-aarch64 (`conda create -n rcdl -c https://mirrors.ruis.ai/conda -c conda-forge rcdl`), y carga directa de los `.rnpu` con `rcdl.Engine(...)` y los metodos `detr_detector`, `box_score_detector` y deteccion de orientacion.
+- Latencia y throughput: con un nucleo NPU, 19.56 ms de inferencia por pagina en el modelo S y 415.18 ms en el plus-L sobre RK3588S; con tres nucleos en RK3588, 9 ms y 249 ms respectivamente. En modelo S esto permite decenas de paginas por segundo por nucleo si el resto del pipeline no es el cuello de botella.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Clases | Licencia | Ejecucion en RK3588 |
+| Modelo | Tipo | Clases | Entrada | Licencia | Despliegue |
 |---|---|---|---|---|---|
-| PP-DocLayout_plus-L (este repo) | RT-DETR-L | 800x800 | 20 | Apache-2.0 | Si, `.rnpu` fp16, 415 ms |
-| PP-DocLayout-S (este repo) | PicoDet-S | 480x480 | 23 | Apache-2.0 | Si, `.rnpu` fp16, 19,56 ms |
-| PP-LCNet doc_ori (este repo) | PP-LCNet_x1_0 | 224x224 | 4 (orientacion) | Apache-2.0 | Si, `.rnpu` fp16, 2,76 ms |
-| PP-DocLayout_plus-L original (PaddlePaddle) | RT-DETR-L | 800x800 | 20 | Apache-2.0 | No directamente; requiere conversion a RKNN |
-| PP-DocLayout-S original (PaddlePaddle) | PicoDet-S | 480x480 | 23 | Apache-2.0 | No directamente; requiere conversion a RKNN |
+| PP-DocLayout_plus-L (RCDL `.rnpu`) | RT-DETR-L, deteccion | 20 | 800x800 | Apache-2.0 | NPU RK3588, 409 ms (1 nucleo) |
+| PP-DocLayout-S (RCDL `.rnpu`) | PicoDet-S, deteccion | 23 | 480x480 | Apache-2.0 | NPU RK3588, 19 ms (1 nucleo) |
+| PP-LCNet_x1_0_doc_ori (RCDL `.rnpu`) | Clasificador PP-LCNet | 4 orientaciones | 224x224 | Apache-2.0 | NPU RK3588, 3.2 ms |
+| PP-DocLayout_plus-L original (PaddlePaddle, ONNX) | RT-DETR-L, deteccion | 20 | 800x800 | Apache-2.0 | CPU/GPU via ONNX Runtime |
+| PP-DocLayout-S original (PaddlePaddle) | PicoDet-S, deteccion | 23 | 480x480 | Apache-2.0 | CPU/GPU via paddle2onnx |
+| PP-LCNet_x1_0_doc_ori original (PaddlePaddle) | Clasificador PP-LCNet | 4 orientaciones | 224x224 | Apache-2.0 | CPU/GPU via paddle2onnx |
 
-La comparativa se limita a los modelos upstream de PaddleOCR, ya que la informacion disponible no incluye otras alternativas de layout para NPU Rockchip. No se dispone de datos de rendimiento de los originales en la misma placa para comparar latencias.
+No se han encontrado en la informacion disponible otros modelos de deteccion de layout compilados para NPU Rockchip con los que comparar directamente. Las alternativas de la misma tarea (DocLayNet y similares) no se mencionan en el material proporcionado; no disponible.
 
 ## Limitaciones y advertencias
 
-- Solo se ejecutan en NPU Rockchip RK3588/RK3588S mediante el runtime de RCDL; no son portables a otras plataformas sin recompilacion.
-- Dependencia del ecosistema RCDL (version 0.3.1 o superior) y de su canal conda; no hay soporte para librknnrt ni rknn-toolkit2.
-- Los dos conjuntos de etiquetas de layout no son intercambiables: PP-DocLayout-S anade cuatro clases y carece de `reference_content`.
-- PP-DocLayout_plus-L no aplica NMS en el grafo; el consumidor debe gestionar las 300 queries y el post-procesado.
-- La normalizacion esta dentro del build y las entradas se estiran a la resolucion fija (800x800 o 480x480), lo que puede degradar la deteccion en paginas con relaciones de aspecto extremas.
-- No se declaran idiomas soportados ni se documentan sesgos; el modelo card no proporciona informacion al respecto.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si puede haber falsos positivos o clases mal asignadas en documentos con layouts atipicos.
-- Licencia Apache-2.0 en los tres modelos y en las listas de clases, lo que permite redistribucion y uso comercial; conviene verificar igualmente las condiciones de los modelos upstream de PaddleOCR.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que la validacion por parte de la comunidad es practicamente nula.
+- Exclusivo de hardware Rockchip RK3588/RK3588S: los `.rnpu` no se pueden ejecutar en CPU, GPU NVIDIA ni en NPU de otras generaciones; no hay build `.rknn` ni ONNX en el repositorio.
+- Dependencia de RCDL 0.3.1 o superior y de su runtime propio, no de `librknnrt`; el despliegue queda atado al ecosistema y al canal conda del autor.
+- Las dos listas de etiquetas no coinciden: PP-DocLayout-S anade `table_title`, `chart_title`, `header_image` y `footer_image`, pero no tiene `reference_content`. Cualquier logica de post-procesado debe tratar las etiquetas por nombre y no por indice fijo.
+- El modelo S aplica NMS en CPU, no en NPU: el coste de la tarea completa (21.6 ms frente a 19.56 ms de inferencia) incluye ese post-procesado y conviene vigilarlo bajo carga concurrente.
+- No dispone de reconocimiento de texto: etiquetar un bloque como `text` o `table` no extrae el contenido; hace falta un motor OCR posterior.
+- Las medidas se han tomado con un gobernador de CPU `performance` y el proceso fijado a los nucleos A76; en perfiles de ahorro de energia la latencia puede degradarse.
+- No hay datos publicados de sesgos en los parametros, pero las clases y los datos de entrenamiento provienen de PaddleOCR y las pruebas incluyen documentacion renderizada y una etiqueta de producto en chino: el comportamiento con idiomas o alfabetos no latinos no esta cuantificado.
+- En el material del modelo no se indica la precision sobre paginas con elementos poco comunes (sellos no latinos, graficos complejos, formularios manuscritos); no disponible.
+- La licencia Apache-2.0 permite uso comercial y redistribucion, siempre que se conserven avisos de licencia y atribucion.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/ruisv/rcdl-pp-doc
-- Repositorio RCDL en GitHub: https://github.com/ruisv/rcdl
-- Documentacion del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Repositorio de RCDL: https://github.com/ruisv/rcdl
+- Documentacion de la NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
 - Benchmarks de RCDL: https://github.com/ruisv/rcdl/blob/main/benchmarks/RESULTS.md
-- PaddleOCR (upstream): https://github.com/PaddlePaddle/PaddleOCR
+- PaddleOCR (origen de los modelos): https://github.com/PaddlePaddle/PaddleOCR
 - Modelo base PP-DocLayout-S: https://huggingface.co/PaddlePaddle/PP-DocLayout-S
 - Modelo base PP-DocLayout_plus-L (ONNX): https://huggingface.co/PaddlePaddle/PP-DocLayout_plus-L_onnx
 - Modelo base PP-LCNet_x1_0_doc_ori: https://huggingface.co/PaddlePaddle/PP-LCNet_x1_0_doc_ori

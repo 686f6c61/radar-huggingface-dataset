@@ -2,108 +2,118 @@
 
 ## Resumen
 
-schift-ko-pii-ax-v1 es un modelo de etiquetado de spans (token classification, esquema BIOES) especializado en la deteccion de nombres de persona y direcciones postales en texto coreano. Lo desarrolla schift-io y se obtiene mediante fine-tuning completo de skt/A.X-Encoder-base, un encoder de arquitectura ModernBERT con 149 millones de parametros. Su proposito es devolver la posicion exacta (inicio y fin de caracter) de cada entidad sensible para que la aplicacion cliente pueda sustituirla por una etiqueta, por ejemplo `김범수` por `[이름]`.
+schift-ko-pii-ax-v1 es un modelo de etiquetado de secuencias (token classification) en coreano especializado en detectar nombres de persona y direcciones postales con sus límites exactos de carácter, de modo que el llamador pueda sustituirlos por marcadores anonimizados. Lo desarrolla schift-io mediante ajuste fino del encoder skt/A.X-Encoder-base (arquitectura ModernBERT, 148.731.648 parámetros), que se distribuye con licencia Apache 2.0.
 
-El modelo no pretende resolver toda la anonimizacion por si solo: solo cubre dos categorias (nombres y direcciones). Telefonos, correos electronicos, numeros de residente o de cuenta, URL y claves se detectan mediante reglas en el paquete `schift-ko-pii`, que integra este modelo como motor neuronal por defecto desde la version 0.7.0. Es relevante ahora porque ofrece una via de redaccion de datos personales en coreano que puede ejecutarse integramente en el navegador con una variante ONNX de 4 bits de 81 MB, sin que el texto salga del dispositivo.
+Resuelve un problema concreto de privacidad en documentos coreanos: la anonimización de expedientes legales, boletines oficiales (관보) y formularios, incluyendo nombres y direcciones parcialmente enmascarados como `홍○동` o `○○동 123-○`, y direcciones expresadas solo con número de lote catastral (`461-14`, `산34`). Los identificadores de tipo numérico y textual (teléfonos, correos, números de residente, cuentas, URL, claves) se delegan a reglas, no al modelo.
 
-El modelo se publica con licencia propia Schift License v2.0 (Apache 2.0 con condiciones adicionales ligadas a volumen de facturacion) y esta entrenado exclusivamente en coreano. Su interes practico esta en la combinacion de un encoder ModernBERT eficiente, cuantizaciones calibradas por separado y umbrales de decision ajustados para mantener una precision superior a 0,95 en el conjunto de calibracion.
+Su relevancia actual radica en que combinación de precisión a nivel de carácter (F1 de 0,950 en fp32 sobre el conjunto de retención del boletín oficial), despliegue en CPU y navegador web mediante exportaciones ONNX (int8 e incluso 4-bit de 81 MB), y uso local sin envío de datos a la nube. La ventana de inferencia es de 512 tokens por fragmento; los paquetes que lo consumen segmentan automáticamente textos largos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder ModernBERT (base: skt/A.X-Encoder-base) |
+| Arquitectura | ModernBERT (encoder transformer), modelo base skt/A.X-Encoder-base |
 | Parametros totales | 148.731.648 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por fragmento |
-| Tipos de cuantizacion | fp32 (PyTorch), int8 ONNX, 4-bit ONNX (q4b128) |
-| Idiomas soportados | coreano (ko) |
-| Licencia | Schift License v2.0 (Apache 2.0 con condiciones por volumen de facturacion); modelo base Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors + pii_head.safetensors), ONNX (pii_int8.onnx, pii_q4b128.onnx) |
+| Longitud de contexto | 512 tokens por fragmento en inferencia directa |
+| Tipos de cuantizacion | fp32 (safetensors), int8 (ONNX, 151 MB), 4-bit b128 (ONNX, 81 MB; 77 MB gzip) |
+| Idiomas soportados | ko (coreano) |
+| Licencia | Schift License v2.1 (Apache 2.0 con restricciones por tamaño de empresa) |
+| Formato de pesos | safetensors (model.safetensors + pii_head.safetensors), ONNX (onnx/pii_int8.onnx, onnx/pii_q4b128.onnx) |
+
+Datos adicionales de distribución: repositorio de 0,8 GB en el Hub; etiquetado BIOES binario (persona y dirección); umbrales calibrados por archivo (0,475 para fp32, 0,625 para int8, 0,725 para 4-bit) sobre un conjunto de calibración de 976 casos.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de skt/A.X-Encoder-base, un encoder ModernBERT de 149 millones de parametros, y se somete a un fine-tuning completo para token classification con esquema BIOES. La cabeza de clasificacion se distribuye en un fichero separado (`pii_head.safetensors`) y el repositorio incluye un `pii_config.json` con etiquetas, umbrales y metadatos de entrenamiento. La longitud maxima por fragmento es de 512 tokens; los textos mas largos deben dividirse, tarea que el paquete `schift-ko-pii` automatiza.
+El modelo es un encoder ModernBERT de 149 millones de parámetros adaptado al etiquetado BIOES de spans. Sobre la salida del encoder se añade una cabeza de predicción de tokens almacenada por separado en `pii_head.safetensors`. La regla de decisión descarta un span si la probabilidad más baja entre todos los tokens que lo componen cae por debajo del umbral calibrado para cada formato de pesos, lo que favorece la precisión.
 
-El entrenamiento consta de 3.000 pasos, batch de 16, learning rate 5e-5 y semilla 42, sobre un total de 21.994 ejemplos. La composicion del dataset combina tres fuentes: 4.560 ejemplos del split de entrenamiento de schift-pii-bench-v4 (particionado por documento, con 3.342 de KDPII), 5.106 ejemplos sinteticos generados por codigo (formularios estructurados y frases de plantilla con spans exactos) y 12.334 fragmentos de texto OCR de boletines oficiales (gwanbo) etiquetados con `claude-haiku-5-5` siguiendo reglas predefinidas. Se incluyen como positivos los nombres y direcciones parcialmente enmascarados (`김영*`, `홍○동`, `○○동 123-○`), las celdas de tabla que solo contienen numero de parcela (`461-14`, `산34`) se consideran direccion y los codigos postales no. Los umbrales de decision se calibraron por fichero sobre un conjunto de 976 ejemplos buscando la maxima recall con precision igual o superior a 0,95.
+El ajuste fino consistió en 3.000 pasos completos con tamaño de lote 16, longitud máxima de 512 tokens, tasa de aprendizaje 5e-5 y semilla 42, sobre un total de 21.994 ejemplos. La mezcla de datos comprende: 4.560 documentos del split de entrenamiento de schift-io/schift-pii-bench-v4 (divididos por documento, 3.342 de ellos de KDPII); 5.106 ejemplos sintéticos generados por código (tablas estructuradas y plantillas con límites exactos de span); y 12.334 fragmentos de texto OCR del boletín oficial anotados por `claude-haiku-5-5` siguiendo reglas prefijadas, procedentes de documentos disjuntos de todos los conjuntos de evaluación. Las anotaciones incluyen como positivos los nombres y direcciones parcialmente enmascarados y las direcciones que figuran únicamente como número de parcela, y excluyen los códigos postales. No se reporta en la documentación disponible el uso de RLHF, DPO ni técnicas de decodificación especulativa.
 
 ## Capacidades
 
-- Etiquetado de spans de nombres de persona en coreano, incluyendo variantes parcialmente enmascaradas u ofuscadas.
-- Etiquetado de spans de direcciones postales coreanas, incluyendo direcciones en formato jibun reducidas a numero de parcela.
-- Salida con posiciones exactas de caracter (inicio y fin) y puntuacion de confianza por entidad, apta para sustitucion directa.
-- Deteccion de entidades dentro de valores JSON cuando el texto se pasa con caracteres coreanos visibles (`ensure_ascii=False`).
-- Ejecucion en CPU y en navegador mediante ONNX Runtime (WASM); la variante 4-bit esta pensada para entornos sin GPU.
-- No realiza tool calling ni function calling, no soporta agentes y no tiene modo de razonamiento extendido: es un modelo discriminativo de etiquetado, no generativo.
-- Capacidad multilingue limitada al coreano; no detecta direcciones ni nombres en otros idiomas de forma fiable.
+- Etiquetado de spans de nombre de persona y dirección con límites exactos de carácter (offsets `start`/`end`), no solo clasificación por token.
+- Detección de entidades parcialmente enmascaradas: patrones como `홍○동`, `김영*` o `○○동 123-○` se reconocen como entidades válidas.
+- Reconocimiento de direcciones abreviadas o incoadas en celdas de tabla, del tipo `461-14` o `산34`; los códigos postales se excluyen explícitamente de la clase dirección.
+- Inferencia local en Python (PyTorch y ONNX Runtime) y en entornos Node/baveador mediante ONNX Runtime Web y el paquete `@schift-io/doc-redact`, sin salida de datos del dispositivo.
+- Integración con enmascarado determinista: el paquete `schift-ko-pii` expone `mask()`, `detect()` y `analyze_text()` con política de riesgo configurable, y delega teléfonos, correos, números de residente, cuentas bancarias, URL y claves a reglas.
+- Procesamiento de JSON: detecta personas y direcciones en los valores siempre que el texto conserve los caracteres Unicode legibles (`ensure_ascii=False` en Python); no funciona sobre JSON con escapes `\uXXXX`.
+- No soporta tool calling, agentes, razonamiento multi-turno, visión, audio ni generación de texto: es un modelo exclusivamente discriminativo de anotación.
 
 ## Casos de uso
 
-- Redaccion de documentos legales y judiciales: el modelo localiza nombres de partes y direcciones en resoluciones o escritos y permite sustituirlos por marcadores antes de compartir el documento con terceros, manteniendo la estructura del texto.
-- Anonimizacion de boletines oficiales: sobre texto OCR de gacetas, el modelo encuentra nombres y direcciones con una F1 de 0,950 en fp32 en el conjunto de retencion, lo que lo hace util para pipelines de publicacion con datos personales ofuscados.
-- Procesamiento en el navegador de formularios y documentacion: con la variante ONNX de 4 bits (81 MB) y el paquete `@schift-io/doc-redact`, la redaccion ocurre en el dispositivo del usuario sin enviar el texto a un servidor, adecuado para aplicaciones de salud o administracion publica con requisitos de residencia de datos.
-- Limpieza de datasets de entrenamiento: antes de publicar un corpus coreano, el modelo permite enmascarar nombres y direcciones de forma automatica y auditable, devolviendo los spans para revision manual.
-- Cumplimiento normativo en atencion al cliente: integrado en un pipeline de transcripcion o tickets, detecta datos personales en texto libre para aplicar politicas de retencion o redaccion antes del almacenamiento.
-- Preprocesado para modelos generativos: se puede usar como filtro previo que sustituye entidades sensibles antes de enviar contexto a un LLM, reduciendo la exposicion de datos personales en llamadas a APIs externas.
-- Enmascaramiento selectivo por politica de riesgo: la funcion `analyze_text()` permite aplicar politicas graduadas (por ejemplo, no enmascarar un unico nombre en modo STRICT) y usar `mask()` cuando se requiere cobertura total.
+- Anonimización de sentencias y expedientes judiciales: el modelo localiza los nombres de las partes y sus domicilios en el texto de una resolución y el paquete `schift-ko-pii` los reemplaza por marcadores numerados (`[사람1]`, `[주소1]`), lo que permite publicar resoluciones sin redactar manualmente cada caso.
+- Tratamiento de boletines oficiales y publicaciones administrativas: sobre texto OCR de 관보 con calidad irregular, el modelo extrae las direcciones presentes en tablas (incluidas las que solo tienen número de lote) para su redacción antes de la publicación, con F1 de 0,950 en fp32 sobre el conjunto de retención.
+- Cumplimiento de normativa de privacidad en formularios y registros: bloqueo de nombre y dirección en campos de bases de datos antes de exportar a entornos analíticos, aplicando umbrales por formato (0,475 en fp32 para máxima recuperación, 0,625 en int8 con pérdida inferior al 0,5 % de F1).
+- Redacción en cliente sin salida de datos: con `@schift-io/doc-redact`, la redacción de nombres y direcciones se ejecuta en el navegador sobre el modelo 4-bit de 81 MB mediante WASM, de modo que un documento sensible no abandona el dispositivo; la documentación reporta 0,40 s por fragmento de más de 300 tokens en Chrome 157 sobre Apple M5 Pro.
+- Preprocesado de corpus para entrenamiento o investigación: generación de conjuntos de texto enmascarado a partir de grandes colecciones de documentos coreanos usando la variante int8 en CPU (49 ms de mediana por fragmento de hasta 512 tokens con 4 hilos en Ryzen 9 9950X), sin necesidad de GPU.
+- Enmascarado selectivo por política: `analyze_text()` con modo STRICT deja sin redactar los casos con un único nombre, lo que resulta útil en informes agregados donde la mención aislada no identifica a la persona pero una dirección o varios nombres sí; `mask()` sirve para escenarios de redacción exhaustiva.
+- Integración en pipelines de saneamiento de logs y correo: combinación del modelo (persona y dirección) con las reglas de la librería (teléfono, número de residente, cuenta) para reescribir registros de auditoría o cuerpos de mensaje antes de almacenarlos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. La metrica es F1 con coincidencia exacta de limites a nivel de caracter.
+El método de evaluación exige coincidencia exacta de límites de carácter (misma frontera de inicio y fin) y la métrica reportada es F1.
 
-| Conjunto de evaluacion | Ejemplos | fp32 | int8 | 4-bit |
+| Conjunto de evaluacion | Casos | fp32 | int8 | 4-bit |
 |---|---|---|---|---|
-| Retencion de boletines oficiales (documentos no vistos) | 1.684 | 0,950 | 0,946 | 0,940 |
-| Paginas de boletin con marcas de enmascaramiento | 1.065 | 0,911 | 0,910 | 0,906 |
-| Retencion de benchmark | 978 | 0,990 | 0,989 | 0,988 |
+| Retención del boletín oficial (documentos no vistos) | 1.684 | 0,950 | 0,946 | 0,940 |
+| Páginas del boletín con marcas de enmascarado | 1.065 | 0,911 | 0,910 | 0,906 |
+| Retención del banco de pruebas | 978 | 0,990 | 0,989 | 0,988 |
 
-Desglose en el conjunto de retencion de boletines (fp32): nombres con recall de 97,9 % y precision de 99,0 %; direcciones con recall de 93,5 % y precision de 93,6 %. La model card advierte que el conjunto de retencion del benchmark comparte origen con los datos de entrenamiento (133 de 354 nombres aparecen en entrenamiento) y no debe tomarse como estimacion de generalizacion.
+Desglose en el conjunto de retención del boletín (fp32): persona con cobertura del 97,9 % y precisión del 99,0 %; dirección con cobertura del 93,5 % y precisión del 93,6 %. El autor advierte que el banco de pruebas comparte fuente con los datos de entrenamiento (133 de 354 nombres aparecen también en entrenamiento) y no debe interpretarse como rendimiento en tipos de documento nuevos. La referencia del boletín está anotada por un modelo; una revisión manual de 160 fragmentos halló coincidencia casi total en nombres y en torno al 70 % de coincidencia exacta de límites en direcciones, con discrepancias concentradas en dónde empieza y termina la dirección.
 
-Rendimiento de inferencia publicado:
+Rendimiento y latencia reportados por el autor:
 
-| Entorno | Hardware | Fichero | Mediana por fragmento |
+| Entorno de ejecucion | Hardware | Archivo | Tiempo por fragmento (mediana) |
 |---|---|---|---|
-| onnxruntime CPU, 4 hilos | AMD Ryzen 9 9950X | int8 | 49 ms (maximo 132 ms) |
+| onnxruntime CPU, 4 hilos | AMD Ryzen 9 9950X | int8 | 49 ms (máximo 132 ms) |
 | onnxruntime CPU, 1 hilo | AMD Ryzen 9 9950X | int8 | 122 ms |
-| Chrome 157 WASM, 8 hilos | Apple M5 Pro | 4-bit | 0,40 s en fragmentos de mas de 300 tokens |
+| Chrome 157 WASM, 8 hilos | Apple M5 Pro | 4-bit | 0,40 s en fragmentos de más de 300 tokens |
+
+Fragmento máximo de 512 tokens. En la prueba de navegador, los resultados sobre 31 documentos coincidieron con los de Python. El archivo de 4-bit no funciona correctamente en WebGPU según la documentación; se recomienda WASM.
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de propósito general en la información disponible, y no proceden para un modelo discriminativo de NER.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo es pequeno y cabe en cualquier GPU consumer; en fp32 ocupa aproximadamente 597 MB de pesos, en int8 151 MB y en 4 bits 81 MB.
-- GPU recomendadas: no requiere GPU. Cualquier GPU con al menos 1 GB de memoria libre puede ejecutar la variante fp32; RTX 4090, A100 o H100 no aportan ventaja significativa frente a CPU para este tamano.
-- Cabe en GPU consumer: si, en practicamente todas las GPU de los ultimos diez anos, y tambien en CPU y en navegador.
-- Opciones de despliegue: ONNX Runtime (CPU y WASM), PyTorch con transformers, paquete Python `schift-ko-pii` (descarga unos 600 MB en el primer uso) y paquete npm `@schift-io/doc-redact` con `OnnxNERBackend`. La model card indica que WebGPU no funciona correctamente con el fichero cuantizado y recomienda WASM.
-- Latencia y throughput: 49 ms por fragmento de hasta 512 tokens en CPU de 4 hilos con int8; 122 ms en un solo hilo; 0,40 s por fragmento de mas de 300 tokens en navegador con WASM de 8 hilos.
+- VRAM para fp32: el repositorio ocupa 0,8 GB y los pesos pesan 597 MB, por lo que la inferencia en fp32 se ajusta con holgura en GPU de 4 GB o incluso en CPU con alrededor de 1 GB de RAM.
+- int8 ONNX: 151 MB de pesos; ejecución en CPU sin GPU con mediana de 49 ms por fragmento en 4 hilos de Ryzen 9 9950X (122 ms con 1 hilo).
+- 4-bit ONNX: 81 MB (77 MB comprimido con gzip), pensado para CPU y navegador; 0,40 s por fragmento de más de 300 tokens en Chrome 157 WASM con 8 hilos sobre Apple M5 Pro.
+- GPU recomendadas: el modelo es de pequeño tamaño y no requiere aceleradores de datacenter; una RTX 4090, una A100 o una H100 no aportan ninguna ventaja práctica frente a CPU, y el autor no publica medidas en GPU. Cualquier portátil o servidor con 2 GB de RAM libre ejecuta la variante int8.
+- Cabe en GPU de consumo, en iGPU modernas y en móviles y navegadores mediante ONNX Runtime Web; el autor recomienda WASM en lugar de WebGPU para el archivo 4-bit.
+- Opciones de despliegue: PyTorch con `transformers` (`pipeline` de `token-classification`); ONNX Runtime en CPU con el script `pii_infer.py`; paquete Python `schift-ko-pii` (descarga inicial de unos 600 MB y segmentación automática de textos largos); paquete npm `@schift-io/doc-redact` con `OnnxNERBackend` y ONNX Runtime Web o Node; inferencia directa desde el Hub con la URL `resolve/main/`.
+- Consideración de throughput: al trabajar por fragmentos de 512 tokens, el coste por documento crece linealmente con la longitud; la segmentación la resuelven los paquetes.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada, por lo que la comparacion se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cobertura de entidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| schift-ko-pii-ax-v1 | 149 M (ModernBERT) | 512 tokens | NER de nombres y direcciones en coreano | Schift License v2.0 | Hugging Face, ONNX, npm, PyPI |
-| skt/A.X-Encoder-base | 149 M (ModernBERT) | no disponible | Encoder base coreano, sin cabeza NER | Apache-2.0 | Hugging Face |
-| schift-ko-pii-v7 (cabezas encoder) | no disponible | no disponible | NER de PII en coreano | no disponible | referenciado en la model card |
+| schift-ko-pii-ax-v1 | 148,7 M (fp32), int8 y 4-bit ONNX | 512 tokens por fragmento | Persona y dirección en coreano, incluidos spans parcialmente enmascarados y lotes catastrales | Schift License v2.1 (gratuita para investigación, educación, personal y ONG; contrato para empresas grandes y organismos públicos) | Hugging Face Hub; paquetes `schift-ko-pii` y `@schift-io/doc-redact` |
+| skt/A.X-Encoder-base | 149 M (según la model card del propio modelo) | no disponible en la información proporcionada | Modelo base de propósito general; no es un detector de PII | Apache 2.0 | Hugging Face Hub |
+| Modelos de NER coreanos de propósito general en el pipeline `token-classification` | no disponible | no disponible | NER genérico (persona, organización, lugar); no cubren enmascarado parcial ni direcciones abreviadas | no disponible | Hugging Face Hub |
+
+No se ha dispuesto de datos comparativos de rendimiento de terceros para esta ficha; la comparación con el modelo base y con servicios de NER de terceros no puede cuantificarse con la información disponible. La diferencia funcional frente a un NER genérico es el uso de límites exactos de carácter, la cobertura de spans parcialmente enmascarados y de números de parcela, y la disponibilidad de exportaciones cuantizadas para ejecución local.
 
 ## Limitaciones y advertencias
 
-- Solo detecta nombres de persona y direcciones. Telefonos, correos, numeros de residente o cuenta, URL y claves dependen de reglas externas del paquete; el modelo por si solo no cubre esas categorias.
-- Entrenado exclusivamente en coreano: no detecta direcciones en otros idiomas y puede fallar con nombres no coreanos.
-- Puede etiquetar como nombre secuencias de silabas separadas por espacios en celdas de tabla (por ejemplo, el motivo de devolucion `이 사 갑`), efecto del entrenamiento con nombres OCR espaciados.
-- Las direcciones de instituciones se etiquetan igual que las direcciones personales, lo que puede provocar enmascaramientos no deseados.
-- En paginas de boletin con muchas marcas de enmascaramiento, el recall de direcciones baja al 80 % aproximadamente.
-- El texto JSON debe pasarse con caracteres coreanos visibles (`ensure_ascii=False`); con escapes `\uXXXX` el modelo no detecta nada.
-- Riesgo de alucinacion de spans: el modelo puede generar limites incorrectos en direcciones; la model card indica que en la revision manual de 160 fragmentos, alrededor del 70 % de las direcciones coincidia exactamente en inicio y fin.
-- Licencia Schift License v2.0: aunque parte de Apache 2.0, anade condiciones ligadas al volumen de facturacion; conviene revisar el fichero LICENSE antes de un uso comercial a escala.
-- El modelo base skt/A.X-Encoder-base es Apache-2.0 y sus terminos se recogen en el fichero NOTICE.
-- La longitud de contexto de 512 tokens obliga a fragmentar documentos largos; el paquete oficial lo hace automaticamente, pero las integraciones manuales deben gestionarlo.
+- Solo coreano: se entrenó exclusivamente con texto coreano; no detecta direcciones en inglés y puede perder nombres en inglés.
+- JSON con escapes: si los caracteres coreanos se convierten a `\uXXXX` (comportamiento por defecto de `json.dumps` en Python), el modelo no detecta nada. Hay que usar `ensure_ascii=False` o pasar el texto ya deserializado.
+- Falsos positivos en tablas: sílabas sueltas en celdas de tabla pueden etiquetarse como nombre (se cita como ejemplo `이 사 갑`); la causa es el entrenamiento con nombres OCR espaciados como `김 영 호`.
+- Las direcciones institucionales se etiquetan igual que las personales, por lo que una política de redacción debe filtrarlas si no se desean ocultar.
+- En páginas del boletín con abundantes marcas de enmascarado, la cobertura de direcciones baja a alrededor del 80 %.
+- Alcance limitado: solo persona y dirección; nombres de organizaciones, fechas e identificadores no se detectan, lo que obliga a combinar el modelo con las reglas de la librería para los demás tipos de PII.
+- Riesgo de alucinación y de omisión en fronteras de span: la revisión manual de 160 fragmentos halló discrepancias de límites en direcciones de aproximadamente el 30 % de los casos, lo que puede dejar caracteres sin redactar si el reemplazo se hace con los offsets del modelo.
+- Incertidumbre del conjunto de evaluación: el 0,990 del banco de pruebas está sobrestimado respecto al rendimiento en documentos nuevos (0,950 en el boletín) porque comparte fuente con el entrenamiento.
+- Licencia con umbral empresarial: el uso profesional por empresas de más de 1 millón de dólares de facturación anual o más de 50 empleados, y por organismos públicos, exige contrato separado con schift.io; el modelo base skt/A.X-Encoder-base mantiene Apache 2.0.
+- Compatibilidad de aceleración: el archivo 4-bit no funciona correctamente en WebGPU según la documentación; usar WASM. No hay medidas publicadas de rendimiento en GPU.
+- Caveat de producción: los umbrales están calibrados por archivo (0,475 fp32, 0,625 int8, 0,725 4-bit) para una precisión superior a 0,95 en el conjunto de calibración de 976 casos; cambiarlos o mezclar formatos sin recalibrar desplaza el compromiso precisión/cobertura. Para procesar textos de más de 512 tokens hay que segmentar y vigilar que las entidades no queden cortadas en la frontera entre fragmentos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/schift-io/schift-ko-pii-ax-v1
 - Modelo base: https://huggingface.co/skt/A.X-Encoder-base
-- Dataset de benchmark: https://huggingface.co/datasets/schift-io/schift-pii-bench-v4
-- Paquete npm: https://www.npmjs.com/package/@schift-io/doc-redact
-- Licencia: LICENSE (incluido en el repositorio del modelo)
-- Aviso del modelo base: NOTICE (incluido en el repositorio del modelo)
-- Paquete Python: `pip install schift-ko-pii` (sin URL publica indicada en la informacion disponible)
+- Dataset de entrenamiento: https://huggingface.co/datasets/schift-io/schift-pii-bench-v4
+- Paquete Python `schift-ko-pii`: instalación con `pip install schift-ko-pii` (no se proporciona URL del repositorio en la información disponible)
+- Paquete npm `@schift-io/doc-redact`: https://www.npmjs.com/package/@schift-io/doc-redact
+- Licencia (Schift License v2.1): archivo LICENSE en el repositorio del modelo; contacto comercial: hello@schift.io
+- NOTICE del modelo base (Apache 2.0): archivo NOTICE en el repositorio del modelo
+- Script de inferencia ONNX: `pii_infer.py` y configuración de etiquetas y umbrales en `pii_config.json`, ambos en el repositorio del modelo

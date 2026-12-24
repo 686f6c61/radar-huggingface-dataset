@@ -2,107 +2,109 @@
 
 ## Resumen
 
-YoloV5-Face es un detector facial de una sola clase basado en la arquitectura YOLOv5, en su variante ligera denominada YoloV5-Face-Nano. Lo publica Qualcomm en su repositorio de Hugging Face como parte del ecosistema Qualcomm AI Hub Models, orientado a la compilación, perfilado y despliegue de modelos en dispositivos con chipsets Snapdragon y Dragonwing. El modelo no es un modelo de lenguaje, sino un detector de objetos especializado en rostros que, además de la caja delimitadora, predice cinco puntos clave faciales (ojo izquierdo, ojo derecho, nariz, comisura izquierda y comisura derecha de la boca).
+YoloV5-Face es un detector facial de una sola clase basado en el backbone de YOLOv5 (StemBlock + ShuffleV2Block), desarrollado por Qualcomm. El modelo detecta rostros y, para cada uno, predice cinco puntos de referencia faciales (ojo izquierdo, ojo derecho, nariz y las dos comisuras de la boca). Fue entrenado sobre el conjunto de datos WiderFace y parte de la implementación de referencia de yolov5-face.
 
-Su relevancia radica en su extrema ligereza: 1,87 millones de parámetros y un tamaño de checkpoint de 7,21 MB en precisión flotante, que se reduce a 3,68 MB en cuantización w8a16. Está entrenado sobre el conjunto de datos WiderFace y pensado para inferencia en tiempo real sobre la NPU de dispositivos móviles y de borde, con tiempos de inferencia que van de los 2,9 ms a los 39,5 ms según el chipset y el runtime empleado. La licencia GPL-3.0 y las restricciones de distribución de Qualcomm condicionan su uso comercial y su empaquetado.
+Se trata de la variante "Nano" (yolov5n-face), con 1,87 millones de parámetros y un tamaño en coma flotante de 7,21 MB, lo que la hace apta para inferencia en tiempo real en dispositivos móviles y de borde. El repositorio de Qualcomm no distribuye los pesos pre-exportados por restricciones de licencia: en su lugar, ofrece la librería Qualcomm AI Hub Models para compilar y exportar el modelo con configuraciones propias (pesos, formas de entrada y dispositivo objetivo).
 
-## Especificaciones tecnicas
+Su relevancia actual radica en que proporciona un pipeline optimizado específicamente para las NPU de Qualcomm (Snapdragon y Dragonwing), con tiempos de inferencia medidos entre 3 y 26 ms en formato QNN_DLC u ONNX, lo que permite integrar detección facial con landmarks en flujos en tiempo real sin salir del ecosistema del fabricante.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | YOLOv5 (backbone con StemBlock + ShuffleV2Block), detector de una sola etapa |
-| Parametros totales | 1,87 M |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
-| Tipos de cuantizacion | float y w8a16 (pesos de 8 bits, activaciones de 16 bits) |
-| Idiomas soportados | No disponible (modelo de vision, sin componente linguistico) |
+| Arquitectura | YOLOv5 con backbone StemBlock + ShuffleV2Block (detector de una clase con 5 landmarks faciales) |
+| Parámetros totales | 1,87 M |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión; no procesa texto) |
+| Tipos de cuantización | Float (coma flotante) y w8a16 (pesos de 8 bits, activaciones de 16 bits) |
+| Idiomas soportados | No disponible (no es un modelo de lenguaje) |
 | Licencia | GPL-3.0 |
-| Formato de pesos | PyTorch (.pt, checkpoint yolov5n-face.pt); exportaciones a ONNX y QNN_DLC para dispositivos Qualcomm |
+| Formato de pesos | PyTorch (.pt, checkpoint yolov5n-face.pt); exportable a ONNX y QNN_DLC |
+| Resolución de entrada | 640 x 640 |
+| Tamaño en float | 7,21 MB |
+| Tamaño en w8a16 | 3,68 MB |
+| Dataset de entrenamiento | WiderFace |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector de objetos de una sola etapa derivado de YOLOv5, en concreto la variante YoloV5-Face-Nano. El backbone combina bloques StemBlock y ShuffleV2Block, una eleccion tipica de las variantes "nano" que reduce el coste computacional manteniendo la capacidad de deteccion. La cabeza de prediccion detecta una unica clase (rostro) y, por cada instancia, regresa la caja delimitadora junto con cinco puntos clave faciales: ojo izquierdo, ojo derecho, nariz y las dos comisuras de la boca. La resolucion de entrada es de 640x640 píxeles.
+El modelo pertenece a la familia YOLOv5 aplicada a la tarea de detección facial con regresión de landmarks. Su backbone híbrido combina bloques StemBlock y ShuffleV2Block, un diseño orientado a reducir el coste computacional e incrementar la eficiencia en dispositivos de baja potencia respecto a los bloques convolucionales estándar. El modelo es de una única clase (rostro) y añade a la detección cinco puntos clave por rostro: ojo izquierdo, ojo derecho, nariz, comisura izquierda y comisura derecha.
 
-El modelo se entrena sobre WiderFace, un conjunto de datos de referencia para deteccion de rostros en escenas no controladas. La implementacion original procede del repositorio deepcam-cn/yolov5-face, sobre el que Qualcomm construye las variantes optimizadas para sus chipsets. No se detalla en la informacion disponible el numero de tokens, la composicion exacta del dataset, ni si se aplicaron tecnicas de ajuste fino adicional como RLHF o DPO, que por otra parte no aplican a un modelo de vision. La innovacion principal del paquete publicado por Qualcomm no esta en la arquitectura, sino en el flujo de compilacion y perfilado con Qualcomm AI Hub Workbench para ejecutar en la NPU de los chipsets Snapdragon y Dragonwing.
+Fue entrenado sobre WiderFace, un conjunto de datos de referencia para detección facial con anotaciones de landmarks. La information sobre número de tokens (no aplica), composición exacta del dataset, uso de RLHF/DPO o técnicas de decodificación especulativa no está disponible, dado que se trata de un modelo de visión por computador. La innovación práctica principal del repositorio no es arquitectónica sino de despliegue: Qualcomm compila, perfilea y evalúa el modelo con Qualcomm AI Hub Workbench para ejecutarlo en NPU de sus chipsets, con cuantización w8a16 y runtime QNN.
 
 ## Capacidades
 
-- Deteccion de rostros en imagenes a resolucion de entrada 640x640.
-- Prediccion de cinco puntos clave faciales por rostro detectado (ojos, nariz y comisuras de la boca).
-- Detector de una sola clase: solo reconoce la categoria "rostro".
-- Inferencia en tiempo real sobre NPU de chipsets Qualcomm, con latencias inferiores a 5 ms en los modelos de gama alta.
-- Exportacion y compilacion a ONNX y QNN_DLC mediante la libreria Qualcomm AI Hub Models.
-- Soporte de cuantizacion w8a16 para reducir el tamanio del modelo y el consumo de memoria.
-- No dispone de generacion de texto, razonamiento, codigo, tool calling, capacidades de agente ni soporte multilingue, al no ser un modelo de lenguaje.
+- Detección facial de una sola clase en imágenes fijas de 640 x 640 píxeles.
+- Predicción de cinco landmarks faciales por cada rostro detectado (ojos, nariz y comisuras de la boca).
+- Inferencia en tiempo real sobre NPU de chipsets Qualcomm (Snapdragon y Dragonwing).
+- Exportación a múltiples runtimes: PyTorch nativo, ONNX y QNN_DLC.
+- Cuantización a w8a16 para reducir el tamaño de los pesos (3,68 MB frente a 7,21 MB) y el uso de memoria.
+- Compatibilidad con la librería Qualcomm AI Hub Models para compilar con formas de entrada, pesos y configuraciones de dispositivo personalizadas.
+- No dispone de capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión generativa ni audio.
 
 ## Casos de uso
 
-- Desbloqueo facial en dispositivos moviles: el modelo detecta el rostro y localiza los cinco puntos clave necesarios para alinear y verificar la cara en el flujo de autenticacion, con latencias de 3 a 12 ms en NPU que permiten un desbloqueo casi instantaneo.
-- Seguimiento de rostros en videollamadas y camaras: la deteccion por fotograma con prediccion de landmarks permite encuadrar y seguir al hablante en tiempo real en aplicaciones de videoconferencia o grabacion sobre movil.
-- Efectos y filtros de realidad aumentada: los cinco puntos clave faciales (ojos, nariz y boca) sirven para anclar filtros, gafas virtuales o maquillaje digital sobre el rostro en aplicaciones de camara.
-- Analisis de atencion y presencia en entornos de borde: en pantallas interactivas o quioscos con chipset Qualcomm, el modelo detecta si hay personas delante y donde miran, sin enviar imagenes a la nube.
-- Control de aforo y conteo de personas en espacios: al ser un detector de rostros ligero, puede ejecutarse de forma continua en camaras de vigilancia o de acceso para estimar ocupacion en tiempo real.
-- Automatizacion de recorte y clasificacion de fotografias: en aplicaciones de galeria o gestion documental, el modelo localiza rostros para recortar retratos, agrupar fotos por persona o anonimizar caras antes de compartir imagenes.
-- Verificacion de presencia en sistemas de control de acceso: combinado con un modulo de reconocimiento facial, la deteccion y los landmarks permiten alinear la cara antes de comparar con una plantilla almacenada.
+- Desbloqueo y verificación facial en dispositivos móviles: el modelo detecta el rostro y sus cinco landmarks en menos de 5 ms en chipsets de gama alta como Snapdragon 8 Elite Gen, lo que permite localizar la cara y alimentar un pipeline posterior de reconocimiento antes de procesar el fotograma completo.
+- Detección de rostros en videollamadas en movilidad: con inferencias de 4 a 15 ms según el chipset, se puede ejecutar seguimiento de cara por fotograma y ajustar el encuadre o el efecto de fondo en tiempo real sin consumir GPU.
+- Autenticación en aplicaciones de banca o identidad digital: los cinco puntos de referencia permiten comprobar calidad de pose (ojos y boca en posiciones esperadas) antes de pasar a un modelo de comparación biométrica, reduciendo falsos positivos por fotogramas mal encuadrados.
+- Control de acceso en dispositivos de borde con SoC Qualcomm: sobre Dragonwing IQ-8275 u opciones similares, el modelo corre en 7 a 9 ms y puede integrarse en terminales de puerta o quioscos de identificación con un presupuesto de memoria inferior a 250 MB.
+- Segmentación previa para tareas de realce de imagen o privacidad: la localización de rostros y landmarks permite aplicar desenfoque selectivo o sombreado de privacidad en cámaras IP o aplicaciones de captura antes de subir la imagen a la nube.
+- Estudio de atención en investigación conductual: los landmarks de ojos y boca sirven como entrada para estimar orientación de la cabeza y expresiones básicas en experimentos con voluntarios, ejecutando la detección en el propio móvil para preservar la intimidad de los participantes.
+- Análisis de audiencia en exposiciones o ferias: con una cámara y un dispositivo cualquiera de Qualcomm se puede censar aforo y contar personas (detecciones de rostro) para métricas de ocupación en tiempo real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de precision (por ejemplo, mAP sobre WiderFace) en la informacion disponible. Si se incluyen mediciones de rendimiento en dispositivos Qualcomm, con tiempos de inferencia y rango de memoria pico:
+No se han publicado resultados de benchmarks de precisión (por ejemplo, mAP sobre WiderFace) en la información disponible. El repositorio sí aporta una tabla de rendimiento en inferencia como tiempos de ejecución y rango de memoria pico por chipset y runtime. Selección de los datos más relevantes:
 
-| Runtime | Precision | Chipset | Tiempo de inferencia (ms) | Memoria pico (MB) | Unidad de computo |
+| Runtime | Precisión | Chipset | Tiempo (ms) | Memoria pico (MB) | Unidad de cómputo |
 |---|---|---|---|---|---|
-| QNN_DLC | float | Snapdragon 8 Gen 3 Mobile | 2,888 | 5 - 82 | NPU |
-| QNN_DLC | float | Snapdragon 8 Elite Gen 5 For Galaxy | 3,261 | 0 - 61 | NPU |
-| QNN_DLC | float | Snapdragon X2 Elite | 3,888 | 0 - 0 | NPU |
-| QNN_DLC | float | Snapdragon 8 Elite For Galaxy | 4,174 | 18 - 78 | NPU |
-| QNN_DLC | float | Snapdragon X Elite | 8,069 | 0 - 0 | NPU |
-| ONNX | float | Snapdragon 8 Elite Gen 6 Mobile | 4,92 | 8 - 182 | NPU |
-| ONNX | float | Snapdragon 8 Elite Gen 5 For Galaxy | 4,72 | 3 - 190 | NPU |
-| ONNX | float | Snapdragon 8 Gen 3 Mobile | 7,294 | 9 - 214 | NPU |
-| ONNX | w8a16 | Snapdragon 8 Elite Gen 6 Mobile | 4,723 | 4 - 214 | NPU |
-| ONNX | w8a16 | Snapdragon 8 Gen 3 Mobile | 7,755 | 4 - 257 | NPU |
-| ONNX | w8a16 | Dragonwing Q-6690 | 39,526 | 4 - 234 | NPU |
-| ONNX | w8a16 | Dragonwing QCS6490 | 26,33 | 5 - 10 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite Gen 5 for Galaxy Mobile | 3,261 | 0 - 61 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite for Galaxy Mobile | 4,174 | 18 - 78 | NPU |
+| QNN_DLC | float | Snapdragon 8 Elite Gen 5 | 3,261 | 0 - 61 | NPU |
+| ONNX | float | Snapdragon 8 Elite Extreme Gen 6 Mobile | 4,316 | 5 - 188 | NPU |
+| ONNX | float | Snapdragon 8 Elite Gen 6 Mobile | 4,920 | 8 - 182 | NPU |
+| ONNX | w8a16 | Snapdragon 8 Elite Extreme Gen 6 Mobile | 4,079 | 2 - 230 | NPU |
+| ONNX | w8a16 | Qualcomm Dragonwing QCS6490 | 26,330 | 5 - 10 | NPU |
+| ONNX | w8a16 | Qualcomm Dragonwing Q-6690 | 39,526 | 4 - 234 | NPU |
+| ONNX | float | Snapdragon 8 Gen 1 Mobile | 15,539 | 8 - 232 | NPU |
 
-Los datos completos abarcan mas de una treintena de combinaciones de chipset, runtime y precision; los valores anteriores son una seleccion representativa. En general, QNN_DLC ofrece las latencias mas bajas en los chipsets de gama alta, mientras que ONNX con cuantizacion w8a16 reduce el tamanio del modelo a 3,68 MB a costa de una latencia ligeramente superior.
+En general, los tiempos de ONNX en flotante van de 4,32 ms a 15,54 ms en la mayoría de chipsets listados; en w8a16, de 4,08 ms a 39,53 ms según el dispositivo. En QNN_DLC en flotante, los rangos observados son de 3,26 ms a 11,47 ms. No se dispone de datos de throughput ni de precisión por benchmark.
 
 ## Requisitos de hardware
 
-- El modelo es muy ligero: 1,87 M de parametros y 7,21 MB en float, 3,68 MB en w8a16. Cabe holgadamente en cualquier GPU de consumo, aunque su diseno apunta a NPU de dispositivos moviles y de borde.
-- GPU recomendadas: no se especifican GPU de escritorio en la informacion disponible. El perfilado oficial se realiza sobre chipsets Qualcomm Snapdragon (8 Gen 1, 8 Gen 3, 8 Elite, X Elite, X2 Elite) y Dragonwing (QCS6490, QCS8550, QCS8450, IQ-8275, IQ-9075, IQ-X7181, Q-8750, Q-6690, Q-7790).
-- Cabe en GPU de consumo: si, por su reducido tamanio, aunque no hay datos de rendimiento publicados para GPU NVIDIA o AMD en la informacion disponible.
-- Opciones de despliegue: Qualcomm AI Hub Models para compilar y exportar a ONNX y QNN_DLC; el checkpoint original es PyTorch (.pt) y puede ejecutarse con PyTorch o exportarse a ONNX para otros runtimes.
-- Latencia y throughput estimados: entre 2,888 ms (QNN_DLC float en Snapdragon 8 Gen 3) y 39,526 ms (ONNX w8a16 en Dragonwing Q-6690) por inferencia a 640x640, segun chipset y runtime. No se proporciona throughput agregado.
+- VRAM estimada para inferencia: el modelo pesa 7,21 MB en float y 3,68 MB en w8a16; en NPU, la memoria pico reportada oscila entre 0 y 258 MB según chipset y precisión.
+- GPU o aceleradores recomendados: las NPU de Qualcomm son el objetivo; principalmente Snapdragon 8 Elite Gen 5, Snapdragon 8 Elite, Snapdragon 8 Elite Extreme Gen 6, Snapdragon 8 Elite Gen 6, Snapdragon X Elite, Snapdragon X2 Elite, Snapdragon 8 Gen 1, Snapdragon 7 Gen 4 y los Dragonwing IQ-8275, IQ-9075, IQ-X7181, QCS6490, QCS8550, QCS8450, Q-6690, Q-7790 y Q-8750.
+- Cabe en GPU de consumo: no hay datos publicados de inferencia en GPUs de escritorio; por su tamaño (1,87 M de parámetros) es previsible que quepa en cualquier GPU moderna, aunque Qualcomm no aporta cifras.
+- Opciones de despliegue: Qualcomm AI Hub Workbench para compilar y ejecutar en dispositivo Qualcomm; exportación a ONNX y QNN_DLC; la librería Qualcomm AI Hub Models para generar el paquete de exportación; también es posible ejecutar el checkpoint PyTorch original con el código de yolov5-face en CPU o GPU.
+- Latencia y throughput estimados: latencias de 3,26 a 15,54 ms en la mayoría de chipsets para float (excepto el peor caso registrado de 15,54 ms en Snapdragon 8 Gen 1) y de 4,08 a 39,53 ms en w8a16; no se dispone de mediciones de throughput.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de precision en la informacion proporcionada, por lo que la comparativa se limita a caracteristicas estructurales.
-
-| Modelo | Parametros | Entrada | Tarea | Licencia | Disponibilidad |
+| Modelo | Parámetros | Resolución | Landmarks | Licencia | Ejecución en NPU Qualcomm |
 |---|---|---|---|---|---|
-| YoloV5-Face (Qualcomm) | 1,87 M | 640x640 | Deteccion de rostros + 5 landmarks | GPL-3.0 | Hugging Face (sin pesos pre-exportados por restricciones) |
-| YOLOv5n-face (deepcam-cn) | No disponible | Configurable | Deteccion de rostros + 5 landmarks | GPL-3.0 (segun repositorio original) | GitHub |
-| Otros detectores de rostros ligeros | No disponible | No disponible | Deteccion de rostros | No disponible | No disponible |
+| YoloV5-Face (Qualcomm) | 1,87 M | 640 x 640 | 5 puntos | GPL-3.0 | Sí, con compilación QNN |
+| YOLOv5-Face (repositorio original deepcam-cn) | No disponible | Configurable | 5 puntos | GPL-3.0 | No optimizado |
+| Detección facial sobre YOLOv5 estándar | No disponible | Configurable | No | GPL-3.0 | No optimizado |
 
-La comparativa con alternativas concretas (por ejemplo, RetinaFace, SCRFD o BlazeFace) no esta disponible en la informacion proporcionada.
+No se dispone de cifras de precisión (mAP) para comparar con otras alternativas sin inventar datos. La diferencia más sustantiva frente al repositorio original de yolov5-face es el binario y la ruta de despliegue: Qualcomm aporta artefactos optimizados y métricas de rendimiento por chipset, mientras que el repositorio de referencia se centra en el entrenamiento y la inferencia general.
 
 ## Limitaciones y advertencias
 
-- La licencia GPL-3.0 es copyleft: cualquier distribucion de software que integre el modelo o derivados debe liberarse bajo la misma licencia, lo que puede ser incompatible con productos comerciales cerrados.
-- Qualcomm indica explicitamente que, por restricciones de licencia, no puede distribuir los assets pre-exportados del modelo; el usuario debe compilar y exportar los pesos por su cuenta con la libreria Qualcomm AI Hub Models.
-- Al ser un detector de una sola clase, no distingue entre personas ni aporta atributos como edad, genero o emociones.
-- No hay datos publicados de precision (mAP) en la informacion disponible, por lo que no se puede evaluar su rendimiento frente a otros detectores sin medirlo en el propio conjunto de validacion.
-- El entrenamiento sobre WiderFace puede introducir sesgos de dominio: rostros en condiciones de iluminacion, resolucion o angulos poco representados en ese dataset pueden detectarse peor.
-- La deteccion de rostros y landmarks tiene implicaciones de privacidad y proteccion de datos; su uso en produccion debe cumplir la normativa aplicable (por ejemplo, RGPD).
-- Los tiempos de inferencia publicados corresponden a chipsets Qualcomm concretos y a configuraciones especificas de runtime; no son extrapolables a otras plataformas.
-- El modelo no procesa lenguaje ni texto, por lo que no aplican consideraciones de alucinacion o de ventana de contexto.
+- Licencia GPL-3.0: el uso comercial no está restringido per se, pero obliga a distribuir el código fuente bajo la misma licencia si se distribuye el software derivado; conviene revisar el impacto legal en productos propietarios.
+- Por restricciones de licencia, el repositorio no distribuye los pesos pre-exportados; es necesario exportar el modelo con Qualcomm AI Hub Models o con los pesos del repositorio original.
+- No se han publicado métricas de precisión (mAP, recall, precisión de landmarks) en la información disponible; no es posible validar su calidad antes de entrenar o probar.
+- Es un detector de una sola clase con cinco landmarks: no identifica personas concretas ni predice rostros de perfil extremo más allá de lo que WideFace permita.
+- Riesgo de falsos positivos y de detección parcial en rostros pequeños, muy ocluidos o con iluminación adversa, como es habitual en modelos entrenados sobre WiderFace; no hay datos de evaluación específicos en esta ficha.
+- La tabla de rendimiento está medida con Qualcomm AI Hub Workbench en dispositivos concretos; los tiempos pueden diferir en otras plataformas, en condiciones térmicas realistas o con otras versiones de firmware.
+- Requiere entorno Qualcomm para aprovechar la NPU; en otras plataformas el modelo sigue siendo ejecutable (ONNX, PyTorch) pero sin las optimizaciones reportadas.
+- No se han especificado sesgos, idiomas ni condiciones de uso ético en la información disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/qualcomm/YoloV5-Face
-- Repositorio Qualcomm AI Hub Models (YoloV5-Face): https://github.com/qualcomm/ai-hub-models/blob/v0.68.0/src/qai_hub_models/models/yolov5_face
-- Qualcomm AI Hub Models (repositorio general): https://github.com/qualcomm/ai-hub-models
+- Repositorio en Hugging Face: https://huggingface.co/qualcomm/YoloV5-Face
+- Libro/artículo citado en los tags: https://arxiv.org/abs/2105.12931
+- Implementación de referencia YoloV5-Face: https://github.com/deepcam-cn/yolov5-face
+- Qualcomm AI Hub Models (versión v0.70.0): https://github.com/qualcomm/ai-hub-models/blob/v0.70.0/src/qai_hub_models/models/yolov5_face
 - Qualcomm AI Hub Workbench: https://workbench.aihub.qualcomm.com
-- Implementacion original YoloV5-Face: https://github.com/deepcam-cn/yolov5-face
-- Paper de referencia (arXiv:2105.12931): https://arxiv.org/abs/2105.12931
+- Qualcomm AI Hub Models (repositorio general): https://github.com/qualcomm/ai-hub-models
+- Demostración visual del modelo: https://qaihub-public-assets.s3.us-west-2.amazonaws.com/qai-hub-models/models/yolov5_face/web-assets/model_demo.png
 - Web de Qualcomm: https://www.qualcomm.com/

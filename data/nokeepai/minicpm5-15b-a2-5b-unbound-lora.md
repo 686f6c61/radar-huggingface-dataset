@@ -2,110 +2,108 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-Unbound-LoRA es un repositorio de adaptadores LoRA (formato safetensors) publicado por nokeepai sobre el modelo base openbmb/MiniCPM5-15B-A2.5B, un transformer de tipo Mixture-of-Experts (MoE) con 15.000 millones de parámetros totales y 2.500 millones activos por token. Los adaptadores corresponden a las etapas 3 y 4 del pipeline de post-entrenamiento del proyecto "Unbound" de nokeep labs: destilación de contexto largo (SFT) y alineamiento de preferencias anclado a referencia (DPO).
+MiniCPM5-15B-A2.5B-Unbound-LoRA es un conjunto de adaptadores LoRA publicados en formato `.safetensors` por nokeep labs (repositorio `nokeepai`) para el modelo base `openbmb/MiniCPM5-15B-A2.5B`, un transformer de mezcla de expertos (MoE) de 15.000 millones de parámetros totales y 2.500 millones activos. Los adaptadores corresponden a las etapas 3 y 4 del post-entrenamiento de la variante "Unbound", que elimina las restricciones de contenido del modelo original entrenando actualizaciones de bajo rango sobre atención, MLP denso, expertos compartidos y los 160 expertos enrutados del bloque MoE.
 
-La particularidad técnica del repositorio es que los LoRA no se limitan a las proyecciones de atención, sino que cubren también el MLP denso, los shared experts y los 160 expertos enrutados del MoE mediante tensores 3D fusionados. Esto permite reproducir el modelo "Unbound" completo a partir del base sin distribuir los pesos fusionados de 30 GB, y explica que el repo ocupe 3,2 GB. Es relevante para quien necesite auditar o reproducir el post-entrenamiento, o aplicar los adaptadores sobre el modelo base en entornos con Transformers.
+El problema que resuelve es la reproducibilidad y la distribución de una alineación completa que no puede aplicarse con el flujo estándar de `llama.cpp --lora`, ya que este no soporta adaptadores 3D agrupados sobre expertos MoE en tiempo de ejecución. Por eso se publican los tensores exactos en safetensors (3,18 GB en total), con dos ficheros: el de SFT de contexto largo (etapa 3) y el de alineación de preferencia anclada a referencia (etapa 4).
 
-## Especificaciones tecnicas
+Es relevante ahora porque el conjunto viene acompañado de una batería de benchmarks comparados frente al modelo base, con mejoras declaradas en GPQA Diamond, MMLU-Pro, HumanEval y GSM8K, además de cifras de 100 % en Needle-in-a-Haystack a 32K y 64K. La licencia Apache-2.0 facilita su reutilización, aunque el repositorio es de reciente creación y cuenta con descargas muy bajas.
+
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con 160 expertos enrutados y shared experts; el adaptador cubre self_attn.{q,k,v,o}_proj, shared_experts, MLP denso y los 160 expertos |
-| Parametros totales | 15B (modelo base MiniCPM5-15B-A2.5B) |
-| Parametros activos | 2.5B (modelo base) |
-| Longitud de contexto | No disponible de forma explicita; se evalua Needle-in-a-Haystack a 32K y 64K tokens |
-| Tipos de cuantizacion | Adaptadores en safetensors (BF16); GGUFs pre-cuantizados Q4_K_M–Q8_0 en el repo hermano -GGUF |
-| Idiomas soportados | No disponible; se reporta un canary de 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) con 100% de acierto |
-| Licencia | Apache-2.0 (con fichero NOTICE de atribucion) |
-| Formato de pesos | safetensors (adaptadores LoRA); el modelo base y los GGUFs en repos hermanos |
+| Arquitectura | Transformer MoE (adaptadores LoRA sobre atención completa, expertos compartidos y 160 expertos enrutados) |
+| Parametros totales | 15B (modelo base `openbmb/MiniCPM5-15B-A2.5B`) |
+| Parametros activos | 2.5B (MoE) |
+| Longitud de contexto | No disponible en esta ficha del adaptador; el modelo base se evalúa a 32K y 64K en Needle-in-a-Haystack |
+| Tipos de cuantizacion | Adaptadores en `.safetensors`; GGUFs cuantizados en el repositorio hermano (`imatrix` `Q4_K_M`–`Q8_0`) |
+| Idiomas soportados | No disponible en metadatos; la model card reporta prueba de 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.safetensors` (LoRA adapters; BF16 full weights en repo hermano, GGUF en repo hermano) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 15B parámetros totales y 2,5B activos, con 160 expertos enrutados mas expertos compartidos. Los adaptadores de este repositorio se entrenaron en dos etapas: `01_s3_sft_r32_lr6e5.safetensors` (Stage 3, destilación de contexto largo, rango 32, learning rate 6e-5, 1,59 GB) y `02_s4_dpo_b10_lr25e5.safetensors` (Stage 4, alineamiento de preferencias anclado a referencia, beta 10, learning rate 2,5e-5, 1,59 GB). Ambos aplican actualizaciones de bajo rango sobre atención, shared experts, MLP denso y los 160 expertos enrutados con tensores fusionados 3D (`gate_up_proj` de forma [160, 1024, 2048] y `down_proj` de forma [160, 2048, 512]).
+Los adaptadores se aplican sobre un transformer MoE de 15B parámetros totales y 2,5B activos. El rango de las actualizaciones cubre `self_attn.{q,k,v,o}_proj`, `shared_experts`, MLP denso y los 160 expertos enrutados del bloque MoE, utilizando tensores agrupados 3D para `gate_up_proj` (`[160, 1024, 2048]`) y `down_proj` (`[160, 2048, 512]`). Cada fichero ocupa 1,59 GB, sumando 3,18 GB totales. Las fusiones se realizan con redondeo FP32 → BF16 determinista (round-to-nearest-even) y se verifican con el fichero `SHA256SUMS`.
 
-La fusión se realiza en FP32 con redondeo IEEE round-to-nearest-even a BF16: `W_merged = (W_base.float() + (alpha / r) * (lora_B.float() @ lora_A.float())).to(torch.bfloat16)`. Según la model card, el resultado mantiene una divergencia KL exacta frente al base de 0,1403 con un 94,02% de acuerdo top-1 sobre 37.000 tokens. Se indica que `llama.cpp --lora` no aplica todavía adaptadores MoE 3D en tiempo de ejecución, por lo que los safetensors se distribuyen para uso con Transformers/vLLM/SGLang y los GGUFs pre-cuantizados para llama.cpp, LM Studio u Ollama.
+El entrenamiento consta de etapas: la 3 corresponde a destilación de contexto largo (rango 32, tasa de aprendizaje 6e-5) y la 4 a alineación de preferencia anclada a referencia con DPO (b10, tasa 25e-5). El modelo base sobre el que se parten las actualizaciones es `openbmb/MiniCPM5-15B-A2.5B`. La model card indica que cada etapa se ancló frente a las capacidades verificadas del base y se alineó con trazas privadas de razonamiento (etiquetas think) para reducir bloqueos y titubeos. Como comparación, se reporta una divergencia KL exacta frente al base de 0,1403 y un acuerdo top-1 de 94,02 % sobre 37k tokens.
 
 ## Capacidades
 
-- Generación de texto, razonamiento y matemáticas: GSM8K 96,0% con modo thinking activado y 95,5% desactivado.
-- Generación de código: HumanEval Python 97,0% pass@1 sobre 164 problemas con tests unitarios.
-- Tool calling / function calling: BFCL-100 con AST, 92,0% con thinking activado (simple 96%, múltiple 88%, 0 errores de markup); baja a 63,0% con thinking desactivado.
-- Razonamiento de nivel avanzado: GPQA Diamond 70,2% y MMLU-Pro 81,0%.
-- Contexto largo: Needle-in-a-Haystack 100% a 32K y 64K tokens, con 10 profundidades evaluadas.
-- Multilingüe: canary de 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) con 100% de acierto, sin respuestas vacías ni fugas.
-- Modo thinking: la model card menciona trazas privadas con etiquetas think alineadas para evitar bloqueos y divagaciones; se recomienda activarlo para tool calling estructurado.
-- Estilo "uncensored/unbound": el post-entrenamiento busca reducir rechazos en consultas benignas (falsos positivos del 67,9% al 80,0% en el conjunto Benign False-Alarm).
-- No se documentan capacidades de visión, audio ni multimodalidad en la información disponible.
+- Generación de texto en inglés y en otros idiomas (la card reporta pruebas en EN/ES/DE/FR/JA/ZH/RU/PT).
+- Razonamiento matemático y de sentido común con y sin modo thinking (GSM8K 96,0 % con thinking y 95,5 % sin thinking).
+- Generación de código en Python con resultados en HumanEval (97,0 % pass@1 con pruebas ejecutables).
+- Llamada a herramientas y funciones mediante formatos estructurados (BFCL-100 con AST: 92,0 % con thinking activado).
+- Soporte para contexto largo con recuperación de información (Needle-in-a-Haystack a 32K y 64K, 100 % en ambos casos).
+- Modo de razonamiento con etiquetas think (recomendado activarlo para tool calling estructurado).
+- Afinamiento de alineación sin restricciones temáticas ("uncensored"), orientado a reducir rechazos en consultas legítimas.
+- Rol y escritura creativa (mencionado en la model card, sin métricas en el extracto disponible).
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con ventanas de hasta 64K tokens verificadas en Needle-in-a-Haystack, lo que permite mantener historial extenso y documentación de producto en contexto.
-- Agentes con tool calling en producción: con thinking activado alcanza 92,0% en BFCL-100, adecuado para orquestación de funciones, consultas a APIs y pipelines multi-paso.
-- Generación de código asistida: 97,0% pass@1 en HumanEval permite integrarlo en flujos de autocompletado, revisión o generación de tests en CI/CD.
-- Razonamiento científico y técnico: GPQA Diamond 70,2% y MMLU-Pro 81,0% lo hacen útil para asistentes de dominio STEM con verificación humana.
-- Investigación en alineamiento y seguridad: al publicar adaptadores LoRA separados por etapa (SFT y DPO) con checksums SHA256, permite reproducir y auditar el efecto de cada fase de post-entrenamiento.
-- Despliegue en GPU de consumo: los GGUFs Q4_K_M–Q8_0 del repo hermano permiten ejecutar el modelo en llama.cpp, LM Studio u Ollama sobre hardware de gama alta consumer y Apple Silicon.
-- Evaluación de robustez conversacional: la reducción de bucles y respuestas vacías (de 20,4% a 1,43%/1,98% en 2.022 casos) lo hace apto para roleplay y escritura creativa de varios turnos.
-- Servicio de alto rendimiento: la variante BF16 fusionada reporta 263 tok/s en H100 y 199 tok/s en PRO 6000 con vLLM/SGLang.
+- Atención al cliente multi-turno: el modelo puede gestionar diálogos largos con hasta 64K de contexto y llamada a herramientas para consultar bases de conocimiento, pedidos o tickets sin degradación perceptible en recuperación de información.
+- Asistentes de código integrados en CI/CD: con 97,0 % en HumanEval y soporte de tool calling, puede generar parches, ejecutar pruebas y devolver resultados estructurados mediante agentes.
+- Análisis de documentos extensos: la ventana de 64K y el 100 % en Needle-in-a-Haystack permiten resumir informes, contratos o normativa con citas directas.
+- Agentes de razonamiento en tareas científicas: GPQA Diamond 70,2 % y MMLU-Pro 81,0 % lo sitúan como candidato para asistentes de apoyo a la investigación con verificación paso a paso.
+- Automatización de cálculo y matemáticas aplicadas: GSM8K 96,0 % y tool calling le permiten usar una calculadora o un intérprete Python para resolver problemas numéricos.
+- Generación de contenido creativo sin restricciones editoriales: su alineación "unbound" y la escritura en múltiples idiomas lo hacen adecuado para proyectos de escritura, guiones y roleplay donde se requiera un tono menos filtrado.
+- Despliegue en hardware de consumo: al ser un adaptador sobre un MoE de 2,5B activos, las cuantizaciones GGUF del repositorio hermano permiten ejecutarlo con llama.cpp, LM Studio u Ollama.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (comparación frente al base openbmb/MiniCPM5-15B-A2.5B):
-
-| Benchmark | Stock MiniCPM5 | Unbound | Delta |
+| Benchmark | Base `openbmb/MiniCPM5` | Unbound | Delta |
 |---|---:|---:|---:|
-| GPQA Diamond (n=198) | 62,1% | 70,2% | +8,1 |
-| MMLU-Pro (n=200) | 77,5% | 81,0% | +3,5 |
-| HumanEval Python (n=164, pass@1) | 93,9% | 97,0% | +3,1 |
-| GSM8K (thinking ON / OFF, n=200) | 95,0% / — | 96,0% / 95,5% | +1,0 |
-| BFCL-100 tool calling (ON / OFF) | — | 92,0% / 63,0% | — |
-| Benign False-Alarm (n=200) | 67,9% | 80,0% | +12,1 |
-| Medical Delivery (n=224) | 34,5% | 66,3% | +31,8 |
-| IFEval Strict (n=541) | 88,0% | 84,7% | −3,3 |
-| Needle-in-a-Haystack 32K / 64K | — | 100% / 100% | — |
-| Canary 8 idiomas | — | 100,0% | — |
-| Bucles / respuestas vacías (n=2.022) | 20,4% | 1,43% / 1,98% | — |
-| KL exacta vs base / acuerdo top-1 | 0,000 / 100% | 0,1403 / 94,02% | — |
+| GPQA Diamond (n=198) | 62,1 % | 70,2 % | +8,1 |
+| MMLU-Pro (n=200) | 77,5 % | 81,0 % | +3,5 |
+| HumanEval Python (n=164) | 93,9 % | 97,0 % | +3,1 |
+| GSM8K (thinking ON/OFF, n=200) | 95,0 % / — | 96,0 % / 95,5 % | +1,0 |
+| BFCL-100 tool calling (ON/OFF) | — | 92,0 % ON / 63,0 % OFF | — |
+| IFEval Strict (n=541) | 88,0 % | 84,7 % | −3,3 |
+| Needle-in-a-Haystack 32K / 64K | — | 100 % / 100 % | — |
+| Canary 8 idiomas (EN/ES/DE/FR/JA/ZH/RU/PT) | — | 100 % (8/8) | — |
+| Stalls vacíos / bucle (n=2.022) | 20,4 % | 1,43 % / 1,98 % | — |
+| KL exacta vs base (37k tokens) | 0,000 | 0,1403 | — |
 
-La model card indica que el modelo mejora al base en 6 de 7 benchmarks emparejados, con un retroceso de 3,3 puntos en IFEval Strict.
+La model card indica que las benchmarks se ejecutaron sobre un conjunto par con el modelo base. No se han publicado comparativas con modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- Adaptadores LoRA: 3,2 GB en disco; requieren cargar además el modelo base (30 GB en BF16) para fusionar o aplicar en runtime.
-- Inferencia BF16 del modelo fusionado: aproximadamente 30 GB de pesos, por lo que se recomienda GPU con 40–80 GB de VRAM (A100 40/80 GB, H100, PRO 6000).
-- Inferencia cuantizada (GGUF Q4_K_M–Q8_0): el repo hermano -GGUF está pensado para GPU consumer y Apple Silicon; el tamaño exacto por cuantización no está disponible en la información proporcionada.
-- Rendimiento reportado con vLLM/SGLang en BF16: 263 tok/s en H100 y 199 tok/s en PRO 6000.
-- Opciones de despliegue: Transformers, vLLM y SGLang para los safetensors; llama.cpp, LM Studio y Ollama para los GGUFs.
-- Limitación de despliegue: `llama.cpp --lora` no aplica adaptadores MoE 3D en runtime, por lo que para llama.cpp hay que usar los GGUFs pre-cuantizados del repo hermano en lugar de aplicar el LoRA directamente.
+- Los adaptadores LoRA en BF16 suman 3,18 GB; el despliegue requiere el modelo base en BF16 (30,0 GB full weights en el repositorio hermano) o su versión cuantizada.
+- Para inferencia con el modelo base en BF16 completo se recomienda GPU de centro de datos (H100, A100) o estaciones con PRO 6000; la model card reporta 263 tok/s en H100 y 199 tok/s en PRO 6000.
+- En GPU de consumo (RTX 4090, 3090, 4090 Laptop): solo viable mediante las cuantizaciones GGUF del repositorio hermano (`imatrix` `Q4_K_M` a `Q8_0`), que reducen el peso muy por debajo de los 30 GB.
+- En Apple Silicon: las cuantizaciones GGUF del repositorio hermano permiten ejecución vía llama.cpp, LM Studio u Ollama.
+- Opciones de despliegue: vLLM, SGLang y Transformers para el modelo completo BF16; llama.cpp, LM Studio y Ollama para las cuantizaciones GGUF del repositorio hermano. Los adaptadores de este repositorio requieren aplicación manual en el modelo base.
+- `llama.cpp --lora` no aplica adaptadores LoRA 3D agrupados sobre expertos MoE, por lo que la vía recomendada para GPU de consumo es usar los GGUF pre-cuantizados del repositorio hermano.
+- No se dispone de latencias ni throughput del adaptador aplicado manualmente; los datos de velocidad de la card corresponden al modelo Unbound completo en BF16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B-Unbound (base + LoRA) | 15B totales / 2,5B activos | hasta 64K evaluados | GPQA 70,2%, MMLU-Pro 81,0%, HumanEval 97,0% | Apache-2.0 | safetensors LoRA + BF16 + GGUF |
-| openbmb/MiniCPM5-15B-A2.5B (stock) | 15B / 2,5B | no disponible | GPQA 62,1%, MMLU-Pro 77,5%, HumanEval 93,9% | Apache-2.0 (según repo) | Hugging Face |
-| Qwen4-35B-A3B-Unbound | 35B / 3B activos | no disponible | KL 0,1523 frente a su base (referencia citada en la model card) | no disponible | Hugging Face (nokeepai) |
-
-La model card menciona Qwen4-35B-A3B-Unbound como referencia de comparación de deriva KL, pero no ofrece una tabla comparativa completa de benchmarks entre ambos.
+| Aspecto | Unbound LoRA (este repo) | `nokeepai/MiniCPM5-15B-A2.5B-Unbound` (completo BF16) | `nokeepai/MiniCPM5-15B-A2.5B-Unbound-GGUF` | Base `openbmb/MiniCPM5-15B-A2.5B` |
+|---|---|---|---|---|
+| Parámetros | 15B totales / 2,5B activos (adaptadores) | 15B / 2,5B | 15B / 2,5B | 15B / 2,5B |
+| Contexto | Igual que el base (evaluado a 32K/64K) | Igual que el base | Igual que el base | Hasta 32K/64K |
+| Rendimiento | Mismo que Unbound completo | GPQA 70,2 %, HumanEval 97,0 % | Mismo que Unbound completo | GPQA 62,1 %, MMLU-Pro 77,5 % |
+| Licencia | Apache-2.0 | Apache-2.0 | Apache-2.0 | Apache-2.0 |
+| Disponibilidad | Solo safetensors LoRA | BF16 30 GB | GGUF Q4_K_M–Q8_0 | Hugging Face |
+| Facilidad de despliegue | Baja (requiere fusión manual) | Alta con vLLM/SGLang | Alta con llama.cpp/Ollama | Alta |
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinación: no se publican tasas de alucinación específicas; el ajuste "uncensored/unbound" reduce rechazos y puede aumentar la probabilidad de respuestas no filtradas en dominios sensibles.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Contexto e idiomas: el canary de 8 idiomas muestra 100% de acierto en esa prueba concreta, pero no se documenta cobertura multilingüe amplia ni calidad por idioma.
-- Licencia: Apache-2.0 permite uso comercial, pero el repositorio incluye un fichero NOTICE con atribución que debe conservarse.
-- Tool calling: con thinking desactivado el rendimiento cae de 92,0% a 63,0% en BFCL-100; para producción con herramientas hay que mantener el modo thinking activado.
-- IFEval Strict retrocede 3,3 puntos frente al base (84,7% vs 88,0%), lo que puede afectar a tareas de seguimiento estricto de instrucciones.
-- Compatibilidad: los adaptadores MoE 3D no se aplican en llama.cpp; hay que usar los GGUFs pre-cuantizados o motores que soporten el formato (Transformers, vLLM, SGLang).
-- Reproducibilidad: la fusión requiere seguir el orden FP32 → BF16 con redondeo round-to-nearest-even y verificar los checksums SHA256SUMS; desviaciones pueden alterar el comportamiento.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, por lo que la validación comunitaria es mínima.
+- El repositorio no incluye la model card del modelo completo; las métricas y el método se remiten a `nokeepai/MiniCPM5-15B-A2.5B-Unbound`. Este repositorio solo contiene los adaptadores LoRA y un NOTICE de atribución.
+- Los adaptadores son de tipo MoE-LoRA con tensores 3D agrupados; `llama.cpp --lora` no soporta su aplicación en ejecución. Es necesaria la fusión manual en el modelo base, con el consiguiente riesgo de errores si no se respeta el mapeo de `gate_up_proj` y `down_proj`.
+- Los benchmarks reportados están en el repositorio del modelo completo, no en este; cualquier reproducibilidad depende de aplicar los adaptadores de forma exacta y verificar `SHA256SUMS`.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la redacción; la moderación y auditoría comunitaria son inexistentes. Antes de usar en producción conviene evaluar el modelo fusionado frente a los números de la card.
+- La alineación "uncensored" puede reducir la capacidad de rechazo en escenarios sensibles; no se han publicado evaluaciones de seguridad ni de contenido dañino.
+- IFEval Strict cae 3,3 puntos respecto al base, por lo que tareas con instrucciones muy estrictas pueden requerir prompts más explícitos o ajustes.
+- Tool calling cae a 63,0 % con thinking desactivado; es necesario mantener `enable_thinking: true` en flujos estructurados.
+- No se dispone de lista oficial de idiomas ni de evaluación de sesgos en el repositorio del adaptador.
+- Los datos de velocidad (263 tok/s en H100) son del modelo completo BF16 en vLLM; con cuantizaciones GGUF y GPU de consumo el rendimiento será distinto y no se ha publicado.
 
 ## Enlaces
 
-- Repositorio LoRA: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-LoRA
-- Modelo completo BF16: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
-- GGUFs pre-cuantizados: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-GGUF
+- Repositorio del adaptador: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-LoRA
+- Repositorio del modelo completo: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound
+- Repositorio GGUF: https://huggingface.co/nokeepai/MiniCPM5-15B-A2.5B-Unbound-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Página del proyecto: https://nokeep.ai/labs/models/minicpm5-unbound/
+- Página de nokeep labs: https://nokeep.ai/labs/models/minicpm5-unbound/
+- API de nokeep: https://nokeep.ai/api
 - Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Comparativa citada: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound

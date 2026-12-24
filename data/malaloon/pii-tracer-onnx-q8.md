@@ -2,100 +2,103 @@
 
 ## Resumen
 
-PII-Tracer-ONNX-Q8 es una exportación a ONNX con cuantización de 8 bits del modelo perplexity-ai/PII-Tracer, desarrollado originalmente por Perplexity AI y publicado por Malaloon Studio. Se trata de un modelo de token-classification especializado en la detección de información personal identificable (PII) en texto, pensado para ejecutarse localmente en el ordenador del usuario dentro de la aplicación privada Efitra, donde se utiliza para localizar y ocultar datos personales antes de enviar una consulta a un modelo en la nube.
+PII-Tracer-ONNX-Q8 es una exportacion cuantizada a ONNX de 8 bits del modelo perplexity-ai/PII-Tracer, un modelo de etiquetado de tokens (token-classification) orientado a la deteccion y enmascarado de informacion personal identificable (PII). Lo publica el usuario malaloon (Malaloon Studio) bajo licencia MIT, manteniendo los pesos originales de Perplexity AI y sin reentrenar nada: el trabajo consiste en exportar a ONNX (opset 18) y cuantizar pesos y tabla de vocabulario.
 
-El modelo no introduce pesos nuevos: parte de los pesos originales en PyTorch, los exporta a ONNX con opset 18 y aplica cuantización de bloques de 8 bits tanto a las matrices de pesos (`MatMulNBits`) como a la tabla de vocabulario (`GatherBlockQuantized`), con las operaciones en fp32. El resultado reduce el tamaño del artefacto de 2,4 GB a 680 MB manteniendo una calidad prácticamente idéntica al modelo original sobre el conjunto de pruebas del autor.
+El problema que resuelve es la redaccion local de datos sensibles antes de enviar texto a un modelo en la nube: la aplicacion de escritorio que motiva la publicacion oculta nombres, numeros de cuenta, mensajes SWIFT/FIX y similares en el propio equipo del usuario, sin depender de Python ni PyTorch en tiempo de ejecucion. El resultado ocupa 680 MB frente a los 2,4 GB del modelo fp32 original y se ejecuta con ONNX Runtime en CPU.
 
-Su relevancia actual radica en el despliegue de pipelines de privacidad en local: al ser un modelo ONNX cuantizado, puede ejecutarse en CPU con ONNX Runtime sin GPU dedicada, lo que lo hace adecuado como capa de redacción de PII en aplicaciones de escritorio, gateways de LLM y flujos de cumplimiento normativo. La arquitectura subyacente, el número de parámetros y la longitud de contexto del modelo base no se detallan en la información disponible.
+Es relevante porque demuestra que una cuantizacion agresiva (bloques de 32 bits para los pesos, 8 bits para el vocabulario) puede reducir el tamano mas de tres veces sin perder spans detectados frente al original en una evaluacion de 600 textos en ingles, frances y espanol. El modelo no incorpora arquitectura nueva: hereda la del PII-Tracer original, cuyos detalles tecnicos no se documentan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de token-classification; exportado a ONNX opset 18) |
+| Arquitectura | Transformer de etiquetado de tokens (heredada de perplexity-ai/PII-Tracer; detalles no disponibles) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits en bloques de 32 (`MatMulNBits`) para pesos; 8 bits (`GatherBlockQuantized`) para la tabla de vocabulario; operaciones en fp32 |
-| Idiomas soportados | no disponible como lista oficial; el conjunto de pruebas del autor incluye textos en inglés, francés y español |
-| Licencia | MIT (copyright 2026 Perplexity AI, Inc.) |
-| Formato de pesos | ONNX (`pii_tracer.onnx` + `pii_tracer.onnx.data`) y `tokenizer.json` |
-| Tamano del repositorio | 0,7 GB (artefacto reducido desde 2,4 GB) |
-| Pipeline | token-classification |
-| Libreria | ONNX Runtime (probado con la version 1.31 en CPU) |
+| Tipos de cuantizacion | ONNX Q8: pesos a 8 bits en bloques de 32 (`MatMulNBits`) con matematicas en fp32; vocabulario a 8 bits (`GatherBlockQuantized`) |
+| Idiomas soportados | no disponibles oficialmente; evaluado en ingles, frances y espanol |
+| Licencia | MIT (Copyright (c) 2026 Perplexity AI, Inc.) |
+| Formato de pesos | ONNX (opset 18): `pii_tracer.onnx` y `pii_tracer.onnx.data`; tokenizador en `tokenizer.json` |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base perplexity-ai/PII-Tracer ni sobre su proceso de entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO u otras técnicas). Lo que sí documenta la model card es el proceso de conversión: exportación de PyTorch a ONNX con opset 18, verificación de equivalencia numérica con el modelo fp32 original sobre 103 textos de prueba, y cuantización posterior de los pesos y de la tabla de vocabulario a 8 bits en bloques de 32, manteniendo los cálculos en fp32.
+El modelo es una exportacion, no un entrenamiento nuevo: parte de los pesos de perplexity-ai/PII-Tracer (token-classification, MIT) y aplica tres pasos reproducibles documentados en el repositorio malaloon/pii-tracer-q8: exportacion de PyTorch a ONNX con opset 18, cuantizacion de los pesos a 8 bits en bloques de 32 mediante `MatMulNBits` manteniendo la aritmetica en fp32, y cuantizacion de la tabla de vocabulario a 8 bits con `GatherBlockQuantized`. Volver a ejecutar los scripts sobre la exportacion fp32 produce el archivo byte a byte, lo que da trazabilidad completa del proceso.
 
-La innovación técnica destacable es la cuantización de la tabla de vocabulario mediante `GatherBlockQuantized`, que junto con `MatMulNBits` permite pasar de 2,4 GB a 680 MB sin pérdida apreciable de calidad. El tokenizador es idéntico al del modelo original (mismo SHA-256). El autor publica los hashes SHA-256 de los tres ficheros para verificación de integridad.
+No se documentan en la informacion disponible datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones tecnicas propias de esta version. La unica innovacion practica es el esquema de cuantizacion elegido, que comprime de 2,4 GB a 680 MB conservando los spans detectados en la evaluacion realizada.
 
 ## Capacidades
 
-- Detección y etiquetado de información personal identificable (PII) a nivel de token (token-classification).
-- Redacción o enmascaramiento de datos personales en texto antes de su envío a servicios externos.
-- Procesamiento multilingüe verificado en inglés, francés y español en el conjunto de pruebas del autor.
-- Ejecución en CPU mediante ONNX Runtime, sin requerir GPU.
-- Integración como componente de preprocesado en pipelines de privacidad (por ejemplo, antes de una llamada a un LLM en la nube).
-- No se documentan capacidades de generación de texto, razonamiento general, código, matemáticas, visión, tool calling ni modo de pensamiento; es un modelo exclusivamente de clasificación de tokens.
+- Deteccion y enmascarado de informacion personal identificable (PII) mediante etiquetado de tokens, orientada a privacidad.
+- Identificacion de entidades en textos con formatos financieros y de mensajeria, incluidos mensajes SWIFT y FIX (mencionados como casos con pequenas diferencias de limites de span).
+- Funcionamiento multilingue evaluado en ingles, frances y espanol.
+- Ejecucion local en CPU con ONNX Runtime 1.31, sin necesidad de Python ni PyTorch.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni comportamiento de agente: es un modelo exclusivamente de clasificacion de tokens.
+- No se documenta modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Redacción de PII antes de consultas a LLM en la nube: el modelo identifica nombres, direcciones, importes y otros datos personales en la consulta del usuario y permite enmascararlos antes de enviarla a un proveedor externo, tal como hace Efitra en su modo privado.
-- Gateways de privacidad para APIs de terceros: se puede intercalar en un proxy que intercepte peticiones salientes y sustituya entidades PII por marcadores, reduciendo la exposición de datos en integraciones con servicios cloud.
-- Cumplimiento de RGPD en aplicaciones de escritorio: integrado en herramientas locales, permite auditar y anonimizar textos antes de almacenarlos o compartirlos, sin depender de servicios externos.
-- Anonimización de logs y trazas: procesar en lote registros de aplicaciones para eliminar datos personales antes de enviarlos a sistemas de observabilidad o almacenamiento a largo plazo.
-- Preprocesado en pipelines de datos para entrenamiento: filtrar o enmascarar PII en corpus antes de usarlos en fine-tuning o análisis, reduciendo riesgos legales.
-- Procesamiento de documentos multilingües en local: al funcionar en CPU con ONNX Runtime, es adecuado para redactar correos, formularios o notas en inglés, francés y español en equipos sin GPU.
-- Capa de privacidad en asistentes de escritorio: integración en aplicaciones de productividad que necesitan detectar datos sensibles en el texto del usuario antes de cualquier operación externa.
+- Redaccion local antes de consultar a un modelo en la nube: la aplicacion de escritorio que motiva la publicacion enmascara nombres, cuentas y datos personales en el equipo del usuario antes de enviar la pregunta a un LLM remoto; el formato ONNX permite integrarlo sin stack de Python.
+- Cumplimiento de RGPD en formularios y correos: pasar el texto por el modelo para sustituir PII por marcadores antes de almacenarlo o reenviarlo a sistemas de terceros, con la ventaja de que el analisis no sale del dispositivo.
+- Saneamiento de datos financieros: los mensajes SWIFT y FIX son formatos con campos sensibles; el modelo fue evaluado especificamente sobre ellos y sirve para preprocesar registros antes de analitica o comparticion.
+- Anonimizacion de datasets sinteticos o de investigacion: en un flujo de preparacion de datos, aplicar el etiquetador para verificar o limpiar campos antes de publicar un corpus.
+- Filtrado en pipelines de atencion al cliente: detectar datos personales en transcripciones o tickets antes de que entren en un sistema de analitica o de entrenamiento.
+- Despliegue en entornos sin GPU ni Python: al ejecutarse con ONNX Runtime en CPU y ocupar 680 MB, es viable en portatiles, contenedores ligeros o aplicaciones de escritorio empaquetadas.
+- Verificacion de calidad de redacciones: comparar los spans detectados en un documento anonimizado frente al original para auditar que no quedan datos expuestos.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). El autor sí documenta una evaluación de calidad sobre 103 textos de prueba en inglés, francés y español, comparando la versión ONNX Q8 con el modelo fp32 original:
+Evaluacion documentada por el autor sobre 600 textos de gretelai/synthetic_pii_finance_multilingual (Apache-2.0), 200 por idioma (ingles, frances, espanol), comparando con el modelo fp32 original:
 
 | Metrica | Resultado |
 |---|---|
-| Textos de prueba | 103 (ingles, frances, espanol) |
-| Salidas identicas al fp32 | 99 de 103 |
-| PII no detectada | 0 casos |
-| Diferencias observadas | 3 detecciones extra (un numero tipo codigo postal, una palabra medica y un importe) y 1 deteccion perdida (la palabra "francaise") |
-| Equivalencia fp32 ONNX vs PyTorch fp32 | identica en los 103 textos |
+| Textos con spans identicos al fp32 | 544 de 600 (el resto difiere solo en limites de span, sobre todo en SWIFT y FIX) |
+| PII ocultada (revision manual) | 97,7 % (1.797 de 1.840) |
+| PII ocultada en ingles | 96,8 % |
+| PII ocultada en frances | 98,5 % |
+| PII ocultada en espanol | 97,6 % |
+| Puntuacion automatica | 83,1 % (el dataset etiqueta saludos, encabezados y huecos de plantilla vacios como nombres) |
+| Latencia en CPU (Intel i5-7600K, 4 nucleos) | 2,5 s para un texto de 1.300 caracteres |
+| Latencia del fp32 original en PyTorch (misma CPU) | 1,5 s |
 
-No se han publicado resultados de benchmarks estandar en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible, algo esperable en un modelo de etiquetado de tokens.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; el modelo está pensado para inferencia en CPU con ONNX Runtime.
-- Tamaño en disco: 680 MB para los artefactos ONNX cuantizados (frente a 2,4 GB del fp32).
-- GPU recomendadas: no aplica; no se documentan requisitos de GPU. Cualquier GPU compatible con ONNX Runtime podría usarse, pero no se especifican modelos.
-- CPU: no se especifican requisitos mínimos; el autor probó con ONNX Runtime 1.31 en CPU.
-- Despliegue: ONNX Runtime (probado en versión 1.31). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de token-classification en formato ONNX.
-- Latencia y throughput: no disponibles.
+- Almacenamiento: 680 MB para los archivos ONNX mas el tokenizador; el repo ocupa 0,7 GB.
+- VRAM: no disponible; el despliegue documentado es en CPU con ONNX Runtime 1.31.
+- GPU recomendadas: no aplica segun la documentacion; funciona en CPU.
+- Cabe en cualquier equipo con CPU de escritorio o portatil moderno: la referencia medida es un Intel i5-7600K de 4 nucleos.
+- Opciones de despliegue: ONNX Runtime (probado en version 1.31). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de clasificacion de tokens en ONNX.
+- Latencia: 2,5 s por texto de 1.300 caracteres en el i5-7600K; el original fp32 en PyTorch tarda 1,5 s, es decir, la version cuantizada es mas pequena pero no mas rapida.
+- Throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones del modelo base más allá de su licencia y su tarea, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas. Como referencia cualitativa:
+| Modelo | Formato y tamano | Cuantizacion | Licencia | Rendimiento documentado |
+|---|---|---|---|---|
+| malaloon/PII-Tracer-ONNX-Q8 | ONNX, 680 MB | Q8 (bloques de 32) | MIT | 97,7 % de PII ocultada en 600 textos; 2,5 s/texto en i5-7600K |
+| perplexity-ai/PII-Tracer (fp32) | PyTorch, 2,4 GB | fp32 | MIT | Referencia de la evaluacion; 1,5 s/texto en i5-7600K |
+| Otros modelos de deteccion de PII | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Tarea | Formato | Licencia | Contexto | Parametros |
-|---|---|---|---|---|---|
-| malaloon/PII-Tracer-ONNX-Q8 | Deteccion de PII (token-classification) | ONNX 8 bits | MIT | no disponible | no disponible |
-| perplexity-ai/PII-Tracer | Deteccion de PII (token-classification) | PyTorch (fp32) | MIT | no disponible | no disponible |
-| Alternativas de deteccion de PII | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La comparación directa más relevante es con el modelo original: misma calidad sobre el conjunto de pruebas del autor, con una reducción de tamaño de 2,4 GB a 680 MB y ejecución en CPU.
+La unica alternativa comparable documentada es el modelo base sin cuantizar; no se dispone de informacion sobre otros modelos de la misma categoria en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: hereda los sesgos y limitaciones del modelo base perplexity-ai/PII-Tracer, que no se documentan en la información disponible.
-- Riesgo de falsos negativos y falsos positivos: en la evaluación del autor se produjeron 3 detecciones extra y 1 detección perdida sobre 103 textos; en producción esto puede implicar tanto el enmascaramiento de datos no sensibles como la fuga de PII no detectada.
-- Cobertura lingüística limitada verificada: solo se han probado textos en inglés, francés y español; no hay lista oficial de idiomas soportados.
-- Conjunto de evaluación reducido: 103 textos es una muestra pequeña, por lo que la calidad en dominios específicos (textos legales, médicos, técnicos) no está caracterizada.
-- Dependencia de ONNX Runtime: el autor solo documenta pruebas con la versión 1.31 en CPU; el comportamiento en otras versiones o backends no está verificado.
-- Licencia MIT: permite uso comercial y modificación, pero requiere mantener el aviso de copyright de Perplexity AI, Inc.
-- No apto para generación de texto ni para tareas distintas de la clasificación de tokens.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada y poca validación externa.
+- Es una exportacion cuantizada, no un modelo nuevo: cualquier limitacion del PII-Tracer original se hereda integramente.
+- Recall no perfecto: el 2,3 % de los datos personales del conjunto de evaluacion no se oculto, con el peor resultado en ingles (96,8 %). En produccion conviene combinar con reglas o revision humana para datos criticos.
+- La puntuacion automatica (83,1 %) es notablemente inferior a la manual (97,7 %) por ruido en las etiquetas del dataset de evaluacion; no debe compararse directamente con metricas de otros modelos medidas sobre otros conjuntos.
+- Diferencias de limites de span en SWIFT y FIX respecto al fp32: puede afectar a integraciones que dependan de offsets exactos.
+- Mas lento que el original en PyTorch (2,5 s frente a 1,5 s en la CPU de referencia): la cuantizacion reduce tamano, no latencia.
+- Idiomas: solo hay evaluacion en ingles, frances y espanol; no hay datos para otros idiomas.
+- Riesgo de alucinacion no aplica en el sentido generativo, pero si el riesgo de falsos positivos que enmascaren texto legitimo; no se documenta su tasa.
+- Licencia MIT con copyright de Perplexity AI, Inc.; permite uso comercial manteniendo el aviso de copyright.
+- Dependencia de ONNX Runtime 1.31 (opset 18 y operadores `MatMulNBits` / `GatherBlockQuantized`): versiones antiguas del runtime pueden no soportar estos operadores.
+- Publicado por un tercero (Malaloon Studio) sin descargas registradas en el momento de la consulta; conviene validar el modelo en el caso de uso propio antes de adoptarlo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/malaloon/PII-Tracer-ONNX-Q8
+- Hugging Face: https://huggingface.co/malaloon/PII-Tracer-ONNX-Q8
 - Modelo base: https://huggingface.co/perplexity-ai/PII-Tracer
+- Repositorio con scripts de conversion y evaluacion: https://github.com/malaloon/pii-tracer-q8
+- Dataset de evaluacion: https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual

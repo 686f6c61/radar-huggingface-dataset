@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Vincent-Li/Qwen3.5-35B-A3B-6.27B-Sparse-Core-MLX",
+  "slug": "vincent-li-qwen3-5-35b-a3b-6-27b-sparse-core-mlx",
+  "author": "Vincent-Li",
+  "url": "https://huggingface.co/Vincent-Li/Qwen3.5-35B-A3B-6.27B-Sparse-Core-MLX",
+  "created_at": "2026-12-24T18:30:10.000Z",
+  "updated_at": "2026-12-24T19:01:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "qwen3_5_moe",
+    "apple-silicon",
+    "pruning",
+    "mixture-of-experts",
+    "research",
+    "en",
+    "base_model:mlx-community/Qwen3.5-35B-A3B-4bit",
+    "base_model:quantized:mlx-community/Qwen3.5-35B-A3B-4bit",
+    "license:apache-2.0",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9705651103,
+  "storage_human": "9.7 GB",
+  "context_length": null,
+  "base_model": "mlx-community/Qwen3.5-35B-A3B-4bit",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

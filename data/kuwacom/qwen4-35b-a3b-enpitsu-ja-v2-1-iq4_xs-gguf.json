@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "kuwacom/Qwen4-35B-A3B-Enpitsu-JA-v2.1-IQ4_XS-GGUF",
+  "slug": "kuwacom-qwen4-35b-a3b-enpitsu-ja-v2-1-iq4_xs-gguf",
+  "author": "kuwacom",
+  "url": "https://huggingface.co/kuwacom/Qwen4-35B-A3B-Enpitsu-JA-v2.1-IQ4_XS-GGUF",
+  "created_at": "2026-12-24T06:55:09.000Z",
+  "updated_at": "2026-12-24T14:46:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "iq4_xs",
+    "qwen4",
+    "text-generation",
+    "ja",
+    "en",
+    "base_model:yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-BF16",
+    "base_model:quantized:yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-BF16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 32036544704,
+  "storage_human": "32.0 GB",
+  "context_length": null,
+  "base_model": "yasono-enpitsu/Qwen4-35B-A3B-Enpitsu-JA-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

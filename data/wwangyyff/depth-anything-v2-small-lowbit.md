@@ -2,98 +2,96 @@
 
 ## Resumen
 
-`wwangyyff/depth-anything-v2-small-lowbit` es un conjunto de cuantizaciones de terceros del modelo Depth Anything V2 Small, orientado a estimación de profundidad monocular relativa. Lo publica el usuario `wwangyyff` dentro del proyecto Extreme Quantize Anything y deriva del checkpoint oficial `depth-anything/Depth-Anything-V2-Small` (ViT-Small con cabecera DPT), bajo licencia Apache-2.0.
+`wwangyyff/depth-anything-v2-small-lowbit` es una coleccion de cuantizaciones de terceros del modelo de estimacion de profundidad monocromatico Depth Anything V2 Small, publicada por el usuario wwangyyff en el marco del proyecto Extreme Quantize Anything. El modelo base, desarrollado por el equipo Depth Anything, resuelve el problema de estimar profundidad relativa a partir de una sola imagen; esta version comprime sus 48 matrices de atencion y MLP a 3, 2 y 1 bits (ternario) mediante cuantizacion post-entrenamiento.
 
-El problema que resuelve es la reducción drástica del coste de almacenamiento y despliegue de un modelo de profundidad: los pesos cuantizados ocupan entre 12,78 y 14,02 MB frente a los 99,22 MB del original, con una pérdida de precisión controlada en la variante INT3 G32 (94,29 % frente al 95,16 % del modelo de referencia en DA-2K). Es relevante porque permite ejecutar estimación de profundidad densa en dispositivos con memoria muy limitada, como móviles, drones o sistemas embebidos, sin necesidad de un teacher en tiempo de inferencia.
-
-La información disponible no detalla el número de parámetros del modelo base ni la longitud de contexto (en un modelo de visión, el equivalente sería la resolución de entrada, que no se especifica).
+La relevancia practica esta en la reduccion de tamano: el checkpoint original ocupa 99,2 MB en punto flotante y las variantes empaquetadas en formato NPZ ocupan entre 12,8 y 14,0 MB, es decir, aproximadamente una octava parte, manteniendo en el mejor caso (INT3 con grupos de 32) una precision del 94,29 % en DA-2K frente al 95,16 % del original. Esto permite desplegar estimacion de profundidad en dispositivos con memoria muy limitada, aunque con la contrapartida de requerir un cargador especifico y no ser compatible con `from_pretrained` de Transformers.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-Small) con cabecera DPT, según el modelo base Depth Anything V2 Small |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer tipo DPT (ViT-Small encoder + decoder DPT) con atencion y MLP cuantizados |
+| Parametros totales | no disponible (el repo indica 48 matrices de atencion y MLP cuantizadas; el checkpoint original de referencia pesa 99,218 MB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión; resolución de entrada no especificada) |
-| Tipos de cuantizacion | INT3 con grupos de 32 (G32), INT2 con grupos de 32, ternaria con grupos de 32 (objetivo cuadrático y variante GeoD); empaquetado adicional INT8 para tensores grandes en la variante INT3 |
-| Idiomas soportados | no disponible (modelo de visión, sin componente de texto) |
-| Licencia | Apache-2.0 para los pesos modificados; MIT para el loader incluido |
-| Formato de pesos | NPZ personalizado (no compatible con `from_pretrained` de Transformers) |
+| Longitud de contexto | no disponible (modelo de vision; no define ventana de contexto textual) |
+| Tipos de cuantizacion | INT3 con grupos de 32 (G32), INT2 con G32, ternario con G32 y ternario GeoD con G32; empaquetado adicional en INT8 de tensores grandes y escalas de grupo comprimidas en la variante INT3 |
+| Idiomas soportados | no disponibles (tarea de vision, sin idioma asociado) |
+| Licencia | Apache-2.0 para los pesos modificados; el cargador tiene licencia MIT propia |
+| Formato de pesos | NPZ personalizado (no compatible con safetensors ni con `from_pretrained` de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Depth Anything V2 Small, un Vision Transformer de tamaño small con cabecera de predicción densa tipo DPT que produce mapas de profundidad relativa (profundidad inversa: valores mayores indican puntos más cercanos). Esta versión no reentrena el modelo desde cero: aplica cuantización post-entrenamiento (PTQ) sobre 48 matrices de atención y MLP, usando grupos de 32 pesos de entrada por fila.
+El modelo base Depth Anything V2 Small es un encoder ViT-Small con cabecera decoder DPT que produce mapas de profundidad relativa inversa (valores mayores indican puntos mas cercanos). Sobre esa arquitectura, esta publicacion aplica cuantizacion post-entrenamiento a 48 matrices de atencion y MLP, con grupos de 32 pesos de entrada por fila. La calibracion utilizo 256 imagenes sin etiquetas de COCO val2017 y correccion de residuos; ademas se reajustaron cuatro proyecciones de entrada del DPT usando caracteristicas del estudiante.
 
-El proceso de calibración emplea 256 imágenes sin etiquetar de COCO val2017 con corrección de residuos. Cuatro proyecciones de entrada de la cabecera DPT se reajustan (refitting) con características del estudiante. La variante INT3 empaqueta además tensores grandes seleccionados en INT8 y usa escalas de grupo comprimidas, lo que explica que su archivo (12,837 MB) sea más pequeño que el INT2 (14,023 MB). Las dos variantes ternarias usan un objetivo cuadrático o GeoD, un optimizador ternario desarrollado por los autores. No se menciona RLHF, DPO ni datos de entrenamiento adicionales.
+La variante INT3 empaqueta ademas ciertos tensores grandes en INT8 y usa escalas de grupo comprimidas, lo que explica que su archivo (12,837 MB) sea mas pequeno que el de INT2 (14,023 MB). Las dos variantes ternarias emplean, respectivamente, un objetivo cuadratico y GeoD, un optimizador ternario desarrollado por el autor. El cargador expande los pesos a FP32 en tiempo de inferencia, de modo que los tamanos reportados miden solo el almacenamiento, no la memoria de ejecucion. No se documenta entrenamiento adicional con RLHF, DPO ni datos etiquetados.
 
 ## Capacidades
 
-- Estimación de profundidad monocular relativa a partir de una imagen RGB.
-- Salida de profundidad inversa densa (mapa por píxel), con valores mayores para puntos más cercanos.
-- No mide distancia en metros: la salida es relativa y requiere calibración posterior si se necesita escala métrica.
-- No dispone de generación de texto, tool calling, capacidades de agente ni multilingües.
-- No incluye modo de razonamiento ni etiquetas think.
-- Compatible con CPU y GPU mediante el loader incluido (`depth_load.py`), que expande los pesos a FP32 en memoria.
+- Estimacion de profundidad monocromatica relativa por imagen (pipeline `depth-estimation`).
+- Salida de profundidad inversa relativa: valores altos indican mayor cercania; no proporciona distancia en metros.
+- Ejecucion en CPU y GPU mediante el cargador incluido (`depth_load.py`).
+- Compatible con la definicion de red upstream de Depth Anything V2 (encoder ViT-Small + decoder DPT).
+- No soporta tool calling, function calling ni razonamiento multi-paso.
+- No ofrece capacidades multilingues ni de texto: es un modelo puramente visual.
+- Capacidades adicionales (vision de segmentacion, deteccion, etc.): no disponibles.
 
 ## Casos de uso
 
-- Visión en dispositivos móviles: la variante INT3 G32 ocupa 12,84 MB en disco, lo que permite integrarla en aplicaciones Android o iOS con presupuesto de memoria muy ajustado para efectos de desenfoque de fondo o realidad aumentada.
-- Drones y robótica embebida: la estimación relativa de profundidad a baja resolución es suficiente para evitación de obstáculos cercanos y navegación reactiva, donde no se requiere escala métrica exacta.
-- Segmentación asistida por profundidad: usar el mapa de profundidad como entrada auxiliar para separar primer plano y fondo en pipelines de edición de imagen o vídeo.
-- Control de calidad en cámaras de bajo coste: verificar coherencia de escenas o detectar oclusiones en sistemas de vigilancia con hardware limitado.
-- Prototipado e investigación en cuantización extrema: el repositorio sirve como referencia reproducible para estudiar el compromiso entre bits por peso y precisión en tareas densas de visión.
-- Aplicaciones de realidad aumentada en gafas o visores: la variante ternaria (12,78 MB) reduce el coste de memoria a cambio de una precisión menor (82,79 % en DA-2K), aceptable en superposición de objetos sin interacción física.
+- Estimacion de profundidad en dispositivos embebidos: con archivos de 12,8 MB y carga en FP32 bajo demanda, es adecuado para Raspberry Pi, moviles o drones donde el checkpoint original de 99 MB no cabe comodamente.
+- Prototipado rapido de percepcion 3D: permite generar mapas de profundidad relativa en local sin depender de un servidor GPU, usando la variante INT3 como punto de partida recomendado por el autor.
+- Preprocesado para reconstruccion o robotica de bajo coste: la profundidad relativa sirve para ordenar obstaculos por proximidad en pipelines de navegacion sencillos.
+- Aplicaciones de realidad aumentada con presupuesto de memoria estricto: el modelo cabe en memoria de aplicacion junto al resto del pipeline de camara.
+- Evaluacion academica de tecnicas de cuantizacion extrema: las cuatro variantes permiten comparar INT3, INT2 y ternario en la misma tarea y con el mismo benchmark (DA-2K).
+- Generacion de efectos de desenfoque o bokeh sintetico en postprocesado de imagen: la profundidad relativa es suficiente para separar primer plano y fondo sin necesitar metricas absolutas.
+- Filtrado de imagenes en pipelines de datos: deteccion de imagenes con poca estructura de profundidad o planos vacios antes de entrenar otros modelos.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre DA-2K (1.033 imágenes, 2.068 comparaciones de pares de puntos; los empates cuentan como error):
+Resultados publicados por el autor sobre DA-2K (1.033 imagenes y 2.068 comparaciones de puntos mas cercanos; los empates cuentan como errores). El autor advierte que el benchmark se consulto durante el desarrollo y que los resultados son exploratorios.
 
-| Modelo | Tamano (MB) | Pares correctos / 2.068 | Precisión DA-2K (%) |
+| Modelo | Tamano (MB) | Pares correctos / 2.068 | Precision DA-2K (%) |
 |---|---:|---:|---:|
-| Original (referencia) | 99,218 | 1.968 | 95,16 |
-| INT3 G32 | 12,837 | 1.950 | 94,29 |
-| INT2 G32 | 14,023 | 1.831 | 88,54 |
-| Ternaria G32 | 12,780 | 1.712 | 82,79 |
-| Ternaria GeoD G32 | 12,780 | 1.675 | 81,00 |
-
-Los propios autores advierten que DA-2K se consultó durante el desarrollo, por lo que estos resultados deben interpretarse como exploratorios. No se han publicado otros benchmarks en la información disponible.
+| Original (solo referencia) | 99,218 | 1968 | 95,16 |
+| INT3 G32 | 12,837 | 1950 | 94,29 |
+| INT2 G32 | 14,023 | 1831 | 88,54 |
+| Ternario G32 | 12,780 | 1712 | 82,79 |
+| Ternario GeoD G32 | 12,780 | 1675 | 81,00 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible explícitamente; el loader expande los pesos a FP32, por lo que el consumo en memoria se aproxima al del modelo original (del orden de cientos de MB, sin cifra confirmada).
-- GPU recomendadas: no disponibles. El modelo es lo bastante pequeño para ejecutarse en CPU, según el ejemplo de inferencia con `--device cpu`.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM, aunque no se aportan medidas.
-- Opciones de despliegue: el loader propio `depth_load.py` con Python 3.12 y la arquitectura upstream de Depth-Anything-V2. No es compatible con `from_pretrained` de Transformers, ni se documenta soporte para vLLM, llama.cpp, Ollama o TGI (no aplican a un modelo de visión de este tipo).
+- VRAM estimada para inferencia: no disponible de forma explicita; el cargador expande los pesos a FP32, por lo que el consumo en ejecucion se aproxima al del modelo original (checkpoint de referencia de 99,218 MB), no al tamano en disco del NPZ.
+- GPU recomendadas: no se especifican; el ejemplo oficial usa `--device cpu`, lo que indica que el modelo cabe y funciona en CPU.
+- Cabe en GPU de consumo: si, por el tamano reducido del modelo base ViT-Small; no se publican cifras de memoria concretas por GPU.
+- Opciones de despliegue: cargador propio `depth_load.py` junto con la arquitectura upstream de Depth Anything V2 (clonada desde GitHub). No es compatible con vLLM, llama.cpp, Ollama ni TGI, ni con `from_pretrained` de Transformers.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Precisión DA-2K | Licencia | Disponibilidad |
+| Modelo | Parametros / tamano | Contexto | Precision DA-2K | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Depth Anything V2 Small (original) | no disponible | no disponible | 95,16 % | Apache-2.0 | Hugging Face |
-| Este modelo (INT3 G32) | no disponible | no disponible | 94,29 % | Apache-2.0 | Hugging Face |
-| Este modelo (ternaria G32) | no disponible | no disponible | 82,79 % | Apache-2.0 | Hugging Face |
-
-No se dispone de datos de otros modelos de profundidad comparables (por ejemplo, variantes Base o Large de Depth Anything V2) en la información proporcionada.
+| Depth Anything V2 Small (original) | 99,218 MB en disco | no aplica (vision) | 95,16 % | Apache-2.0 | Hugging Face, `from_pretrained` |
+| Este modelo, INT3 G32 | 12,837 MB en disco | no aplica | 94,29 % | Apache-2.0 (pesos) + MIT (cargador) | NPZ con cargador propio |
+| Este modelo, INT2 G32 | 14,023 MB en disco | no aplica | 88,54 % | Apache-2.0 (pesos) + MIT (cargador) | NPZ con cargador propio |
+| Este modelo, ternario G32 | 12,780 MB en disco | no aplica | 82,79 % | Apache-2.0 (pesos) + MIT (cargador) | NPZ con cargador propio |
 
 ## Limitaciones y advertencias
 
-- La salida es profundidad relativa inversa; no debe interpretarse como distancia en metros sin calibración adicional.
-- La evaluación en DA-2K se realizó con conocimiento del benchmark durante el desarrollo, por lo que los números son exploratorios y pueden estar sesgados.
-- El formato NPZ es personalizado: no funciona con `from_pretrained` de Transformers y requiere el loader incluido y la arquitectura upstream.
-- El loader expande los pesos a FP32, de modo que el ahorro de memoria es de almacenamiento, no necesariamente de memoria en tiempo de ejecución.
-- La variante ternaria pierde más de 12 puntos porcentuales de precisión frente al original; solo es recomendable cuando el presupuesto de memoria es extremo.
-- No hay información sobre sesgos, robustez ante dominios distintos de COCO o comportamiento con imágenes de resolución inusual.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación comunitaria aparente.
-- Licencia Apache-2.0 para los pesos y MIT para el código del loader; deben respetarse ambas notas y los términos upstream de Depth Anything V2.
+- La salida es profundidad relativa inversa; no mide distancias en metros y no debe usarse para metrologia.
+- El formato NPZ es personalizado: `from_pretrained` de Transformers no puede cargarlo; es obligatorio usar `depth_load.py` y la definicion de red upstream.
+- El cargador expande los pesos a FP32; los tamanos de 12-14 MB describen solo el almacenamiento, no la huella en memoria ni la latencia.
+- Los resultados de DA-2K son exploratorios porque el benchmark se consulto durante el desarrollo; puede haber sobreajuste al conjunto de evaluacion.
+- Las variantes ternarias degradan la precision en 12-14 puntos porcentuales respecto al original; no se recomiendan para aplicaciones sensibles a la precision.
+- El modelo procede de un autor individual con 0 descargas y 0 likes en el momento de la consulta; no hay validacion independiente de las variantes publicadas.
+- No se informa de sesgos, datos de entrenamiento del modelo base ni evaluaciones fuera de DA-2K.
+- La licencia Apache-2.0 se aplica a los pesos modificados; el cargador tiene su propia licencia MIT y hay terminos upstream adicionales que deben revisarse antes de uso comercial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/wwangyyff/depth-anything-v2-small-lowbit
 - Modelo base: https://huggingface.co/depth-anything/Depth-Anything-V2-Small
-- Repositorio upstream Depth-Anything-V2: https://github.com/DepthAnything/Depth-Anything-V2
-- Paper Depth Anything V2: https://arxiv.org/abs/2406.09414
-- Paper Qronos: https://arxiv.org/abs/2505.11695
+- Repositorio Extreme Quantize Anything: https://github.com/WWangyyff/Extreme-Quantize-Anything
+- Repositorio Depth Anything V2: https://github.com/DepthAnything/Depth-Anything-V2
+- Paper Depth Anything V2 (arXiv:2406.09414): https://arxiv.org/abs/2406.09414
+- Paper Qronos (arXiv:2505.11695): https://arxiv.org/abs/2505.11695
 - Dataset DA-2K: https://huggingface.co/datasets/depth-anything/DA-2K
-- Dataset COCO: https://cocodataset.org/#download
+- Dataset COCO val2017: https://cocodataset.org/#download

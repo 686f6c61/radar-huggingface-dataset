@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Tileward-GLM-5.3-Flash es una version comprimida y cuantizada del modelo base zai-org/GLM-5.3-Flash de Z.ai, desarrollada por Tileward-Inc. Se trata de un modelo de generacion de texto con arquitectura MoE (Mixture of Experts) que parte del checkpoint original en 16 bits y lo reduce a 204,45 GB, lo que supone un 68 % menos de peso (3,1x) respecto al original y un 38 % menos (1,6x) que la release FP8 de Z.ai (328,3 GB).
+Tileward-GLM-5.3-Flash es una versión comprimida y cuantizada del modelo MoE zai-org/GLM-5.3-Flash, publicada por Tileward-Inc. No es un entrenamiento nuevo: Tileward aplica su propio esquema de compresión sobre los pesos del modelo base de Z.ai y reduce el tamaño en disco de 642,65 GB (original en 16 bits) a 204,45 GB, lo que supone un 68 % menos (3,1x) y un 38 % menos (1,6x) que la propia versión FP8 de Z.ai (328,3 GB).
 
-La propuesta de valor es mantener el rendimiento del modelo original en tareas de codigo agente mientras se reduce drasticamente el espacio en disco y los requisitos de memoria: segun los datos declarados por el autor, el modelo obtiene un 64,6 % de tareas resueltas en DeepSWE v1.1 (113 tareas), frente al 63,4 % que Z.ai reporta para el original con su propia ejecucion (no comparativa lado a lado). Ademas, el autor indica que el modelo cabe en 2 tarjetas GPU con todos los pesos en memoria.
+El interés de esta ficha está en dos factores: el ahorro de huella en disco y VRAM (204,45 GB frente a 642,65 GB) y la afirmación de que el rendimiento en tareas de agente de código se mantiene, con un 64,6 % de tareas resueltas en DeepSWE v1.1 (113 tareas) frente al 63,4 % que Z.ai reporta para el original. Según Tileward, el modelo cabe con todos los pesos en dos tarjetas.
 
-Es relevante ahora porque demuestra que la compresion agresiva de modelos MoE de gran tamano puede hacerse sin degradar el rendimiento en benchmarks de codigo, y porque el modelo se distribuye bajo licencia MIT. No obstante, los pesos no estan publicados en Hugging Face: el acceso es bajo peticion.
+El punto crítico para evaluarlo es la disponibilidad: los pesos **no se publican** en el repositorio de Hugging Face. El acceso es bajo petición, mediante reserva de reunión con un ingeniero de Tileward. La licencia declarada es MIT, heredada del modelo base, pero la distribución real es restringida por el canal de acceso. Las métricas del model-index aparecen como no verificadas (verified: false).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (modelo comprimido/cuantizado; el autor indica 204,45 GB en disco frente a 642,65 GB del original en 16 bits y 328,3 GB del FP8 de Z.ai) |
-| Idiomas soportados | en (ingles) |
-| Licencia | MIT |
-| Formato de pesos | no disponible (pesos no publicados en Hugging Face; acceso bajo peticion) |
+| Arquitectura | MoE (según tags de la model card; detalles de capas y configuración no disponibles) |
+| Parametros totales | No disponible (tampoco se indica el número de parámetros activos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Compresión y cuantización propietaria de Tileward (esquema no especificado); comparativa frente al original en 16 bits y al FP8 de Z.ai |
+| Idiomas soportados | Inglés (único idioma declarado en la model card) |
+| Licencia | MIT (licencia del modelo base zai-org/GLM-5.3-Flash) |
+| Formato de pesos | No disponible; los pesos no están publicados en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE del checkpoint base zai-org/GLM-5.3-Flash de Z.ai. Tileward aplica un proceso de compresion y cuantizacion sobre los pesos del original en 16 bits, reduciendo el tamano en disco de 642,65 GB a 204,45 GB. La model card no detalla el esquema de cuantizacion empleado (numero de bits, granularidad, tratamiento de expertos) ni el proceso de calibracion.
+El modelo base, GLM-5.3-Flash de Z.ai, es un modelo de mezcla de expertos (MoE) que ocupa 642,65 GB en pesos de 16 bits. Z.ai publicó además una edición propia en FP8 de 328,3 GB. Tileward aplica sobre ese checkpoint un proceso de compresión propio que deja el tamaño en 204,45 GB: un 68 % por debajo del original y un 38 % por debajo de la versión FP8 de Z.ai.
 
-No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo etapas de RLHF o DPO: al ser un modelo derivado por cuantizacion, no hay entrenamiento adicional documentado en la informacion disponible. El autor publica una metrica propia de fidelidad, la "next-word agreement with the 16-bit original", que situa en un 88,8 % la coincidencia de la siguiente palabra con el original de 16 bits. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La model card no documenta el método de compresión: no indica si combina poda estructural de expertos, cuantización de baja precisión, códigos de cuantización con calibración propia u otras técnicas. Tampoco se detalla el dataset de calibración, los tokens de entrenamiento ni si hubo etapas de post-entrenamiento (RLHF/DPO) sobre el checkpoint comprimido; todo apunta a una compresión pura sobre pesos ya entrenados. Tileward respalda el resultado con su nota de investigación R-012 ("We shrank GLM-5.3-Flash by 68%, in line with the original on DeepSWE") y con rebajas de huella que permiten cargar el modelo completo en dos tarjetas.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento orientado a tareas de codigo agente: el benchmark declarado es DeepSWE v1.1 (113 tareas), un conjunto de tareas de ingenieria de software.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: inferido por el uso de DeepSWE como benchmark de referencia, pero no documentado explicitamente.
-- Capacidades multilingues: limitadas al ingles segun el tag `language: en`.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generación de texto en inglés, con tareas de razonamiento y programación (el benchmark principal reportado es un benchmark de agente de código, DeepSWE v1.1).
+- Resolución de tareas de agente en entornos de software: edición de repositorios y ejecución de tareas tipo SWE, según la métrica de tareas resueltas reportada por el autor.
+- Capacidad heredada del modelo base MoE de Z.ai; la model card no desglosa capacidades adicionales (tool calling, function calling, visión, audio, modo de razonamiento ni etiquetas think).
+- No se declaran capacidades multilingües distintas del inglés.
+- El filtro de compresión reduce el tamaño en disco y memoria, no añade capacidades: el comportamiento esperado es equivalente al original con una deriva medida del 88,8 % de coincidencia en el siguiente token frente al original en 16 bits.
 
 ## Casos de uso
 
-- Agentes de codigo en produccion: el modelo esta evaluado en DeepSWE v1.1, un benchmark de tareas de ingenieria de software, con un 64,6 % de tareas resueltas, por lo que es adecuado para pipelines de resolucion automatica de issues y tareas de desarrollo.
-- Despliegue en infraestructura limitada: al ocupar 204,45 GB en disco y caber en 2 tarjetas GPU con todos los pesos cargados, permite servir un modelo de la familia GLM-5.3-Flash en nodos con menos memoria que los necesarios para el original de 642,65 GB.
-- Reduccion de costes de almacenamiento y transferencia: el modelo es un 68 % mas pequeno que el original en 16 bits y un 38 % mas pequeno que el FP8 de Z.ai, lo que abarata el almacenamiento de checkpoints y la distribucion interna entre nodos.
-- Evaluacion de tecnicas de compresion: la metrica de next-word agreement (88,8 %) permite usar el modelo como caso de estudio de fidelidad de cuantizacion frente al original.
-- Sustitucion de la release FP8 de Z.ai: para equipos que ya usan GLM-5.3-Flash FP8, este checkpoint reduce el espacio en disco un 38 % manteniendo, segun el autor, el rendimiento en DeepSWE.
-- Prototipado de asistentes de programacion en ingles: el modelo esta orientado a generacion de texto en ingles y tareas de codigo, adecuado para entornos de desarrollo internos.
-- Uso comercial: la licencia MIT permite integracion en productos comerciales, siempre que se obtenga acceso a los pesos bajo peticion.
+- Agente de código en infraestructura propia: el punto de partida es el escenario para el que Tileward evalúa el modelo (resolución de tareas de software en DeepSWE v1.1 con un 64,6 % de tareas resueltas). Se usaría como el motor de un agente que edita repositorios y ejecuta microtareas de refactorización, ejecutado en dos GPU con todos los pesos cargados.
+- Despliegue en un par de tarjetas de 80 GB en lugar de ocho: la reducción de 642,65 GB a 204,45 GB permite cargar el checkpoint completo en dos tarjetas, lo que abarata el entorno de inferencia on-premise frente al original en 16 bits o al FP8 de 328,3 GB.
+- Servidor de generación de texto con requisitos de disco acotados: el checkpoint de 204,45 GB ocupa menos de un tercio del espacio del original, lo que simplifica almacenamiento, versionado y despliegue en nubes con cuotas de disco.
+- Generación de código y asistencia de desarrollo con requisitos de licencia permisiva: el modelo declara licencia MIT sobre el base de Z.ai, lo que encaja en organizaciones que exigen licencias permisivas, siempre que se resuelva el acceso a los pesos.
+- Prototipado de evaluación de agentes: el model-index publica un fallo de DeepSWE y una métrica de acuerdo con el original; el modelo sirve como referencia para comparar deriva de cuantización en pipelines propios de evaluación de agentes.
+- Investigación en compresión de MoE: sirve como punto de comparación frente a FP8 de Z.ai (328,3 GB) y al 16 bits (642,65 GB) para reproducir la curva tamaño/calidad en tareas de agentes de código.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Tileward-GLM-5.3-Flash | GLM-5.3-Flash (original, reporte de Z.ai) | Notas |
-|---|---|---|---|
-| DeepSWE v1.1 (113 tareas), tareas resueltas % | 64,6 | 63,4 | Ejecuciones independientes, no lado a lado; metrica no verificada |
-| Next-word agreement con el original en 16 bits | 88,8 % | no aplica | Test propio de Tileward; metrica no verificada |
+Datos declarados por el autor (marcados como no verificados en el model-index).
 
-| Modelo | Tamano en disco | DeepSWE v1.1 |
-|---|---|---|
-| GLM-5.3-Flash (original, 16 bits) | 642,65 GB | 63,4 % (reporte de Z.ai) |
-| GLM-5.3-Flash FP8 (release de Z.ai) | 328,3 GB | no disponible |
-| Tileward-GLM-5.3-Flash | 204,45 GB | 64,6 % |
+| Benchmark | Tileward-GLM-5.3-Flash | GLM-5.3-Flash (original) | Tamaño |
+|---|---|---|---|
+| DeepSWE v1.1 (113 tareas), % de tareas resueltas | 64,6 % | 63,4 % (reporte de Z.ai, ejecución propia; no comparación side by side) | 204,45 GB frente a 642,65 GB |
+| GLM-5.3-Flash FP8 (Z.ai) | Sin dato de benchmark | — | 328,3 GB |
+| Acuerdo del siguiente token con el original en 16 bits | 88,8 % | Referencia | — |
+
+No se han publicado resultados de MMLU, HumanEval ni GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor indica que el modelo cabe en 2 tarjetas GPU con todos los pesos en memoria, lo que implica al menos 204,45 GB de VRAM agregada para carga completa de pesos.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por el volumen de pesos, el despliegue requiere GPUs de centro de datos con memoria agregada superior a 204 GB.
-- Cabe en consumer GPU: no. El tamano de pesos (204,45 GB) excede la VRAM de cualquier GPU de consumo individual.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponibles en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- Tamaño de pesos: 204,45 GB. Según Tileward, el modelo cabe con todos los pesos en dos tarjetas ("cards it runs on, with every weight on the cards: 2"), sin especificar modelo ni VRAM por tarjeta.
+- VRAM estimada: al menos 204,45 GB solo para pesos; hay que añadir KV cache y activaciones, cuyo tamaño no está documentado. No se indica cuantización GGUF, int8 ni de menor precisión alternativa.
+- GPU recomendadas: no disponibles en la model card. El requisito derivado del tamaño lleva a un mínimo de dos GPU con más de 100 GB de memoria cada una (por ejemplo, clases H200/B200 de 141 GB); un par de A100 80 GB (160 GB) o H100 80 GB (160 GB) no cubre los 204,45 GB de pesos. No se confirma ninguna de estas asignaciones en la documentación.
+- GPU de consumo: no cabe, con mucho, en tarjetas RTX 4090 (24 GB) ni en configuraciones de escritorio de 48–96 GB. No hay versión GGUF de menor tamaño publicada.
+- Opciones de despliegue: no disponibles. La model card no menciona vLLM, llama.cpp, Ollama, TGI ni formatos GGUF/safetensors.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | DeepSWE v1.1 | Licencia | Disponibilidad |
+| Modelo | Datos | DeepSWE v1.1 | Tamaño en disco | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Tileward-GLM-5.3-Flash | no disponible (MoE) | no disponible | 64,6 % (no verificado) | MIT | Bajo peticion |
-| GLM-5.3-Flash (original, 16 bits) | no disponible (MoE) | no disponible | 63,4 % (reporte de Z.ai) | MIT | Publicado en Hugging Face |
-| GLM-5.3-Flash FP8 (Z.ai) | no disponible (MoE) | no disponible | no disponible | MIT | Publicado en Hugging Face |
+| Tileward-GLM-5.3-Flash | MoE comprimido de GLM-5.3-Flash | 64,6 % (autor, no verificado) | 204,45 GB | MIT | Bajo petición (pesos no publicados) |
+| GLM-5.3-Flash (original, Z.ai) | MoE 16 bits | 63,4 % (reporte de Z.ai) | 642,65 GB | MIT | No indicado en el repo de Tileward |
+| GLM-5.3-Flash FP8 (Z.ai) | MoE en FP8 | No disponible | 328,3 GB | MIT (heredada) | No indicado en el repo de Tileward |
+
+Las tres versiones del mismo base se sitúan en proporciones 642,65 : 328,3 : 204,45 GB. La comparación directa de calidad no está hecha side by side: el 64,6 % de Tileward y el 63,4 % de Z.ai corresponden a ejecuciones distintas de arneses distintos, por lo que no deben leerse como una mejora de un punto. No hay otros pesos comprimidos de este modelo base con datos públicos que permitan una comparación adicional.
 
 ## Limitaciones y advertencias
 
-- Los pesos no estan publicados en Hugging Face: el acceso es bajo peticion mediante reserva de reunion con un ingeniero, lo que limita la reproducibilidad y la evaluacion independiente.
-- Las metricas declaradas (64,6 % en DeepSWE y 88,8 % de next-word agreement) estan marcadas como no verificadas y provienen de ejecuciones propias del autor; la comparacion con el 63,4 % de Z.ai no es lado a lado.
-- La fidelidad al original es del 88,8 % en coincidencia de siguiente palabra, lo que implica que aproximadamente 1 de cada 9 predicciones difiere del modelo de 16 bits; el impacto en tareas largas de agente no esta cuantificado.
-- El modelo solo declara soporte de ingles; el rendimiento en otros idiomas no esta documentado.
-- No se documenta el esquema de cuantizacion ni el proceso de calibracion, lo que dificulta evaluar riesgos de degradacion en dominios distintos al de codigo.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en contextos largos mas alla del benchmark declarado.
-- La licencia MIT del modelo derivado es permisiva, pero el acceso esta condicionado a la aprobacion del proveedor, lo que puede afectar a despliegues comerciales que requieran distribucion automatica.
-- No se dispone de datos de latencia, throughput ni requisitos de despliegue (vLLM, TGI, llama.cpp).
+- Pesos no publicados: el repositorio de Hugging Face no contiene el checkpoint; la disponibilidad es bajo petición (reserva de reunión con ingeniero) y no se documentan condiciones, plazos ni costes. No se puede desplegar tras clonar el repo.
+- Métricas no verificadas: el model-index marca como `verified: false` tanto el 64,6 % de DeepSWE como el 88,8 % de acuerdo del siguiente token; ambos proceden de informes propios de Tileward.
+- Comparación no equivalente: Z.ai reporta 63,4 % en su propia ejecución y la model card advierte explícitamente de que no es una comparación side by side.
+- Deriva de cuantización: el 88,8 % de coincidencia de siguiente token implica que en aproximadamente 11 % de las continuaciones el modelo comprimido diverge del original en 16 bits; el impacto acumulado en tareas largas no está cuantificado.
+- Método de compresión opaco: no se detalla técnica, calibración, ni si la compresión es reversible o soportada por herramientas estándar de inferencia.
+- Idioma: solo se declara inglés.
+- Sin datos de contexto, tool calling, agentes ni requisitos de inferencia; cualquier planificación de despliegue debe validarse antes con Tileward.
+- Licencia: se declara MIT sobre el base de Z.ai, pero el acceso restringido y la cuantización de terceros añaden incertidumbre sobre el uso comercial y la redistribución; conviene confirmar los términos de compresión con Tileward antes de usarlo en producción.
+- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la ficha, sin comunidad ni issues públicos de referencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash
-- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Web de Tileward: https://tileward.com
-- Research R-012 (compresion de GLM-5.3-Flash): https://tileward.com/research/a-smaller-coding-agent/
-- Metodologia de evaluacion: https://tileward.com/evals/#compressed-model-glm
-- Evaluaciones de Tileward: https://tileward.com/evals/
-- Investigacion de Tileward: https://tileward.com/research/
-- Reserva de reunion para acceso: https://calendar.app.google/hg2DzFTxKJgwFWm19
+- Repositorio Hugging Face: https://huggingface.co/Tileward-Inc/Tileward-GLM-5.3-Flash
+- Modelo base (Z.ai): https://huggingface.co/zai-org/GLM-5.3-Flash
+- Nota de investigación de Tileward: https://tileward.com/research/a-smaller-coding-agent/
+- Biblioteca de modelos de Tileward: https://tileward.com/model-library/#model-glm53flash
+- Listado de investigaciones de Tileward: https://tileward.com/research/
+- Reserva de reunión para acceso a pesos: https://calendar.app.google/hg2DzFTxKJgwFWm19

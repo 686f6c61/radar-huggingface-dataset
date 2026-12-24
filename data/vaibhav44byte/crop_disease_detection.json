@@ -42,16 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "AI fraud detection in banking - IBM",
-      "url": "https://www.ibm.com/think/topics/ai-fraud-detection-in-banking",
-      "snippet": "In these ways, AI fintech can help protect individuals from financial losses resulting from various types of fraud, including phishing …"
-    },
-    {
-      "title": "Banking Fraud Detection - TransUnion",
-      "url": "https://www.transunion.com/business-needs/fraud-prevention/banking-fraud-detection",
-      "snippet": "Effective banking fraud detection helps protect customers' financial assets and personal information, maintain trust in the banking …"
-    }
-  ]
+  "sources": []
 }

@@ -2,94 +2,97 @@
 
 ## Resumen
 
-Whisper Small INT3 es una cuantización posterior al entrenamiento (post-training quantization) del modelo Whisper Small de OpenAI, publicada por el usuario wwangyyff bajo el marco "Extreme Quantize Anything". El modelo base es un transformer encoder-decoder de reconocimiento automático del habla (ASR) de 244 millones de parámetros, diseñado originalmente para transcripción multilingüe y traducción de voz. Esta versión reduce los pesos a INT3 con dos variantes de agrupación (G16 y G64), logrando archivos de entre 99 y 115 MB frente a los 483 MB del modelo original, con una degradación mínima en tasa de error de palabras (WER) sobre LibriSpeech en inglés.
+Whisper Small INT3 (G16 y G64) es una cuantización de posentrenamiento en 3 bits del modelo de reconocimiento automático del habla `openai/whisper-small`, publicada por el usuario `wwangyyff` dentro del proyecto Extreme Quantize Anything. El objetivo es reducir el peso en disco del checkpoint original de unos 483,6 MB a entre 99,4 MB y 114,8 MB manteniendo un error de palabra (WER) muy cercano al del modelo en punto flotante sobre LibriSpeech en inglés.
 
-La relevancia de esta ficha radica en su enfoque de compresión extrema: demuestra que es posible reducir un modelo ASR a 3 bits por peso manteniendo un WER cercano al original (3,391 % frente a 3,374 % en test-clean con G16). Sin embargo, el formato de pesos es un archivo NPZ personalizado que no es compatible directamente con `from_pretrained` de Transformers, y no se ha verificado aceleración real en inferencia de bajo bit. Es una propuesta experimental orientada a investigación y despliegue con restricciones severas de almacenamiento.
+El modelo conserva la arquitectura transformer encoder-decoder de Whisper Small, con capas lineales del encoder y del decoder, atención cruzada y vocabulario ligado empaquetados en INT3 con 16 o 64 pesos por grupo, mientras que las convoluciones y los pesos posicionales se dejan en INT8 y sesgos y normalizaciones permanecen en coma flotante. La variante G16 ofrece menor WER (3,391 % en test-clean) y la G64 un archivo más pequeño (99,4 MB, 3,591 % en test-clean).
+
+Es relevante para desarrolladores que necesitan desplegar transcripción de voz en entornos con restricciones fuertes de almacenamiento o memoria, aunque el cargador de referencia expande los pesos a coma flotante, por lo que la ventaja actual es de tamaño en disco y no de aceleración en inferencia de bajo bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper) |
-| Parametros totales | 244 millones (modelo base Whisper Small; el modelo cuantizado no declara recuento exacto) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (Whisper Small procesa ventanas de audio de 30 segundos) |
-| Tipos de cuantizacion | INT3 con agrupación de 16 o 64 pesos por grupo (G16/G64); convoluciones y pesos posicionales en INT8; sesgos y normalizaciones en punto flotante |
-| Idiomas soportados | No disponible (el modelo base es multilingüe, pero la evaluación solo cubre inglés) |
-| Licencia | MIT |
-| Formato de pesos | NPZ personalizado (archivos `whisper-small-int3-g16.npz` y `whisper-small-int3-g64.npz`) |
+| Arquitectura | Transformer encoder-decoder (Whisper Small), con cuantización INT3 en capas lineales |
+| Parametros totales | no disponible (el modelo base Whisper Small tiene 244 M, dato no indicado en la ficha del autor) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (Whisper Small está limitado a ventanas de audio de 30 s en el modelo base) |
+| Tipos de cuantizacion | INT3 con grupos de 16 o 64 pesos (G16, G64); INT8 en convoluciones y pesos posicionales; sesgos y normalizaciones en coma flotante |
+| Idiomas soportados | no disponible (el autor solo valida inglés; el modelo base es multilingüe) |
+| Licencia | MIT (heredada de OpenAI Whisper; el cargador tiene aviso MIT propio) |
+| Formato de pesos | NPZ empaquetado (no compatible con `from_pretrained` de Transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de Whisper Small de OpenAI: un transformer encoder-decoder con atención estándar, diseñado para recibir espectrogramas de audio de 30 segundos y generar transcripciones o traducciones. La cuantización se aplica sobre los mapas lineales del encoder y decoder, la atención cruzada y el vocabulario compartido (tied vocabulary), todo en INT3 con grupos de 16 o 64 pesos. Las capas convolucionales y los pesos posicionales se mantienen en INT8, mientras que sesgos y normalizaciones permanecen en punto flotante.
+El modelo parte del checkpoint `small.pt` original de OpenAI Whisper y aplica una cuantización de posentrenamiento con el flujo de calibración completo de Extreme Quantize Anything. Se calibró con 512 enunciados no etiquetados de `dev-clean` de LibriSpeech usando prefijos generados por un profesor (teacher-generated prefixes). Las matrices lineales del encoder y decoder, la atención cruzada y el vocabulario ligado se empaquetaron en INT3 con 16 o 64 pesos por grupo; además se corrigieron errores residuales, se retuvo la media del vocabulario y se ajustó la última LayerNorm del decoder frente a diferencias de logits candidatas. Las convoluciones y los pesos posicionales permanecen en INT8 y los sesgos y normalizaciones en coma flotante.
 
-El proceso de calibración utilizó 512 enunciados no etiquetados de LibriSpeech dev-clean con prefijos generados por el modelo profesor (teacher-generated prefixes). Se aplicaron correcciones de errores residuales, se retuvo la media del vocabulario y se ajustó la última LayerNorm del decoder frente a diferencias de logits candidatos. No se realizó entrenamiento adicional desde cero ni ajuste fino supervisado; se trata exclusivamente de una cuantización post-entrenamiento. El modelo original fue entrenado por OpenAI con 680.000 horas de audio etiquetado, pero esta versión no añade datos nuevos.
+No hay información sobre entrenamiento adicional, RLHF/DPO ni datos de preentrenamiento propios: es exclusivamente una transformación de pesos del modelo base. El cargador de referencia expande los pesos a coma flotante en tiempo de carga, y el autor indica que la aceleración de inferencia en bajo bit no ha sido verificada.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) en inglés, con evaluación sobre LibriSpeech test-clean y test-other.
-- El modelo base es multilingüe, pero el autor no ha verificado el rendimiento en otros idiomas.
-- Transcripción de audio de 16 kHz en formato WAV o FLAC.
-- Decodificación greedy sin marcas de tiempo (timestamps) en la evaluación publicada.
-- No soporta tool calling ni function calling (no es un modelo de lenguaje conversacional).
-- No soporta agentes ni razonamiento multi-paso.
-- No incluye modo thinking, visión ni audio más allá de la transcripción.
-- El cargador incluido expande los pesos a punto flotante para la inferencia; no se ha validado aceleración en bajo bit.
+- Reconocimiento automático del habla (ASR) en inglés con decodificación greedy y sin marcas de tiempo, tal como se evaluó.
+- Transcripción de audio en formato WAV o FLAC a 16 kHz.
+- Potencial multilingüe heredado del modelo base Whisper Small, aunque no validado en esta cuantización.
+- Carga mediante el paquete OpenAI Whisper con un archivo NPZ personalizado (`packasr.load_pack`).
+- Inferencia en CPU y, opcionalmente, en CUDA.
+- No se documentan capacidades de traducción, identificación de idioma, marcas de tiempo ni tool calling en esta versión.
 
 ## Casos de uso
 
-- Transcripción de audio con restricciones extremas de almacenamiento: el archivo G64 ocupa 99 MB, lo que permite desplegar ASR en dispositivos embebidos o contenedores con cuotas de disco muy ajustadas, aceptando un WER de 7,942 % en test-other.
-- Investigación en cuantización extrema: sirve como referencia reproducible para estudiar el impacto de INT3 con agrupación G16/G64 en modelos encoder-decoder, con calibración de 512 enunciados y corrección de LayerNorm final.
-- Evaluación comparativa de métodos de compresión: permite contrastar el trade-off entre tamaño (99 vs 115 MB) y precisión (WER 7,942 % vs 7,706 % en test-other) frente a otras técnicas de cuantización.
-- Prototipado de pipelines ASR en CPU: el cargador admite `--device cpu` y no requiere CUDA, lo que facilita pruebas en entornos sin GPU.
-- Archivado y distribución de modelos: el formato NPZ con SHA256SUMS facilita la verificación de integridad en repositorios internos.
-- Educación y demostraciones: el tamaño reducido permite incluir el modelo en materiales didácticos o talleres sin superar límites de descarga.
+- Transcripción de notas de voz en aplicaciones móviles o de escritorio: el archivo de 99–115 MB cabe en instaladores ligeros y permite ejecutar la transcripción en CPU sin depender de la nube, a costa de un WER ligeramente superior al modelo original.
+- Archivado de grabaciones en inglés en servidores con cuota de disco ajustada: empaquetar el modelo en menos de 115 MB reduce el espacio ocupado en imágenes de contenedor y en nodos edge.
+- Procesamiento por lotes de audio de 16 kHz en pipelines de datos: el cargador de referencia expande los pesos a coma flotante y permite usar el paquete Whisper estándar para decodificar lotes de WAV o FLAC.
+- Prototipado de sistemas de subtitulado en inglés: con un WER de 3,4–3,6 % en test-clean, es adecuado para generar borradores de subtítulos que luego se revisan manualmente.
+- Evaluación de técnicas de cuantización extrema: sirve como referencia reproducible para comparar el impacto de INT3 con grupos de 16 y 64 pesos frente al modelo original en LibriSpeech.
+- Despliegue en dispositivos con poca memoria de almacenamiento pero con CPU capaz de ejecutar el modelo expandido en coma flotante, como un mini-PC o un portátil sin GPU.
+- Integración en herramientas de accesibilidad que transcriben dictado en inglés en local, siempre que se acepte la ausencia de marcas de tiempo y la validación limitada a audio limpio de LibriSpeech.
 
 ## Benchmarks y rendimiento
+
+Resultados publicados por el autor sobre LibriSpeech (test-clean con 2.620 enunciados y test-other con 2.939 enunciados, decodificación greedy en inglés sin marcas de tiempo y transcripciones normalizadas):
 
 | Modelo | Tamano (MB) | test-clean WER (%) | test-other WER (%) |
 |---|---:|---:|---:|
 | Original (referencia) | 483,617 | 3,374 | 7,479 |
-| whisper-small-int3-g16.npz | 114,785 | 3,391 | 7,706 |
-| whisper-small-int3-g64.npz | 99,445 | 3,591 | 7,942 |
+| `whisper-small-int3-g16.npz` | 114,785 | 3,391 | 7,706 |
+| `whisper-small-int3-g64.npz` | 99,445 | 3,591 | 7,942 |
 
-Los resultados se obtuvieron sobre los conjuntos completos LibriSpeech test-clean (2.620 enunciados) y test-other (2.939 enunciados), con decodificación greedy en inglés sin timestamps y transcripciones normalizadas antes de puntuar. No se han publicado resultados en otros idiomas, audio ruidoso en vivo ni grabaciones largas.
+El autor no reporta otros benchmarks (por ejemplo, MMLU, HumanEval o GSM8K, que no aplican a un modelo ASR) ni resultados en idiomas distintos del inglés, audio ruidoso o grabaciones largas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el cargador expande los pesos a punto flotante, por lo que el consumo real se aproxima al del modelo Whisper Small original (244 millones de parámetros, aproximadamente 1 GB en FP32 o 500 MB en FP16).
-- GPU recomendadas: no especificadas por el autor; el modelo base Whisper Small puede ejecutarse en GPUs consumer como RTX 3060, RTX 4090 o superiores, así como en A100/H100 para despliegues por lotes.
-- Cabe en GPU consumer: sí, el modelo base Whisper Small es ligero; la versión cuantizada no reduce el consumo en inferencia porque se expande a flotante.
-- Opciones de despliegue: el autor proporciona `transcribe_one.py` y `packasr.load_pack` con Python 3.12 y el paquete OpenAI Whisper. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; el autor indica que no se ha verificado aceleración en inferencia de bajo bit.
+- VRAM estimada: no disponible en la ficha del autor. El cargador de referencia expande los pesos a coma flotante, por lo que el consumo en memoria se aproxima al del Whisper Small original (unos 244 M de parámetros) y no al tamaño del archivo NPZ.
+- GPU recomendadas: no disponible. El autor indica que CUDA es opcional y que la inferencia en CPU es válida.
+- Compatibilidad con GPU de consumo: no verificada en la información disponible; al expandirse a coma flotante, cabría en GPUs de consumo con memoria suficiente para Whisper Small, pero no hay datos publicados.
+- Opciones de despliegue: el paquete OpenAI Whisper con el cargador incluido (`transcribe_one.py`, `packasr.load_pack`) y Python 3.12. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el autor advierte que el modelo no puede pasarse directamente a `from_pretrained` de Transformers.
+- Latencia y throughput: no disponibles; el autor señala que no se ha verificado la aceleración de inferencia en bajo bit.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER test-clean (%) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER test-clean (%) | Licencia | Formato |
 |---|---|---|---|---|---|
-| Whisper Small original | 244 M | 30 s de audio | 3,374 | MIT | Hugging Face (openai/whisper-small) |
-| Whisper Small INT3 G16 | 244 M (cuantizado a INT3) | 30 s de audio | 3,391 | MIT | Hugging Face (wwangyyff/whisper-small-int3) |
-| Whisper Small INT3 G64 | 244 M (cuantizado a INT3) | 30 s de audio | 3,591 | MIT | Hugging Face (wwangyyff/whisper-small-int3) |
+| Whisper Small INT3 G16 | no disponible (base 244 M) | no disponible (ventana base 30 s) | 3,391 | MIT | NPZ INT3 |
+| Whisper Small INT3 G64 | no disponible (base 244 M) | no disponible (ventana base 30 s) | 3,591 | MIT | NPZ INT3 |
+| Whisper Small original | 244 M (modelo base) | 30 s (ventana de audio) | 3,374 | MIT | PyTorch `.pt` |
 
-No se dispone de datos de otros modelos comparables en la información proporcionada. La comparativa se limita a las tres variantes del mismo modelo base.
+No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El rendimiento solo se ha evaluado en inglés sobre LibriSpeech; no se ha establecido el comportamiento en otros idiomas, audio ruidoso en vivo ni grabaciones largas.
-- El formato NPZ personalizado no es compatible con `from_pretrained` de Transformers; requiere el cargador incluido (`packasr.load_pack` o `transcribe_one.py`).
-- El cargador expande los pesos a punto flotante, por lo que no se obtiene ahorro de memoria en inferencia ni aceleración verificada en bajo bit; las ratios de tamaño solo describen el almacenamiento.
-- La cuantización INT3 introduce degradación medible: el WER en test-other sube de 7,479 % a 7,706 % (G16) y 7,942 % (G64).
-- Riesgo de alucinación: no evaluado en la información disponible; los modelos Whisper son conocidos por generar texto plausible en silencios o audio ambiguo, pero el autor no reporta métricas al respecto.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Restricciones de licencia: MIT permite uso comercial, pero el modelo base y el cargador tienen avisos MIT separados que deben respetarse.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- La fecha de creación (2026-12-21) es posterior a la información de referencia disponible; se recomienda verificar la vigencia del repositorio.
+- Solo se ha validado en inglés sobre LibriSpeech; el rendimiento en otros idiomas, audio ruidoso en directo y grabaciones largas no está establecido.
+- El cargador de referencia expande los pesos a coma flotante, por lo que la reducción de tamaño es solo de almacenamiento y no implica menor uso de memoria ni aceleración en inferencia.
+- No es compatible con `from_pretrained` de Transformers; requiere el cargador y el formato NPZ incluidos.
+- La decodificación evaluada es greedy y sin marcas de tiempo, por lo que no se garantizan marcas de tiempo ni otras funcionalidades del modelo base.
+- El modelo base Whisper Small puede alucinar texto en silencios o audio ambiguo; la cuantización INT3 puede aumentar ese riesgo, aunque no se reportan mediciones específicas.
+- Licencia MIT heredada de OpenAI Whisper, con aviso MIT propio para el código del cargador; conviene revisar las condiciones de uso comercial del modelo base.
+- Repositorio con 0 descargas y 0 likes en el momento de la consulta; es un artefacto experimental de terceros sin soporte oficial de OpenAI.
+- No se han publicado resultados de sesgos, seguridad ni robustez adversarial para esta cuantización.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wwangyyff/whisper-small-int3
-- Modelo base: https://huggingface.co/openai/whisper-small
+- Hugging Face: https://huggingface.co/wwangyyff/whisper-small-int3
+- Repositorio GitHub de Extreme Quantize Anything: https://github.com/WWangyyff/Extreme-Quantize-Anything
+- Modelo base OpenAI Whisper Small: https://huggingface.co/openai/whisper-small
 - Repositorio OpenAI Whisper: https://github.com/openai/whisper
-- Paper Whisper: https://arxiv.org/abs/2212.04356
-- Paper Qronos (Extreme Quantize Anything): https://arxiv.org/abs/2505.11695
-- LibriSpeech: https://www.openslr.org/12/
+- Paper de Whisper: https://arxiv.org/abs/2212.04356
+- Paper de Qronos: https://arxiv.org/abs/2505.11695
+- Dataset LibriSpeech: https://www.openslr.org/12/

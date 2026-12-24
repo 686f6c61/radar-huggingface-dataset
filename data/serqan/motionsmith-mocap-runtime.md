@@ -2,93 +2,100 @@
 
 ## Resumen
 
-MotionSmith Mocap Runtime no es un modelo de IA entrenado, sino un paquete de software empaquetado y distribuido a traves de Hugging Face. Se trata de un runtime para Windows x64 que da soporte a la extension MotionSmith Mocap de Blender, orientado a captura de movimiento (motion capture) a partir de video. El autor es Serqan, y la licencia es un compendio de licencias de componentes (`motionsmith-component-licenses`) que combina codigo propietario de MotionSmith AI con dependencias de terceros.
+MotionSmith Mocap Runtime es un repositorio de distribución de software para captura de movimiento (mocap) basada en visión por computador, orientado a la extensión gratuita de Blender 5.2 denominada MotionSmith Mocap (v0.0.3). Lo desarrolla Serqan/MotionSmith AI y el repositorio aloja el paquete de la extensión de Blender (`blender-addon/`) junto con un archivo de runtime para Windows x64 (versión 1.0.0) de aproximadamente 3,1 GB.
 
-El paquete incluye un entorno Python 3.12.10 aislado (sin necesidad de instalacion de Python en el sistema), PyTorch 2.11.0 compilado contra CUDA 12.8, el worker de captura de MotionSmith y una configuracion de captura basada en el detector YOLOX COCO de Megvii. El runtime en si no contiene pesos de modelo: el directorio `weights/` solo incluye un fichero de configuracion, y los pesos (NVIDIA GEM-X, NVIDIA SOMA-X y el detector YOLOX) deben descargarse por separado desde sus proveedores oficiales.
+A diferencia de una ficha de modelo generativo convencional, este repositorio no contiene pesos de modelos de IA entrenados por el autor: distribuye infraestructura de ejecución (Python 3.12.10 embebido, PyTorch 2.11.0 con CUDA 12.8) y un worker de captura de movimiento que orquesta modelos de terceros descargados por separado (GEM-X, FlowHMR, ExMR, GVHMR, PromptHMR y MAMMA, además del runtime PEAR Live Link). El problema que resuelve es la integración de pipelines de mocap monocámara y multicámara —vídeo offline y streaming en tiempo real— dentro de Blender para animación de personajes.
 
-Su relevancia es practica mas que de investigacion: resuelve el problema de empaquetar y aislar un pipeline de captura de movimiento basado en modelos de vision y reconstruccion corporal dentro de Blender, evitando que las importaciones pesadas de PyTorch se ejecuten en el hilo de la aplicacion anfitriona. El repositorio ocupa 3,1 GB y esta etiquetado como `region:us`, con cero descargas y cero likes en el momento de la consulta.
+Su relevancia es acotada pero concreta en el ecosistema de animación 3D: combina varios estimators de pose y forma humana bajo una interfaz unificada en Blender, con retargeting a Mixamo/Rigify, shape keys ARKit y conexión directa con el producto MotionSmith Animate. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no declara idiomas soportados ni pipeline de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo neuronal; es un runtime de software (worker de captura + dependencias Python/PyTorch). El pipeline subyacente usa GEM-X, SOMA-X y YOLOX COCO |
-| Parametros totales | No disponible (no aplica: no se distribuyen pesos de modelo) |
-| Parametros activos | No disponible (no aplica) |
+| Arquitectura | No es un modelo de IA: distribucion de software (extension Blender + runtime Python/PyTorch). Los modelos subyacentes (GEM-X, FlowHMR, ExMR, GVHMR, PromptHMR, MAMMA, PEAR) se descargan por separado |
+| Parametros totales | No disponible (no se alojan pesos en el repositorio) |
+| Parametros activos | No disponible (no es MoE) |
 | Longitud de contexto | No disponible (no aplica) |
-| Tipos de cuantizacion | No disponible (no aplica) |
-| Idiomas soportados | No disponible (no aplica; el runtime es una aplicacion, no un modelo linguistico) |
-| Licencia | `motionsmith-component-licenses` (licencia mixta: codigo de MotionSmith AI propietario, componentes de terceros con sus propias licencias) |
-| Formato de pesos | No disponible (no se incluyen pesos; el archivo distribuido es un ZIP de Windows x64 de 3.141.367.826 bytes) |
+| Tipos de cuantizacion | No disponible (no se distribuyen pesos) |
+| Idiomas soportados | No disponibles |
+| Licencia | Mixta: extension Blender bajo GPL-3.0-or-later; runtime 1.0.0 con codigo propietario de MotionSmith AI (Copyright 2026, todos los derechos reservados); pesos de modelos bajo licencias de sus respectivos proveedores |
+| Formato de pesos | No disponible (los pesos no estan incluidos; el runtime valida dependencias Python de GEM-X/SOMA-X) |
+| Tamano del repositorio | 3,1 GB |
+| Plataforma objetivo | Windows x64, Blender 5.2 LTS, GPU NVIDIA con CUDA para inferencia |
+| Runtime incluido | Python 3.12.10 local, PyTorch 2.11.0, CUDA 12.8 |
+| Extension Blender | v0.0.3, 106.206 bytes, 22 archivos, SHA-256 `c373dce29330be138e28ce7049e420a580e7acf9d2211963ae32f241df5e2a60` |
+| Archivo legacy runtime | 1.0.0, 3.141.367.826 bytes, SHA-256 `c764ffb8b9f4b1dade5c22cb811a6629da2ee2d5f8b5ad500d4d42424c499b8c` |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena ningun modelo. Su funcion es orquestar un pipeline de captura de movimiento compuesto por tres piezas externas: el modelo GEM-X de NVIDIA (estimacion de cuerpo y movimiento, con ficheros `body_s240000.ckpt`, `vitpose.pth` y `motion_native77_e774_s292175.ckpt`), los assets de geometria SOMA-X de NVIDIA (version nativa v0.3.3) y el detector de personas YOLOX COCO de Megvii (`yolox_x.onnx`). El worker de MotionSmith ejecuta la inferencia en un proceso separado del de Blender, de modo que las importaciones pesadas de PyTorch y CUDA no bloquean la interfaz del editor.
+El repositorio no documenta entrenamiento de ningún modelo propio. El runtime 1.0.0 agrupa un intérprete Python 3.12.10 para Windows x64 de ámbito de aplicación, PyTorch 2.11.0 con CUDA 12.8, un worker de MotionSmith Mocap con reserva compartida de GPU, y configuración de captura YOLOX COCO junto con avisos de licencias de terceros. El README indica explícitamente que no se incluyen pesos de modelos, activos de geometría SOMA, binarios de FFmpeg, Blender, material de rodaje ni proyectos de usuario.
 
-La validacion declarada por el autor se realizo sobre Windows con una RTX 5070 Ti y los prerrequisitos externos de FFmpeg y drivers: se extrajo el archivo en una ruta con espacios, se verifico la importacion de Python y paquetes con variables `PYTHONHOME`/`PYTHONPATH` invalidadas deliberadamente, se ejecuto una captura real de 60 fotogramas a 30 fps con el flujo GEM -> Contact/IK -> SOMA77 BVH y se comprobo la lectura de 78 joints con transformaciones finitas y rotaciones correctas. El propio autor advierte que no es una certificacion de maquina limpia ni de todas las GPU.
+La extensión de Blender (v0.0.3) actúa como capa de integración: ofrece descarga directa de GEM-X como modelo por defecto (sin API key), y soporta opcionalmente FlowHMR, ExMR, GVHMR, PromptHMR y MAMMA multicámara con detección de personas ("Find People"), remuestreo SLERP para vídeos por debajo de 30 fps con pulldown de fotogramas duplicados, suavizado SO(3) selectivo en GEM-X y corrección de movimiento. Para streaming en tiempo real emplea PEAR Live Link desde webcam de PC, cámara IP Android (HTTP/RTSP) o un stream RGB externo en `127.0.0.1:49168`, con suavizado en vivo, realineado vertical, seguimiento de dedos con calibración 3-DOF de palma y alineación de brazo en A-pose, shape keys ARKit y grabación de tomas en Actions de Blender 5.2.
 
 ## Capacidades
 
-- Captura de movimiento corporal a partir de video, mediante el pipeline GEM-X + SOMA-X, con salida en formato BVH (78 joints verificados).
-- Deteccion de personas en imagen con YOLOX COCO (`yolox_x.onnx`), con configuracion por defecto que evita el detector Human-Art por su caracter no comercial.
-- Ejecucion aislada del worker de captura en un proceso separado de Blender, con reserva compartida de GPU gestionada por MotionSmith.
-- Entorno Python 3.12.10 autocontenido para Windows x64, sin dependencia de una instalacion de Python del sistema.
-- Soporte de ejecucion local y offline una vez instalados los assets de modelo.
-- Integracion como backend de la extension MotionSmith Mocap para Blender mediante configuracion de Runtime Root y Backend folder.
-- No incluye capacidades de generacion de texto, razonamiento, codigo, vision general, tool calling ni agentes: es un componente de captura de movimiento.
+- Captura de movimiento desde vídeo offline mediante seis modelos de IA: GEM-X (por defecto), FlowHMR, ExMR, GVHMR, PromptHMR y MAMMA multicámara.
+- Streaming de mocap en tiempo real (PEAR Live Link) desde webcam, cámara IP o stream RGB externo.
+- Detección y telemetría de múltiples personas para configuraciones multicámara.
+- Remuestreo automático con SLERP de vídeos de baja frecuencia de fotogramas, con pulldown de duplicados.
+- Suavizado configurable de rotaciones SO(3) y corrección de movimiento.
+- Captura facial mediante shape keys ARKit.
+- Seguimiento de dedos con calibración de palma 3-DOF y alineación de brazos en A-pose.
+- Retargeting a rigs Mixamo y Rigify, y biblioteca de mocap integrada.
+- Grabación de tomas en Actions de Blender 5.2 con ranuras (slotted Actions).
+- Interoperabilidad con MotionSmith Animate mediante perfiles extendidos y cambio de pestaña en la barra lateral.
+- Aceleración por GPU NVIDIA CUDA obligatoria para la inferencia.
 
 ## Casos de uso
 
-- Captura de movimiento para animacion en Blender: el usuario graba video de un interprete y el runtime produce un BVH de 78 joints que puede importarse como animacion esqueletica, evitando el coste de un estudio de mocap dedicado.
-- Previsualizacion rapida de animaciones: al ejecutarse en un worker separado, permite iterar sobre tomas sin bloquear la interfaz de Blender durante la inferencia.
-- Produccion de animacion independiente: al no requerir Python del sistema y funcionar offline, encaja en estaciones de trabajo Windows x64 con GPU NVIDIA consumer, como la RTX 5070 Ti usada en la validacion.
-- Integracion en pipelines de postproduccion: la salida BVH es un formato estandar que puede procesarse con herramientas DCC convencionales para retargeting y edicion.
-- Entornos con requisitos de aislamiento: el empaquetado autocontenido y la ausencia de descargas automaticas de modelos facilitan el despliegue en maquinas con politicas restrictivas de red.
-- Investigacion en vision por computador aplicada: sirve como entorno reproducible para probar los modelos GEM-X y SOMA-X de NVIDIA sobre video propio, sustituyendo los pesos por los oficiales.
+- **Animación de personajes en Blender a partir de vídeo de referencia**: se graba a un intérprete con una cámara RGB, se pasa el vídeo por GEM-X en modo offline y se obtienen acciones retargeteadas a Mixamo o Rigify, evitando sesiones de captura con trajes de marcadores.
+- **Captura multicámara para escenas con varios personajes**: el pipeline MAMMA con detección de personas y remuestreo SLERP permite reconstruir movimientos de varios intérpretes que interactúan, algo habitual en animación de escenas de diálogo.
+- **Animación facial y gestual de personajes**: las shape keys ARKit y el seguimiento de dedos con calibración 3-DOF permiten trasladar mímica y gestos de manos a personajes con blendshapes faciales estándar.
+- **Doblaje y animación para producción indie o educativa**: al ser la extensión gratuita (GPL-3.0-or-later) y no requerir API key para GEM-X, estudios pequeños y docencia pueden montar un pipeline de captura sin licencias costosas, usando una GPU NVIDIA consumer.
+- **Streaming de actuación en vivo para Vtubers y animación en tiempo real**: PEAR Live Link entrega esqueletos a Blender 5.2 con suavizado en directo desde webcam o cámara IP Android, y graba tomas si se necesita revisión posterior.
+- **Producción con MotionSmith Animate**: los usuarios del producto Animate pueden alternar pestaña en la barra lateral de Blender y compartir perfiles de retargeting y biblioteca de mocap, reduciendo el trabajo manual de configuración entre herramientas.
+- **Integración con pipelines de captura de pose existentes**: si un estudio ya dispone de pesos de FlowHMR o GVHMR, el runtime valida las dependencias Python de GEM-X/SOMA-X y unifica su ejecución bajo el worker de MotionSmith con reserva compartida de GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica de validacion declarada es funcional: una captura de 60 fotogramas a 30 fps completada con exito en una RTX 5070 Ti, con lectura de 78 joints en BVH.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Depende de los pesos externos de GEM-X, SOMA-X y YOLOX, que no se distribuyen en el paquete.
-- GPU recomendadas: no disponible de forma oficial; la validacion se realizo en una NVIDIA RTX 5070 Ti con CUDA 12.8.
-- Compatibilidad con GPU consumer: el autor valida explicitamente una GPU consumer (RTX 5070 Ti), pero advierte que no es una certificacion para todas las GPU.
-- Driver: se requiere un driver NVIDIA compatible con CUDA 12.8.
-- Software adicional obligatorio: FFmpeg disponible en `PATH` y Microsoft Visual C++ x64 Runtime.
-- Opciones de despliegue: extraccion del ZIP en una carpeta escribible fuera de AppData y configuracion de Runtime Root y Backend folder en las preferencias de MotionSmith Mocap. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput: no disponibles; solo se conoce la validacion de 60 fotogramas a 30 fps sin cifras de tiempo.
+- Se requiere GPU NVIDIA con CUDA para la inferencia; el README especifica "NVIDIA CUDA GPU required for inference".
+- El runtime 1.0.0 embebe PyTorch 2.11.0 con CUDA 12.8 sobre Windows x64; no hay soporte documentado para Linux ni macOS.
+- El archivo de runtime pesa aproximadamente 3,14 GB; no incluye pesos de modelos, que se descargan aparte (GEM-X, PEAR, etc.) y consumen espacio adicional.
+- VRAM estimada: no disponible (los pesos de los modelos no se alojan ni se documentan en el repositorio, por lo que el consumo real depende de GEM-X, PEAR o los modelos opcionales).
+- GPU recomendadas: no disponible en la documentación del repositorio. Las pistolas de estos modelos son transformadores de estimación de pose humana, por lo que en la práctica conviene una GPU NVIDIA con varios GB de VRAM, pero no hay cifra oficial.
+- Cabida en GPU consumer: probable para modelos de estimación de pose monocámara, pero no hay datos confirmados en el repositorio.
+- Opciones de despliegue: la extensión se instala en Blender 5.2 LTS (Edit → Preferences → Get Extensions → Install from Disk) y el runtime se ubica en `%LOCALAPPDATA%\MotionSmith\Mocap\` con subcarpetas `Video\` y `Live\`. No hay rutas de despliegue con vLLM, llama.cpp, Ollama ni TGI, porque no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Aspecto | MotionSmith Mocap Runtime | NVIDIA GEM-X (pesos) | NVIDIA SOMA-X (assets) |
-|---|---|---|---|
-| Tipo | Runtime de software empaquetado | Modelo de estimacion de cuerpo/movimiento | Assets de geometria y esqueleto |
-| Parametros | No aplica | No disponible | No aplica |
-| Contexto | No aplica | No disponible | No aplica |
-| Licencia | Mixta, propietaria + terceros | Terminos del proveedor (NVIDIA) | Terminos del proveedor (NVIDIA) |
-| Disponibilidad | ZIP Windows x64 en Hugging Face | Hugging Face (nvidia/GEM-X) | Hugging Face (nvidia/SOMA-X) |
-
-No se dispone de informacion sobre alternativas de runtime equivalentes para mocap en Blender, por lo que la comparativa se limita a los componentes que el propio paquete integra.
+No disponible. El repositorio no aloja un modelo de IA propio, y la model card no ofrece comparaciones con herramientas de mocap alternativas (como Rokoko, Move.ai, Plask o DeepMotion) ni enlaces a benchmarks. Los modelos subyacentes (GEM-X, GVHMR, PromptHMR, FlowHMR, ExMR) sí tienen artefactos propios y comparativas publicadas en sus respectivos repositorios, pero no se incluyen aquí.
 
 ## Limitaciones y advertencias
 
-- No es un modelo entrenado: cualquier evaluacion de calidad, sesgos o alucinacion debe hacerse sobre los pesos externos de GEM-X, SOMA-X y YOLOX, no sobre este repositorio.
-- El runtime no descarga modelos automaticamente; sin instalar manualmente los assets en `weights/` y `soma/`, el pipeline no funciona.
-- Requiere Windows x64 exclusivamente; no se documenta soporte para Linux ni macOS.
-- Depende de CUDA 12.8 y de un driver NVIDIA compatible; no se garantiza funcionamiento en GPU AMD o Intel.
-- La validacion se realizo en una unica GPU (RTX 5070 Ti) y no constituye una certificacion de maquina limpia ni de todas las GPU.
-- Licencia mixta y restrictiva: el codigo de MotionSmith AI es propietario con todos los derechos reservados, y los componentes de terceros conservan sus propias licencias; el archivo no concede licencia sobre los pesos obtenidos por separado.
-- La configuracion por defecto evita el detector Human-Art por su caracter no comercial, lo que puede limitar la deteccion en escenarios no cubiertos por COCO.
-- No se incluyen FFmpeg, Blender, footage ni proyectos de usuario; su ausencia puede impedir la ejecucion si no se instalan aparte.
-- El repositorio presenta cero descargas y cero likes, sin historial de uso comunitario que permita contrastar la validacion del autor.
+- No es un modelo de IA: no contiene pesos entrenados; las descargas del repositorio solo aportan software de ejecución y la extensión de Blender.
+- Restricción de plataforma: exclusivo para Windows x64; el runtime 1.0.0 está construido con Python 3.12.10 y PyTorch CUDA 12.8 orientados a esa plataforma.
+- Dependencia de Blender 5.2 LTS: la extensión v0.0.3 está dirigida a esa versión; versiones anteriores de Blender no están garantizadas.
+- Licencias mixtas: la extensión es GPL-3.0-or-later, pero el worker propietario del runtime 1.0.0 es propiedad de MotionSmith AI con todos los derechos reservados, y los pesos de GEM-X, PEAR y el resto de modelos quedan sujetos a las licencias de sus proveedores. Cualquier uso comercial debe revisar `LICENSES/README.md`, las noticias de componentes de terceros y `runtime/Scripts/LICENSE.txt`.
+- El archivo de runtime legacy 1.0.0 se conserva sin cambios por compatibilidad con su `installer.py`; para el flujo actual con PEAR Live Link y el conjunto de modelos V2 hay que seguir la organización de runtime compartido descrita en las guías de la web de MotionSmith.
+- No se documentan sesgos, tasas de error ni límites de calidad en la detección de poses; las inferencias dependen de los modelos de terceros descargados, con sus propias limitaciones.
+- La reserva compartida de GPU del worker puede generar contención si se ejecutan inferencias simultáneas con MotionSmith Animate.
+- No se distribuyen binarios de FFmpeg, geometría SOMA ni Blender: hay que obtenerlos por separado para completar el pipeline.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime
-- Descarga del runtime 1.0.0 Windows x64: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/resolve/main/MotionSmith-Mocap-Runtime-1.0.0-windows-x64.zip?download=true
-- Seccion de licencias de la model card: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/blob/main/README.md#licensing
-- NVIDIA GEM-X: https://huggingface.co/nvidia/GEM-X
-- NVIDIA SOMA-X: https://huggingface.co/nvidia/SOMA-X
-- Megvii YOLOX: https://github.com/Megvii-BaseDetection/YOLOX
+- Página del producto MotionSmith Mocap: https://www.motionsmithai.com/p/motionsmith-mocap.html
+- Producto complementario MotionSmith Animate: https://www.motionsmithai.com/p/motionsmith-animate.html
+- Guía de runtime V2: https://www.motionsmithai.com/p/motionsmith-docs-v2.html#mocap
+- Guía de modelos opcionales: https://www.motionsmithai.com/p/motionsmith-v2-mocap-models-runtime.html#pipelines
+- Guía de configuración de Live Link: https://www.motionsmithai.com/p/motionsmith-v2-mocap-models-runtime.html#live-link
+- Extensión Blender v0.0.3 (ZIP): https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/resolve/main/blender-addon/motionsmith_mocap-0.0.3-windows_x64.zip
+- Runtime legacy 1.0.0 (ZIP): https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/resolve/main/MotionSmith-Mocap-Runtime-1.0.0-windows-x64.zip
+- Manifiesto del runtime: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/blob/main/runtime-manifest.json
+- Sumas SHA-256: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/blob/main/SHA256SUMS.txt
+- Sección de licencias del README: https://huggingface.co/Serqan/MotionSmith-Mocap-Runtime/blob/main/README.md#licensing

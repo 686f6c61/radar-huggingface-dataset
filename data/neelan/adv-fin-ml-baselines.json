@@ -50,25 +50,25 @@
       "task": "AFML Financial Meta-Labelling & Overlapping-Label Diagnostics",
       "dataset": "Binance DOGE/USDT Perpetual AggTrades",
       "metric": "Ch03 Meta-Labeller Purged 5-Fold CV Accuracy",
-      "value": 0.5119
+      "value": 0.5015
     },
     {
       "task": "AFML Financial Meta-Labelling & Overlapping-Label Diagnostics",
       "dataset": "Binance DOGE/USDT Perpetual AggTrades",
       "metric": "Ch06 Default RF OOB Accuracy (Inflated)",
-      "value": 0.7695
+      "value": 0.7434
     },
     {
       "task": "AFML Financial Meta-Labelling & Overlapping-Label Diagnostics",
       "dataset": "Binance DOGE/USDT Perpetual AggTrades",
       "metric": "Ch06 Default RF Purged 5-Fold CV Accuracy",
-      "value": 0.5467
+      "value": 0.552
     },
     {
       "task": "AFML Financial Meta-Labelling & Overlapping-Label Diagnostics",
       "dataset": "Binance DOGE/USDT Perpetual AggTrades",
       "metric": "Ch06 Uniqueness-Capped Bagging Purged 5-Fold CV Accuracy",
-      "value": 0.5535
+      "value": 0.5618
     }
   ],
   "sources": []

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-Mezzo listening packs es un conjunto de siete modelos de reconocimiento automático del habla (ASR) en formato ONNX, uno por idioma (ingles, espanol, frances, aleman, italiano, portugues y ruso), desarrollado por Mezzofluent. Su funcion concreta es el alineamiento forzado (*forced alignment*) de audio de audiolibros con el texto del libro correspondiente, de modo que la aplicacion Mezzo pueda resaltar cada palabra a medida que el narrador la pronuncia.
+Mezzo listening packs es una coleccion de ocho modelos de reconocimiento de voz exportados a ONNX en precision de 8 bits, uno por idioma (ingles, espanol, frances, aleman, italiano, portugues, ruso y neerlandes), publicada por Mezzofluent el 15 de diciembre de 2026. Cada fichero es una exportacion cuantizada de los modelos wav2vec2-large-xlsr-53 ajustados por Jonatas Grosman sobre `facebook/wav2vec2-large-xlsr-53` de Meta AI, y se usa para alineamiento forzado (forced alignment) de audio frente a texto.
 
-Tecnicamente son exportaciones a ONNX de los modelos `wav2vec2-large-xlsr-53-*` fine-tuneados por Jonatas Grosman sobre Common Voice y otros corpus abiertos, derivados a su vez de `facebook/wav2vec2-large-xlsr-53` de Meta AI. Cada fichero ha sido cuantizado dinamicamente a 8 bits (QUInt8) con ONNX Runtime, lo que reduce el peso del repositorio a 2,5 GB para los siete idiomas y permite ejecutar la inferencia en dispositivos con recursos limitados.
+La funcion concreta dentro de la aplicacion Mezzo es la sincronizacion de audiolibros con su libro impreso o electronico: los modelos alinean la pista de voz narrada con el texto para que las palabras se iluminen a medida que el narrador las lee. El repositorio no contiene un pipeline de pipeline_tag declarado; es un conjunto de artefactos de inferencia listos para ONNX Runtime, con un total de 2,8 GB y licencia Apache 2.0.
 
-La relevancia practica reside en que ofrece un pipeline de alineamiento listo para produccion, multilingue y con licencia Apache 2.0, sin necesidad de entrenar modelos propios ni de depender de servicios en la nube.
+Su relevancia practica reside en el empaquetado: expone en un unico repositorio ocho modelos de 300 millones de parametros cuantizados a QUInt8, con entradas y salidas homogeneas, lo que simplifica el despliegue multiplataforma de alineamiento fonetico sin depender de PyTorch ni de toolchains de compilacion propietarias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer encoder con cabecera CTC), exportado a ONNX |
-| Parametros totales | no disponible (los modelos base `wav2vec2-large-xlsr-53` tienen del orden de 300 M, no confirmado en la informacion) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de audio a 16 kHz mono; salida de una fila por cada 20 ms de audio) |
-| Tipos de cuantizacion | ONNX Runtime dynamic quantization con `weight_type=QUInt8` en MatMul y Gemm |
-| Idiomas soportados | en, es, fr, de, it, pt, ru |
+| Arquitectura | Transformer wav2vec2-large-xlsr-53 con cabeza CTC (clasificacion temporal conexionista) |
+| Parametros totales | Aproximadamente 300 millones por fichero (segun el modelo base wav2vec2-large-xlsr-53); valor exacto no disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (modelo de audio; la ventana de entrada depende del tramo de audio procesado, con una salida por cada 20 ms) |
+| Tipos de cuantizacion | INT8 dinamica (QUInt8 en operadores MatMul y Gemm) |
+| Idiomas soportados | Ingles, espanol, frances, aleman, italiano, portugues, ruso y neerlandes |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (int8), un fichero `read_along_<lang>_int8.onnx` por idioma |
+| Formato de pesos | ONNX (un fichero por idioma, `read_along_<codigo>_int8.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-Cada fichero es un export ONNX de un modelo `wav2vec2-large-xlsr-53` fine-tuneado para ASR con cabecera CTC sobre el vocabulario `vocab.json` del modelo base. La entrada es `input_values`: audio mono a 16 kHz normalizado a media cero y varianza unitaria. La salida son `logits` con una fila por cada 20 ms de audio, que se usan para el alineamiento forzado contra la transcripcion del libro.
+Cada fichero procede de una familia de modelos wav2vec2-large-xlsr-53, cuya arquitectura combina un extractor de caracteristicas convolucional, un codificador de transformador y una cabeza de clasificacion CTC. El modelo base `facebook/wav2vec2-large-xlsr-53` fue preentrenado con el objetivo de enmascaramiento contrastivo sobre audio multilingue (por encima de 50 idiomas) y posteriormente ajustado por Jonatas Grosman en un idioma concreto usando Common Voice y otros corpus de voz abiertos. La salida es un tensor `logits` con una fila cada 20 milisegundos de audio sobre el vocabulario del modelo base (`vocab.json`).
 
-Los modelos base fueron entrenados por Jonatas Grosman sobre Common Voice y otros datos de voz abiertos, partiendo de `facebook/wav2vec2-large-xlsr-53`. Mezzofluent no ha reentrenado los pesos: ha tomado exportaciones ONNX ya existentes de terceros (XDcobra para espanol, aleman e italiano; Poulpidot para frances; onnx-community para portugues y ruso; Okello para ingles, con transposiciones de pesos plegadas y entradas/salidas renombradas) y les ha aplicado cuantizacion dinamica a 8 bits con ONNX Runtime. No se documenta en la model card el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
+Mezzofluent no ha entrenado modelos propios: ha recopilado exportaciones ONNX de terceros y las ha normalizado. El proceso incluye ONNX Runtime Dynamic Quantization con `weight_type=QUInt8`, limitada a los operadores MatMul y Gemm, aplicada a las exportaciones existentes (espanol, aleman e italiano de XDcobra; frances de Poulpidot; portugues y ruso de onnx-community; ingles de Okello, cuyas transposiciones de pesos se incorporaron y cuyas entradas y salidas se renombraron; neerlandes de XDcobra sin cambios). La entrada esperada es `input_values`, audio mono a 16 kHz normalizado a media cero y varianza unitaria.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla (ASR) con salida CTC en siete idiomas.
-- Alineamiento forzado de audio con texto: permite obtener marcas temporales por palabra para sincronizar audiolibros.
-- Procesamiento de audio a 16 kHz mono con normalizacion a media cero y varianza unitaria.
-- Salida con resolucion temporal de 20 ms por token, adecuada para resaltado de palabras en tiempo real.
-- Ejecucion en local mediante ONNX Runtime, sin dependencia de API externa.
-- Multilingue: un modelo independiente por idioma (en, es, fr, de, it, pt, ru).
-- No soporta tool calling, agentes, vision, audio generativo ni razonamiento multi-paso: es un modelo puramente acustico.
+- Reconocimiento de voz (ASR) mediante decodificacion CTC en los ocho idiomas incluidos.
+- Alineamiento forzado de audio frente a transcripcion, con resolucion temporal de 20 ms por fotograma, adecuado para resaltar palabras o frases en reproduccion sincronizada.
+- Procesamiento por tramos de audio con normalizacion estandarizada (16 kHz, mono, media cero y varianza unitaria).
+- Inferencia portatil mediante ONNX Runtime en CPU, GPU y plataformas moviles o de escritorio con backend ONNX compatible.
+- No dispone de tool calling, function calling, modo de razonamiento ni capacidades de agentes: es un modelo acustico puro.
+- No realiza traduccion ni comprension de texto; se limita a la transcripcion fonetica subyacente del audio.
 
 ## Casos de uso
 
-- Sincronizacion de audiolibros con texto: el modelo alinea el audio del narrador con la transcripcion del libro y produce marcas temporales por palabra, que la aplicacion usa para resaltar cada palabra mientras se reproduce el audio.
-- Aplicaciones de lectura asistida (read-along): permite que lectores con dificultades o estudiantes de idiomas sigan el texto iluminado en tiempo real, con un fichero int8 por idioma que se descarga bajo demanda.
-- Generacion de subtitulos con marcas por palabra: la salida CTC a 20 ms por token permite construir subtitulos sincronizados a nivel de palabra para contenido en siete idiomas.
-- Indexacion y busqueda de archivos de audio: al alinear transcripciones con audio se pueden generar indices temporales que permiten saltar a un fragmento concreto de una grabacion larga.
-- Transcripcion offline en dispositivos: al ser un ONNX int8 de pocos cientos de MB por idioma, puede ejecutarse en portatiles o moviles sin conexion, util en entornos con privacidad estricta.
-- Alineamiento de corpus para investigacion en fonetica o prosodia: la resolucion de 20 ms por token permite extraer duraciones de palabras y silabas para analisis linguistico.
-- Validacion de calidad de locuciones: comparar el audio grabado con el guion y detectar omisiones o desviaciones mediante las marcas de alineamiento.
+- Sincronizacion de audiolibros con texto: Mezzo usa los modelos para alinear la narracion con el capitulo del libro y que la aplicacion ilumine cada palabra; el horizonte de 20 ms por fotograma ofrece la granularidad necesaria para lectura acompanada.
+- Generacion de subtitulos con marcas de tiempo: suministrar audio y transcripcion al modelo para obtener fuerzas de tiempo por token y exportar SRT o WebVTT; es el caso clasico de una cabeza CTC con alineamiento forzado.
+- Entrenamiento de sistemas de pronunciacion y correccion fonetica: las probabilidades por fotograma permiten comparar la produccion del usuario con la esperada en aplicaciones de aprendizaje de idiomas.
+- Busqueda y anotacion de archivos de audio en archivos historicos: alinear transcripciones existentes con grabaciones de radio, podcast o entrevistas permite crear indices temporales sin pasar por un ASR completo en la nube.
+- Verificacion de calidad de locucion en produccion de audio: comprobar que una narracion grabada coincide con el guion y detectar omisiones o cambios de orden mediante la alineacion.
+- Transcripcion offline en aplicaciones de escritorio o moviles: el tamano INT8 por idioma y el formato ONNX permiten ejecutar el reconocimiento localmente en dispositivos con recursos limitados.
+- Segmentacion de audio en tareas de formacion o accesibilidad: dividir grabaciones largas en frases o palabras activables para navegacion asistida.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +52,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; al ser modelos wav2vec2-large (~300 M de parametros en el base) cuantizados a int8, el peso por idioma es del orden de cientos de MB (el repositorio completo con siete ficheros ocupa 2,5 GB).
-- GPU recomendadas: no se especifican; al ejecutarse con ONNX Runtime, funciona tanto en CPU como en GPU (CUDA o DirectML) y en aceleradores como CoreML.
-- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU consumer con unos pocos GB de VRAM al cargar un solo idioma; no se aportan cifras concretas.
-- Opciones de despliegue: ONNX Runtime (principal), con soporte de ejecucion en CPU, CUDA, CoreML y DirectML; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 2,8 GB en total para ocho ficheros, lo que corresponde aproximadamente a 350 MB por modelo INT8; en ejecucion, la memoria adicional para activaciones es moderada, aunque no se documentan cifras exactas.
+- GPU recomendadas: no disponibles de forma especifica en la informacion proporcionada; cualquier GPU con soporte de ONNX Runtime (por ejemplo, RTX 3090 o superiores) es compatible.
+- Compatibilidad con GPU de consumo: si, los ficheros INT8 de 300 millones de parametros caben holgadamente en GPUs de consumo actuales e incluso en GPUs integradas, segun la documentacion ausente no disponible.
+- Opciones de despliegue: ONNX Runtime (CPU o GPU) es el camino natural; no se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que el modelo no es autoregresivo de texto sino un acoustic encoder CTC.
+- Latencia y throughput estimados: no disponibles; dependen del backend y del hardware, no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / entrada | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mezzo listening packs | no disponible (base ~300 M) | audio 16 kHz mono, salida cada 20 ms | 7 (en, es, fr, de, it, pt, ru) | Apache 2.0 | ONNX int8 |
-| jonatasgrosman/wav2vec2-large-xlsr-53-* (base) | ~300 M (no confirmado) | audio 16 kHz mono | uno por modelo | Apache 2.0 | PyTorch / safetensors |
-| onnx-community/wav2vec2-large-xlsr-53-* | ~300 M (no confirmado) | audio 16 kHz mono | uno por modelo | Apache 2.0 | ONNX |
-| facebook/wav2vec2-large-xlsr-53 | ~300 M (no confirmado) | audio 16 kHz mono | 53 idiomas en preentrenamiento | Apache 2.0 | PyTorch / safetensors |
+| Mezzo listening packs (este repo) | ~300 M por idioma, INT8 | Audio, salida cada 20 ms; longitud de ventana no disponible | No publicado | Apache 2.0 | ONNX, 8 idiomas |
+| jonatasgrosman/wav2vec2-large-xlsr-53 (modelos base) | ~300 M | Igual arquitectura | Referencia de la que derivan | Apache 2.0 | Hugging Face, PyTorch |
+| wav2vec2-large-xlsr-53 de facebook | ~317 M | Audio, preentrenamiento multilingue | Ampliamente reportado en Common Voice | Apache 2.0 | Hugging Face |
 
-La diferencia principal frente a los modelos base es el empaquetado: Mezzofluent agrupa siete idiomas en un solo repositorio, con cuantizacion int8 y nombres de fichero homogeneos orientados al alineamiento forzado, mientras que los modelos de origen se distribuyen por separado y sin cuantizar.
+Los modelos base de Jonatas Grosman son la referencia directa: Mezzofluent solo aporta la cuantizacion INT8 y el empaquetado homogeneo por idioma. `facebook/wav2vec2-large-xlsr-53` es el preentrenamiento original, mas general pero sin ajuste por idioma. No se dispone de comparaciones con otros modelos de alineamiento forzado (por ejemplo, WhisperX o Montreal Forced Aligner) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado evaluaciones de sesgo ni de tasa de error (WER) para estos ficheros cuantizados; la cuantizacion int8 puede degradar ligeramente la precision respecto a los modelos base en punto flotante.
-- Riesgo de alucinacion en el sentido de transcripciones erroneas cuando el audio tiene ruido, acentos no representados en Common Voice o calidad baja; el alineamiento forzado depende de que la transcripcion coincida con el audio.
-- La salida es CTC sobre el vocabulario del modelo base; no hay puntuacion ni normalizacion de texto garantizada.
-- Cobertura limitada a siete idiomas; no se documenta soporte para otros.
-- La licencia Apache 2.0 permite uso comercial, pero al ser obras derivadas de modelos de terceros conviene conservar los avisos de atribucion de los modelos base y de Meta AI.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia publica de uso en produccion.
-- No se documenta el proceso de exportacion ni scripts de evaluacion, lo que dificulta reproducir la cuantizacion.
+- Sesgos: los modelos base se entrenaron principalmente con Common Voice y otros corpus abiertos; su rendimiento puede degradarse con acentos, ruido de fondo o audio de baja calidad, riesgo no cuantificado en la informacion disponible.
+- Alucinacion: al ser un modelo acustico CTC, no genera texto creativo, pero puede producir transcripciones incorrectas o saltos en silencios y segmentos con musica.
+- Limitaciones de contexto e idioma: solo cubre ocho idiomas y no dispone de capacidad para otros; la alineacion depende de una transcripcion de referencia razonable.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificacion con atribucion; los modelos derivados deben conservar los avisos de licencia y de atribucion a los autores originales.
+- Advertencias para produccion: la cuantizacion INT8 puede reducir la precision respecto a los modelos en FP32; la cuantizacion se limita a MatMul y Gemm, pero no se documenta la degradacion medida. El repositorio no indica la precision esperada por idioma ni proporciona un script de evaluacion.
+- El repositorio tiene cero descargas y cero likes en el momento de la consulta, por lo que la validacion comunitaria es nula.
+- No esta claro si el pipeline_tag deberia ser ASR o alineamiento; la etiqueta no se proporciona, y la ausencia de documentacion sobre la firma de entrada/salida adicional a la descripcion textual puede requerir pruebas previas antes de integrarlo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Mezzofluent/mezzo-listening-packs
 - Modelo base de Meta AI: https://huggingface.co/facebook/wav2vec2-large-xlsr-53
-- Modelos base de Jonatas Grosman (ejemplo en ingles): https://huggingface.co/jonatasgrosman/wav2vec2-large-xlsr-53-english
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Modelos base de Jonatas Grosman: https://huggingface.co/jonatasgrosman

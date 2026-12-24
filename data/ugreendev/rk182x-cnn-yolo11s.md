@@ -2,96 +2,87 @@
 
 ## Resumen
 
-RK182X-CNN-YOLO11s es un modelo de detección de objetos basado en la arquitectura YOLO11s de Ultralytics, convertido al formato RKNN para su ejecución sobre las NPU de los chips Rockchip RK1820 y RK1828. Lo publica el usuario UGREENDEV en Hugging Face y ModelScope, y no se trata de un modelo entrenado desde cero, sino de una conversión de los pesos ONNX oficiales de YOLO11s a un binario optimizado para el runtime RKNN v1.1.0.
+CNN-YOLO11s-T20 es un modelo de deteccion de objetos por CNN publicado por UGREENDEV en Hugging Face, convertido a formato RKNN a partir del modelo Ultralytics YOLO11s en ONNX para ejecutarse sobre los aceleradores NPU Rockchip RK1820 y RK1828. El repositorio ofrece una configuracion unica optimizada para inferencia en dispositivos embebidos: entrada de 640x640, cuantizacion w8a8 y uso de un unico nucleo NPU.
 
-La relevancia del artefacto es de despliegue: permite ejecutar un detector YOLO11s de resolución 640x640 con cuantización w8a8 (pesos y activaciones de 8 bits) sobre una única NPU del chip RK182X, lo que lo hace útil para sistemas embebidos, cámaras inteligentes y dispositivos de borde con aceleración Rockchip. No aporta innovaciones en arquitectura ni en entrenamiento: hereda íntegramente el diseño CNN de YOLO11s.
+El modelo resuelve el problema de desplegar deteccion de objetos en hardware Rockchip con runtime RKNN v1.1.0, permitiendo ejecutar una red YOLO11s de forma eficiente en placas integradas sin necesidad de GPU dedicada. Es relevante para desarrolladores que trabajan en sistemas de vision por computador en el borde (edge AI), donde el consumo, el espacio y la compatibilidad con la NPU del SoC son factores criticos.
 
-El repositorio tiene un tamaño declarado de 0.0 GB, sin descargas ni likes en el momento de la consulta, y una licencia etiquetada como "other" que remite a la AGPL-3.0 del modelo original de Ultralytics, con las condiciones adicionales del RKNN Toolkit y del RKNN Runtime.
+Se trata de un modelo de vision puro, sin capacidades de lenguaje natural ni generacion de texto. Su valor esta en la portabilidad del modelo original de Ultralytics al ecosistema RKNN, con verificacion de integridad mediante SHA-256 y documentacion de compatibilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | CNN (YOLO11s de Ultralytics, convertida a RKNN) |
-| Parametros totales | no disponible (YOLO11s ronda los 9,4 M según Ultralytics; no confirmado en la model card) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Arquitectura | CNN (YOLO11s, red convolucional de deteccion de objetos) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de vision, sin contexto textual) |
 | Tipos de cuantizacion | w8a8 (pesos y activaciones de 8 bits) |
-| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
-| Licencia | other (modelo fuente bajo AGPL-3.0; aplican además licencias de RKNN Toolkit y RKNN Runtime) |
-| Formato de pesos | RKNN (runtime v1.1.0); el modelo fuente es ONNX |
-| Resolucion de entrada | 640x640 |
-| Chips soportados | RK1820, RK1828 |
-| Nucleos NPU | 1 |
-| Version de runtime RKNN | v1.1.0 |
-| Tarea | object-detection |
+| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
+| Licencia | other (modelo fuente bajo AGPL v3.0; se aplican ademas las licencias de RKNN Toolkit y RKNN Runtime) |
+| Formato de pesos | RKNN (runtime v1.1.0); modelo fuente en ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red convolucional YOLO11s, la variante "small" de la familia YOLO11 de Ultralytics, con entrada de 640x640 píxeles. No hay información en la model card sobre el dataset de entrenamiento, el número de tokens o imágenes, ni sobre fases de ajuste fino o RLHF, porque el autor no ha reentrenado el modelo: parte del ONNX oficial de Ultralytics y lo convierte a RKNN. La innovación técnica, por tanto, no está en la arquitectura sino en el pipeline de conversión y cuantización w8a8 para la NPU de Rockchip.
+CNN-YOLO11s-T20 deriva de Ultralytics YOLO11s, una red neuronal convolucional de tipo single-stage para deteccion de objetos. El repositorio proporciona la version convertida al formato RKNN, que compila el grafo ONNX original para ejecutarlo sobre la NPU de los chips RK1820 y RK1828 con cuantizacion w8a8 y resolucion de entrada de 640x640.
 
-La conversión se realiza con el RKNN Toolkit en su versión compatible con el runtime v1.1.0 y produce un artefacto que debe ejecutarse con el runtime y el driver correspondientes en el dispositivo. El repositorio incluye un directorio de configuración (`YOLO11s-640x640-w8a8-1`) con `config.json`, manifiesto de ficheros y sumas SHA-256 para verificar la integridad antes del despliegue.
+No se detallan en la informacion disponible los datos de entrenamiento (numero de tokens o imagenes, composicion del dataset) ni si el proceso de conversion incluyo ajuste fino o calibracion de cuantizacion especifica. La configuracion incluida usa un unico nucleo NPU (RKNN Runtime v1.1.0) y requiere el driver y runtime RKNN correspondientes, verificables en el dispositivo mediante `rknn-smi -v`.
 
 ## Capacidades
 
-- Detección de objetos en imágenes de 640x640 píxeles, con las clases del conjunto COCO que hereda YOLO11s (no detalladas en la model card).
-- Inferencia acelerada por NPU en chips Rockchip RK1820 y RK1828, con un solo núcleo NPU.
-- Ejecución cuantizada w8a8, pensada para dispositivos de borde con recursos limitados.
-- Verificación de integridad mediante SHA-256 de los ficheros del repositorio.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es exclusivamente un detector visual.
-- No dispone de modo "thinking", visión generativa, audio ni ninguna capacidad multimodal más allá de la detección.
+- Deteccion de objetos en imagenes con resolucion de entrada de 640x640, heredada de YOLO11s.
+- Inferencia sobre NPU Rockchip RK1820 y RK1828 mediante RKNN Runtime v1.1.0.
+- Cuantizacion w8a8 que reduce el consumo de memoria y acelera la inferencia en hardware embebido.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas ni capacidades conversacionales.
+- No dispone de soporte de tool calling ni de agentes.
+- No dispone de capacidades multilingues (modelo puramente de vision).
+- Verificacion de integridad de los ficheros mediante SHA-256.
 
 ## Casos de uso
 
-- Vigilancia perimetral en cámaras IP con SoC Rockchip: el modelo corre sobre la NPU RK182X a 640x640 y permite detectar personas, vehículos u objetos en el propio dispositivo, sin enviar vídeo a la nube.
-- Control de aforo y conteo de personas en comercios: al ser un detector ligero y cuantizado, puede integrarse en un flujo de vídeo continuo en un dispositivo de borde con bajo consumo.
-- Inspección industrial en línea de producción: detección de defectos o piezas en cintas transportadoras usando la NPU del chip, con latencia adecuada para procesos en tiempo real.
-- Drones y robótica móvil: el bajo consumo del RK182X y la cuantización w8a8 permiten ejecutar detección a bordo en plataformas con batería limitada.
-- Sistemas de aparcamiento inteligente: detección de vehículos y plazas libres en cámaras fijas, con procesamiento local y sin dependencia de conectividad.
-- Prototipado rápido en hardware Rockchip: sirve como referencia para validar el pipeline RKNN (runtime, driver, verificación SHA-256) antes de desplegar detectores propios entrenados con Ultralytics.
-- Automatización agrícola: detección de frutos, plagas o maquinaria en campo mediante cámaras conectadas a un SoC RK182X.
+- Vigilancia en el borde: desplegar el modelo en una placa con RK1820 o RK1828 para detectar personas y objetos en video en tiempo real, sin depender de la nube, gracias al formato RKNN optimizado para NPU.
+- Automatizacion industrial: inspeccion visual de productos en cinta transportadora, detectando defectos o piezas en imagenes de 640x640 en un dispositivo embebido de bajo consumo.
+- Domotica y seguridad: camaras IP basadas en Rockchip que ejecutan deteccion local de intrusiones o presencia, reduciendo el ancho de banda al enviar solo alertas.
+- Robotica de bajo consumo: percepcion basica para robots moviles o drones equipados con SoC Rockchip, usando la NPU para detectar obstaculos u objetos.
+- Agricultura de precision: deteccion de plagas, frutos o vegetacion en dispositivos de campo con energia limitada, aprovechando la cuantizacion w8a8.
+- Prototipado en borde: validar rapidamente modelos YOLO11s en placas RK182x antes de escalar a produccion, con verificacion de integridad de ficheros y versionado del runtime RKNN.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de mAP, latencia ni throughput para el modelo convertido.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Chips soportados: Rockchip RK1820 y RK1828, con un núcleo NPU.
-- Runtime: RKNN Runtime v1.1.0 y driver correspondiente; verificar la versión en el dispositivo con `rknn-smi -v` antes de ejecutar.
-- VRAM: no aplica; el modelo se ejecuta sobre la NPU del SoC, no sobre GPU dedicada.
-- GPU recomendadas: no aplica para inferencia; la conversión a RKNN se realiza en un entorno de desarrollo con RKNN Toolkit, no en GPU de consumo.
-- ¿Cabe en GPU de consumo? No es el objetivo: el artefacto está pensado para NPU integrada en SoC Rockchip.
-- Opciones de despliegue: RKNN Runtime sobre RK1820/RK1828; descarga vía `hf download` o `modelscope download`; verificación con `sha256sum -c SHA256SUMS`.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Almacenamiento: el repositorio declara 0.0 GB, aunque conviene comprobar el tamaño real tras la descarga.
+- Chips soportados: RK1820 y RK1828 (NPU Rockchip).
+- Runtime: RKNN Runtime v1.1.0 y driver compatible; verificar la version en el dispositivo con `rknn-smi -v`.
+- VRAM: no aplica; el modelo se ejecuta sobre NPU embebida con cuantizacion w8a8. No se informa del consumo exacto de memoria.
+- GPU recomendadas: no disponible; el despliegue esta orientado a NPU Rockchip, no a GPU.
+- Cabe en consumer GPU: no aplica (formato RKNN especifico para NPU Rockchip).
+- Opciones de despliegue: RKNN Runtime v1.1.0 sobre RK1820/RK1828; descarga completa o por configuracion via `hf download` o `snapshot_download`.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion | Formato | Hardware objetivo | Licencia |
-|---|---|---|---|---|---|
-| RK182X-CNN-YOLO11s | no disponible (YOLO11s ~9,4 M según Ultralytics) | 640x640 | RKNN w8a8 | NPU RK1820/RK1828 | other (fuente AGPL-3.0) |
-| YOLO11s ONNX (Ultralytics) | ~9,4 M (según Ultralytics) | 640x640 | ONNX | CPU/GPU genérica | AGPL-3.0 |
-| YOLOv8s (Ultralytics) | no disponible en la información | 640x640 | ONNX/PyTorch | CPU/GPU genérica | AGPL-3.0 |
-| Otros detectores RKNN de la comunidad | no disponible | variable | RKNN | NPU Rockchip | variable |
+| Modelo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| CNN-YOLO11s-T20 (este modelo) | no disponible | 640x640 | other (fuente AGPL v3.0) | Hugging Face, formato RKNN para RK1820/RK1828 |
+| Ultralytics YOLO11s | no disponible | 640x640 | AGPL v3.0 | Ultralytics / GitHub, formato ONNX/PyTorch |
+| no disponible | - | - | - | - |
 
-La comparación con alternativas concretas de la misma categoría (detectores RKNN para RK182X) no está disponible en la información proporcionada.
+No se dispone de informacion sobre otros modelos comparables en la fuente proporcionada mas alla del modelo fuente Ultralytics YOLO11s.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en chips RK1820 y RK1828; no es portable a otras NPU ni a GPU genéricas sin reconversión.
-- Requiere el runtime RKNN v1.1.0 y el driver correspondiente; una versión distinta en el dispositivo puede impedir la ejecución.
-- La cuantización w8a8 puede degradar la precisión respecto al modelo ONNX en fp32; no se han publicado métricas que cuantifiquen esa pérdida.
-- Licencia "other" con modelo fuente AGPL-3.0: el uso comercial exige revisar las obligaciones de la AGPL-3.0 (incluida la disponibilidad del código fuente de obras derivadas) y las licencias del RKNN Toolkit y Runtime.
-- No se especifican sesgos, clases detectadas ni composición del dataset; se heredan los del YOLO11s original de Ultralytics.
-- Riesgo de alucinación no aplica en el sentido de modelos de lenguaje, pero sí de falsos positivos y falsos negativos propios de un detector cuantizado.
-- Repositorio sin descargas ni validación comunitaria en el momento de la consulta: conviene verificar SHA-256 y probar en el hardware objetivo antes de producción.
-- No hay información sobre idiomas ni capacidades de texto porque el modelo no procesa lenguaje.
+- Licencia: el modelo fuente es AGPL v3.0, lo que impone obligaciones de copyleft para uso en red; ademas se aplican las licencias de RKNN Toolkit y RKNN Runtime. Revisar `LICENSE` y `NOTICE` antes de uso comercial.
+- Compatibilidad restringida: solo funciona en RK1820 y RK1828 con RKNN Runtime v1.1.0 y driver compatible.
+- Riesgo de alucinacion: no aplica como tal, pero la deteccion puede producir falsos positivos y falsos negativos propios de YOLO11s, agravados por la cuantizacion w8a8.
+- Sin capacidades de lenguaje ni contexto textual.
+- No se proporcionan datos de entrenamiento ni metricas de precision (mAP) en la informacion disponible.
+- Debe usarse conjuntamente con los ficheros de la configuracion seleccionada y verificar su integridad con SHA-256 antes del despliegue.
+- El repositorio indica un tamano de 0.0 GB y cero descargas; la disponibilidad y mantenimiento del artefacto pueden ser limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/UGREENDEV/RK182X-CNN-YOLO11s
-- Modelo fuente YOLO11s (Ultralytics): https://github.com/ultralytics/ultralytics
-- Documentación de configuración en el repo: `YOLO11s-640x640-w8a8-1/README.md` (incluido en el repositorio)
-- Descarga vía ModelScope: `modelscope download --model UGREENDEV/RK182X-CNN-YOLO11s --revision master --local_dir ./RK182X-CNN-YOLO11s`
-- Descarga vía Hugging Face: `hf download UGREENDEV/RK182X-CNN-YOLO11s --revision v1.1.0 --local-dir ./RK182X-CNN-YOLO11s`
+- Repositorio Ultralytics (modelo fuente): https://github.com/ultralytics/ultralytics
+- Documentacion de configuracion incluida en el repo: `YOLO11s-640x640-w8a8-1/README.md` y `README_CN.md` (dentro del repositorio de Hugging Face)
+- Ficheros de licencia y atribucion: `LICENSE` y `NOTICE` (dentro del repositorio de Hugging Face)

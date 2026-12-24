@@ -2,101 +2,94 @@
 
 ## Resumen
 
-Alpamayo-1.5-10B-W2-INT8 es una cuantificación solo de pesos (weight-only) del modelo base nvidia/Alpamayo-1.5-10B, un modelo de visión-lenguaje-acción (VLA) orientado a conducción autónoma que recibe 4 cámaras y el historial del ego y produce un texto de razonamiento Chain-of-Causation junto con una trayectoria de 6,4 s. La cuantificación la publica el usuario mastic-choi y reduce el peso de los pesos de 20,6 GiB en BF16 a 7,77 GiB, permitiendo ejecutar el modelo en dispositivos con 16 GB de memoria como la Jetson Orin NX 16GB, donde la versión oficial queda fuera de memoria.
+Alpamayo-1.5-10B-W2-INT8 es una copia cuantizada en solo peso (weight-only) del modelo NVIDIA Alpamayo 1.5 10B, un modelo vision-language-action (VLA) orientado a conduccion autonoma que recibe cuatro camaras y el historial del vehiculo (ego history) y produce un texto de razonamiento Chain-of-Causation junto con una trayectoria de 6,4 segundos. La cuantizacion la firma el usuario mastic-choi y reduce los pesos de 20,6 GiB en BF16 a 7,77 GiB, permitiendo ejecutar el modelo bajo un limite de 16 GiB de memoria de GPU en PyTorch.
 
-La cuantificación es data-free (round-to-nearest sobre los pesos originales, sin entrenamiento ni datos), con formatos mixtos: las capas MLP del LM (la mitad de los pesos) usan 2-bit en gate/up y 4-bit en down, mientras que atención, lm_head, embeddings, encoder de visión y action expert usan INT8. El cómputo permanece en BF16 (los pesos se descomprimen al usarse), por lo que el beneficio es de memoria, no de velocidad.
-
-El repositorio ocupa 8,2 GB y se distribuye bajo la licencia OpenMDW-1.1 heredada del modelo base, con la advertencia explícita de que es para investigación y no para conducir un vehículo real.
+Es relevante porque reduce el requisito oficial de 24 GB de VRAM a un montaje que cabe en GPUs consumer y estaciones de trabajo de 16 GiB. La cuantizacion es data-free (round-to-nearest), no hubo entrenamiento ni datos adicionales, y se aplica con formatos mixtos: 2 bits en las proyecciones gate/up del MLP del LM, 4 bits en la proyeccion down y INT8 en el resto. La computacion sigue en BF16, de modo que el ahorro es de memoria, no de velocidad. El autor anuncia un adaptador LoRA pendiente para recuperar la perdida de calidad del 2-bit.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language-action (VLA) sobre transformer con LM, encoder de visión y action expert (detalle de capas no disponible) |
-| Parametros totales | 10B (según nombre del modelo base) |
+| Arquitectura | Vision-language-action (VLA) derivada de NVIDIA Alpamayo 1.5, con LM, vision encoder y action expert (arquitectura exacta del base no disponible) |
+| Parametros totales | 10B (segun el nombre del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2-bit (group 32), 4-bit (group 128), INT8 (group 128); RTN asimétrico con escala y cero FP16 por grupo |
-| Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 |
-| Formato de pesos | safetensors (3 shards, 7,62 GiB) |
+| Tipos de cuantizacion | 2-bit (group 32) en MLP gate/up, 4-bit (group 128) en MLP down, INT8 (group 128) en atencion, lm_head, embeddings, vision encoder y action expert; RTN asimetrico con escala y zero FP16 por grupo |
+| Idiomas soportados | no disponibles |
+| Licencia | OpenMDW-1.1 (heredada del modelo base) |
+| Formato de pesos | safetensors (3 shards, 7,62 GiB), requieren el modelo base para las partes sin cuantizar (norms, biases, patch embedding) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un VLA de NVIDIA que combina un modelo de lenguaje, un encoder de visión (que procesa 4 cámaras) y un action expert que genera una trayectoria de 6,4 s; la salida incluye además un texto de razonamiento Chain-of-Causation. La cuantificación de este repositorio no modifica la arquitectura: mantiene la estructura del modelo base y sustituye los tensores grandes por representaciones empaquetadas (códigos, escala y cero por módulo) que se descomprimen a BF16 durante la inferencia.
+El modelo base NVIDIA Alpamayo 1.5 10B es un VLA para conduccion autonoma: consume cuatro camaras y el historial del ego y genera un razonamiento Chain-of-Causation y una trayectoria de 6,4 s. La ficha disponible no detalla la arquitectura interna del base ni los datos de entrenamiento, numero de tokens, composicion del dataset o uso de RLHF/DPO.
 
-No se ha realizado entrenamiento ni calibración con datos: la cuantización es round-to-nearest (RTN) asimétrica sobre los pesos originales. Las capas MLP del LM (gate/up a 2-bit con grupo 32, down a 4-bit con grupo 128) concentran la mayor compresión; atención, lm_head, embedding, lineales y merger del encoder de visión, action expert y proyecciones de entrada/salida de acción usan INT8 con grupo 128. Las normas, sesgos y patch embedding no se almacenan en este repo y se leen del modelo base en BF16. El autor indica que publicará por separado un adaptador LoRA para recuperar el daño de la cuantización a 2-bit, una vez reentrenado con datos públicos.
+La variante cuantizada de mastic-choi aplica cuantizacion solo de peso mediante redondeo al mas cercano (RTN) asimetrico, con escala y zero en FP16 por grupo. El MLP del LM recibe 2 bits en gate/up (group 32) y 4 bits en down (group 128); el resto de modulos con pesos grandes usa INT8 (group 128). Los pesos se descomprimen al usarse y el computo permanece en BF16, por lo que la ganancia es de memoria y no de rendimiento. No hubo entrenamiento ni calibracion con datos. El autor indica que liberara por separado un adaptador LoRA para compensar el dano causado por los 2 bits.
 
 ## Capacidades
 
-- Generación de trayectorias de conducción de 6,4 s a partir de 4 cámaras y del historial del ego.
-- Razonamiento textual Chain-of-Causation que acompaña a la trayectoria.
-- Procesamiento multimodal de visión (4 flujos de cámara) integrado con el modelo de lenguaje.
-- Salida de acciones mediante un action expert dedicado (pipeline de robótica/autonomous-driving).
-- Ejecución en dispositivos con 16 GB de memoria gracias a la cuantización mixta.
-- Compatible con el entorno oficial NVlabs/alpamayo1.5 (Python 3.12, torch 2.8.0, transformers 4.57.1, atención sdpa).
-- No se documentan capacidades de tool calling, agentes multi-paso ni multilingüismo en la información disponible.
+- Razonamiento de causa-efecto (Chain-of-Causation) a partir de cuatro camaras y del historial del vehiculo.
+- Generacion de trayectorias de 6,4 s como salida accionable.
+- Procesamiento multimodal de vision (entrada por imagenes de camaras).
+- Arquitectura vision-language-action con un action expert dedicado.
+- Ejecucion bajo limites estrictos de VRAM (16 GiB y 12 GiB medidos en PyTorch).
+- Orientado a investigacion en conduccion autonoma y robotica.
+- Tool calling, agentes, modo thinking y soporte multilingue: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en conducción autónoma en hardware limitado: permite ejecutar el VLA de 10B en una Jetson Orin NX 16GB para experimentación en vehículo o banco de pruebas, algo imposible con los 20,6 GiB en BF16.
-- Evaluación de políticas de conducción en simulación: el modelo genera trayectorias de 6,4 s y texto de razonamiento que pueden registrarse y compararse frente a la política oficial en BF16.
-- Prototipado de sistemas de asistencia en dispositivos embebidos: con 7,77 GiB de pesos y un pico medido de 9,14 GiB bajo un límite de 16 GiB, cabe en plataformas de robótica con memoria restringida.
-- Estudio de cuantización extrema en VLAs: el repositorio sirve como referencia reproducible de cuantización RTN mixta (2/4/8 bits) sin datos, útil para investigar el impacto del 2-bit en el MLP.
-- Base para fine-tuning con LoRA: el autor prevé un adaptador LoRA para recuperar la precisión perdida, por lo que este checkpoint puede servir como punto de partida para investigación en recuperación de calidad tras cuantización.
-- Despliegue en pipelines de robótica con el entorno oficial: al cargarse dentro de NVlabs/alpamayo1.5 y usar el loader MIT de mastic-choi/alpamayo-2bit, se integra en flujos existentes de evaluación del modelo base.
+- Investigacion en conduccion autonoma en hardware limitado: permite ejecutar el VLA completo en una GPU de 16 GiB con pico medido de 9,14 GiB, lo que facilita prototipado academico sin acceso a A100/H100.
+- Validacion de politicas de planificacion de trayectorias en laboratorio: el modelo emite trayectorias de 6,4 s y texto de causalidad, utiles para analizar decisiones de conduccion antes de integrar en un stack real.
+- Evaluacion comparativa de cuantizacion: sirve como caso de estudio de cuantizacion mixta 2-bit/4-bit/INT8 con mediciones reales de memoria en RTX A5000.
+- Experimentos de percepcion con cuatro camaras en entornos simulados: el vision encoder mantiene INT8 y se apoya en el base BF16 para las capas sin cuantizar.
+- Desarrollo de adaptadores LoRA sobre el modelo cuantizado: el autor planea un LoRA de recuperacion, y este repo sirve de base para experimentos de ajuste eficiente.
+- Prototipado en estacion de trabajo con RTX A5000 o GPU consumer de 16 GiB para evaluar latencia y viabilidad antes de portar a TensorRT en Jetson Orin NX.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La única métrica de rendimiento proporcionada es de memoria, medida en una RTX A5000 con `torch.cuda.set_per_process_memory_fraction`:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica medicion provista es de memoria en una RTX A5000:
 
 | Metrica | BF16 base | Este modelo |
 |---|---:|---:|
-| Pesos | 20,6 GiB | 7,77 GiB |
-| Bajo límite de 16 GiB | out of memory | ejecuta |
-| Pico asignado (límites de 16 y 12 GiB) | - | 9,14 GiB |
-| Memoria de proceso en `nvidia-smi` (incluye contexto CUDA) | - | 9.782 MiB |
+| Peso de los pesos | 20,6 GiB | 7,77 GiB |
+| Bajo limite de 16 GiB | out of memory | ejecuta |
+| Pico asignado (limites de 16 y 12 GiB) | - | 9,14 GiB |
+| Memoria del proceso en `nvidia-smi` (con contexto CUDA) | - | 9.782 MiB |
 
-El pico se midió con el adaptador LoRA de 0,14 GiB adjunto, por lo que es una cota superior. No se ha medido en Jetson.
+El pico se midio con un adaptador LoRA de 0,14 GiB adjunto, por lo que es una cota superior. No se ha medido en Jetson.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 7,77 GiB de pesos; pico asignado medido de 9,14 GiB y 9.782 MiB de memoria de proceso en `nvidia-smi` (incluye contexto CUDA).
-- GPU recomendadas: RTX A5000 (medición realizada); objetivo declarado Jetson Orin NX 16GB. No se especifican otras GPU.
-- Cabe en GPU de consumo con 12-16 GB de VRAM según las mediciones del autor (ejecuta bajo límites de 16 y 12 GiB); no se detallan modelos concretos.
-- Opciones de despliegue: loader propio en mastic-choi/alpamayo-2bit (MIT) dentro del entorno oficial NVlabs/alpamayo1.5 (Python 3.12, torch 2.8.0, transformers 4.57.1, atención sdpa). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor indica que el cómputo sigue en BF16 (descompresión al uso), por lo que el modelo usa menos memoria pero no es más rápido.
-- Requiere descargar también el modelo base nvidia/Alpamayo-1.5-10B para las partes no cuantizadas (normas, sesgos, patch embedding).
+- VRAM para inferencia: 7,77 GiB de pesos y pico medido de 9,14 GiB asignados; 9.782 MiB de proceso en `nvidia-smi`.
+- GPU recomendadas: RTX A5000 (medida por el autor), GPUs de 16 GiB o mas en PyTorch; el base BF16 requiere 24 GB.
+- Cabe en GPU consumer con 16 GiB de VRAM; con 12 GiB de VRAM ejecuta segun la cota medida, aunque el pico reportado bajo ese limite es 9,14 GiB.
+- Opciones de despliegue: entorno oficial NVlabs/alpamayo1.5 (Python 3.12, torch 2.8.0, transformers 4.57.1, atencion `sdpa`) con loader en mastic-choi/alpamayo-2bit; requiere descargar tambien el modelo base para las partes sin cuantizar. En Jetson Orin NX la ruta es TensorRT Edge-LLM, que no soporta 2 bits y exige recuantizar desde el modelo base.
+- Latencia y throughput: no disponibles; el autor indica que al mantener el computo en BF16 el modelo no es mas rapido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Pesos | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Memoria de pesos | Disponibilidad |
 |---|---|---|---|---|---|
-| Alpamayo-1.5-10B-W2-INT8 (este) | 10B | no disponible | 7,77 GiB (2/4/8-bit) | OpenMDW-1.1 | Hugging Face, loader MIT en GitHub |
-| nvidia/Alpamayo-1.5-10B (base) | 10B | no disponible | 20,6 GiB (BF16) | OpenMDW-1.1 | Hugging Face, repo oficial NVlabs/alpamayo1.5 |
-| Otros VLA de conducción | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alpamayo-1.5-10B-W2-INT8 | 10B | no disponible | OpenMDW-1.1 | 7,77 GiB | Hugging Face (mastic-choi) |
+| nvidia/Alpamayo-1.5-10B (BF16) | 10B | no disponible | OpenMDW-1.1 | 20,6 GiB | Hugging Face (nvidia) |
 
-La comparación relevante es frente al modelo base: misma arquitectura y licencia, con una reducción de pesos de 20,6 a 7,77 GiB a cambio de pérdida de precisión no cuantificada en benchmarks y sin ganancia de velocidad.
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización a 2-bit en gate/up del MLP introduce degradación de calidad no medida; el autor reconoce "daño" del 2-bit y planea un LoRA para recuperarlo.
-- Cuantización data-free (RTN) sin calibración: no hay garantía de que la distribución de activaciones reales se represente bien.
-- El cómputo permanece en BF16, así que no hay aceleración; solo ahorro de memoria.
-- Requiere el modelo base completo para las partes no cuantizadas, por lo que el despliegue necesita ambos repositorios.
-- Licencia OpenMDW-1.1 heredada del base: revisar condiciones para uso comercial; NVIDIA no respalda esta derivada.
-- Uso declarado solo para investigación; explícitamente no apto para conducir un vehículo real.
-- No medido en Jetson todavía; las cifras de memoria son de una RTX A5000.
-- Idiomas soportados y longitud de contexto no documentados.
-- Riesgo de alucinación en el texto de razonamiento Chain-of-Causation no evaluado.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la pérdida de precisión frente al BF16.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado; el modelo base es un VLA para conduccion y la cuantizacion 2-bit degrada la calidad, sin LoRA de recuperacion disponible todavia.
+- Limitaciones de contexto o idioma: informacion no disponible.
+- Licencia: OpenMDW-1.1 heredada del modelo base; NVIDIA no avala este derivado. Uso permitido para investigacion, no para conducir un vehiculo real.
+- El modelo requiere el modelo base descargado para ejecutar (norms, biases y patch embedding no cuantizados).
+- Los pesos no son un motor TensorRT; en Jetson Orin NX hay que recuantizar desde el base a FP16, INT8 o INT4.
+- Al mantener computo en BF16 no hay ganancia de velocidad, solo de memoria.
+- Repo con 0 descargas y 0 likes en el momento de la consulta; estado experimental.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mastic-choi/Alpamayo-1.5-10B-W2-INT8
 - Modelo base: https://huggingface.co/nvidia/Alpamayo-1.5-10B
-- Código del loader (MIT): https://github.com/mastic-choi/alpamayo-2bit
-- Repositorio oficial del modelo base: https://github.com/NVlabs/alpamayo1.5
+- Codigo del loader: https://github.com/mastic-choi/alpamayo-2bit
+- Entorno oficial: https://github.com/NVlabs/alpamayo1.5
+- Feasibility en Orin: https://github.com/mastic-choi/alpamayo-2bit/blob/main/docs/ORIN_FEASIBILITY.md
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/

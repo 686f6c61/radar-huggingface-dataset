@@ -2,86 +2,95 @@
 
 ## Resumen
 
-`latentport/native-runtime` no es un modelo de lenguaje. Se trata de un repositorio de binarios nativos precompilados para la biblioteca Python LatentPort, creada por Simon P. Villani. Estos binarios implementan operaciones nativas sobre el estado de inferencia, incluida la compactación, y se distribuyen como artefactos auxiliares que la librería descarga y fija a una revisión inmutable del repositorio.
+Este repositorio de Hugging Face, `latentport/native-runtime`, no contiene un modelo de lenguaje. Distribuye binarios nativos precompilados para la biblioteca Python LatentPort, una capa de inferencia que implementa operaciones de estado nativo, incluida la compactacion de KV-cache (state compaction). El autor es Simon P. Villani, a traves de la organizacion LatentPort.
 
-El contenido del repositorio son archivos binarios (0,4 GB) para Windows x64 y Linux x64, compilados contra CUDA 13.0 y CUDA 12.8 respectivamente, y orientados exclusivamente a la arquitectura NVIDIA Blackwell SM120 con ABI nativa 2. No contiene pesos de ningún modelo, tokenizador ni configuración de transformer: cualquier evaluación de calidad de respuestas queda fuera de su alcance, tal y como aclara el propio autor.
+El contenido es relevante para desarrolladores que ejecutan modelos GGUF sobre llama.cpp/ggml en hardware NVIDIA Blackwell (arquitectura SM120, ABI 2), en Windows x64 y Linux x64 con las versiones de CUDA 13.0 y 12.8 respectivamente. El repositorio pesa 0.4 GB y sus archivos se corresponden byte a byte con los builds nativos fijados por LatentPort 0.4.2, verificables mediante recibos SHA-256.
 
-Su relevancia es por tanto de infraestructura: permite a los usuarios de LatentPort 0.4.2 ejecutar operaciones de estado de inferencia en GPU Blackwell sin compilar desde fuente, con verificación criptográfica mediante recibos SHA-256. Para cualquiera que busque un modelo generativo, este repositorio no es el artefacto adecuado.
+Al tratarse de un artefacto de runtime y no de un modelo, los campos de arquitectura, parametros, contexto y benchmarks no son aplicables. La ficha refleja esta naturaleza y detalla lo que si esta documentado: compatibilidad de plataformas, proceso de instalacion, procedencia de los artefactos y licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo de lenguaje; binarios nativos de inferencia) |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (no aplica) |
-| Tipos de cuantizacion | no disponible (los artefactos son binarios nativos, no pesos cuantizados) |
-| Idiomas soportados | no disponible (no aplica) |
-| Licencia | Apache-2.0 para el codigo fuente de LatentPort; MIT para los componentes parcheados de llama.cpp/ggml |
-| Formato de pesos | no disponible; los artefactos son binarios nativos y manifiestos JSON (`package-native.json`, `native-runtime.json`, `SHA256SUMS.txt`) |
+| Arquitectura | No disponible (no es un modelo de lenguaje; es un runtime nativo de inferencia sobre llama.cpp/ggml) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el repositorio contiene binarios, no pesos; los modelos base GGUF se distribuyen aparte) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible como campo de la model card. El codigo fuente LatentPort es Apache-2.0; los componentes parcheados de llama.cpp/ggml conservan licencia MIT |
+| Formato de pesos | No disponible (artefactos binarios nativos; no hay safetensors ni GGUF en este repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No existe arquitectura de red neuronal ni proceso de entrenamiento asociado a este repositorio. Los artefactos son compilaciones nativas de la biblioteca LatentPort que implementan operaciones sobre el estado de inferencia, incluida la compactación del mismo. La matriz de compatibilidad publicada cubre Windows x64 con runtime CUDA 13.0 y Linux x64 con CUDA 12.8, ambas sobre NVIDIA Blackwell SM120 y ABI nativa 2.
+No se trata de un modelo entrenado, sino de un conjunto de binarios nativos precompilados que implementan las operaciones de estado de inferencia de LatentPort, incluida la compactacion de KV-cache. Los binarios se construyen sobre componentes parcheados de llama.cpp y ggml, con ABI 2, y se dirigen de forma especifica a la arquitectura GPU NVIDIA Blackwell SM120.
 
-El autor indica que los binarios son byte a byte idénticos a los fijados por LatentPort 0.4.2, y que los recibos SHA-256 verifican identidad de los artefactos, no la calidad de las respuestas de un modelo. Los archivos más antiguos conservan su propio `native-runtime.json`, `SHA256SUMS.txt` y un `native-build.json` embebido, mientras que los archivos nuevos del paquete no incluyen ese recibo de compilación embebido. Las instrucciones de compilación están en el directorio `native` del repositorio de GitHub.
+La matriz de compatibilidad documentada contempla Windows x64 con CUDA 13.0 y Linux x64 con CUDA 12.8, ambos con ABI nativa 2. La trazabilidad se gestiona con `package-native.json` (plataforma, version de CUDA, ABI, tamano en bytes y valores SHA-256 de los archivos seleccionados) y `native-runtime.json` para los archivos antiguos; estos ultimos incluyen `SHA256SUMS.txt` y un `native-build.json` embebido que los archivos nuevos no contienen. Los recibos SHA-256 verifican identidad de los binarios, no la calidad de las respuestas del modelo.
 
 ## Capacidades
 
-- Distribución de binarios nativos para las operaciones de estado de inferencia de LatentPort, incluida la compactación.
-- Instalación mediante `pip install --upgrade latentport` seguida de `latentport install-native`.
-- Fijación de la descarga nativa a una revisión inmutable del repositorio.
-- Verificación de integridad mediante SHA-256 y recibos de identidad por plataforma.
-- Soporte limitado a Windows x64 y Linux x64 sobre GPU NVIDIA Blackwell SM120 con ABI 2.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión, tool calling, agentes ni capacidades multilingües.
-- No incluye modelos base ni pesos de puente: el autor indica que se distribuyen por separado, junto con los controladores de NVIDIA.
+- Ejecucion de operaciones de estado nativo de inferencia mediante la biblioteca LatentPort.
+- Compactacion de KV-cache (state compaction) para gestionar el estado de la inferencia.
+- Compatibilidad con el ecosistema llama.cpp/ggml sobre CUDA en GPUs NVIDIA Blackwell SM120.
+- Instalacion integrada en el paquete Python `latentport` mediante el subcomando `latentport install-native`.
+- Fijado de la descarga nativa a una revision inmutable del repositorio de Hugging Face.
+- No incluye capacidades de generacion: el modelo base, los pesos de puente (bridge weights) y los controladores NVIDIA se distribuyen por separado.
 
 ## Casos de uso
 
-- Despliegue de LatentPort en servidores Linux con GPU Blackwell: instalar el paquete y ejecutar `latentport install-native` para obtener los binarios CUDA 12.8 sin compilar desde fuente.
-- Estaciones de trabajo Windows con GPU Blackwell: usar los binarios CUDA 13.0 para las operaciones nativas de estado de inferencia, incluida la compactación.
-- Integración en CI/CD: fijar la revisión del repositorio y validar los SHA-256 de `package-native.json` como paso de verificación de integridad antes de desplegar.
-- Auditoría de cadena de suministro: comparar los recibos SHA-256 con los artefactos esperados por la versión de LatentPort instalada.
-- Reconstrucción desde fuente: usar las instrucciones del directorio `native` para generar binarios en plataformas no cubiertas (otras arquitecturas GPU o versiones de CUDA).
-- Conservación de clientes antiguos: mantener los archivos de `native-runtime.json` para clientes fijados a versiones anteriores de la librería.
-- Desarrollo de tooling sobre el estado de inferencia: aprovechar las operaciones nativas de compactación en pipelines propios que ya dependan de LatentPort.
+- Gestion del estado de inferencia en servidores Blackwell: desplegar el runtime nativo en maquinas con GPU SM120 que ejecutan llama.cpp bajo Windows x64 o Linux x64 con las CUDA soportadas.
+- Compresion del KV-cache en servicios de chat extensos: aplicar la compactacion de estado para reducir la memoria ocupada por el cache en conversaciones de muchos turnos.
+- Integracion en pipelines de Python: instalar el paquete `latentport` y descargar los binarios con `latentport install-native` para fijar una revision reproducible en entornos de produccion.
+- Verificacion de cadena de suministro: comprobar con `package-native.json` y los recibos SHA-256 que los binarios en uso coinciden con los builds fijados por LatentPort 0.4.2.
+- Mantenimiento de clientes con version fijada: usar los archivos antiguos documentados en `native-runtime.json` para clientes que ya tienen fijadas revisiones anteriores.
+- Auditoria de licencias en redistribucion: conservar las notas de Apache-2.0 y MIT de los componentes parcheados de llama.cpp/ggml al empaquetar y distribuir los binarios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor señala explícitamente que los recibos SHA-256 verifican identidad de los artefactos, no la calidad de las respuestas de un modelo.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que los recibos SHA-256 verifican identidad de los binarios, no la calidad de las respuestas del modelo.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con arquitectura Blackwell SM120; otras arquitecturas requieren una compilación compatible y validación propia.
-- Windows x64 con runtime CUDA 13.0 o Linux x64 con runtime CUDA 12.8.
-- ABI nativa 2; es necesario comprobar `native-runtime.json` y la guía de instalación frente a la versión del paquete, la GPU y el runtime CUDA.
-- Los controladores de NVIDIA se distribuyen por separado.
-- VRAM estimada: no disponible (el repositorio no contiene pesos de modelo).
-- GPU recomendadas: no disponible; la única restricción documentada es Blackwell SM120.
-- Despliegue: instalación vía pip y el comando `latentport install-native`; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI para este repositorio.
-- Latencia y throughput: no disponibles.
+- GPU: NVIDIA Blackwell SM120 (arquitectura documentada y unica soportada por los binarios precompilados).
+- Sistemas operativos: Windows x64 con CUDA 13.0 y Linux x64 con CUDA 12.8; ABI nativa 2.
+- VRAM estimada para inferencia: no disponible (depende del modelo base, los pesos de puente y la configuracion de KV-cache, que se distribuyen aparte).
+- GPU recomendadas: no disponible; los binarios se dirigen a SM120, no se listan modelos concretos.
+- Cabeza en GPU de consumo: no disponible. La arquitectura Blackwell incluye tarjetas GeForce de consumo, pero la documentacion no valida modelos concretos.
+- Opciones de despliegue: biblioteca Python `latentport` con binarios nativos instalados mediante `latentport install-native`, sobre llama.cpp/ggml con CUDA. Se deben instalar las librerias CUDA y dependencias del backend segun la guia de instalacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo de lenguaje, por lo que no existe una comparación significativa con modelos generativos en parámetros, contexto o rendimiento. Su equivalente funcional sería el conjunto de binarios nativos de otras librerías de inferencia, para los que no se proporciona información comparativa.
+No disponible. El repositorio no contiene un modelo, por lo que no es comparable en parametros, contexto ni rendimiento con modelos de lenguaje. Como runtime, su alternativa natural seria lanzar llama.cpp compilado desde fuente para SM120 u otros backends CUDA, pero no hay datos de rendimiento publicados que permitan comparar en la informacion disponible.
+
+| Aspecto | latentport/native-runtime | llama.cpp compilado desde fuente |
+|---|---|---|
+| Naturaleza | Binarios nativos precompilados (ABI 2) | Compilacion local |
+| Plataformas validadas | Windows x64 (CUDA 13.0), Linux x64 (CUDA 12.8) | Segun la build |
+| GPU | NVIDIA Blackwell SM120 | Segun flags de compilacion CUDA |
+| Licencia | Apache-2.0 (LatentPort) + MIT (llama.cpp/ggml) | MIT |
+| Verificacion de artefactos | SHA-256 en `package-native.json` | No aplica |
+| Rendimiento publicado | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no genera texto ni ofrece ninguna capacidad cognitiva; usarlo como sustituto de un modelo es un error de categoría.
-- Soporte restringido a Windows x64 y Linux x64 sobre NVIDIA Blackwell SM120 con ABI 2; otras configuraciones exigen compilación y validación propias.
-- Los modelos base, los pesos de puente y los controladores de NVIDIA se distribuyen por separado y no están incluidos.
-- Los archivos nuevos del paquete no incluyen el recibo de compilación embebido `native-build.json` que sí conservan los archivos antiguos.
-- La licencia Apache-2.0 cubre el código fuente de LatentPort; los componentes parcheados de llama.cpp/ggml mantienen licencia MIT y sus avisos deben conservarse al redistribuir binarios.
-- El repositorio registra 0 descargas y 1 like en el momento de la consulta, sin pipeline ni idiomas declarados, lo que limita la evidencia de uso en producción.
-- No se dispone de información sobre sesgos, alucinación o límites de contexto porque no aplica a un artefacto binario de infraestructura.
+- No es un modelo: no genera texto ni resuelve tareas cognitivas; depende de un modelo base y de pesos de puente distribuidos por separado.
+- Solo funciona en plataformas y GPU listadas: Windows x64 y Linux x64 con NVIDIA Blackwell SM120 y ABI 2; otras configuraciones requieren compilar y validar un build compatible.
+- Requiere instalar CUDA y las dependencias del backend segun la guia; los controladores NVIDIA no se incluyen.
+- Los recibos SHA-256 garantizan identidad de los binarios, no calidad de respuestas ni ausencia de defectos.
+- Los archivos nuevos no incluyen `native-build.json` embebido; la documentacion de builds antiguos difiere de la actual.
+- Licencia del repositorio: la fuente LatentPort es Apache-2.0 y llama.cpp/ggml es MIT; al redistribuir binarios deben conservarse ambas notas. No hay un campo de licencia declarado en la model card.
+- Repositorio recien publicado (creado el 2026-11-14) con 0 descargas y 1 like: madurez de la comunidad no verificable.
+- El repositorio ocupa 0.4 GB y fija descargas a revisiones inmutables; los clientes deben actualizar el pin al cambiar de version del paquete.
+- No hay datos de rendimiento, latencia, sesgos ni alucinacion porque el artefacto no es un modelo.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/latentport/native-runtime
-- GitHub de LatentPort: https://github.com/LatentPort/latentport
+- GitHub del proyecto: https://github.com/LatentPort/latentport
+- Instrucciones de compilacion nativa: https://github.com/LatentPort/latentport/tree/main/native
 - Paquete en PyPI: https://pypi.org/project/latentport/
-- Guía de instalación: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
-- Documentación de la API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
-- Fuente e instrucciones de compilación nativa: https://github.com/LatentPort/latentport/tree/main/native
+- Guia de instalacion: https://github.com/LatentPort/latentport/blob/main/docs/installation.md
+- Documentacion de la API: https://github.com/LatentPort/latentport/blob/main/docs/api.md
 - Perfil del autor: https://au.linkedin.com/in/simon-villani
+- Contacto: simon@latentport.com

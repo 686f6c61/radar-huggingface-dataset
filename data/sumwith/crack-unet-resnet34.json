@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Sumwith/crack-unet-resnet34",
+  "slug": "sumwith-crack-unet-resnet34",
+  "author": "Sumwith",
+  "url": "https://huggingface.co/Sumwith/crack-unet-resnet34",
+  "created_at": "2026-12-24T18:22:35.000Z",
+  "updated_at": "2026-12-24T18:26:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "unet",
+    "resnet34",
+    "semantic-segmentation",
+    "computer-vision",
+    "image-segmentation",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

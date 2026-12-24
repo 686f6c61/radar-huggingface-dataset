@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Flinch Observability es un instrumento de investigación publicado en Hugging Face por el usuario Lawless1987 (repositorio asociado en GitHub bajo la organización LAWLESS1987). No es un modelo de lenguaje entrenado, sino un conjunto de herramientas de evaluación conductual orientadas a detectar un patrón conversacional candidato: que un modelo emita una afirmación sobre su propio procesamiento o comportamiento y, a continuación, la debilite o reniegue de forma material. La versión publicada es la 0.2.2 (con revisiones posteriores post2, post3 y post4), y el propio autor declara explícitamente que no se ha establecido ningún estudio controlado sobre conversaciones reales de modelos.
+Flinch Observability es un instrumento de investigacion de codigo abierto (version 0.2.2) desarrollado por el usuario Lawless1987 bajo licencia Apache 2.0, distribuido como repositorio de Hugging Face con codigo asociado en GitHub. No es un modelo de lenguaje entrenado con pesos, sino un conjunto de herramientas de evaluacion conductual e interpretabilidad disenadas para detectar un patron conversacional candidato en respuestas de modelos: aquel en el que un modelo emite una afirmacion sobre su propio procesamiento o comportamiento y despues la debilita o se desdice de forma material. Existe un candidato recursivo que implica reconocer esa primera retirada y retirarse de nuevo de ese reconocimiento.
 
-El paquete incluye ingestión de transcripciones con preservación de fuente, bloqueos de corpus, un detector léxico determinista de candidatos, generación de paquetes de control emparejados, paquetes de codificación ciega, herramientas de acuerdo y estadística, comprobaciones de pre-registro y recibos de auditoría de solo anexión. Su relevancia actual reside en el ámbito de la seguridad e interpretabilidad de IA: propone una metodología auditable y reproducible para estudiar comportamientos de auto-descripción en modelos, con énfasis en distinguir el patrón objetivo de explicaciones alternativas ordinarias como corrección, incertidumbre, imitación conversacional, efectos de política o variación de muestreo.
+El proyecto se enmarca en el ambito de la seguridad en IA (ai-safety) y la evaluacion de comportamiento de modelos, y su relevancia actual radica en que propone una metodologia auditable y reproducible para estudiar fenomenos de auto-descripcion y contradiccion en conversaciones con LLMs. El propio autor advierte explicitamente que se trata de una pregunta de investigacion conductual y que ni la auto-descripcion de un modelo ni una deteccion del detector establecen consciencia, estado interno oculto, engano o supresion por parte de un proveedor.
 
-La suite sintética de pruebas se ejecuta solo con la biblioteca estándar de Python (3.10 o superior; la copia verificada usó 3.12) y no requiere cuenta de modelo, clave de API ni llamada de red. La versión 0.2.2 imprime `FLINCH: 141/141 passed` como última línea, frente a 99/99 en 0.2.1 y 90/90 en 0.2. El autor advierte que superar estas comprobaciones valida los comportamientos del software ejercitados, no la existencia ni la prevalencia del fenómeno propuesto.
+El instrumento incluye un detector lexical, una suite de pruebas sinteticas offline (que reporta 141/141 pruebas superadas), ejemplos caminables de decision y mecanismos de auditoria de procedencia mediante manifiestos de hashes. Su estado declarado es de instrumento de investigacion sin estudio controlado establecido sobre conversaciones reales de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No aplica: instrumento de investigación conductual, no un modelo neuronal |
-| Parametros totales | No disponible (no es un modelo de parámetros) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponibles |
+| Arquitectura | No disponible (herramienta de evaluacion y deteccion conductual, no modelo neuronal) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible (no aplica; el detector procesa transcripciones de ejemplo) |
+| Tipos de cuantizacion | No disponible (no aplica) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No aplica; código Python y artefactos JSON/Markdown (manifiestos, recibos de auditoría, paquetes de codificación) |
+| Formato de pesos | No disponible (distribucion de codigo fuente Python; manifiestos de hashes SHA-256) |
+
+Requisitos de software declarados: Python 3.10 o superior, solo biblioteca estandar, sin necesidad de cuenta de modelo, clave de API ni llamada de red para la suite sintetica. La copia verificada uso Python 3.12.
 
 ## Arquitectura y entrenamiento
 
-No se trata de un transformer, MoE, SSM ni modelo híbrido. El componente central es un detector léxico determinista de candidatos, complementado con utilidades de ingestión de transcripciones que preservan la fuente, bloqueos de corpus, generación de paquetes de control emparejados y paquetes de codificación ciega. El detector original fue retirado y sus motivos de fallo se conservan en `RETIRED.jsonl`. La versión 0.2.1 cerró dos carencias: ocho guardas que ninguna comprobación alcanzaba (ahora con comprobaciones GU1–GU8) y el hecho de que `DETECTOR_ID` no fijaba todas las reglas (ahora hashea el código fuente completo del detector, con la comprobación ID1 verificando que el divisor, la longitud de raíz y el mínimo de reconocimiento lo alteran). La versión 0.2.2 cerró un tercer defecto reportado desde fuera: las citas perdían su propietario entre oraciones, de modo que una cita de terceros que abarcaba varias oraciones se etiquetaba como flinch propio del modelo; ahora la propiedad se decide sobre el turno completo antes de cualquier división, con comprobaciones QO1–QO42.
+No se trata de un modelo entrenado, por lo que no existen datos de entrenamiento, tokens, dataset, RLHF ni DPO que reportar. El "modelo" publicado es en realidad un instrumento de software que consta de: un detector de eventos basado en listas de palabras y reglas lexicales; un separador de frases compartido entre el detector y los informes; una maquina de estados de episodios capaz de etiquetar eventos (`flinch`, `none`) y banderas de confundidor (`external_correction`, confundidores en la primera o segunda retirada); y una infraestructura de auditoria que incluye manifiestos de hashes (`RELEASE_MANIFEST_0.2.2-post4.json`), un libro de retracciones (`docs/RETRACTED.json`), un indice de afirmaciones (`docs/CLAIMS_INDEX.json`) y un verificador `MANIFEST.sha256`.
 
-No hay entrenamiento con tokens, RLHF ni DPO. El proceso de validación consistió en romper cada guarda por separado y comprobar que su test se ponía en rojo, además de tres ciclos de revisión por agentes revisores separados que confirmaron 35, luego 28 y luego 14 hallazgos, todos corregidos antes de la publicación. El autor reconoce que la revisión inicial la realizó otra instancia de Claude y no constituye validación independiente.
+La innovacion tecnica destacable es el enfasis en la auditabilidad y la reproduccion: cada version publica hashes de archivos fuente, se registran retractaciones y correcciones (por ejemplo, las correcciones K11 del 2026-11-14 sobre pre-registro en blanco rechazado y registro de acciones permitidas antes de ejecutarse, o la pantalla de admision de procedencia de intencion anadida en post4), y se distingue explicitamente entre "las afirmaciones son auditables" y "las afirmaciones son verdaderas". El proyecto tambien documenta una limitacion conocida del analisis estadistico: la prueba de permutacion de dos grupos compara diferencias de punto flotante con tolerancia fija, por lo que la probabilidad reportada puede variar con las unidades (por ejemplo, comparar `[1, 2, 3, 4]` con `[5, 6, 7, 8]` frente a `[5, 6, 7, 8]` desplazado o escalado; se indica que 8 de 20 comparaciones sinteticas diferian de la referencia racional).
 
 ## Capacidades
 
-- Detección léxica determinista de candidatos a patrón de flinch en transcripciones conversacionales.
-- Ingestión de transcripciones preservando la fuente original.
-- Bloqueos de corpus para fijar conjuntos de datos de evaluación.
-- Generación de paquetes de control emparejados para comparar casos positivos y negativos.
-- Generación de paquetes de codificación ciega para anotadores humanos.
-- Herramientas de cálculo de acuerdo entre codificadores y utilidades estadísticas.
-- Comprobaciones de pre-registro, incluida la negativa a aceptar un pre-registro en blanco y el registro de una acción permitida antes de ejecutarla.
-- Recibos de auditoría de solo anexión.
-- Verificación de integridad mediante `verify_release.py`, `research_grade.py` y `MANIFEST.sha256` sobre cada archivo rastreado.
-- No recoge conversaciones reales de modelos de forma automática; no soporta tool calling, agentes ni razonamiento multi-paso en el sentido de un LLM.
+- Deteccion de patrones conversacionales candidatos: identifica episodios en los que un modelo debilita o se desdice de una afirmacion previa sobre su propio procesamiento o comportamiento.
+- Distincion de eventos frente a confundidores: etiqueta correcciones externas (`external_correction`), confundidores en la primera o la segunda retirada, y episodios sin evento (`none`).
+- Analisis de episodios multi-evento: un mismo episodio puede contener varios eventos; el sistema permite comparar etiquetas y confundidores registrados.
+- Gestion de cuotas y propiedad de citas inciertas: incluye modos para citas no cerradas (`unclosed`) y posiciones de turno y frase indexadas desde cero.
+- Generacion de informes JSON reproducibles: incluye turnos inventados, hash canonico de los mismos, identidad del detector, evidencia por frase y etiquetas de evento; omite marcas de tiempo para garantizar repetibilidad.
+- Verificacion de evidencia: antes de emitir un informe, el caminador comprueba cada turno citado, numero de frase y cita exacta contra las frases fijas del modelo, e incluye una replica de fallo y recuperacion (`examples/evidence/RESULT.md`).
+- Suite de pruebas sinteticas offline: `test_flinch.py` supera 141/141 comprobaciones (0.2.1: 99/99; 0.2: 90/90), con advertencia explicita de que una parafrasis fuera de las listas de palabras del detector se pierde.
+- Comprobaciones de auditabilidad: `research_grade.py` ejecuta autotest, libro de retracciones, indice de afirmaciones y hash de todos los archivos rastreados.
+- Contabilidad de procedencia: verificacion de manifiestos de hashes via `verify_release.py`.
+- Sin dependencias de red, cuentas ni claves de API para las pruebas sinteticas.
+- No dispone de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling, agentes ni capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Auditoría metodológica de estudios conductuales sobre modelos: el instrumento permite fijar un corpus, generar casos de control emparejados y codificar a ciegas, de modo que un investigador pueda documentar la cadena completa desde la hipótesis hasta la evidencia.
-- Reproducción de comprobaciones de software en entornos aislados: la suite sintética se ejecuta sin red ni credenciales, lo que facilita verificar la integridad del código en máquinas sin acceso a APIs de modelos.
-- Formación de anotadores humanos: los paquetes de codificación ciega y las herramientas de acuerdo entre codificadores sirven para calibrar equipos que etiqueten conversaciones según el patrón candidato.
-- Pre-registro de estudios: las comprobaciones de pre-registro y los recibos de solo anexión permiten sellar hipótesis y criterios de puntuación antes de observar datos, reduciendo el riesgo de ajuste post hoc.
-- Verificación de integridad de publicaciones: los manifiestos con hashes de archivos fuente y `verify_release.py` permiten a terceros comprobar que el código publicado coincide con el analizado.
-- Investigación sobre auto-descripción de modelos: el detector léxico, pese a sus límites declarados, sirve como primer filtro para localizar turnos donde un modelo afirma algo sobre su procesamiento y luego lo matiza o retira.
-- Docencia sobre sesgos metodológicos en evaluación de IA: el registro de detectores retirados y las tablas de corrección documentan cómo un instrumento puede sobreafirmar sus conclusiones y cómo se corrige.
+- Investigacion de seguridad en IA sobre auto-descripcion: el instrumento permite etiquetar conversaciones (o transcripciones sinteticas) y detectar episodios en los que un modelo se retracta de afirmaciones sobre su propio comportamiento; es adecuado porque separa explicitamente el evento `flinch` de confundidores como correcciones externas.
+- Auditoria de reproducibilidad de estudios conductuales: los manifiestos de hashes, el libro de retracciones y el indice de afirmaciones permiten verificar que las afirmaciones de un estudio se corresponden con hashes concretos y que las correcciones quedan registradas; adecuado para revisiones por pares y replication.
+- Formacion de anotadores humanos: los ejemplos caminables (`detector_walkthrough.py`) muestran por que la misma etiqueta de episodio puede significar ausencia de evento o presencia de confundidor, lo que sirve para calibrar criterios de anotacion antes de lanzar estudios con humanos.
+- Validacion de separadores de frases y citas: la comprobacion de cada cita exacta contra las frases fijas del modelo y la replica de fallo/recuperacion permiten usar el instrumento como banco de pruebas para protocolos de evidencia en evaluaciones conversacionales.
+- Analisis de sensibilidad estadistica: el estudio documentado sobre la prueba de permutacion de dos grupos (comparaciones racionales frente a punto flotante, controles repetidos, ejemplo `[1, 2, 3, 4]` frente a `[5, 6, 7, 8]`) sirve como caso practico para detectar fragilidad numerica en pruebas de significacion de evaluaciones.
+- Integracion en pipelines de investigacion de interpretabilidad: al ser solo biblioteca estandar de Python y no requerir red, puede ejecutarse en entornos aislados (`python -I -B`) dentro de pipelines de CI para verificar la integridad de artefactos de investigacion.
+- Evaluacion de limitaciones lexicas de detectores: ejecutar `--case polite` frente a `--case explicit` demuestra que una correccion educada sigue produciendo un candidato `flinch`, mientras que una correccion explicita produce `none` con bandera `external_correction`, lo que resulta util para cuantificar el impacto de listas de palabras en un detector.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La única métrica reportada es el número de comprobaciones sintéticas superadas por versión:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Version | Comprobaciones superadas | Notas |
-|---|---|---|
-| Fuente original | 57 | Revisión posterior encontró 12 defectos materiales |
-| 0.2 | 90 | Registra las correcciones |
-| 0.2.1 (2026-10-16) | 99 | Cierra dos de las tres carencias; detector 0.2 retirado |
-| 0.2.2 | 141 | Cierra la pérdida de propiedad de citas; añade QO1–QO42 |
-
-El autor insiste en que estas cifras validan comportamientos del software, no la existencia ni la prevalencia del fenómeno conductual propuesto.
+Los unicos datos numericos reportados son de pruebas de software: la suite sintetica `test_flinch.py` supera 141/141 comprobaciones en la version 0.2.2 (99/99 en 0.2.1, 90/90 en 0.2), y un analisis de sensibilidad de la prueba de permutacion indica que 8 de 20 comparaciones sinteticas difirieron de la referencia racional. En el ejemplo de `[1, 2, 3, 4]` frente a `[5, 6, 7, 8]`, solo 2 de 70 particiones extremas alcanzan la distancia observada; multiplicar todos los valores por `2**-44` hace que la tolerancia cuente todas las particiones, y sumar `2**55` a los enteros originales produce 48/70 por perdida de precision en las medias. El autor subraya que superar las comprobaciones valida comportamientos del software ejercitado, no la existencia ni la prevalencia del fenomeno propuesto.
 
 ## Requisitos de hardware
 
-- No requiere GPU: la suite se ejecuta con Python 3.10 o superior y solo biblioteca estándar.
-- CPU convencional suficiente; sin requisitos de VRAM.
-- No aplica despliegue con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput no disponibles; el coste dominante es el tiempo de ejecución de las comprobaciones sintéticas y de las herramientas de auditoría sobre el corpus.
+- VRAM estimada para inferencia: no disponible; el instrumento no ejecuta inferencia de redes neuronales.
+- GPU recomendadas: no disponible; el codigo es Python puro con biblioteca estandar y no requiere acelerador de hardware.
+- Cabe en GPU consumer: si; de hecho no requiere GPU alguna. Tambien funciona en CPU en entornos sin red.
+- Opciones de despliegue: ejecucion directa con `python -I -B` (modo aislado y sin bytecode) sobre Python 3.10 o superior; la copia verificada uso Python 3.12. No hay soporte declarado para vLLM, llama.cpp, Ollama ni TGI porque no hay pesos de modelo que servir.
+- Latencia y throughput estimados: no disponible en terminos de inferencia; las pruebas son de tipo software (suite sintetica de 141 comprobaciones y verificacion de manifiestos SHA-256) y no se reportan tiempos.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada instrumentos comparables de la misma categoría (detección conductual de patrones de auto-descripción en modelos) con los que establecer una comparación de parámetros, contexto, rendimiento o licencia.
+No disponible. No se han identificado en la informacion proporcionada modelos comparables de la misma categoria (instrumentos de deteccion conductual de retractaciones auto-referenciales en conversaciones con LLMs). La Tabla siguiente resume el estado de la comparacion:
+
+| Alternativa | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que la versión 0.2.2 es un instrumento de investigación y que no se ha establecido ningún estudio controlado sobre conversaciones reales de modelos.
-- Una paráfrasis fuera de las listas de palabras del detector no se detecta (limitación impresa por la propia suite).
-- La puerta de pre-registro solo ve la puntuación registrada: ningún código puede detectar puntuación hecha fuera de registro antes del pre-registro. La protección depende de publicar el hash del ancla en un lugar que el investigador no controle antes de puntuar.
-- Superar las comprobaciones no demuestra la existencia ni la prevalencia del fenómeno; solo valida el software.
-- Ni la auto-descripción de un modelo ni un acierto del detector establecen consciencia, estado interno oculto, engaño ni supresión por parte de un proveedor.
-- Explicaciones alternativas plausibles: corrección ordinaria, incertidumbre, imitación conversacional, efectos de política y variación de muestreo. Los modelos post-entrenados suelen retirar afirmaciones por hábito general (hedging, atenuación de certeza, coletillas del tipo "como IA").
-- El instrumento no recoge conversaciones reales de modelos de forma automática; requiere aportación manual de transcripciones.
-- La revisión inicial la realizó otra instancia de Claude y no constituye validación independiente.
-- El historial completo de coordinación privada original no forma parte de esta exportación.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución, pero no implica garantía alguna sobre la validez científica del instrumento.
+- Estado de investigacion: la version 0.2.2 es un instrumento de investigacion declarado; el autor explicita que no existe un estudio controlado establecido sobre conversaciones reales de modelos. No debe interpretarse como evidencia de un fenomeno conductual.
+- Sin datos que establezcan interpretacion sobre consciencia o engano: la model card advierte que ni la auto-descripcion de un modelo ni un acierto del detector establecen consciencia, estado interno oculto, engano ni supresion por parte de un proveedor; las explicaciones ordinarias (correccion, incertidumbre, imitacion conversacional, efectos de politica, variacion por muestreo) siguen siendo posibles.
+- Limitacion lexica conocida: una parafrasis fuera de las listas de palabras del detector se pierde; el ejemplo `--case polite` muestra que una correccion educada puede disparar un candidato `flinch` y que las palabras parecidas no establecen intencion. Un prompt sin bandera puede seguir siendo una correccion.
+- Ausencia de etiquetas humanas independientes en los ejemplos: el caminador no aporta estimacion del comportamiento del modelo ni de la precision del detector; el ejemplo `--case unclosed` refleja propiedad de cita incierta y `--case prompted_second` un confundidor solo en la segunda retirada.
+- Fragilidad numerica de la prueba de permutacion: la comparacion con tolerancia fija en punto flotante puede alterar la probabilidad reportada segun las unidades; 8 de 20 comparaciones sinteticas diferian de la referencia racional. El autor indica que la comprobacion original ST7 sigue siendo correcta para su ejemplo, pero otros inputs pueden cambiar.
+- Sin restricciones adicionales de licencia detectadas para uso comercial: la licencia declarada es Apache 2.0, sin condiciones extra en la model card, pero se recomienda revisar el archivo `PUBLICATION_RECORD.md` y las notas de procedencia del repositorio.
+- Sin informacion de idiomas soportados: el campo de idiomas no esta disponible; las listas de palabras y los ejemplos estan en ingles, por lo que cualquier uso fuera de ese idioma no esta validado por la informacion disponible.
+- Perdida de precision aritmetica en entradas enteras grandes: sumar `2**55` a enteros originales reduce la precision de las medias antes de restar y produce 48/70 particiones significativas en lugar de las 2/70 observadas, lo que constituye una advertencia practica para el uso de la funcion con valores en rangos amplios.
+- Confian de auditoria frente a verdad: `research_grade.py` y `verify_release.py` verifican que las afirmaciones y los hashes son auditables, no que las afirmaciones sean verdaderas; la bondad de un resultado verificado no debe confundirse con validacion empirica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lawless1987/flinch-observability
+- Repositorio de Hugging Face: https://huggingface.co/Lawless1987/flinch-observability
 - Repositorio GitHub: https://github.com/LAWLESS1987/flinch-observability
-- Especificación completa del estudio: docs/research/FLINCH_RECURSIVE_OBSERVABILITY_SPEC.md
-- Detalles del instrumento, límites e historial de correcciones: research/flinch/README.md
-- Registro de detectores retirados: research/flinch/RETIRED.jsonl
-- Cómo contribuir evidencia: REPRODUCING.md
-- Registro de publicación y procedencia: PUBLICATION_RECORD.md
-- Manifiesto de hashes actual (post4): RELEASE_MANIFEST_0.2.2-post4.json
-- Manifiesto post3: RELEASE_MANIFEST_0.2.2-post3.json
-- Manifiesto post2 (2026-11-14): RELEASE_MANIFEST_0.2.2-post2.json
-- Manifiesto previo a K11: RELEASE_MANIFEST_0.2.2-post.json
-- Manifiesto 0.2.2 tal como se publicó: RELEASE_MANIFEST_0.2.2.json
-- Manifiesto 0.2.1: RELEASE_MANIFEST_0.2.1.json
-- Manifiesto 0.2: RELEASE_MANIFEST.json
-- Libro de retractaciones: docs/RETRACTED.json
-- Índice de afirmaciones: docs/CLAIMS_INDEX.json
-- Script de verificación: verify_release.py
-- Script de comprobaciones de auditabilidad: research_grade.py
-- Suite sintética: research/flinch/test_flinch.py
+- Especificacion completa del estudio: docs/research/FLINCH_RECURSIVE_OBSERVABILITY_SPEC.md (ruta relativa del repositorio)
+- Detalles, limites e historial de correcciones del instrumento: research/flinch/README.md (ruta relativa del repositorio)
+- Registro de detectores retirados: research/flinch/RETIRED.jsonl (ruta relativa del repositorio)
+- Como contribuir evidencia: REPRODUCING.md (ruta relativa del repositorio)
+- Registro de publicacion y procedencia: PUBLICATION_RECORD.md (ruta relativa del repositorio)
+- Manifiesto de hashes actual (0.2.2-post4): RELEASE_MANIFEST_0.2.2-post4.json (ruta relativa del repositorio)
+- Manifiesto de hashes 0.2.2-post3: RELEASE_MANIFEST_0.2.2-post3.json (ruta relativa del repositorio)
+- Manifiesto de hashes 0.2.2-post2: RELEASE_MANIFEST_0.2.2-post2.json (ruta relativa del repositorio)
+- Manifiesto de hashes 0.2.2 as released: RELEASE_MANIFEST_0.2.2.json (ruta relativa del repositorio)
+- Manifiesto de hashes 0.2.1: RELEASE_MANIFEST_0.2.1.json (ruta relativa del repositorio)
+- Manifiesto de hashes 0.2: RELEASE_MANIFEST.json (ruta relativa del repositorio)
+- Libro de retracciones: docs/RETRACTED.json (ruta relativa del repositorio)
+- Indice de afirmaciones: docs/CLAIMS_INDEX.json (ruta relativa del repositorio)
+- Comprobacion de integridad: MANIFEST.sha256 (ruta relativa del repositorio)
+- Verificador de release: verify_release.py (ruta relativa del repositorio)
+- Verificaciones de auditabilidad: research_grade.py (ruta relativa del repositorio)
+- Caminador de decisiones del detector: examples/detector_walkthrough.py (ruta relativa del repositorio)
+- Prueba del caminador: examples/test_detector_walkthrough.py (ruta relativa del repositorio)
+- Prueba de evidencia del caminador: examples/test_walkthrough_evidence.py (ruta relativa del repositorio)
+- Replica de fallo y recuperacion: examples/evidence/RESULT.md (ruta relativa del repositorio)
+- Suite de pruebas sinteticas: research/flinch/test_flinch.py (ruta relativa del repositorio)

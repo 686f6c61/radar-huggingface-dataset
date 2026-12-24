@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "tablinum/aion-base",
+  "slug": "tablinum-aion-base",
+  "author": "tablinum",
+  "url": "https://huggingface.co/tablinum/aion-base",
+  "created_at": "2026-12-23T17:35:39.000Z",
+  "updated_at": "2026-12-24T13:17:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "aion-forecast",
+  "languages": [],
+  "tags": [
+    "aion-forecast",
+    "aion",
+    "time-series",
+    "forecasting",
+    "probabilistic-forecasting",
+    "foundation-model",
+    "zero-shot",
+    "time-series-forecasting",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 6544114,
+  "storage_human": "7 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "GIFT-Eval (97 tasks, Phase 116)",
+      "metric": "MASE Skill (%)",
+      "value": 37.834
+    },
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "GIFT-Eval (97 tasks, Phase 116)",
+      "metric": "WQL Skill (%)",
+      "value": 57.529
+    },
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "fev-bench (100 tasks, Phase 116)",
+      "metric": "MASE Skill (%)",
+      "value": 44.286
+    },
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "fev-bench (100 tasks, Phase 116)",
+      "metric": "SQL Skill (%)",
+      "value": 54.272
+    },
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "TIME (98 tasks, Phase 116)",
+      "metric": "MASE Skill (%)",
+      "value": 38.248
+    },
+    {
+      "task": "Time-Series Forecasting",
+      "dataset": "TIME (98 tasks, Phase 116)",
+      "metric": "CRPS Skill (%)",
+      "value": 48.512
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tablinum — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tablinum",
+      "snippet": "Le tablinum est une pièce de l' habitation étrusque puis romaine, située au fond de l' atrium. Elle a comme particularité architecturale …Read more"
+    },
+    {
+      "title": "Tablinum - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tablinum",
+      "snippet": "In Roman architecture, a tablinum (or tabulinum, from tabula, board, picture) was a room in a domus (house) generally situated on …Read more"
+    },
+    {
+      "title": "tablinum — Wiktionnaire, le dictionnaire libre",
+      "url": "https://fr.wiktionary.org/wiki/tablinum",
+      "snippet": "Contre la muraille extérieure du fond de l'atrium on adossa un hangar en planches ( tablinum ), qui permit de s'asseoir, de manger et …Read more"
+    },
+    {
+      "title": "Définitions : tablinum - Dictionnaire de français Larousse",
+      "url": "https://www.larousse.fr/dictionnaires/francais/tablinum/76314",
+      "snippet": "tablinum - Définitions Français : Retrouvez la définition de tablinum... - synonymes, homonymes, difficultés, citations."
+    },
+    {
+      "title": "Tablinum - Persée",
+      "url": "https://www.persee.fr/doc/gaciv_1251-5612_1993_dic_1_1_869_t1_0199_0000_12",
+      "snippet": "TABLINUM : A la fois chambre à coucher du père de famille et pièce de réception, le tablinum était, dans la maison romaine …Read more"
+    }
+  ]
+}

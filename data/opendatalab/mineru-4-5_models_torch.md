@@ -2,90 +2,90 @@
 
 ## Resumen
 
-MinerU-4.5_models_torch es un paquete de modelos locales publicado por opendatalab para el parseo de documentos PDF e imagenes con el backend `torch` de MinerU en su version 4.5. No es un modelo generativo de lenguaje, sino un conjunto coordinado de modelos especializados que cubren las etapas clasicas de un pipeline de document parsing: deteccion de layout, deteccion y reconocimiento de texto OCR, deteccion de sellos, extraccion de estructura de tablas y reconocimiento de formulas matematicas.
+MinerU-4.5_models_torch es un paquete de pesos (bundle) publicado por OpenDataLab que reúne todos los modelos locales necesarios para el análisis y extracción de contenido de PDF e imágenes con el backend `torch` de MinerU 4.5, la herramienta open source de parseo de documentos. No se trata de un único modelo generativo, sino de un conjunto de detectores y reconocedores especializados: layout, detección y reconocimiento de texto (OCR), detección de sellos, estructura de tablas y reconocimiento de fórmulas matemáticas.
 
-El bundle integra PP-DocLayoutV4 para layout, PP-OCRv6 (Tiny Det para texto de cuerpo, Small Det para tablas y Small Rec para reconocimiento), PP-OCRv4 Seal Det para sellos, UNet y LynxTSR para estructura de tablas, y PP-FormulaNet Plus-M para formulas. Los pesos de PP-FormulaNet Plus-M y su tokenizer se mantienen sin cambios respecto al bundle de MinerU 4 Torch.
+El paquete cubre tareas concretas con modelos específicos: PP-DocLayoutV4 para layout, PP-OCRv6 Tiny Det y Small Det para detección de texto, PP-OCRv4 Seal Det para sellos, PP-OCRv6 Small Rec para reconocimiento, una combinación de UNet y LynxTSR para estructura de tablas y PP-FormulaNet Plus-M Lite para fórmulas (con los ficheros `PP-FormulaNet_plus-M.safetensors` y `plus_m_draft.safetensors`). El repositorio ocupa aproximadamente 1,0 GB y se distribuye bajo licencia Apache 2.0.
 
-Su relevancia radica en que permite ejecutar de forma local y reproducible la totalidad del pipeline de extraccion de documentos (incluyendo tablas y formulas) sin depender de servicios en la nube, con verificacion de hashes mediante `mineru-kit` y distribucion bajo licencia Apache 2.0, si bien algunos componentes conservan sus propias licencias y atribuciones.
+Su relevancia radica en que permite ejecutar todo el pipeline de MinerU 4.5 de forma local y reproducible, sin depender de servicios externos, con verificación de integridad mediante `manifest.json` y utilidades de línea de comandos (`mineru-kit models download` y `verify`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conjunto de modelos especializados: detector de layout (PP-DocLayoutV4), detectores y reconocedor OCR (PP-OCRv6 / PP-OCRv4 Seal Det), UNet y LynxTSR para tablas, PP-FormulaNet Plus-M para formulas |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje) |
-| Tipos de cuantizacion | no disponible; formatos de pesos: ONNX y safetensors, ademas de pesos PyTorch (`.pth`) |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 (con licencias y atribuciones propias para componentes como LynxTSR) |
-| Formato de pesos | ONNX, safetensors y `.pth` (PyTorch); tamano del repo 0,9 GB |
+| Arquitectura | Conjunto de modelos especializados: detector de layout (PP-DocLayoutV4), detectores OCR (PP-OCRv6 Tiny/Small Det, PP-OCRv4 Seal Det), reconocedor OCR (PP-OCRv6 Small Rec), UNet + LynxTSR para tablas y PP-FormulaNet Plus-M Lite para fórmulas |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (orientado a OCR y parseo de documentos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors y ONNX |
 
 ## Arquitectura y entrenamiento
 
-El paquete no corresponde a un unico transformer, sino a una orquestacion de modelos por tarea. El layout se resuelve con PP-DocLayoutV4; la deteccion de texto con PP-OCRv6 Tiny Det (cuerpo) y Small Det (tablas); la deteccion de sellos con PP-OCRv4 Seal Det; el reconocimiento de texto con PP-OCRv6 Small Rec; la estructura de tablas con UNet y LynxTSR; y el reconocimiento de formulas con PP-FormulaNet Plus-M.
+El bundle agrupa varios modelos con arquitecturas distintas según la tarea. El módulo de layout usa PP-DocLayoutV4; la detección de texto emplea PP-OCRv6 en variantes Tiny Det (cuerpo de texto) y Small Det (tablas), junto con PP-OCRv4 Seal Det para sellos; el reconocimiento de texto utiliza PP-OCRv6 Small Rec. La reconstrucción de estructura de tablas combina una UNet con LynxTSR, y el reconocimiento de fórmulas se basa en PP-FormulaNet Plus-M Lite, que incluye un modelo principal (`PP-FormulaNet_plus-M.safetensors`) y un borrador (`plus_m_draft.safetensors`).
 
-La model card no proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales mas alla de la propia composicion del pipeline. Los pesos de PP-FormulaNet Plus-M y su tokenizer son identicos a los del bundle MinerU 4 Torch, lo que indica continuidad en ese componente entre versiones.
+No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición de los datasets ni el uso de técnicas como RLHF o DPO. La model card indica que, para el reconocimiento de fórmulas, debe descargarse el directorio completo `MFR/pp_formulanet_plus_m_lite/` y mantenerse juntos ambos ficheros safetensors, la configuración del tokenizador y el mapeo de vocabulario.
 
 ## Capacidades
 
-- Deteccion de layout de pagina (PP-DocLayoutV4) para segmentar regiones de un PDF o imagen.
-- Deteccion de texto OCR con modelos diferenciados para cuerpo de texto y tablas.
-- Reconocimiento de texto OCR (PP-OCRv6 Small Rec).
-- Deteccion de sellos (PP-OCRv4 Seal Det).
-- Extraccion de estructura de tablas mediante UNet y LynxTSR.
-- Reconocimiento de formulas matematicas con PP-FormulaNet Plus-M.
-- Ejecucion local con backend `torch`, sin dependencia de APIs externas.
-- Verificacion de integridad de pesos mediante `mineru-kit models verify` y hashes en `manifest.json`.
-- Soporte de descarga desde Hugging Face y ModelScope.
+- Detección de layout de página (PP-DocLayoutV4) para segmentar regiones de un documento.
+- Detección de texto en cuerpo de documento y en tablas (PP-OCRv6 Tiny Det / Small Det).
+- Detección de sellos (PP-OCRv4 Seal Det).
+- Reconocimiento óptico de caracteres (PP-OCRv6 Small Rec).
+- Reconstrucción de estructura de tablas mediante UNet y LynxTSR.
+- Reconocimiento de fórmulas matemáticas con PP-FormulaNet Plus-M Lite, que incluye un modelo principal y un borrador.
+- Verificación de integridad de pesos mediante `manifest.json` y la orden `mineru-kit models verify`.
+- Ejecución local con el backend `torch` de MinerU 4.5.
+- No se documenta soporte de tool calling, agentes, visión general ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Digitalizacion masiva de PDFs corporativos: el bundle permite extraer texto, layout y estructura de tablas de forma local, evitando enviar documentos sensibles a servicios en la nube.
-- Extraccion de tablas financieras o tecnicas: el uso combinado de PP-OCRv6 Small Det, UNet y LynxTSR esta disenado para reconstruir la estructura de tablas, algo critico en informes contables o datasheets.
-- Procesamiento de articulos cientificos: PP-FormulaNet Plus-M reconoce formulas matematicas, lo que facilita convertir papers en texto estructurado con LaTeX.
-- Automatizacion de archivo documental: la deteccion de sellos con PP-OCRv4 Seal Det permite identificar documentos validados o sellados en flujos de gestion documental.
-- Pipeline de RAG sobre documentos: al producir representaciones estructuradas (texto, tablas, formulas), el bundle alimenta bases vectoriales para busqueda y recuperacion.
-- Procesamiento offline en entornos regulados: al ejecutarse con `mineru-kit` y backend `torch` local, encaja en entornos sin salida a internet o con requisitos de soberania de datos.
-- Integracion en herramientas de conversion documental: clientes que necesiten compatibilidad con MinerU 4.5 pueden descargar y verificar los modelos mediante la CLI oficial.
+- Digitalización de artículos científicos: el pipeline aplica layout, OCR y PP-FormulaNet Plus-M Lite para extraer texto y fórmulas LaTeX de PDFs de investigación, manteniendo la fidelidad de las expresiones matemáticas.
+- Extracción de tablas en informes financieros: la combinación de UNet y LynxTSR permite reconstruir la estructura de tablas complejas, y los detectores PP-OCRv6 procesan el texto de cada celda.
+- Procesamiento de documentación administrativa con sellos: PP-OCRv4 Seal Det localiza sellos y firmas, lo que facilita el archivado y la verificación de documentos oficiales.
+- Pipeline de ingestión para RAG: MinerU transforma PDFs e imágenes en texto estructurado (Markdown/JSON) que puede indexarse en un sistema de recuperación de información.
+- Archivado masivo local sin servicios en la nube: el bundle se ejecuta íntegramente en local con `torch` y se verifica con `mineru-kit`, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Automatización de extracción en lotes: scripts que invocan MinerU 4.5 sobre directorios completos de PDFs para generar salidas consistentes y reproducibles.
+- Integración con herramientas de minería de documentos: el formato de pesos safetensors/ONNX y el manifiesto permiten integrar los modelos en flujos propios de parseo y postprocesado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada; el tamano total del repo es de 0,9 GB, lo que sugiere un consumo moderado en GPU, pero no se detalla.
-- GPU recomendadas: no disponibles.
-- Compatibilidad con GPU de consumo: no confirmada en la informacion; el backend `torch` y el tamano del bundle son compatibles con GPUs de gama media, pero no hay datos oficiales.
-- Opciones de despliegue: `mineru-kit` con backend `torch`; descarga desde Hugging Face o ModelScope; verificacion con `mineru-kit models verify`.
-- Latencia y throughput: no disponibles.
+- El repositorio completo ocupa aproximadamente 1,0 GB; el espacio en disco necesario es al menos ese tamaño más el espacio temporal durante la descarga y verificación.
+- VRAM estimada para inferencia: no disponible. Al tratarse de modelos especializados de OCR, layout y fórmulas, el consumo dependerá de la resolución de página y del tamaño de lote.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Ejecución en GPU de consumo: no disponible; no se confirma compatibilidad con modelos concretos como RTX 4090.
+- Opciones de despliegue: backend `torch` de MinerU 4.5, con descarga y verificación mediante `mineru-kit`; existen pesos en ONNX y safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MinerU-4.5_models_torch | Bundle de document parsing (layout, OCR, tablas, formulas) | no disponible | no aplica | Apache 2.0 (con componentes con licencias propias) | Hugging Face, ModelScope |
-| MinerU-4_models_torch | Bundle anterior de document parsing | no disponible | no aplica | Apache 2.0 | Hugging Face |
-| Otros pipelines OCR/tablas | no disponible | no disponible | no aplica | no disponible | no disponible |
+| Modelo | Tipo | Tamano repo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MinerU-4.5_models_torch | Bundle de modelos de parseo de documentos (layout, OCR, tablas, fórmulas) | ~1,0 GB | Apache 2.0 | Hugging Face y ModelScope |
+| MinerU-4_models_torch | Bundle anterior de MinerU 4 | No disponible | No disponible en la información | Hugging Face |
+| Otros modelos de OCR/parseo | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa mas directa es con el bundle MinerU 4 Torch, del que hereda los pesos de PP-FormulaNet Plus-M sin cambios; el resto de componentes se actualizan a versiones PP-DocLayoutV4, PP-OCRv6 y PP-OCRv4 Seal Det.
+La model card indica explícitamente que los clientes antiguos de MinerU deben seguir utilizando MinerU 4.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni mantiene conversaciones; su uso esta restringido a tareas de parseo documental.
-- No se documentan sesgos conocidos ni evaluaciones de robustez en la informacion disponible.
-- Riesgo de errores de OCR en documentos de baja calidad, manuscritos o idiomas no cubiertos; los idiomas soportados no estan disponibles.
-- La licencia global es Apache 2.0, pero componentes como LynxTSR conservan sus propias licencias y atribuciones (ver `Table/LynxTSR/NOTICE` y `Table/LynxTSR/LICENSE`); es necesario revisarlas antes de uso comercial.
-- Clientes anteriores de MinerU deben seguir usando MinerU 4; la compatibilidad con versiones previas no esta garantizada.
-- No hay datos publicados de latencia, throughput ni requisitos de VRAM, por lo que el dimensionamiento en produccion requiere pruebas propias.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica una publicacion muy reciente o poco difundida.
+- No es un modelo de propósito general: está diseñado exclusivamente para tareas de parseo de documentos (layout, OCR, sellos, tablas y fórmulas).
+- La model card no documenta los idiomas soportados; no se puede asumir cobertura multilingüe sin verificación.
+- Para el reconocimiento de fórmulas es obligatorio descargar el directorio `MFR/pp_formulanet_plus_m_lite/` completo y mantener juntos ambos safetensors, la configuración del tokenizador y el mapeo de vocabulario; de lo contrario, el reconocimiento fallará.
+- Los clientes anteriores a MinerU 4.5 deben seguir usando MinerU 4 (`MinerU-4_models_torch`); la compatibilidad hacia atrás no está garantizada.
+- No se dispone de datos sobre sesgos, tasas de alucinación ni rendimiento cuantitativo en benchmarks.
+- La licencia Apache 2.0 permite uso comercial, pero deben cumplirse las obligaciones de atribución y conservación de avisos.
+- No se han publicado parámetros, contexto ni resultados de evaluación, lo que limita la evaluación comparativa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/opendatalab/MinerU-4.5_models_torch
 - ModelScope: https://modelscope.cn/models/OpenDataLab/MinerU-4.5_models_torch
-- Documentacion de configuracion de modelos de MinerU: https://opendatalab.github.io/MinerU/usage/model_source/
-- Bundle anterior MinerU 4: https://huggingface.co/opendatalab/MinerU-4_models_torch
-- Hashes de ficheros: `manifest.json` (en el repositorio)
-- Aviso y licencia de LynxTSR: `Table/LynxTSR/NOTICE` y `Table/LynxTSR/LICENSE` (en el repositorio)
+- Documentación de configuración de modelos de MinerU: https://opendatalab.github.io/MinerU/usage/model_source/
+- MinerU 4 (versión anterior): https://huggingface.co/opendatalab/MinerU-4_models_torch
+- Manifiesto de hashes: `manifest.json` dentro del repositorio de Hugging Face

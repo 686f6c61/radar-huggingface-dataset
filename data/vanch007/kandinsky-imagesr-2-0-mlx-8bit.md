@@ -2,98 +2,112 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-mlx-8bit es una conversion nativa al framework MLX de Apple Silicon del modelo de superresolucion de imagen Kandinsky-ImageSR-2.0, desarrollado originalmente por el equipo Kandinsky Lab. La conversion la mantiene el usuario vanch007 y elimina por completo la dependencia de PyTorch y del runtime de Diffusers: los pesos se distribuyen como safetensors nativos de MLX, con el transformer cuantizado a 8 bits y el VAE en formato NHWC.
+Kandinsky-ImageSR-2.0-mlx-8bit es una conversión nativa a MLX del modelo de superresolución de imagen `kandinskylab/Kandinsky-ImageSR-2.0`, realizada por el desarrollador independiente vanch007 (autor del repositorio `mlx-kandinsky-imagesr-2`). Es una variante cuantizada a 8 bits en formato MLX que elimina la dependencia de PyTorch y Diffusers en tiempo de inferencia, lo que permite ejecutar superresolución x2 y x4 sobre Apple Silicon de forma local.
 
-El modelo resuelve el problema de la superresolucion de imagenes de alta fidelidad en hardware Apple, un escenario historicamente mal cubierto por el ecosistema CUDA. Permite reescalar imagenes en factores x2 y x4 (por ejemplo, de 256x256 a 1024x1024 o de 1024x1024 a 4096x4096) manteniendo una paridad numerica muy alta con la referencia en PyTorch: coseno de 0,9999965, PSNR de 56,48 dB y SSIM de 0,999590 en el caso x4 de 256 a 1024 px.
+El checkpoint ocupa 6,74 GB e incluye un transformer cuantizado a 8 bits en MLX con cuantización afín en las capas de atención y FFN, mientras que los moduladores AdaLN y las tablas de condicionamiento se mantienen en fp32 para conservar fidelidad. El VAE de 16 canales compatible con FLUX se ejecuta en fp32 con `force_upcast=true`.
 
-Es relevante ahora porque ofrece una alternativa practica y ligera (6,74 GB de checkpoint) para flujos de trabajo de restauracion y escalado de imagen en Macs con memoria unificada de 24 GB o superior, con licencia MIT y sin necesidad de GPU dedicada. La arquitectura subyacente es la del modelo original de Kandinsky Lab; esta ficha describe la variante MLX 8-bit, cuyos detalles internos de entrenamiento no se documentan en la informacion disponible.
+Su relevancia actual radica en dos factores: por un lado, ofrece una paridad numérica verificada frente a la referencia en PyTorch (similitud coseno 0,9999965, PSNR 56,48 dB y SSIM 0,999590 en un escalado x4 de 256 a 1024 píxeles); por otro, el ecosistema MLX permite desplegar superresolución de imagen en Macs con memoria unificada sin GPU dedicada, algo que el checkpoint original no cubre de serie.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion (image-to-image) con VAE de 16 canales compatible con FLUX; pesos en formato NHWC para MLX |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer de difusión (variante Kandinsky ImageSR) con VAE de 16 canales compatible con FLUX |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no aplica (modelo de imagen) |
-| Tipos de cuantizacion | 8 bits (grupo g64) en transformer (attention y FFN); modulacion AdaLN en fp32; tablas de condicionamiento precalculadas; VAE con force_upcast=true |
-| Idiomas soportados | no disponible (modelo de imagen, sin procesamiento de texto) |
-| Licencia | MIT (VAE FLUX-compatible bajo Apache-2.0 de black-forest-labs/FLUX.1-schnell) |
-| Formato de pesos | safetensors nativos de MLX (NHWC VAE + transformer preconvertido) |
+| Tipos de cuantización | 8 bits (MLX afín, grupo de 64) en attention y FFN; moduladores AdaLN, tablas de condicionamiento y VAE en fp32 |
+| Idiomas soportados | no aplica (modelo de imagen) |
+| Licencia | MIT (el VAE incluido sigue la licencia Apache-2.0 de `black-forest-labs/FLUX.1-schnell`) |
+| Formato de pesos | safetensors nativo de MLX (VAE en NHWC + transformer preconvertido) |
+| Tamaño del checkpoint | 6,74 GB (el repo ocupa 6,7 GB) |
+| Pipeline | image-to-image |
+| Librería | MLX |
+| Plataforma | Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-La variante MLX reproduce la arquitectura del Kandinsky-ImageSR-2.0 original: un transformer de difusion para image-to-image acoplado a un VAE de 16 canales compatible con FLUX. La conversion a MLX aplica cuantizacion afina de 8 bits con grupo de 64 a las capas de atencion y feed-forward del transformer, mientras que la modulacion AdaLN y las tablas de condicionamiento se mantienen en fp32 para preservar la fidelidad numerica. El VAE se ejecuta con `force_upcast=true` y pesos en formato NHWC, optimizado para el backend Metal de MLX.
+El modelo es un transformer de difusión para superresolución de imagen derivado de `kandinskylab/Kandinsky-ImageSR-2.0`. En esta conversión a MLX, las capas de atención y de red feed-forward del transformer se cuantizan a 8 bits con cuantización afín de grupo 64, mientras que los moduladores AdaLN, las tablas de condicionamiento precomputadas y todo el cómputo del VAE permanecen en fp32 con `force_upcast=true`. El VAE tiene 16 canales y es compatible con el de `black-forest-labs/FLUX.1-schnell`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo original uso RLHF o DPO; estos datos corresponden al modelo base de Kandinsky Lab y no se detallan en la model card de esta conversion. La innovacion tecnica destacable de esta variante es la paridad casi exacta con la referencia en PyTorch (coseno 0,9999965, PSNR 56,48 dB, SSIM 0,999590 en x4 de 256 a 1024) sin runtime de PyTorch ni Diffusers, ademas del procesamiento por tiles que permite escalar a resoluciones muy altas con memoria acotada.
+Los pesos están en formato safetensors nativo de MLX, con los pesos del VAE en layout NHWC y el transformer ya preconvertido, de modo que la inferencia no necesita PyTorch ni Diffusers en tiempo de ejecución. El pipeline expone parámetros como `upscale_factor` (x2, x4) y `creativity` (valor 4 en el ejemplo de la model card) para controlar el nivel de detalle generado. No se han publicado en la información disponible los datos de entrenamiento del modelo base (número de tokens, composición del dataset, si hubo RLHF o DPO) ni innovaciones específicas de entrenamiento.
 
 ## Capacidades
 
-- Superresolucion de imagen en factores x2 y x4 (por ejemplo, 256 a 1024 px, 512 a 2048 px, 1024 a 4096 px).
-- Restauracion de detalle y reduccion de artefactos en imagenes de baja resolucion.
-- Procesamiento por tiles con `tile_batch_size` configurable para resoluciones grandes.
-- Parametro `creativity` para ajustar el grado de reinterpretacion durante el escalado.
-- Ejecucion nativa en Apple Silicon mediante MLX, sin PyTorch ni Diffusers en tiempo de ejecucion.
-- Interfaz de linea de comandos (`mlx-kandinsky-sr`) y API de Python (`KandinskyImageSRPipeline`).
-- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues: es exclusivamente un modelo de imagen.
+- Superresolución de imagen con factores de escalado x2 y x4.
+- Procesamiento por mosaicos (tiling) con rejillas configurables (3x3, 5x5) para escalar a resoluciones muy altas sin agotar la memoria.
+- Control del nivel de creatividad en la reconstrucción de detalle mediante el parámetro `creativity`.
+- Ejecución completamente local sobre Apple Silicon mediante MLX, sin dependencias de PyTorch ni Diffusers en tiempo de inferencia.
+- Interfaz de línea de comandos (`mlx-kandinsky-sr`) y API de Python (`KandinskyImageSRPipeline`).
+- No soporta tool calling, agentes, razonamiento multi-paso, texto ni audio: es un modelo puramente de imagen.
+- No se documentan capacidades multilingües ni de visión general (no es un modelo de comprensión de imagen, sino de restauración y escalado).
 
 ## Casos de uso
 
-- Restauracion de fotografia antigua o de baja resolucion: el modelo reescala imagenes de 256 px a 1024 px con PSNR de 56,48 dB respecto a la referencia, adecuado para digitalizar archivos fotograficos en un Mac.
-- Escalado de material grafico para impresion: partiendo de 1024x1024 se obtienen 4096x4096 en aproximadamente 395 s en un M3 Max de 128 GB, suficiente para laminas y carteles de tamano medio.
-- Preparacion de assets para pipelines de diseno: integracion via API de Python en scripts de produccion que necesitan ampliar texturas, sprites o imagenes de catalogo sin GPU dedicada.
-- Mejora de miniaturas y previews en aplicaciones macOS: el checkpoint de 6,7 GB cabe en Macs de 24 GB o mas, lo que permite embeber el escalado en herramientas de escritorio.
-- Procesamiento por lotes en estaciones de trabajo Apple: la CLI permite automatizar el escalado de directorios completos de imagenes con un solo comando y parametros de factor y creatividad.
-- Investigacion en superresolucion sobre hardware Apple: sirve como referencia reproducible (paridad documentada con PyTorch) para comparar tecnicas de cuantizacion y de inferencia en MLX.
+- Restauración de fotografías antiguas o de baja resolución en Mac: el modelo escala de 512x512 a 2048x2048 (x4) en 121,54 s en un M3 Max con 16,17 GB de RAM Metal, lo que permite procesar álbumes completos en local sin subir imágenes a servicios en la nube.
+- Ampliación de material de archivo para impresión: con un escalado de 1024x1024 a 4096x4096 (x4, rejilla 5x5) en aproximadamente 394,76 s, el modelo genera salidas de alta resolución útiles para impresión de tamaño medio.
+- Preparación de datasets de imagen para entrenamiento: el escalado controlado y la paridad numérica con la referencia PyTorch (PSNR 56,48 dB) permiten normalizar y ampliar imágenes de entrenamiento manteniendo consistencia con la versión original del modelo.
+- Mejora de miniaturas y capturas para catálogos de comercio electrónico: el pipeline x2 de 1024 a 2048 píxeles en tiempo razonable (117,92 s en M3 Max) sirve para reescalar fotos de producto antes de publicarlas.
+- Prototipado de pipelines de restauración en investigación: al ser ejecutable con la API de Python y sin PyTorch, permite integrar superresolución en cuadernos de análisis o scripts de experimentación sobre Apple Silicon.
+- Preprocesado local en flujos sensibles a la privacidad: al no requerir conexión a un servicio externo ni ejecutar código de terceros en tiempo de inferencia, el modelo encaja en entornos donde las imágenes no pueden salir del equipo.
 
 ## Benchmarks y rendimiento
 
+El autor publica mediciones de latencia y paridad numérica, no de benchmarks estándar de imagen (no hay datos de MMLU, HumanEval ni similares porque el modelo no es de texto).
+
+| Métrica | Valor |
+|---|---|
+| Paridad con PyTorch (x4, 256→1024, similitud coseno) | 0,9999965 |
+| Paridad con PyTorch (x4, 256→1024, PSNR) | 56,48 dB |
+| Paridad con PyTorch (x4, 256→1024, SSIM) | 0,999590 |
+
 Rendimiento medido en Apple M3 Max (128 GB), MLX 0.32.5, `vae_dtype=float32`, `tile_batch_size=1`:
 
-| Resolucion | Escalado | Rejilla de tiles | Tiempo total | Por tile | RAM Metal maxima |
+| Resolución | Escala | Rejilla de mosaicos | Tiempo (M3 Max) | Por mosaico | RAM Metal pico |
 |---|---|---|---|---|---|
-| 512x512 a 2048x2048 | x4 | 3x3 (9) | 121,54 s | 13,50 s | 16,17 GB |
-| 1024x1024 a 2048x2048 | x2 | 3x3 (9) | 117,92 s | 13,10 s | 20,74 GB |
-| 1024x1024 a 4096x4096 | x4 | 5x5 (25) | 394,76 s | 15,79 s | 20,74 GB |
+| 512x512 → 2048x2048 | x4 | 3x3 (9) | 121,54 s | 13,50 s | 16,17 GB |
+| 1024x1024 → 2048x2048 | x2 | 3x3 (9) | 117,92 s | 13,10 s | 20,74 GB |
+| 1024x1024 → 4096x4096 | x4 | 5x5 (25) | 394,76 s | 15,79 s | 20,74 GB |
 
-Paridad con la referencia en PyTorch (x4, 256 a 1024): coseno 0,9999965, PSNR 56,48 dB, SSIM 0,999590. No se han publicado resultados de benchmarks en la informacion disponible para metricas de calidad perceptual tipo FID, LPIPS o comparativas con otros modelos de superresolucion.
+No se han publicado resultados de benchmarks estándar de superresolución (por ejemplo PSNR o SSIM frente a datasets de referencia como Set5, Set14 o DIV2K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM (memoria unificada) estimada: 6,7 GB de checkpoint; el consumo real medido en M3 Max es de 16,17 GB para 512 a 2048 y de 20,74 GB para 1024 a 4096.
-- Memoria recomendada: 24 GB o mas para la variante 8-bit; 32 GB o mas para la bf16 (10,4 GB de checkpoint); 16 GB o mas para la 4-bit (4,6 GB).
-- GPU: exclusivamente Apple Silicon (M1, M2, M3, M4 y variantes Pro, Max, Ultra) mediante MLX y Metal. No hay soporte para A100, H100 ni RTX 4090 en esta variante.
-- Cabe en Macs consumer con memoria unificada de 16 GB (variante 4-bit) y de 24 GB (variante 8-bit).
-- Despliegue: libreria `mlx-kandinsky-imagesr-2` (CLI y API de Python), instalable con `uv` y Python 3.12. No compatible con vLLM, llama.cpp, Ollama ni TGI, al ser un modelo de imagen y no de texto.
-- Latencia y throughput: 13,10 a 15,79 s por tile en M3 Max de 128 GB; aproximadamente 118 s para 1024 a 2048 y 395 s para 1024 a 4096.
+- Inferencia exclusivamente sobre Apple Silicon mediante MLX; no hay soporte documentado para GPU NVIDIA, AMD o CPU de otras plataformas con este formato.
+- RAM Metal pico medida: 16,17 GB para escalado x4 a partir de 512x512; 20,74 GB para salidas de 2048x2048 y 4096x4096.
+- El autor recomienda al menos 24 GB de memoria unificada para la variante 8 bits, si bien ha publicado la medición en un M3 Max de 128 GB.
+- Existen variantes alternativas del mismo autor: `bf16` (~10,4 GB, recomendada para 32 GB o más de memoria unificada), `8bit` (~6,7 GB, 24 GB o más) y `4bit` (~4,6 GB, 16 GB o más).
+- El despliegue se hace mediante la librería `mlx-kandinsky-imagesr-2`, que expone CLI y API de Python. No se documenta en la información disponible soporte para vLLM, llama.cpp, Ollama ni TGI (no son herramientas de MLX para difusión).
+- El consumo de memoria crece con la rejilla de mosaicos: pasar de 3x3 (9 mosaicos) a 5x5 (25 mosaicos) no incrementa la RAM pico en las mediciones publicadas, pero casi triplica el tiempo total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Formato / plataforma | Tamaño | Escala | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kandinsky-ImageSR-2.0-mlx-8bit | no disponible | no aplica | PSNR 56,48 dB, SSIM 0,999590 (x4 256 a 1024) | MIT | Hugging Face, solo Apple Silicon |
-| Kandinsky-ImageSR-2.0-mlx-bf16 | no disponible | no aplica | Paridad maxima con PyTorch | MIT | Hugging Face, 32 GB+ de memoria |
-| Kandinsky-ImageSR-2.0-mlx-4bit | no disponible | no aplica | No disponible | MIT | Hugging Face, 16 GB+ de memoria |
-| kandinskylab/Kandinsky-ImageSR-2.0 (original) | no disponible | no aplica | Referencia de paridad | MIT | Hugging Face, PyTorch/Diffusers |
+| vanch007/Kandinsky-ImageSR-2.0-mlx-8bit | MLX safetensors, Apple Silicon | 6,74 GB | x2, x4 | MIT | Hugging Face |
+| vanch007/Kandinsky-ImageSR-2.0-mlx-bf16 | MLX safetensors, Apple Silicon | ~10,4 GB | x2, x4 | MIT | Hugging Face |
+| vanch007/Kandinsky-ImageSR-2.0-mlx-4bit | MLX safetensors, Apple Silicon | ~4,6 GB | x2, x4 | MIT | Hugging Face |
+| kandinskylab/Kandinsky-ImageSR-2.0 | PyTorch / Diffusers, GPU genérica | no disponible | x2, x4 | MIT | Hugging Face |
 
-No se dispone de datos de benchmarks ni de especificaciones de parametros de modelos de superresolucion alternativos (por ejemplo, Real-ESRGAN o SwinIR) en la informacion proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo.
+No se dispone en la información proporcionada de comparativas cuantitativas frente a modelos de superresolución de imagen de otras familias (por ejemplo Real-ESRGAN o SwinIR), por lo que no se incluyen cifras de rendimiento comparado.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en imagen: no procesa texto, no soporta tool calling ni agentes, y no debe evaluarse con metricas de lenguaje.
-- Riesgo de alucinacion visual: como modelo generativo de difusion, puede inventar detalle plausible en zonas con poca informacion; el parametro `creativity` controla este efecto pero no lo elimina.
-- Sin datos publicados sobre sesgos demograficos o de contenido en esta conversion; se heredan los del modelo base de Kandinsky Lab, no documentados aqui.
-- Dependencia exclusiva de Apple Silicon y MLX: no ejecutable en CUDA, ROCm ni CPU convencional, lo que limita su portabilidad a produccion.
-- Consumo de memoria elevado en resoluciones altas (20,74 GB medidos para 1024 a 4096), lo que exige Macs con memoria unificada amplia.
-- La licencia MIT del modelo convive con la Apache-2.0 del VAE FLUX-compatible de black-forest-labs/FLUX.1-schnell; conviene revisar ambas para uso comercial.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad ni garantias de mantenimiento.
-- No hay informacion sobre el numero de parametros totales ni sobre el proceso de entrenamiento del modelo base.
+- El modelo está diseñado exclusivamente para Apple Silicon y MLX; no puede ejecutarse en GPU NVIDIA ni en CPU sin reescritura.
+- El tiempo de inferencia es elevado: escalar 512x512 a 2048x2048 requiere 121,54 s en un M3 Max, y 1024x1024 a 4096x4096 requiere 394,76 s.
+- La memoria Metal pico medida es de 16,17 a 20,74 GB, por lo que no cabe en Macs con 16 GB de memoria unificada; en esos equipos habría que usar la variante de 4 bits.
+- Aunque el transformer se cuantiza a 8 bits, la paridad numérica con PyTorch es alta pero no exacta; para aplicaciones con requisitos estrictos de fidelidad conviene usar la variante `bf16`.
+- El VAE de 16 canales incluido sigue la licencia Apache-2.0 de `black-forest-labs/FLUX.1-schnell`, por lo que conviene verificar el cumplimiento de sus condiciones además de la licencia MIT del conjunto.
+- No se han publicado sesgos conocidos ni evaluaciones de calidad subjetiva del modelo base en la información disponible.
+- El modelo no es de texto ni de visión general: no genera descripciones, no acepta prompts y no tiene capacidades de razonamiento, código o matemáticas.
+- No se dispone de datos de entrenamiento, dataset de evaluación ni límites conocidos de contenido, lo que limita la evaluación de riesgos de sesgo o alucinación visual.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/vanch007/Kandinsky-ImageSR-2.0-mlx-8bit
-- Modelo base original: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Modelo base: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
+- Repositorio de inferencia: https://github.com/vanch007/mlx-kandinsky-imagesr-2
 - Variante bf16: https://huggingface.co/vanch007/Kandinsky-ImageSR-2.0-mlx-bf16
-- Variante 4-bit: https://huggingface.co/vanch007/Kandinsky-ImageSR-2.0-mlx-4bit
-- Repositorio del runtime MLX: https://github.com/vanch007/mlx-kandinsky-imagesr-2
-- VAE FLUX de referencia: https://huggingface.co/black-forest-labs/FLUX.1-schnell
+- Variante 4bit: https://huggingface.co/vanch007/Kandinsky-ImageSR-2.0-mlx-4bit
+- Perfil en Hugging Face del autor: https://huggingface.co/vanch007
+- Perfil del autor en X: https://x.com/vanchYe
+- VAE de referencia FLUX.1-schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell

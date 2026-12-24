@@ -2,97 +2,102 @@
 
 ## Resumen
 
-MiniFASNet para RK3588 es un par de modelos compilados de deteccion de vida facial (face anti-spoofing) empaquetados en formato `.rnpu` para la NPU del SoC Rockchip RK3588 y RK3588S. Los publica el autor ruisv como parte del ecosistema RCDL, una biblioteca en C++17 y Python para vision y voz en placas Rockchip. El modelo resuelve un problema concreto: dado un fotograma y una caja de cara, determinar si la cara corresponde a una persona viva o a una foto o pantalla. Se basa en los modelos upstream MiniFASNet V2 y MiniFASNet V1SE del proyecto Silent-Face-Anti-Spoofing de Minivision.
+`ruisv/rcdl-minifasnet` es un paquete de modelos MiniFASNet (V2 y V1SE) compilados en formato `.rnpu` para la NPU de los SoC Rockchip RK3588 y RK3588S, derivados del proyecto upstream Silent-Face-Anti-Spoofing de MiniVision. Resuelve la detección de vivacidad facial (*face anti-spoofing*): dada una imagen y una caja de cara, devuelve una distribución softmax sobre tres clases, donde la clase 1 corresponde a una persona viva frente a una foto o una pantalla.
 
-La relevancia actual reside en que son compilaciones listas para cargar en la NPU del RK3588 sin necesidad de librknnrt ni rknn-toolkit2: el propio compilador y runtime de RCDL generan y ejecutan los `.rnpu` manejando directamente el driver rknpu del kernel. Esto simplifica el despliegue en placas de borde (edge) con un consumo de espacio minimo (0,9 MB por modelo) y una latencia de decodificacion inferior al milisegundo por ejecucion.
+El interés práctico está en que son binarios fp16 listos para cargar en la NPU, compilados por el compilador propio de RCDL (biblioteca C++17/Python para visión y voz en placas Rockchip) y ejecutados por su runtime, que maneja directamente el driver de kernel `rknpu`. No requieren `librknnrt` ni `rknn-toolkit2`, y no existe build `.rknn` de estos modelos. Cada archivo ocupa 0,9 MB y procesa recortes de 80×80 en formato uint8 BGR.
 
-Cada modelo recibe un recorte BGR de 80x80 pixeles en uint8 y devuelve una distribucion softmax sobre tres clases, donde la clase 1 corresponde a cara viva. La puntuacion final de vida es la media de las probabilidades de vivo de ambos modelos. La licencia es Apache-2.0 tanto en el codigo como en los pesos, aunque los terminos de los datos de entrenamiento no estan declarados por el proyecto upstream.
+El modelo es relevante para despliegues de verificación facial en el borde con latencia sub-3 milisegundos por cara en RK3588S (2,3 ms para puntuar ambos recortes con ambos modelos, mediana de nueve ejecuciones), lo que permite integrarlo en pipelines de cámara en tiempo real sin salir del SoC.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MiniFASNet (red convolucional ligera de clasificacion de imagenes) |
+| Arquitectura | CNN MiniFASNet V2 y MiniFASNet V1SE (clasificador de imagen) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 80x80 BGR) |
-| Tipos de cuantizacion | fp16 (compilado para NPU) |
-| Idiomas soportados | no disponible (modelo de vision, sin procesamiento de lenguaje) |
-| Licencia | Apache-2.0 (codigo y pesos; terminos de los datos de entrenamiento no declarados) |
-| Formato de pesos | `.rnpu` (formato propio de RCDL, compilado desde ONNX) |
+| Longitud de contexto | no aplica (modelo de visión; entrada 80×80×3 BGR) |
+| Tipos de cuantizacion | fp16 (binarios `.rnpu` fp16) |
+| Idiomas soportados | no aplica (modelo de imagen; no disponible) |
+| Licencia | Apache-2.0 (código y pesos; términos de los datos de entrenamiento no declarados) |
+| Formato de pesos | `.rnpu` (formato propietario de RCDL para NPU Rockchip; no hay `.rknn` ni ONNX publicado) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es MiniFASNet, una red convolucional compacta disenada para clasificacion binaria o multiclase de parches faciales en tareas de anti-spoofing. Se distribuyen dos variantes: MiniFASNet V2, que recibe la caja facial ensanchada 2,7 veces, y MiniFASNet V1SE, que la recibe ensanchada 4,0 veces. Ambas toman un recorte de 80x80 en BGR uint8 y producen un softmax de tres clases. Los pesos se compilan a fp16 para la NPU del RK3588 mediante el compilador propio de RCDL, que parte de los modelos ONNX originales.
+La arquitectura corresponde a MiniFASNet, una red convolucional ligera de clasificación de imagen en dos variantes: V2, que recibe la caja facial ensanchada 2,7 veces, y V1SE, que la recibe ensanchada 4,0 veces. Cada modelo toma un recorte de 80×80 en uint8 BGR y produce una softmax de tres clases. La clase 1 identifica cara viva; la puntuación final de vivacidad es la media de las probabilidades de clase viva de ambos modelos. La librería RCDL recorta los dos crops replicando el procedimiento original: caja ensanchada respecto a su centro, desplazada dentro del frame y redimensionada igual que `cv2.resize`.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que se trata de un modelo de vision y la model card no detalla el proceso de entrenamiento. La innovacion tecnica destacable es el pipeline de compilacion y ejecucion de RCDL, que evita las dependencias propietarias de Rockchip (librknnrt y rknn-toolkit2) y ejecuta los modelos directamente sobre el driver rknpu del kernel BSP. Las probabilidades por clase coinciden dentro de 0,004 con las de los modelos ONNX en coma flotante.
+Los modelos proceden del repositorio upstream Silent-Face-Anti-Spoofing (MiniVision) y RCDL los compiló desde ONNX a `.rnpu` fp16 para su propio stack NPU. Todos los detalles de entrenamiento (número de tokens/epochs, composición del dataset, uso de fine-tuning o métodos de regularización) son **no disponibles**: la model card no los documenta. La fidelidad numérica frente a los modelos ONNX en coma flotante está medida: con dos caras de `zidane.jpg` recortadas con la misma regla, todas las probabilidades por clase coinciden dentro de 0,004.
 
 ## Capacidades
 
-- Clasificacion de vida facial: distingue entre cara viva, foto y pantalla a partir de un unico fotograma y una caja facial.
-- Deteccion de anti-spoofing en tiempo real: 0,77 ms por ejecucion de modelo en RK3588S y 0,75 ms en RK3588.
-- Puntuacion combinada: la clase viva se calcula como la media de las probabilidades de ambos modelos (V2 y V1SE).
-- Entrada estandarizada: recorte BGR de 80x80 uint8, compatible con cualquier detector de caras que devuelva coordenadas (x1, y1, x2, y2) en pixeles de origen.
-- Ejecucion en NPU sin librknnrt: el runtime de RCDL maneja directamente el driver rknpu.
-- Integracion en Python mediante `rcdl.FaceLiveness`, `rcdl.Engine` y `rcdl.liveness_score`.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues, al ser un modelo de vision especializado.
+- Clasificación de imagen orientada a vivacidad facial (*liveness detection* / anti-spoofing) en tres clases.
+- Distinción entre cara viva, foto impresa y pantalla, evaluada sobre un único frame.
+- Inferencia en la NPU de RK3588/RK3588S con 0,75–0,77 ms por ejecución de un modelo.
+- Puntuación combinada de dos modelos (V2 + V1SE) mediante la media de probabilidades de clase viva.
+- Ejecución con un solo modelo si se desea menor coste (V2 por sí solo funciona).
+- Integración como componente de un pipeline de detección + recorte + clasificación, cortando los crops con la misma regla que el modelo original.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplica).
 
 ## Casos de uso
 
-- Control de acceso fisico: verificar que la persona frente a la camara es real antes de desbloquear una puerta o torniquete, usando la puntuacion de vida como condicion previa a la identificacion facial.
-- Autenticacion en kioscos y cajeros: evitar que un atacante presente una foto o una pantalla para suplantar a un usuario, combinando el modelo con un detector de caras y un umbral calibrado.
-- Onboarding remoto en servicios financieros: validar la prueba de vida durante la verificacion de identidad en aplicaciones moviles o terminales de borde con placa RK3588.
-- Videovigilancia inteligente: filtrar fotogramas con caras falsas (fotos, pantallas, mascaras) en pipelines de analitica de video desplegados en camaras con SoC Rockchip.
-- Sistemas de asistencia presencial: autenticar la presencia real de un operario en terminales industriales o de field service antes de registrar una firma o una operacion.
-- Investigacion en anti-spoofing: usar los modelos como linea base ligera y reproducible en experimentos de deteccion de vida, con latencias medidas y comparables frente a las versiones ONNX.
-- Prototipado en borde: desplegar un sistema completo de liveness en placas RK3588S de bajo consumo, con un coste de 1,8 MB de almacenamiento para ambos modelos y sin dependencias propietarias.
+- **Control de acceso en dispositivo**: en un lector de puerta con cámara y SoC RK3588, el sistema detecta la cara, recorta la caja y llama a `rcdl.FaceLiveness` en 2,3 ms por cara; el umbral se fija con el detector real desplegado para evitar falsos positivos.
+- **Kioscos de verificación de identidad**: en terminales de autoservicio que capturan un frame y necesitan descartar fotos o pantallas antes de pasar a una etapa de reconocimiento facial; la latencia sub-3 ms permite procesar múltiples caras por frame en tiempo real.
+- **Autenticación en aplicaciones de banca o administración electrónica con hardware empotrado**: el modelo aporta una señal de vivacidad de un solo frame que se combina con un challenge activo (parpadeo o giro de cabeza) para reducir ataques de presentación.
+- **Cámaras industriales o de seguridad con NPU integrada**: validación de presencia real de personas frente a cámaras en un sistema de conteo o control, dentro de un SoC de bajo consumo sin depender de la nube.
+- **Pilotos de reconocimiento facial con Detector propio**: como pasarela para integrar cualquier detector que devuelva `(x1, y1, x2, y2)` en píxeles de la imagen original, por ejemplo un RetinaFace propio o un detector YOLO adaptado.
+- **Prototipado rápido en placas Rockchip**: usando el paquete conda de RCDL 0.3.1+, se puede evaluar vivacidad con los dos `.rnpu` y el script de ejemplo sobre `zidane.jpg`, con puntuaciones esperadas de 0,57 y 0,98.
+- **Doble modelo como verificación redundante**: usar V2 y V1SE en paralelo y contrastar sus salidas; aunque son variedades de la misma red, ofrecen dos vistas del recorte con escalas distintas (2,7× y 4,0×).
+- **Aplicaciones de análisis de vídeo en el borde**: ejecutar el modelo sobre recortes aislados en flujos de vídeo a 30 fps, donde el coste de 2,3 ms por cara deja margen para la detección y el resto del pipeline.
 
 ## Benchmarks y rendimiento
+
+Mediciones publicadas en la model card realizadas con paquetes de RCDL 0.3.0 sobre el runtime NPU propio, con un núcleo NPU, driver NPU 0.9.8 (kernels BSP 6.1.118 y 6.1.141) y gobernador de CPU `performance`; medianas de nueve ejecuciones:
 
 | Metrica | RK3588S | RK3588 |
 |---|---|---|
 | Ejecucion de un modelo | 0,77 ms | 0,75 ms |
-| Puntuacion de una cara (ambos recortes, ambos modelos) | 2,3 ms | 2,2 ms |
-| Puntuacion de vida en las dos caras de referencia | 0,57 y 0,98 | 0,57 y 0,98 |
+| Una cara puntuada (ambos recortes, ambos modelos) | 2,3 ms | 2,2 ms |
+| Score de vivacidad en las dos caras de `zidane.jpg` | 0,57 y 0,98 | 0,57 y 0,98 |
 
-Las mediciones se realizaron con paquetes de RCDL 0.3.0 sobre su runtime NPU, con un nucleo NPU y driver rknpu 0.9.8 (kernels BSP 6.1.118 y 6.1.141), bajo el gobernador de CPU `performance`. Cada valor es la mediana de nueve ejecuciones. Bajo el gobernador por defecto `schedutil`, las tareas que alternan NPU y CPU pueden medirse hasta cuatro veces mas lentas. Las probabilidades por clase coinciden dentro de 0,004 con los modelos ONNX en coma flotante. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Fidelidad frente a los ONNX en coma flotante: todas las probabilidades por clase coinciden dentro de 0,004. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, AUC de anti-spoofing sobre datasets públicos) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica; el modelo se ejecuta en la NPU del SoC, no en GPU discreta. Cada archivo ocupa 0,9 MB.
-- GPU recomendadas: no aplica; el despliegue esta pensado para la NPU integrada del Rockchip RK3588 y RK3588S.
-- Cabe en consumer GPU: no aplica; el modelo esta compilado exclusivamente para la NPU Rockchip.
-- Opciones de despliegue: runtime de RCDL (version 0.3.1 o superior) sobre linux-aarch64, instalable via conda desde `https://mirrors.ruis.ai/conda`. No es compatible con vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: 0,75-0,77 ms por ejecucion de modelo y 2,2-2,3 ms por cara completa (ambos modelos y ambos recortes) en RK3588 y RK3588S, con gobernador `performance`.
-- Requisito de driver: driver rknpu 0.9.8 de los kernels BSP de Rockchip; el driver `rocket` de kernels mainline no esta soportado.
+- Hardware objetivo: NPU de Rockchip RK3588 y RK3588S; desde RCDL 0.12.0 también RK3576.
+- No requiere GPU; la inferencia ocurre en la NPU del SoC, con kernel de Rockchip (driver rknpu 0.9.8). El driver `rocket` de kernels mainline no está soportado.
+- Dos modelos en fp16 de 0,9 MB cada uno; memoria de ejecución muy baja, no disponible el dato exacto de VRAM/RAM consumida.
+- No cabe en GPU de consumo de forma nativa porque los `.rnpu` no son ejecutables en CUDA; para usar el modelo en otra plataforma habría que recurrir a los ONNX originales del proyecto upstream, que no se publican en este repo.
+- Despliegue mediante la librería RCDL (C++17/Python), instalable con `conda` desde el canal `https://mirrors.ruis.ai/conda` en linux-aarch64; requiere RCDL 0.3.1 o superior.
+- Latencia medida: 0,75–0,77 ms por modelo y 2,2–2,3 ms por cara completa con los dos modelos; throughput no publicado.
+- Advertencia de rendimiento: las placas usan por defecto el gobernador `schedutil`, que baja la frecuencia de CPU mientras espera a la NPU; con él, las tareas que alternan NPU y CPU midieron hasta unas cuatro veces más lentas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniFASNet V2/V1SE (este) | no disponible | no aplica | Apache-2.0 | Hugging Face (`.rnpu` para RK3588) |
-| Silent-Face-Anti-Spoofing (ONNX upstream) | no disponible | no aplica | Apache-2.0 | GitHub de Minivision |
-| Otros modelos de liveness en RK3588 | no disponible | no aplica | no disponible | no disponible |
+La información disponible no documenta modelos comparables de anti-spoofing facial cuantificados para NPU Rockchip con métricas publicadas. Se compara la variante con su versión upsa ordenada:
 
-No se dispone de datos de benchmarks comparativos con otros modelos de anti-spoofing en la informacion proporcionada. La comparacion directa mas relevante es con los modelos ONNX en coma flotante del proyecto upstream, frente a los que las probabilidades coinciden dentro de 0,004.
+| Modelo | Formato | Tamano | Entrada | Rendimiento publicado | Licencia |
+|---|---|---|---|---|---|
+| MiniFASNet V2 (este repo) | `.rnpu` fp16 | 0,9 MB | 80×80 BGR, caja ensanchada 2,7× | 0,77 ms por modelo en RK3588S | Apache-2.0 (datos no declarados) |
+| MiniFASNet V1SE (este repo) | `.rnpu` fp16 | 0,9 MB | 80×80 BGR, caja ensanchada 4,0× | 0,77 ms por modelo en RK3588S | Apache-2.0 (datos no declarados) |
+| Silent-Face-Anti-Spoofing (upstream) | ONNX/PyTorch | no disponible | 80×80 | no disponible | no declarada en la informacion |
+| Modelos anti-spoofing de propósito general | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Requiere un detector de caras externo: los modelos necesitan una caja facial y no incluyen detector. RCDL no publica su build de RetinaFace porque su licencia no se ha verificado completamente.
-- Sensibilidad a la caja facial: cada modelo ve la caja ensanchada 2,7x o 4,0x, por lo que una caja distinta produce un recorte distinto. En la misma foto, las cajas detectadas en placa puntuaron 0,48 y 0,94 frente a 0,57 y 0,98 con las cajas de referencia. El umbral debe calibrarse con el detector desplegado.
-- Un solo fotograma, sin reto activo: el modelo juzga un unico frame y no solicita ninguna accion al usuario. Donde el spoofing sea critico, conviene combinarlo con parpadeo o giro de cabeza.
-- Dependencia del stack NPU de RCDL: los archivos solo funcionan en RK3588 y RK3588S con el driver rknpu de los kernels BSP de Rockchip. El driver `rocket` de kernels mainline no esta soportado.
-- Stack experimental: el runtime NPU de RCDL esta marcado como experimental y el formato `.rnpu` puede cambiar.
-- Licencia de los datos de entrenamiento no declarada: aunque el codigo y los pesos son Apache-2.0, los terminos de los datos con los que se entrenaron los modelos no estan indicados por el proyecto upstream, lo que supone un riesgo para uso comercial.
-- Sin capacidades de lenguaje: no soporta generacion de texto, razonamiento, codigo ni tool calling.
-- Riesgo de sesgo y alucinacion: no hay informacion sobre sesgos demograficos del dataset de entrenamiento ni sobre tasas de falso positivo o falso negativo en produccion.
+- **Requiere un detector de caras externo**: los modelos necesitan una caja `(x1, y1, x2, y2)` en píxeles originales; el detector RetinaFace de RCDL no se publica en este repo por no haber revisado su licencia.
+- **La caja afecta la puntuación**: un cambio de detector modifica el recorte y, con él, el score. En la misma foto, cajas de un detector del benchmark obtuvieron 0,48 y 0,94 frente a 0,57 y 0,98 con las cajas de referencia; hay que fijar el umbral con el detector que se despliega.
+- **Un solo frame y sin challenge**: el modelo no pide ninguna acción a la persona; para escenarios con riesgo de suplantación debe combinarse con parpadeo o giro de cabeza.
+- **Dependencia del stack RCDL**: los `.rnpu` solo funcionan con el runtime NPU de RCDL; el soporte en IK3576 es reciente (RCDL 0.12.0) y el stack está marcado como experimental, por lo que el formato `.rnpu` puede cambiar.
+- **Kernel y driver**: solo verificado sobre dos placas y dos kernels (6.1.118, 6.1.141) con el driver rknpu 0.9.8; kernel mainline con `rocket` no soportado.
+- **Licencia y datos de entrenamiento**: el código y los pesos son Apache-2.0, pero los términos del dataset de entrenamiento no están declarados, lo que puede ser un riesgo en producción comercial si se exige trazabilidad de los datos.
+- **Riesgo de alucinación**: no aplica en el sentido habitual (es un clasificador, no un generador); los errores se manifiestan como falsos positivos o falsos negativos de vivacidad y no hay datos publicados de tasas de error por dataset.
+- **Sesgos**: no disponibles en la información proporcionada; no hay evaluación diferenciada por edad, etnia, iluminación o calidad de cámara.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/ruisv/rcdl-minifasnet)
-- [Repositorio RCDL en GitHub](https://github.com/ruisv/rcdl)
-- [Documentacion del stack NPU de RCDL](https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md)
-- [Contrato de entrada de modelos RCDL](https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md)
-- [Estado de licencias de modelos verificados](https://github.com/ruisv/rcdl/tree/main/model_zoo)
-- [Imagenes de ejemplo (zidane.jpg)](https://github.com/ruisv/rcdl/tree/main/data/images)
-- [Proyecto upstream Silent-Face-Anti-Spoofing](https://github.com/minivision-ai/Silent-Face-Anti-Spoofing)
+- Hugging Face: https://huggingface.co/ruisv/rcdl-minifasnet
+- Repositorio RCDL: https://github.com/ruisv/rcdl
+- Documentación del stack NPU de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/OPEN_NPU.md
+- Contrato de entrada de modelos de RCDL: https://github.com/ruisv/rcdl/blob/main/docs/MODELS.md
+- Model zoo y estado de licencias de modelos verificados: https://github.com/ruisv/rcdl/tree/main/model_zoo
+- Imagen de ejemplo `zidane.jpg`: https://github.com/ruisv/rcdl/tree/main/data/images
+- Proyecto upstream Silent-Face-Anti-Spoofing: https://github.com/minivision-ai/Silent-Face-Anti-Spoofing

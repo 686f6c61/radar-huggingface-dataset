@@ -2,97 +2,95 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MXFP4 es una versión cuantizada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario sumengts en Hugging Face. No es un modelo entrenado desde cero, sino una cuantización calibrada de alta calidad que comprime los pesos de los expertos MoE al formato MXFP4 (empaquetado E2M1 + exponentes UE8M0, con grupo de 32 elementos), manteniendo en BF16 los componentes más sensibles a la pérdida de precisión (atención, routers, embeddings y la torre de visión).
+Qwen4-35B-A3B-MXFP4 es una cuantizacion calibrada en formato MXFP4 del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario sumengts. El modelo base es un transformer MoE (mixture of experts) de Qwen con 35.000 millones de parametros totales y 3.000 millones activos por token, con torre de vision y pipeline image-text-to-text. Esta version reduce el peso de los 256 expertos enrutados de las 40 capas a MXFP4 (E2M1 con exponente compartido UE8M0, grupo de 32), manteniendo en BF16 las partes sensibles (atencion GDN y QSA, routers, expertos compartidos, hyper-connections, embeddings, lm_head, torre de vision y capa MTP).
 
-El modelo base es un MoE híbrido con pipeline image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto. La cuantización emplea GPTQ guiado por Hessianos con refinado por descenso de coordenadas, calibrado con 1,57 millones de tokens de datos diversos (razonamiento matemático, código, instrucciones multilingües en inglés y chino, tool calling y prosa).
+La relevancia practica es que el autor reporta una recuperacion practicamente total del rendimiento del modelo en BF16 con un formato de 4 bits: WikiText-2 PPL de 7,2612 frente a 7,2696 del original, GSM8K 95,75% frente a 95,83%, HumanEval 92,68% frente a 92,07% y MATH-500 83,60% frente a 81,80%. El repo ocupa 45,9 GB en safetensors y se distribuye con licencia Apache 2.0, igual que el modelo base.
 
-Su relevancia radica en que ofrece una recuperación prácticamente total de la calidad del modelo BF16 (99,9 %-102 % en los benchmarks publicados) reduciendo el tamaño del repositorio a 45,9 GB, lo que lo hace desplegable en hardware más modesto. La licencia es Apache 2.0, heredada del modelo base, lo que permite uso comercial sin restricciones.
+Conviene senalar que el recuento de parametros del Hub no esta verificado y que no se han publicado especificaciones detalladas del modelo base en la informacion disponible; los datos de arquitectura que siguen provienen de la model card del cuantizador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrido (256 expertos enrutados por capa + experto compartido, atención GDN/QSA, capa MTP) |
-| Parametros totales | 56.823.261.843 (según safetensors; la nomenclatura indica 35B-A3B) |
-| Parametros activos | no disponible (la nomenclatura "A3B" sugiere aproximadamente 3 B activos por token) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 (E2M1 + UE8M0, group_size=32) en expertos MoE; FP8 (e4m3) en tabla de embeddings PLE; BF16 en atención, routers, expertos compartidos, embeddings, lm_head, torre de visión y capa MTP |
-| Idiomas soportados | no disponible (los datos de calibración incluyen inglés y chino) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text) con atencion GDN y QSA, hyper-connections, capa MTP y torre de vision; 40 capas con 256 expertos enrutados por capa |
+| Parametros totales | 35B (segun el identificador del modelo base Qwen4-35B-A3B; no disponible en la model card) |
+| Parametros activos | 3B (segun el identificador del modelo base; no disponible en la model card) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MXFP4 (mxfp4-pack-quantized, E2M1 + UE8M0, group_size=32) en todos los expertos enrutados; FP8 float8_e4m3fn con escala escalar en la tabla de embedding PLE de la capa 2; BF16 en atencion, routers, expertos compartidos, hyper-connections, embeddings de tokens, lm_head, torre de vision y capa MTP |
+| Idiomas soportados | No disponible (los datos de calibracion incluyen instrucciones multi-turno en ingles y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors, mxfp4-pack-quantized) |
+| Formato de pesos | safetensors (compressed-tensors, libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, Qwen4-35B-A3B, es un transformer mixture-of-experts con 40 capas y 256 expertos enrutados por capa, más un experto compartido. Combina mecanismos de atención novedosos: GDN (gated delta net) y QSA, junto con hiper-conexiones y una capa MTP (multi-token prediction) que se conserva en BF16 para habilitar decodificación especulativa NEXTN. También incorpora una tabla de embeddings PLE de n-gramas en la capa 2, cuantizada a FP8 escalar, que puede descargarse de la GPU (`--ple-offload-embedding`).
+El modelo base Qwen4-35B-A3B es un transformer MoE de 40 capas con 256 expertos enrutados por capa, atencion GDN y QSA, expertos compartidos, hyper-connections, una tabla de embedding PLE por n-gramas en la capa 2, torre de vision y una capa MTP (multi-token prediction) pensada para decodificacion especulativa. La cuantizacion de sumengts aplica MXFP4 unicamente a las matrices gate_proj, up_proj y down_proj de los expertos enrutados (40 capas x 256 expertos), es decir, a la mayor parte de los parametros pero no a las rutas criticas de atencion, enrutado y salida.
 
-Esta ficha corresponde a la cuantización, no a un entrenamiento propio. El método empleado es GPTQ secuencial capa a capa guiado por Hessianos, con ordenación de bloques por Hessian, búsqueda de exponentes E8M0 por bloque, propagación QDQ intra/inter-capa y refinado final por descenso de coordenadas sobre el Hessiano completo. La calibración usó 768 secuencias de 2.048 tokens (1,57 M de tokens) muestreadas de particiones de entrenamiento que cubren razonamiento matemático con cadena de pensamiento, código, instrucciones multi-turno en inglés y chino, tool calling y prosa. Los datos originales de preentrenamiento del modelo base no están disponibles en la información proporcionada.
+El procedimiento de cuantizacion es GPTQ guiado por Hessian por capas de forma secuencial, con ordenacion de bloques por Hessian, busqueda de exponente E8M0 por bloque, propagacion de QDQ intra e inter-capa y refinamiento final mediante descenso de coordenadas por bloques con Hessian completa. La calibracion uso 768 secuencias de 2.048 tokens (1,57 millones de tokens) muestreadas de los splits de entrenamiento: math CoT, codigo, instrucciones multi-turno en ingles y chino, tool calling y prosa. La capa MTP se conserva en BF16 para permitir decodificacion especulativa NEXTN.
 
 ## Capacidades
 
-- Generación de texto e instrucciones multi-turno, con parser de razonamiento propio (`--reasoning-parser qwen4`) compatible con el modo thinking del modelo base.
-- Razonamiento matemático: MATH-500 evaluado con thinking activado y hasta 16.384 tokens de salida.
-- Generación de código: HumanEval pass@1 del 92,68 % en la variante cuantizada.
-- Entrada multimodal imagen + texto (pipeline image-text-to-text), gracias a la torre de visión conservada en BF16.
-- Tool calling / function calling nativo, con parser específico (`--tool-call-parser qwen4`) en SGLang y vLLM.
-- Soporte de agentes y razonamiento multi-paso mediante la combinación de thinking mode y tool calling.
-- Decodificación especulativa mediante la capa MTP retenida (NEXTN en SGLang, método "mtp" en vLLM).
-- Competencia multilingüe al menos en inglés y chino (según los datos de calibración); la lista oficial de idiomas no está disponible.
+- Generacion de texto y comprension de imagenes (pipeline image-text-to-text con torre de vision).
+- Razonamiento matematico con modo thinking, segun la evaluacion de MATH-500 con thinking activado y max_tokens=16384.
+- Generacion de codigo: HumanEval pass@1 de 92,68% en la version cuantizada.
+- Tool calling y function calling: los parsers `qwen4` de tool-call y reasoning estan soportados en SGLang y vLLM.
+- Razonamiento multi-paso y agentes: la calibracion incluyo datos de tool calling y CoT matematico.
+- Multilingue: los datos de calibracion cubren ingles y chino; no hay lista oficial de idiomas para el modelo.
+- Decodificacion especulativa con la capa MTP: soportada en vLLM (`method: mtp`, 3 tokens especulativos) y en SGLang (algoritmo NEXTN).
+- Activaciones FP8 dinamicas opcionales (W4A8) bajo el backend Humming de SGLang, configurable via la variable de entorno `SGLANG_HUMMING_INPUT_QUANT_CONFIG`.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo soporta conversaciones multi-turno con tool calling nativo, lo que permite integrarlo en flujos donde consulta bases de datos, gestiona pedidos y escala tickets a agentes humanos.
-- Generación de código en producción: con HumanEval pass@1 del 92,68 % y parsers de tool call en vLLM y SGLang, puede integrarse en pipelines de CI/CD para revisión automática de pull requests, generación de tests y refactoring asistido.
-- Razonamiento matemático y científico: con thinking mode activado y hasta 16.384 tokens de salida, es adecuado para resolver problemas de nivel MATH-500 (83,6 %) en asistentes educativos o verificación de demostraciones.
-- Agentes con uso de herramientas: la compatibilidad con `--enable-auto-tool-choice` y parsers específicos lo hace apto para frameworks de agentes (búsqueda web, ejecución de código, APIs) con razonamiento multi-paso.
-- Análisis de documentos multimodal: al conservar la torre de visión en BF16, puede procesar capturas, gráficos y PDFs escaneados combinándolos con instrucciones en texto.
-- Despliegue eficiente en una sola GPU de gama alta: con el repositorio en 45,9 GB y el formato MXFP4, la cuantización permite servir el modelo en hardware considerablemente menor que el necesario para el BF16 original, con recuperación de calidad del 99,9 % o superior.
-- Servicios multilingües: los datos de calibración incluyen instrucciones en inglés y chino, útil para productos que atienden usuarios en ambos idiomas.
+- Inferencia multimodal en produccion con presupuesto de memoria ajustado: el formato MXFP4 reduce el peso de los expertos, que son la mayor parte del modelo, y permite servir el modelo en GPUs donde la version BF16 no cabe, con la recuperacion de precision reportada (>99% en GSM8K y HumanEval).
+- Asistentes de codigo en pipelines de CI/CD: con HumanEval pass@1 de 92,68% y soporte de tool calling y parser `qwen4`, el modelo puede generar parches, invocar herramientas y integrarse en servidores vLLM o SGLang expuestos como API OpenAI-compatible (`endpoints_compatible`).
+- Agentes con razonamiento matematico y verificacion: el modo thinking con hasta 16.384 tokens permite resolver problemas tipo MATH-500 (83,60%) con trazas de razonamiento antes de dar la respuesta final.
+- Atencion al cliente multimodal: el pipeline image-text-to-text permite procesar capturas, documentos escaneados o fotos junto con texto en conversaciones multi-turno; la longitud de contexto concreta no esta publicada, por lo que debe verificarse en el modelo base.
+- Analisis de documentos e imagenes con explicacion: la torre de vision se mantiene en BF16, de modo que la cuantizacion no afecta a la calidad de la extraccion visual; adecuado para tareas de VQA, OCR asistido y resumen de figuras.
+- Despliegue de alto throughput con decodificacion especulativa: la capa MTP en BF16 permite activar NEXTN en SGLang o MTP en vLLM para reducir la latencia por token en entornos con muchos usuarios concurrentes.
+- Evaluacion y experimentacion en investigacion: al ser una cuantizacion Apache 2.0 con safetensors y `compressed-tensors`, se puede cargar con transformers y comparar directamente contra el modelo base en los mismos benchmarks.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando el modelo base en BF16 con esta cuantización:
+Resultados publicados por el autor de la cuantizacion, evaluados sobre los splits de test completos con temperatura 0, cache KV en FP8 y PLE en FP8 escalar. MATH-500 con thinking activado (max_tokens=16384); GSM8K y HumanEval sin thinking.
 
-| Benchmark | Qwen4-35B-A3B (BF16) | Qwen4-35B-A3B-MXFP4 | Recuperación |
+| Benchmark | Qwen4-35B-A3B (BF16) | Qwen4-35B-A3B-MXFP4 | Recuperacion |
 |---|---:|---:|---:|
-| WikiText-2 PPL (↓) | 7,2696 | 7,2612 | 100,12 % |
-| GSM8K (↑) | 95,83 % | 95,75 % | 99,92 % |
-| HumanEval pass@1 (↑) | 92,07 % | 92,68 % | 100,66 % |
-| MATH-500 (↑) | 81,80 % | 83,60 % | 102,20 % |
+| WikiText-2 PPL (↓) | 7,2696 | 7,2612 | 100,12% |
+| GSM8K (↑) | 95,83% | 95,75% | 99,92% |
+| HumanEval pass@1 (↑) | 92,07% | 92,68% | 100,66% |
+| MATH-500 (↑) | 81,80% | 83,60% | 102,20% |
 
-Evaluados sobre las particiones completas de test con configuración idéntica (temperature=0, caché KV en FP8, PLE en FP8 escalar). MATH-500 se evaluó con thinking activado (max_tokens=16384); GSM8K y HumanEval sin thinking. No hay comparativas con modelos de otros fabricantes en la información disponible.
+No se han publicado resultados de benchmarks frente a otros modelos de la misma categoria en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 45,9 GB; considerando sobrecarga de caché KV, activaciones y la capa MTP, se recomienda una GPU con 64 GB de VRAM o más (o dos GPUs de 48 GB con paralelismo de tensores). No hay cifras oficiales de VRAM mínima.
-- GPUs recomendadas: no disponible explícitamente; por el soporte de FP8 y MXFP4 (kernel Humming en SGLang), las más adecuadas son NVIDIA H100 o H200. Las generaciones anteriores (A100) no soportan FP8 nativo.
-- Consumer GPU: no cabe íntegramente en una RTX 4090 (24 GB) ni en una RTX 5090 (32 GB) sin offloading; el offload de la tabla de embeddings PLE (`--ple-offload-embedding`) reduce algo la huella, pero el peso de 45,9 GB lo excluye de una sola consumer GPU.
-- Opciones de despliegue: SGLang (con cuantización Humming, W4A8 dinámico opcional, decodificación especulativa NEXTN y backends FlashInfer para atención lineal) y vLLM (con decodificación especulativa MTP y parsers de tool call y razonamiento qwen4). Se enlazan el cookbook de SGLang y la receta de vLLM del modelo base.
-- Latencia y throughput: no disponible; la capa MTP habilita decodificación especulativa con 3 pasos y 4 tokens borrador, lo que típicamente mejora la latencia de decodificación, aunque no hay mediciones publicadas.
+- El repo de safetensors ocupa 45,9 GB; no se han publicado cifras verificadas de VRAM para inferencia. El recuento de parametros del Hub no esta verificado y no debe usarse para inferir el tamano en memoria.
+- Con 35B de parametros totales y activacion de 3B, el peso de los expertos en MXFP4 reduce el footprint frente a una distribucion BF16, pero los tensores en BF16 (atencion, embeddings, torre de vision, lm_head, MTP) mantienen un consumo base no despreciable. El despliegue en una sola GPU consumer de 24 GB no esta confirmado en la informacion disponible.
+- GPU recomendadas: no disponibles de forma oficial; por el backend Humming de SGLang y el flag `--ple-offload-embedding`, el despliegue esta orientado a GPUs de datacenter (A100, H100 o equivalentes) con posibilidad de offload de la tabla PLE a CPU.
+- Opciones de despliegue documentadas: SGLang con `--quantization humming` (backends flashinfer para prefill/decode y triton para verify de atencion linear, `--mamba-ssm-dtype bfloat16`), vLLM con `--trust-remote-code` y configuracion especulativa MTP, y carga en transformers con `compressed-tensors`. No se menciona soporte GGUF, llama.cpp ni Ollama.
+- Latencia y throughput: no disponible. La capa MTP en BF16 permite activar NEXTN en SGLang (`--speculative-num-steps 3`, `--speculative-eagle-topk 1`, `--speculative-num-draft-tokens 4`) o MTP en vLLM (`num_speculative_tokens: 3`) para mejorar la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantización | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-MXFP4 (esta ficha) | 56,8 B totales (~3 B activos según nomenclatura) | MXFP4 + FP8 + BF16 | Apache 2.0 | Hugging Face (sumengts) |
-| Qwen/Qwen4-35B-A3B (base) | 56,8 B totales | BF16 | Apache 2.0 | Hugging Face (Qwen) |
-| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos comparativos con modelos de la misma categoría de otros proveedores en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-MXFP4 | 35B totales / 3B activos (identificador) | No disponible | GSM8K 95,75%; HumanEval 92,68%; MATH-500 83,60%; WikiText-2 PPL 7,2612 | Apache 2.0 | Hugging Face, 84 descargas, 0 likes |
+| Qwen4-35B-A3B (BF16, base) | 35B totales / 3B activos | No disponible | GSM8K 95,83%; HumanEval 92,07%; MATH-500 81,80%; WikiText-2 PPL 7,2696 | Apache 2.0 | Hugging Face (modelo oficial Qwen) |
+| Otras cuantizaciones de Qwen4-35B-A3B | No disponible | No disponible | No disponible | No disponible | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- No confundir el nombre comercial con la cifra real de parámetros: los safetensors suman 56.823.261.843, mientras que la nomenclatura "35B-A3B" sugiere 35 B totales y ~3 B activos; planificar la capacidad de despliegue con el tamaño real del repositorio (45,9 GB).
-- La longitud de contexto no está documentada en la model card; verificarla en la ficha del modelo base antes de diseñar aplicaciones con documentos largos.
-- El cuantizador es de terceros (sumengts), no la publicación oficial de Qwen: la calidad depende del proceso de calibración descrito, y el modelo tiene 0 descargas y 0 likes registrados, sin validación comunitaria amplia.
-- Riesgo de alucinación inherente a modelos de lenguaje generativos; el modo thinking y temperature=0 mitigan pero no eliminan errores, especialmente en razonamiento largo.
-- Sesgos: los datos de calibración proceden de particiones de entrenamiento del modelo base (inglés y chino principalmente); el rendimiento en otros idiomas puede ser inferior y no está documentado.
-- La licencia Apache 2.0 no impone restricciones al uso comercial, pero conviene revisar los términos de uso del modelo base Qwen en su ficha oficial.
-- Para despliegue en SGLang se requiere `--trust-remote-code`, lo que implica ejecutar código del repositorio; auditar antes de usar en producción.
-- La evaluación publicada se limita a WikiText-2, GSM8K, HumanEval y MATH-500; no hay benchmarks de capacidades multimodales (visión) ni de tool calling para esta cuantización.
+- La cuantizacion MXFP4 afecta por diseno a los expertos enrutados; los routers, expertos compartidos, atencion y torre de vision se mantienen en BF16, pero cualquier degradacion en tareas no evaluadas (generacion creativa, idiomas distintos del ingles y el chino, vision detallada) no ha sido medida en la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de 35B en modo generativo; no hay datos de evaluacion de tasas de alucinacion para esta cuantizacion.
+- La evaluacion se hizo con configuracion fija (temperatura 0, FP8 KV cache, PLE en FP8 escalar); los resultados pueden variar con otros ajustes, en particular si se activan activaciones FP8 dinamicas (W4A8) bajo Humming.
+- La longitud de contexto y la lista de idiomas oficiales no estan publicadas en la informacion disponible; deben consultarse en la model card del modelo base Qwen/Qwen4-35B-A3B antes de disenar aplicaciones que dependan de ventanas largas o de idiomas distintos del ingles y el chino.
+- Requiere `--trust-remote-code` en SGLang y vLLM por el codigo especifico del modelo Qwen4; esto implica auditar el codigo remoto antes de su uso en entornos de produccion.
+- El recuento de parametros del Hub no esta verificado y la model card del cuantizador no detalla las especificaciones del modelo base; los datos de arquitectura estan tomados del identificador del modelo base y de la descripcion de la cuantizacion.
+- Licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base; conviene revisar las condiciones del modelo Qwen4-35B-A3B original.
+- Repositorio con 84 descargas y 0 likes, actualizado en diciembre de 2026: es una cuantizacion reciente y de terceros, sin amplia validacion de la comunidad.
 
 ## Enlaces
 
-- Ficha del modelo cuantizado: https://huggingface.co/sumengts/Qwen4-35B-A3B-MXFP4
+- Hugging Face del modelo: https://huggingface.co/sumengts/Qwen4-35B-A3B-MXFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Cookbook de SGLang para Qwen4-35B-A3B: https://docs.sglang.io/cookbook/autoregressive/Qwen/Qwen4-35B-A3B
 - Receta de vLLM para Qwen4-35B-A3B: https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B

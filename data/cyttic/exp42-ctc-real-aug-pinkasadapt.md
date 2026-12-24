@@ -2,83 +2,91 @@
 
 ## Resumen
 
-`cyttic/exp42-ctc-real-aug-pinkasadapt` es un modelo de reconocimiento óptico de caracteres manuscritos (HTR, por sus siglas en inglés) basado en un Vision Transformer con cabecera CTC, desarrollado por el usuario cyttic. Forma parte de una serie de experimentos denominada "Pinkas pilot" (exp42), concretamente la ejecución `vit_real_aug_k18_s42`. El modelo se ha entrenado desde cero ("finetune from scratch") sobre 564 líneas reales del Pinkas Dataset, un corpus de manuscritos hebreos históricos publicados por Rabaev, Kurar Barakat y El-Sana en Zenodo (2019) bajo licencia CC-BY-4.0.
+exp42-ctc-real-aug-pinkasadapt es un modelo de reconocimiento óptico de caracteres manuscritos (HTR, *handwritten text recognition*) desarrollado por el usuario cyttic dentro de un proyecto experimental denominado "Pinkas pilot". El modelo emplea una arquitectura ViT (Vision Transformer) con cabeza CTC y ha sido entrenado desde cero (finetune from scratch) sobre 564 líneas reales del conjunto de datos Pinkas, abarcando 18 páginas adaptadas. El identificador de ejecución es `vit_real_aug_k18_s42`, con semilla 42 y aumento de datos activado en entrenamiento.
 
-El modelo resuelve la transcripción automática de líneas de texto manuscrito en documentos históricos, un problema relevante para la digitalización de archivos y la investigación en humanidades digitales. Con 87,3 millones de parámetros y un tamaño de repositorio de 0,3 GB, es un modelo compacto orientado a una tarea muy específica: la lectura CTC de líneas de manuscritos del corpus Pinkas, con adaptación a 18 páginas del conjunto de adaptación y aumento de datos activado durante el entrenamiento.
+El problema que resuelve es la transcripción automática de texto manuscrito histórico en documentos tipo Pinkas (registros comunitarios judíos), un dominio con escritura cursiva y alta variabilidad visual. La relevancia del modelo es acotada: se trata de un experimento piloto de investigación con 0 descargas y 0 likes en el Hub, sin ficha de pipeline declarada, orientado a validar la viabilidad de una aproximación ViT+CTC sobre un subconjunto pequeño del corpus Pinkas.
 
-La relevancia actual del modelo es limitada y experimental: se trata de una ejecución concreta dentro de una serie de pruebas, con métricas de validación modestas (CER 0,1841 y WER 0,5628 sobre 3 páginas de desarrollo) y sin datos publicados de benchmarks estándar ni de despliegue en producción. Su interés reside en la aproximación técnica (ViT + CTC sobre manuscritos históricos) y en la disponibilidad de artefactos de evaluación (predicciones de desarrollo, log de entrenamiento) que permiten reproducir y auditar el experimento.
+Con 87.279.756 parámetros de pesos y un repositorio de 0,3 GB, el modelo es de tamaño moderado y cabe en GPU de consumo. Su utilidad principal es como referencia experimental y línea base para HTR sobre el Pinkas Dataset, no como modelo de propósito general.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT) con cabecera CTC para reconocimiento de texto manuscrito en líneas |
-| Parametros totales | 87.279.756 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión por línea, no de contexto textual) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | no disponible (el corpus Pinkas es de manuscritos hebreos históricos) |
-| Licencia | MIT |
+| Arquitectura | ViT (Vision Transformer) con cabeza CTC |
+| Parámetros totales | 87.279.756 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de secuencia de texto) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | CC-BY-NC-SA-4.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de Vision Transformer (ViT) acoplada a una cabecera de Connectionist Temporal Classification (CTC), un esquema habitual en reconocimiento de texto manuscrito a nivel de línea: la imagen de la línea se divide en parches, el ViT produce una secuencia de representaciones y la capa CTC decodifica la secuencia de caracteres sin necesidad de alineación explícita. El entrenamiento se realizó "from scratch" (sin inicialización desde un checkpoint previo) con semilla 42, sobre 564 líneas reales del Pinkas Dataset correspondientes a 18 páginas de adaptación.
+La arquitectura es un ViT combinado con una cabeza de decodificación CTC (*Connectionist Temporal Classification*), un esquema habitual en HTR porque permite alinear secuencias de caracteres con imágenes de línea sin segmentación previa. El modelo se ha entrenado desde cero (*finetune from scratch*), con semilla 42, sobre 564 líneas reales del corpus Pinkas correspondientes a 18 páginas adaptadas (`vit_real_aug_k18_s42`).
 
-Se aplicó aumento de datos en tiempo de entrenamiento mediante el script `exp42_pinkas/pinkas_augment.py`. La evaluación se realizó sobre 3 páginas de desarrollo (108 líneas) con contraste estirado y decodificación greedy, obteniendo CER 0,1841 y WER 0,5628. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset más allá de las 564 líneas citadas, ni si se aplicaron técnicas de RLHF o DPO (poco probables en una tarea HTR). Tampoco se detallan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+El entrenamiento incluyó aumento de datos en tiempo de entrenamiento, implementado en el script `exp42_pinkas/pinkas_augment.py`. No se especifican en la información disponible el número total de tokens, la composición detallada del dataset, ni si se aplicaron técnicas de RLHF o DPO (no procede en un modelo CTC de visión). Los datos provienen del *Pinkas Dataset* de Rabaev, Kurar Barakat y El-Sana (Zenodo, 2019), publicado bajo licencia CC-BY-4.0.
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito a nivel de línea sobre imágenes de documentos históricos del corpus Pinkas.
-- Decodificación CTC greedy de secuencias de caracteres a partir de la imagen de la línea.
-- Transcripción de manuscritos hebreos históricos (según el corpus de entrenamiento Pinkas).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del dominio del corpus de entrenamiento.
-- No se documentan modos especiales (thinking mode, visión general, audio) distintos de la lectura HTR.
+- Reconocimiento de texto manuscrito en imágenes de línea mediante decodificación CTC voraz (*greedy*).
+- Transcripción de documentos históricos del dominio Pinkas (registros comunitarios).
+- Entrada de imagen de página o línea adaptada; salida de secuencia de caracteres.
+- Aumento de datos integrado en el pipeline de entrenamiento (script proporcionado).
+- No se documentan capacidades de generación de texto libre, razonamiento, código, matemáticas, visión general, tool calling, agentes, multilingüismo ni modos especiales como *thinking*.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: el modelo puede transcribir líneas de manuscritos del corpus Pinkas para alimentar proyectos de humanidades digitales, aprovechando su entrenamiento específico sobre 564 líneas reales de ese corpus.
-- Investigación en HTR: sirve como punto de partida reproducible (semilla 42, artefactos de evaluación incluidos) para experimentos de reconocimiento de manuscritos con arquitecturas ViT+CTC.
-- Evaluación comparativa de aumento de datos: al incluir el script de augmentación y el log de entrenamiento, permite medir el impacto del aumento de datos en el CER/WER sobre el conjunto de desarrollo.
-- Prototipado de pipelines de transcripción: con 87,3 M de parámetros y 0,3 GB de pesos, puede integrarse en entornos con recursos limitados para pruebas de concepto de lectura de líneas manuscritas.
-- Análisis de calidad de corpus: las predicciones de desarrollo (`dev_predictions.tsv`) permiten auditar errores de transcripción y guiar la corrección manual de transcripciones.
-- Docencia y reproducción de experimentos: el modelo y sus artefactos asociados facilitan la reproducción de un experimento completo de HTR con métricas CER/WER documentadas.
+- Línea base de investigación en HTR: el modelo sirve como referencia reproducible (semilla 42, configuración documentada) para comparar aproximaciones ViT+CTC sobre el Pinkas Dataset en futuros experimentos.
+- Validación de pipelines de aumento de datos: al incluir `pinkas_augment.py`, permite evaluar el impacto de distintas estrategias de *data augmentation* en la tasa de error de carácter (CER).
+- Digitalización asistida de archivos comunitarios históricos: puede emplearse para pretranscribir líneas del corpus Pinkas y reducir el esfuerzo de revisión humana, dado su CER de 0,1841 en el conjunto de desarrollo.
+- Estudio de transferencia en dominios de escritura cursiva: útil para analizar cómo se comporta un ViT entrenado desde cero con solo 564 líneas frente a modelos preentrenados.
+- Prototipado de sistemas de búsqueda documental: la salida de transcripción puede alimentar índices de texto para búsqueda sobre los documentos Pinkas.
+- Benchmark interno de decodificación CTC: permite comparar decodificación voraz (*greedy*) frente a *beam search* o modelos de lenguaje de corrección sobre las 108 líneas de desarrollo.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Conjunto |
-|---|---|---|
-| CER (greedy) | 0,1841 | 3 páginas de desarrollo (108 líneas, contraste estirado) |
-| WER (greedy) | 0,5628 | 3 páginas de desarrollo (108 líneas, contraste estirado) |
+Los únicos resultados publicados en la información disponible corresponden al conjunto de desarrollo (3 páginas, 108 líneas, con *contrast-stretched* y decodificación voraz):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, dado que la tarea del modelo es HTR y no generación de texto general.
+| Métrica | Valor | Conjunto |
+|---|---|---|
+| CER | 0,1841 | Dev (3 páginas, 108 líneas) |
+| WER | 0,5628 | Dev (3 páginas, 108 líneas) |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible, ni comparativas numéricas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para los 87,3 M de parámetros (0,3 GB de pesos en safetensors), más el coste de activaciones de la imagen de entrada.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es suficiente; también cabe en CPU para inferencia por lotes pequeños.
-- Cabe en GPU consumer: sí, con amplio margen.
-- Opciones de despliegue: al ser un ViT con cabecera CTC en safetensors, requiere un script de inferencia propio (PyTorch/Transformers con clase personalizada); no se documenta soporte nativo en vLLM, llama.cpp, Ollama o TGI, que están orientados a modelos de lenguaje.
+- VRAM estimada para inferencia: con 87,3 M de parámetros y pesos safetensors (repo de 0,3 GB), la inferencia en precisión de 32 bits requiere del orden de 0,35 GB solo para pesos; en 16 bits, aproximadamente 0,18 GB, más el coste de activaciones de imagen, que depende de la resolución de entrada (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; se desconoce el requisito exacto de resolución.
+- Cabe en GPU de consumo: sí, previsiblemente en GTX 1650, RTX 3060, RTX 4090 y similares; no se especifican requisitos mínimos oficiales.
+- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo ViT+CTC con pesos safetensors, requeriría un servidor de inferencia personalizado con PyTorch o similar.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables en la información proporcionada para establecer una comparativa rigurosa con otros modelos HTR (por ejemplo, modelos basados en CRNN o TrOCR). Se indica "no disponible".
+No se dispone de datos de benchmarks comparativos ni de modelos comparables documentados en la información proporcionada. A modo de referencia estructural, el modelo comparte categoría (HTR con CTC sobre documentos históricos) con enfoques clásicos CRNN+CTC y con ViT preentrenados ajustados a HTR, pero no se aportan cifras que permitan una comparación cuantitativa.
+
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| exp42-ctc-real-aug-pinkasadapt | 87,3 M | no aplica (visión) | CER 0,1841 / WER 0,5628 (dev) | CC-BY-NC-SA-4.0 | Hugging Face |
+| Alternativas CRNN+CTC (HTR) | no disponible | no aplica | no disponible | no disponible | no disponible |
+| ViT preentrenados ajustados a HTR | no disponible | no aplica | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Métricas de validación modestas: CER 0,1841 y WER 0,5628 sobre solo 3 páginas de desarrollo, lo que limita la confianza en la generalización.
-- Entrenamiento desde cero con solo 564 líneas reales: riesgo alto de sobreajuste y baja robustez ante dominios distintos del corpus Pinkas.
-- Dominio restringido a manuscritos históricos hebreos del corpus Pinkas; no se documenta comportamiento en otros idiomas o estilos de escritura.
-- Riesgo de alucinación de caracteres: como todo modelo CTC, puede producir secuencias plausibles pero incorrectas en zonas degradadas o con contraste pobre.
-- La licencia MIT del modelo no exime del cumplimiento de la licencia CC-BY-4.0 del corpus Pinkas subyacente si se redistribuyen datos derivados.
-- No se documentan sesgos específicos más allá de los derivados del corpus de entrenamiento.
-- No hay información sobre cuantizaciones ni sobre despliegue en producción; el modelo es experimental (exp42) y no se ha validado fuera de su conjunto de desarrollo.
+- Entrenado con solo 564 líneas reales de 18 páginas: riesgo alto de sobreajuste y de generalización limitada a otras páginas, escribas o dominios.
+- El WER de 0,5628 en desarrollo indica que más de la mitad de las palabras se transcriben incorrectamente; el modelo no es apto para transcripción sin revisión humana.
+- Los resultados de desarrollo se obtuvieron con imágenes *contrast-stretched* y decodificación voraz; el rendimiento puede degradarse con imágenes sin ese preprocesado.
+- Sesgos conocidos: no documentados, pero al derivar de un corpus histórico concreto (Pinkas) el modelo está sesgado hacia ese estilo de escritura y ese vocabulario.
+- Riesgo de alucinación: en modelos CTC no aplica el concepto habitual de generación libre, pero sí puede producir inserciones, sustituciones y omisiones de caracteres.
+- Licencia CC-BY-NC-SA-4.0: prohíbe el uso comercial y exige compartir bajo la misma licencia (ShareAlike) con atribución. El dataset fuente Pinkas es CC-BY-4.0, por lo que hay que respetar ambas condiciones.
+- No se declaran idiomas soportados ni pipeline en el Hub; la integración en producción requeriría definir el preprocesado de imagen y el vocabulario de salida (no documentados en la información disponible).
+- 0 descargas y 0 likes: modelo sin validación comunitaria ni mantenimiento garantizado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/cyttic/exp42-ctc-real-aug-pinkasadapt
-- Pinkas Dataset (Zenodo, 2019): https://zenodo.org/record/3235204 (referencia citada en la model card; no se proporciona URL exacta)
-- Script de aumento de datos: `exp42_pinkas/pinkas_augment.py` (referenciado en la model card, no se proporciona URL)
+- Hugging Face: https://huggingface.co/cyttic/exp42-ctc-real-aug-pinkasadapt
+- Dataset Pinkas (Rabaev, Kurar Barakat, El-Sana, Zenodo 2019, CC-BY-4.0): referencia citada en la model card; URL no disponible en la información proporcionada.
+- Script de aumento de datos `exp42_pinkas/pinkas_augment.py`: referenciado en la model card; repositorio o URL no disponibles.
+- Archivos incluidos en el repo: `model.safetensors`, `results.json`, `dev_predictions.tsv` y log de entrenamiento.

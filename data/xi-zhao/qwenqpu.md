@@ -1,105 +1,92 @@
 # xi-zhao/QwenQPU
 
 ## Resumen
+QwenQPU es un experimento de investigación de Xi Zhao, Jianhong Lv, Xuejun Zhang y otros colaboradores que incrusta un simulador de circuitos cuánticos dentro de un modelo de lenguaje Qwen3.5. Mediante programación en el espacio de pesos (weight-space programming, WSP), cuatro capas estándar de Qwen se compilan para almacenar amplitudes complejas en la memoria Gated DeltaNet, aplicar compuertas H, X, T y CNOT y devolver probabilidades de medición. El compilador fija los pesos de esas capas sin entrenamiento por gradiente.
 
-QwenQPU es un modelo derivado de Qwen3.5-4B-Qwenputer que incorpora un módulo de simulación cuántica de pesos fijos dentro de la propia arquitectura del transformer. Lo desarrolla el usuario xi-zhao y su objetivo es resolver un problema muy concreto: que un modelo de lenguaje pueda ejecutar circuitos cuánticos (compuertas H, X, T y CNOT) y devolver probabilidades de eventos con precisión numérica, en lugar de limitarse a "describir" el circuito. La propuesta es que Qwen genere la especificación del circuito y que cuatro capas estándar añadidas realicen el almacenamiento de amplitudes, la ejecución de compuertas y la lectura de probabilidades.
+El modelo se apoya en `divagr1925/Qwen3.5-4B-Qwenputer` como base. El checkpoint por defecto (r5) tiene 36 capas, 483 tensores y 9.167.926.528 parámetros totales según los metadatos del Hub, con 29 shards FP32 de safetensors que suman 36.671.706.112 bytes.
 
-El checkpoint por defecto (revisión r5) contiene 36 capas, 483 tensores en 29 shards FP32 y un tokenizador de 333.702 tokens, con un peso total de 36.671.706.112 bytes. El dato de safetensors del repositorio indica 9.167.926.528 parámetros totales, aunque la model card describe el payload de pesos en bytes y no desglosa el recuento de parámetros por componente. El repositorio ocupa 55,5 GB.
-
-La relevancia actual del modelo es acotada pero interesante: demuestra que se pueden inyectar operadores numéricos deterministas como capas adicionales de un LLM y obtener respuestas con error máximo de 1,42e-5 frente a referencias de Qiskit, manteniendo el forward estándar de `Qwen3_5ForCausalLM`. Es un experimento de investigación, no un modelo de propósito general.
+Su relevancia radica en demostrar que se puede inyectar capacidad de cómputo cuántico en un LLM editando pesos, con resultados verificados frente a Qiskit (infidelidad normalizada inferior a 7,1e-12 y error absoluto máximo de 1,42e-5 en las 96 probabilidades evaluadas). No obstante, el simulador externo Qiskit resolvió las mismas 48 tareas con menor latencia.
 
 ## Especificaciones tecnicas
-
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3.5) con 4 capas estándar añadidas para simulación cuántica; 36 capas totales |
-| Parametros totales | 9.167.926.528 (según safetensors del repo) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer Qwen3.5 con memoria Gated DeltaNet y capas estándar reutilizadas como QPU (weight-space programming) |
+| Parametros totales | 9.167.926.528 (metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible; el checkpoint publicado es FP32 |
+| Tipos de cuantizacion | no disponible (checkpoint publicado en FP32) |
 | Idiomas soportados | no disponible |
-| Licencia | component-specific-terms (other), con enlace a LICENSES.md |
-| Formato de pesos | safetensors (29 shards FP32 en la revisión r5) |
+| Licencia | other (component-specific-terms; ver LICENSES.md) |
+| Formato de pesos | safetensors FP32 (29 shards en el r5) + tokenizador de 333.702 tokens |
 
 ## Arquitectura y entrenamiento
+QwenQPU parte de Qwen3.5-4B-Qwenputer (43 capas y dimensión oculta 3968 en el checkpoint base) y, mediante compilación en el espacio de pesos, convierte cuatro capas estándar en un simulador de vector de estado. En cada llamada forward, el modelo lee la pregunta y emite un circuito; las cuatro capas almacenan amplitudes complejas, aplican compuertas H, X, T (matrices reales fijas sobre pares de amplitudes) y CNOT (máscara de control), y devuelven probabilidades de medición. No hay entrenamiento por gradiente: el compilador resuelve los pesos analíticamente.
 
-La arquitectura parte del checkpoint divagr1925/Qwen3.5-4B-Qwenputer (revisión 2d9068508f2b680badb7abcded96fdd107e9ba5d), que tiene 43 capas y hidden size 3968, incluyendo parámetros CPU compilados originales. QwenQPU retiene 32 capas de lenguaje heredadas y añade cuatro capas estándar de Qwen: una para almacenamiento de amplitudes, una para ejecución de H/X/T/CNOT, una para lectura de probabilidad de eventos y la integración en el forward. El modelo usa el forward estándar `Qwen3_5ForCausalLM` sin `trust_remote_code`.
-
-El módulo cuántico no se entrena: sus coeficientes son constantes construidas. Las compuertas H, X y T son matrices reales fijas que actúan sobre pares de amplitudes complejas, y CNOT aplica una X controlada mediante máscara. La red de compuertas pequeña se aplica en distintas posiciones del vector de estado, actualizando el estado compuerta a compuerta. El host (Qwen) parsea instrucciones, suministra números aleatorios, agrega conteos y programa la generación de lenguaje; el registro cuántico y el estado del decoder de lenguaje son independientes. Los coeficientes exactos FP32 se almacenan como JSON junto al código del runtime en el bundle histórico.
-
-No se documenta en la información disponible un proceso de entrenamiento con RLHF, DPO ni un corpus de tokens concreto para las capas añadidas. La release anterior (composite) usaba ocho shards de pesos de lenguaje de 18.715.279.016 bytes y un bundle con `quantum_gates.json` de 48 coeficientes FP32; esa release sigue recuperable en la revisión 78dfa7bcc58f6a66da3ba78a5b86aa5eb917aadf.
+El checkpoint r5 por defecto incluye 36 capas, 483 tensores y un layout de protocolo compact-addressed-v7 documentado en `protocol-token-layout.json`. La versión previa (release compuesto, revisión `78dfa7bcc58f6a66da3ba78a5b86aa5eb917aadf`) separaba los pesos de lenguaje (8 shards, 18.715.279.016 bytes) de un módulo cuántico empaquetado en `QwenQPU.bundle.json` con 48 coeficientes FP32 para H/X/T. En esa versión el host parsea instrucciones, aporta números aleatorios, agrega conteos y programa la generación de lenguaje, mientras el registro cuántico y el estado del decodificador permanecen separados.
 
 ## Capacidades
-
-- Generación de texto y razonamiento heredados de Qwen3.5-4B (no cuantificados en la información disponible).
-- Ejecución de circuitos cuánticos: compuertas H, X, T y CNOT sobre un registro de amplitudes complejas.
-- Cálculo de probabilidades de eventos cuánticos con precisión numérica (error máximo observado de 1,42e-5 frente a Qiskit).
-- Muestreo de resultados de medición y agregación de conteos (por ejemplo, 534 ceros y 490 unos en un GHZ de 16 qubits con 1024 shots).
-- Generación de especificaciones de circuito a partir de lenguaje natural, con el módulo cuántico devolviendo la respuesta numérica.
-- Separación entre estado cuántico y estado del decoder de lenguaje, lo que permite diálogos lenguaje-a-circuito-a-conteos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto y razonamiento con la base Qwen3.5-4B-Qwenputer.
+- Simulación de circuitos cuánticos internos: almacenamiento de amplitudes complejas, aplicación de compuertas H, X, T y CNOT.
+- Ejecución multi-paso mediante llamadas forward sucesivas que evolucionan el registro cuántico.
+- Muestreo de mediciones y devolución de probabilidades de eventos.
+- Manipulación directa de amplitudes: invertir el signo de una amplitud almacenada desplazó la probabilidad de salida de 14,64% a 85,36% en un experimento de interferencia de un cúbit.
+- Verificación experimental en circuitos GHZ de seis cúbits (0,5 en cada extremo) y en el evento H–T–H (0,1464464664 frente a referencia 0,1464466094).
+- Soporte de tool calling, agentes o visión: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Verificación de circuitos cuánticos pequeños: dado un circuito descrito en texto, el modelo lo parsea, lo ejecuta en las capas cuánticas y devuelve la probabilidad del evento, útil como comprobación rápida frente a un simulador externo.
-- Docencia de computación cuántica: permite construir diálogos donde el alumno describe un circuito (por ejemplo H–T–H) y obtiene la probabilidad calculada, con la ventaja de que el resultado numérico lo produce un módulo determinista y no una alucinación del LLM.
-- Prototipado de pipelines híbridos clásico-cuántico: sirve para experimentar con la interfaz lenguaje-a-circuito antes de conectar hardware real o simuladores como Qiskit.
-- Generación de casos de prueba para simuladores: el modelo puede producir especificaciones de circuitos y sus probabilidades de referencia, que luego se usan para validar implementaciones propias.
-- Investigación en neuro-simbólico: entorno controlado para estudiar cómo un LLM delega operaciones numéricas exactas a módulos de pesos fijos y cómo afecta eso a la fidelidad de la respuesta.
-- Reproducción de experimentos de precisión: con presupuesto de 16.384 predicciones por tarea y umbral de 5e-5, sirve para replicar el benchmark de 48 tareas emparejadas y comparar contra la variante solo-lenguaje.
+- Validación de compiladores cuánticos: usar el registro cuántico interno para comparar el estado complejo completo con un simulador independiente como Qiskit, aprovechando la infidelidad normalizada inferior a 7,1e-12 medida en el experimento.
+- Investigación en programación del espacio de pesos: reproducir el protocolo WSP para compilar otras funciones deterministas (por ejemplo, autómatas o filtros) en capas estándar de un LLM sin entrenamiento por gradiente.
+- Docencia de mecánica cuántica: ejecutar circuitos pequeños (H–T–H, GHZ) y observar cómo el signo de una amplitud altera la probabilidad final, con el modelo como entorno interactivo en lenguaje natural.
+- Pruebas de robustez de LLM: evaluar cuánto degrada la inyección de capas compiladas las capacidades lingüísticas del modelo base comparando respuestas con y sin el módulo QPU.
+- Referencia de auditoría de pesos: utilizar el manifiesto `weight-manifest.json` con hashes y composición de pesos para verificar integridad en pipelines de reproducibilidad científica.
+- Benchmarking de alternativas híbridas: usar las 48 tareas pareadas con tolerancia 5e-5 como banco de pruebas para comparar enfoques que integren simuladores en modelos de lenguaje frente a llamadas a herramientas externas.
 
 ## Benchmarks y rendimiento
-
-Resultados publicados en la model card sobre 48 tareas de circuito emparejadas (mismo pesos de lenguaje en ambas condiciones, umbral de 5e-5 frente a Qiskit, techo de 16.384 predicciones por tarea):
+Resultados publicados en la model card sobre 48 tareas de circuitos pareadas (mismos pesos de lenguaje, techo de 16.384 predicciones por tarea):
 
 | Familia de tarea | Qwen (solo lenguaje) | QwenQPU |
 |---|---:|---:|
 | No-Clifford (36) | 2/36 | 36/36 |
 | Controles Clifford (12) | 2/12 | 12/12 |
-| Todas (48) | 4/48 (8,3%) | 48/48 (100%) |
+| Todas las tareas (48) | 4/48 (8,3%) | 48/48 (100%) |
 
-Ejemplos completos: el evento H–T–H devuelve 0,1464464664 frente a la referencia 0,1464466094; cada extremo de un GHZ de seis qubits devuelve 0,5. Sobre las 96 probabilidades de evento devueltas por QwenQPU, el error absoluto máximo fue 1,42e-5.
+Criterio de éxito: ambas probabilidades de evento solicitadas dentro de 5e-5 respecto a Qiskit independiente. Error absoluto máximo en las 96 probabilidades devueltas por QwenQPU: 1,42e-5. Infidelidad normalizada del estado completo: inferior a 7,1e-12. Qiskit externo resolvió las 48 tareas con menor latencia. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
-
-- El checkpoint r5 es FP32 completo: 36.671.706.112 bytes de pesos, más overhead de activaciones y tokenizador; se necesita memoria muy por encima de lo habitual para un modelo de 9.000 millones de parámetros.
-- Los runs originales documentados se hicieron en A100 80 GB con PyTorch 2.6.0+cu124 y Transformers 5.19.0.
-- No cabe en GPUs de consumo (RTX 4090 de 24 GB) en FP32 sin cuantización, y no se documentan cuantizaciones GGUF ni versiones reducidas.
-- Despliegue: `AutoModelForCausalLM.from_pretrained` con `dtype=torch.float32` y `trust_remote_code=False`; el runtime histórico requiere `install_qwenqpu.py` y ejecuta ejemplos con `checkpoint_ghz.py` y `qwen_local.py`.
-- Latencia y throughput: no disponibles.
-- Presupuesto de generación: el ejemplo de diálogo usa `--max-generated-tokens 16384`, acumulado entre generación de circuito y respuesta.
+- VRAM estimada: el payload FP32 de 36,67 GB exige aproximadamente 40 GB de memoria solo para pesos, más overhead de activaciones y estado; no cabe en GPU de consumo.
+- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU que sumen al menos 48 GB.
+- Consumer GPU: no viable en RTX 4090 (24 GB) con el checkpoint FP32 publicado; no se ofrecen cuantizaciones.
+- Despliegue: Transformers 5.19.0 con `AutoModelForCausalLM` (FP32, `trust_remote_code=False`); el release compuesto histórico requiere el runtime Python incluido en el bundle (`install_qwenqpu.py`). Soporte de vLLM, llama.cpp, Ollama o TGI: no disponible.
+- Latencia y throughput: no disponibles; el autor indica únicamente que Qiskit externo fue más rápido en las 48 tareas.
 
 ## Comparativa con modelos similares
-
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en tareas cuanticas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QwenQPU | 9.167.926.528 (safetensors) | no disponible | LLM + capas de simulación cuántica | component-specific-terms | Hugging Face, repo de 55,5 GB |
-| Qwen3.5-4B-Qwenputer (base) | no disponible | no disponible | LLM base | no disponible | Hugging Face |
-| Qwen (solo lenguaje, misma base) | mismos pesos de lenguaje | no disponible | LLM sin módulo cuántico | no disponible | Uso interno en el benchmark |
+| QwenQPU (r5) | 9.167.926.528 | no disponible | 48/48 (100%) con tolerancia 5e-5 | component-specific-terms | Hugging Face, FP32 |
+| divagr1925/Qwen3.5-4B-Qwenputer (base) | no disponible | no disponible | 4/48 sin modulo QPU | no disponible | Hugging Face |
+| Qwen3.5-4B (sin capas compiladas, segun la model card) | no disponible | no disponible | 4/48 (8,3%) | no disponible | no disponible |
+| Qiskit (simulador externo) | n/a | n/a | 48/48 con menor latencia | codigo abierto (segun el autor) | PyPI |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, enfoque y licencia.
+La comparativa se limita a los datos de la model card; no se dispone de alternativas de la misma categoría (LLM con simulador cuántico embebido) para contrastar.
 
 ## Limitaciones y advertencias
-
-- Es un experimento de investigación con licencia `component-specific-terms`; el uso comercial requiere revisar LICENSES.md, que puede imponer condiciones distintas por componente.
-- El módulo cuántico solo cubre un conjunto reducido de compuertas (H, X, T, CNOT); no es un simulador cuántico general.
-- El benchmark se limita a 48 tareas emparejadas y a circuitos pequeños; no hay evidencia de escalado a circuitos grandes o a compuertas arbitrarias.
-- El checkpoint es FP32 y muy pesado, lo que dificulta el despliegue en entornos con GPUs de consumo.
-- No se documentan idiomas soportados, sesgos, tasas de alucinación ni comportamiento multilingüe; el riesgo de alucinación en la parte de lenguaje persiste fuera del ámbito del módulo cuántico.
-- La release por defecto (r5) y la release composite histórica tienen estructuras de carga distintas; usar la revisión equivocada o el instalador histórico con el checkpoint r5 puede fallar.
-- No se han publicado datos de contexto máximo, cuantizaciones ni latencia, lo que limita la planificación de producción.
+- Tamaño desproporcionado: 9,17 millardos de parámetros en metadatos frente a la base de 4B; el checkpoint FP32 de 36,67 GB lo hace inviable en hardware de consumo.
+- Licencia `component-specific-terms`: los términos exactos están en LICENSES.md del repositorio de GitHub; es imprescindible revisarlos antes de cualquier uso comercial o redistribución.
+- Idiomas soportados no declarados; el tokenizador de 333.702 tokens procede del modelo base y su cobertura no está documentada.
+- Longitud de contexto no disponible; la ejecución multi-paso del registro cuántico depende de llamadas forward sucesivas en el protocolo compact-addressed-v7.
+- Riesgo de alucinación: aunque las probabilidades de circuito están verificadas frente a Qiskit, la componente de lenguaje sigue siendo un LLM convencional y la model card no documenta mitigaciones.
+- Latencia: el propio autor reconoce que un simulador externo (Qiskit) resuelve las mismas tareas más rápido, por lo que el valor es de investigación, no de producción.
+- Requiere Transformers 5.19.0 y `dtype=torch.float32`; no hay versiones cuantizadas publicadas.
+- Dos releases coexisten: el r5 por defecto y el release compuesto histórico en la revisión `78dfa7bcc58f6a66da3ba78a5b86aa5eb917aadf`; mezclar instrucciones de ambos provoca errores de carga.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/xi-zhao/QwenQPU
-- Modelo base: https://huggingface.co/divagr1925/Qwen3.5-4B-Qwenputer
+- Repositorio y demo: https://github.com/xi-zhao/QwenQPU
 - Paper (PDF): https://github.com/xi-zhao/OpenQuantum-papers/blob/main/outputs/qwenqpu/paper/main.pdf
-- Código y demo: https://github.com/xi-zhao/QwenQPU
-- Instrucciones de capas añadidas: https://github.com/xi-zhao/QwenQPU/blob/main/docs/ADDED_LAYERS.md
-- Manifiesto de pesos: https://github.com/xi-zhao/QwenQPU/blob/main/evidence/added-layers/weight-manifest.json
-- Benchmark de capas añadidas: https://github.com/xi-zhao/QwenQPU/blob/main/docs/BENCHMARK_ADDED_LAYERS.md
-- Arquitectura (release histórica): https://github.com/xi-zhao/QwenQPU/blob/main/docs/ARCHITECTURE.md
-- Benchmark (release histórica): https://github.com/xi-zhao/QwenQPU/blob/main/docs/BENCHMARK.md
+- Arquitectura: https://github.com/xi-zhao/QwenQPU/blob/main/docs/ARCHITECTURE.md
+- Instrucciones de construccion de capas: https://github.com/xi-zhao/QwenQPU/blob/main/docs/ADDED_LAYERS.md
+- Benchmark (release compuesto): https://github.com/xi-zhao/QwenQPU/blob/main/docs/BENCHMARK.md
+- Benchmark (capas añadidas): https://github.com/xi-zhao/QwenQPU/blob/main/docs/BENCHMARK_ADDED_LAYERS.md
 - Licencias: https://github.com/xi-zhao/QwenQPU/blob/main/docs/LICENSES.md
+- Manifiesto de pesos: https://github.com/xi-zhao/QwenQPU/blob/main/evidence/added-layers/weight-manifest.json
+- Modelo base: https://huggingface.co/divagr1925/Qwen3.5-4B-Qwenputer

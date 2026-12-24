@@ -37,5 +37,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "File Size Converter Online - Bytes, KB, MB, GB Calculator",
+      "url": "https://filesizeconverter.com/",
+      "snippet": "Free online file size converter. Convert between bytes, KB, MB, GB, and TB instantly with conversion tables, formulas, and real …"
+    }
+  ]
 }

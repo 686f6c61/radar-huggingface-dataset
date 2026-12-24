@@ -2,94 +2,91 @@
 
 ## Resumen
 
-ruri-v3-70m-lite es una conversion optimizada del modelo de embeddings japones cl-nagoya/ruri-v3-70m, desarrollado por el usuario Chottokun a partir del trabajo del laboratorio de PLN de la Universidad de Nagoya (Hayato Tsukagoshi y Ryohei Sasano). El modelo original esta basado en ModernBERT y produce embeddings de 384 dimensiones para similitud semantica y recuperacion de informacion en japones. Esta version "lite" reempaqueta los pesos en formato ONNX (FP32 y FP16) y sustituye toda la pila de PyTorch y Transformers por un runtime minimo basado en sentencepiece_lite, onnxruntime y numpy.
+`ruri-v3-70m-lite` es una reedición optimizada del modelo de embeddings japonés `cl-nagoya/ruri-v3-70m`, publicado por el usuario Chottokun. Se trata de un modelo de extracción de características (feature-extraction) orientado a similitud semántica entre frases, con 70 millones de parámetros, entrenado por el laboratorio de PLN de la Universidad de Nagoya y distribuido aquí como pesos ONNX con una implementación de inferencia independiente.
 
-La relevancia de esta variante radica en su huella de ejecucion: elimina la dependencia de PyTorch y Transformers, lo que reduce drasticamente el tamano del entorno de despliegue y permite arranques en frio casi instantaneos en entornos serverless (AWS Lambda, Cloud Run) y en el borde. Ademas, el autor reporta una tokenizacion multi-hilo mas de 13 veces mas rapida que los tokenizadores Fast de Hugging Face, con seleccion automatica de FP16 o FP32 segun la capacidad de computo de la GPU detectada mediante ctypes.
+La propuesta diferencial de esta variante es la ausencia total de dependencias de PyTorch y Transformers: los pesos originales en safetensors se han convertido a ONNX en FP32, FP16 e INT8, el modelo SentencePiece oficial se ha reserializado en formato FlatBuffers (`.spm.fb`) y la tokenización se realiza mediante una rueda precompilada de SentencePiece Lite (C++20) para Linux x86_64. De este modo, el pipeline completo funciona con `onnxruntime` y `numpy`, sin compilación local ni stack pesado de Python.
 
-El modelo conserva la equivalencia matematica con el original: el autor afirma una similitud coseno de 1.0000 frente a las salidas de PyTorch oficiales, aplicando mean pooling y normalizacion L2. La licencia es Apache 2.0 y el unico idioma soportado es el japones.
+Es relevante ahora por dos motivos: reduce de forma drástica el coste de despliegue de un modelo multilingüe de búsqueda semántica en japonés (compatible con entornos ligeros, contenedores mínimos y máquinas sin GPU) y añade un wrapper opcional de búsqueda híbrida con BM25 (`ruri_v3_hybrid_lite`). El repositorio ocupa 1,4 GB y se distribuye bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ModernBERT (encoder transformer) |
-| Parametros totales | 70M (heredados de cl-nagoya/ruri-v3-70m) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP32 y FP16 (formatos ONNX); no se mencionan cuantizaciones INT8/INT4 |
-| Idiomas soportados | japones (ja) |
+| Arquitectura | Transformer encoder para embeddings de frases (modelo base `cl-nagoya/ruri-v3-70m`); la variante lite es una conversión ONNX del original |
+| Parametros totales | 70 millones (según el nombre del modelo base; la model card no desglosa el recuento exacto) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32, FP16 e INT8 (variantes `int8_wo_fp16`, con `attn.Wo`/`mlp.Wo` excluidos de la cuantización y almacenados en FP16, e `int8_full`) |
+| Idiomas soportados | Japonés (`ja`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (FP32 y FP16), tokenizador SentencePiece en FlatBuffers (.spm.fb) |
-| Dimension del embedding | 384 |
-| Pipeline | feature-extraction / sentence-similarity |
-| Tamano del repositorio | 0.8 GB |
+| Formato de pesos | ONNX (`model_fp16.onnx`, `model_int8_wo_fp16.onnx`, FP32); tokenizador en FlatBuffers (`.spm.fb`); rueda `sentencepiece_lite-0.1.1-cp311-abi3-linux_x86_64.whl` |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es ModernBERT, un encoder transformer con atencion de contexto largo y mejoras de eficiencia respecto a BERT clasico, en su variante de 70 millones de parametros y 384 dimensiones de embedding. El modelo base cl-nagoya/ruri-v3-70m fue entrenado por el laboratorio de PLN de la Universidad de Nagoya para tareas de embeddings de texto general en japones; la informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+En esta ficha no se describe el entrenamiento del modelo base `cl-nagoya/ruri-v3-70m`: los datos sobre número de tokens, composición del dataset y uso de RLHF o DPO no están disponibles en la información proporcionada. La citación asociada remite al artículo «Ruri: Japanese General Text Embeddings» (arXiv:2409.07737), de Hayato Tsukagoshi y Ryohei Sasano (Universidad de Nagoya).
 
-La innovacion de esta variante lite no esta en el entrenamiento sino en la inferencia: los pesos originales en safetensors se convirtieron a ONNX en FP32 y FP16, el modelo SentencePiece oficial se serializo a FlatBuffers para acceso mmap sin copia, y se anadio una implementacion de inferencia independiente (ruri_v3_lite.py) que decoupla por completo de PyTorch y Transformers. El tokenizador emplea Safe Boundary Pre-tokenization (SBP) de SentencePiece Lite y se distribuye como wheel C++20 precompilada (cp311-abi3, compatible con Python 3.11 a 3.14 en Linux x86_64). La seleccion de precision es adaptativa: consulta la capacidad de computo de la GPU via ctypes y carga FP16 en Ampere/Ada/Hopper (RTX 3060 en adelante) para aprovechar Tensor Cores, o FP32 en Pascal (GTX 1080) y CPU.
+La conversión de la variante lite consiste en tres cambios técnicos declarados por el autor: transformación de los safetensors PyTorch a ONNX en tres precisiones, serialización del modelo SentencePiece oficial a FlatBuffers y una implementación de inferencia propia (`ruri_v3_lite.py`) más un wrapper opcional de búsqueda híbrida (`ruri_v3_hybrid_lite.py`). La política de precisión es automática: en CUDA (compute capability ≥ 7.0) se selecciona FP16; en CPU se selecciona `int8_wo_fp16` (77,4 MiB), donde la exclusión de las capas de salida de atención y MLP de la cuantización a INT8 evita el colapso de precisión, con un `mean_cos` reportado de 0,99810 frente a la referencia. El tokenizador empaquetado añade soporte de pre-tokenización con frontera segura (SBP).
 
 ## Capacidades
 
-- Generacion de embeddings de texto en japones de 384 dimensiones, normalizados L2, con mean pooling.
-- Similitud semantica entre frases y recuperacion de informacion (retrieval) mediante producto escalar de embeddings.
-- Soporte de prefijos de tarea oficiales de ruri-v3 (por ejemplo, "検索クエリ:" para consultas y "文章:" para documentos).
-- Tokenizacion multi-hilo con SentencePiece Lite, reportada como mas de 13 veces mas rapida que los tokenizadores Fast de Hugging Face (~3.4 microsegundos por frase).
-- Ejecucion sin PyTorch ni Transformers (Zero-Torch), con dependencias limitadas a sentencepiece_lite, onnxruntime (o onnxruntime-gpu), numpy y huggingface_hub.
-- Seleccion automatica de precision FP16/FP32 segun el hardware detectado.
-- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni modos de pensamiento.
+- Generación de embeddings de frases y documentos en japonés para similitud semántica y búsqueda.
+- Extracción de características (`feature-extraction`) mediante `model.encode(...)`, con vectores normalizados calculables por producto escalar.
+- Búsqueda semántica densa sobre corpus japoneses.
+- Búsqueda híbrida opcional combinando embeddings con BM25 a través de `RuriV3HybridLite` (requiere `bm25s`).
+- Selección explícita de precisión (`fp32`, `fp16`, `int8_wo_fp16`, `int8_full`) y de dispositivo (`cpu` / GPU CUDA).
+- Inferencia sin PyTorch ni Transformers (`onnxruntime` + `numpy`), sin compilación C++ local gracias a la rueda precompilada.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica en japones: el modelo genera embeddings normalizados que permiten indexar documentos y recuperar los mas relevantes frente a una consulta mediante producto escalar, usando los prefijos de tarea oficiales de ruri-v3 para separar consultas de documentos.
-- Funciones serverless con arranque en frio minimo: al no requerir PyTorch ni Transformers, el entorno de despliegue se reduce a unos pocos paquetes, lo que lo hace adecuado para AWS Lambda o Cloud Run donde el tiempo de inicializacion es critico.
-- Deduplicacion y agrupamiento de textos: calcular similitudes coseno entre pares de frases permite detectar duplicados o agrupar documentos por tematica en corpus japoneses.
-- Sistemas de recomendacion de contenido: los embeddings de 384 dimensiones sirven como representacion vectorial de articulos o productos para recuperacion por similitud en bases vectoriales.
-- Clasificacion de texto por similitud a prototipos: comparar el embedding de una frase con embeddings de referencia de cada clase permite clasificar sin entrenar un cabezal adicional.
-- Despliegue en el borde o en hardware modesto: la disponibilidad de FP32 en CPU y FP16 en GPU consumer (RTX 3060 en adelante) permite ejecutar el modelo en equipos sin acelerador dedicado o con GPUs de gama media.
-- Filtrado y enrutamiento en pipelines RAG: como etapa previa a un modelo generativo, el embedding permite seleccionar los fragmentos mas relevantes de un corpus japones antes de pasarlos al generador.
+- Búsqueda semántica en corpus japoneses: indexación de artículos, fichas de producto o documentación interna con `model.encode()` y recuperación por producto escalar entre consulta y documentos, con la ventaja de no requerir stack de PyTorch en el servidor.
+- Motor de preguntas frecuentes en atención al cliente: embeddings de consultas de usuario comparados contra una base de respuestas en japonés, desplegable en contenedores mínimos con `onnxruntime` en CPU.
+- Recuperación aumentada (RAG) en japonés: capa de retriever para un pipeline generativo, usando la variante `int8_wo_fp16` en CPU y `fp16` en GPU según el presupuesto de latencia.
+- Deduplicación y agrupación de documentos: cálculo de similitud entre pares de textos para detectar duplicados o clústeres temáticos en repositorios de contenido en japonés.
+- Búsqueda híbrida léxico-semántica: combinación de BM25 y embeddings con `RuriV3HybridLite` y modos como `strict_w80` para consultas con términos exactos (números de referencia, nombres propios).
+- Sistemas de recomendación basados en contenido: representación vectorial de ítems y consultas en japonés para ranking por similitud, con huella de memoria reducida en CPU (modelo INT8 de 77,4 MiB).
+- Filtrado de moderación o clasificación por similitud: comparación de textos entrantes contra prototipos etiquetados, ejecutable en entornos edge sin GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento reportado por el autor es la equivalencia numerica con el modelo original (similitud coseno de 1.0000 frente a las salidas de PyTorch) y la velocidad de tokenizacion (mas de 13 veces mas rapida que los tokenizadores Fast de Hugging Face, ~3.4 microsegundos por frase).
+No se han publicado resultados de benchmarks en la información disponible. El único dato numérico de calidad reportado por el autor es el `mean_cos = 0.99810` de la variante `int8_wo_fp16` frente a la referencia en FP32, que mide fidelidad de la cuantización y no rendimiento en tareas estándar.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; con 70M de parametros, el modelo en FP32 ocupa aproximadamente 280 MB y en FP16 unos 140 MB, mas el overhead de onnxruntime.
-- GPU recomendadas: el autor indica carga automatica de FP16 en GPUs Ampere/Ada/Hopper (RTX 3060 en adelante) para aprovechar Tensor Cores, y FP32 en Pascal (GTX 1080) o CPU.
-- Cabe en GPU consumer: si, en cualquier GPU con al menos unos cientos de MB de VRAM libre; el modelo esta disenado para funcionar tambien en CPU.
-- Opciones de despliegue: onnxruntime (CPU) y onnxruntime-gpu (CUDA) mediante el wrapper ruri_v3_lite.py; no se mencionan vLLM, llama.cpp, Ollama ni TGI (el modelo no es generativo).
-- Latencia y throughput: no disponibles de forma numerica; el autor solo reporta la mejora de tokenizacion (~3.4 microsegundos por frase) y el arranque en frio casi instantaneo en entornos serverless.
-- Requisitos de plataforma: wheel precompilada cp311-abi3 para Linux x86_64 (manylinux_2_28), compatible con Python 3.11 a 3.14.
+- VRAM estimada: con FP16, el modelo de 70 M de parámetros ocupa del orden de 140 MB de pesos, más activaciones para lotes pequeños; la variante INT8 pesa 77,4 MiB.
+- GPU recomendadas: cualquier GPU NVIDIA con compute capability ≥ 7.0 (por ejemplo, RTX 2080 o superior, A100, H100), al seleccionarse FP16 automáticamente.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo moderna con soporte CUDA CC ≥ 7.0; también funciona íntegramente en CPU.
+- Opciones de despliegue: `onnxruntime` (CPU o CUDA) con el wrapper `ruri_v3_lite`; opcionalmente `bm25s` para el modo híbrido. No está planteado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput: no disponibles; el autor lo describe como «ultra-rápido» y «zero-torch», sin cifras publicadas.
+- Requisito de plataforma: la rueda de SentencePiece Lite es específica para Linux x86_64 (ABI `cp311-abi3`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Dimension embedding | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Chottokun/ruri-v3-70m-lite | 70M | 384 | no disponible | japones | Apache 2.0 | ONNX (FP32/FP16) |
-| cl-nagoya/ruri-v3-70m | 70M | 384 | no disponible | japones | Apache 2.0 | safetensors (PyTorch) |
-| cl-nagoya/ruri-v3-310m | no disponible en la informacion | no disponible | no disponible | japones | Apache 2.0 | safetensors (PyTorch) |
-
-La diferencia principal frente al modelo base cl-nagoya/ruri-v3-70m es el formato y el runtime: la variante lite elimina la dependencia de PyTorch y Transformers y anade tokenizacion acelerada, manteniendo equivalencia numerica segun el autor. No se dispone de datos de benchmarks comparativos entre estas variantes en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato / dependencias | Notas |
+|---|---|---|---|---|---|
+| `Chottokun/ruri-v3-70m-lite` | 70 M | No disponible | Apache 2.0 | ONNX + SentencePiece Lite, sin PyTorch | Variante optimizada del base |
+| `cl-nagoya/ruri-v3-70m` | 70 M | No disponible | Apache 2.0 | Safetensors, requiere PyTorch/Transformers | Modelo original del que deriva |
+| Otras variantes de la familia Ruri v3 | No disponible | No disponible | Apache 2.0 (según la información disponible) | No disponible | No se dispone de datos comparativos en fuentes proporcionadas |
+| Alternativas de embeddings en japonés de otros proveedores | No disponible | No disponible | No disponible | No disponible | No hay datos en la información disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta japones: no esta entrenado ni validado para otros idiomas.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; su unico proposito es generar embeddings.
-- La longitud maxima de contexto no se documenta en la informacion disponible, lo que impide planificar el truncado de documentos largos con precision.
-- Riesgo de sesgos y alucinacion no evaluado en la informacion proporcionada; al tratarse de un modelo de embeddings, el riesgo se traslada a errores de recuperacion (falsos positivos o negativos en similitud).
-- La wheel de sentencepiece_lite solo esta disponible para Linux x86_64 (manylinux_2_28) y Python 3.11 o superior; no se mencionan builds para macOS, Windows ni ARM.
-- La licencia Apache 2.0 permite uso comercial, pero exige cumplir las clausulas de notificacion de modificaciones (seccion 4) respecto al modelo base y a SentencePiece, que el autor documenta en la model card.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en 2026: no hay evidencia de adopcion en produccion ni de validacion independiente de la equivalencia numerica reportada.
-- La seleccion automatica de precision depende de la deteccion de capacidad de computo via ctypes; en entornos con drivers o GPUs no estandar podria requerir configuracion manual.
+- Ámbito lingüístico restringido: el modelo está entrenado y etiquetado solo para japonés (`ja`); no hay garantías de rendimiento en castellano u otros idiomas.
+- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso; cualquier uso debe ser de representación vectorial.
+- No hay datos publicados de contexto máximo ni de benchmarks estándar, por lo que la evaluación debe hacerse internamente sobre el dominio concreto de aplicación.
+- La cuantización `int8_full` puede degradar la calidad de los embeddings; el autor recomienda `int8_wo_fp16` en CPU.
+- Dependencia de plataforma: la rueda precompilada de SentencePiece Lite está orientada a Linux x86_64 con ABI `cp311-abi3`; fuera de ese entorno habría que recompilar el tokenizador.
+- El repositorio ocupa 1,4 GB porque incluye los wheels y múltiples precisiones; el despliegue debe descargar solo las variantes necesarias.
+- Licencia Apache 2.0 con obligaciones de la Sección 4: redistribución de los binarios convertidos exige mantener avisos de copyright y de modificación de los componentes río arriba (cl-nagoya/ruri-v3-70m, Google SentencePiece).
+- Riesgo de alucinación no aplica en el sentido generativo, pero sí existe riesgo de similitudes espurias en dominios muy alejados de los datos de entrenamiento del base.
+- El modelo tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en septiembre de 2026: la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Chottokun/ruri-v3-70m-lite
-- Modelo base cl-nagoya/ruri-v3-70m: https://huggingface.co/cl-nagoya/ruri-v3-70m
-- Paper de Ruri (arXiv:2409.07737): https://arxiv.org/abs/2409.07737
-- SentencePiece Lite (Google): https://google.github.io/sentencepiece/lite/
-- Repositorio de SentencePiece: https://github.com/google/sentencepiece
-- Paper de SentencePiece (EMNLP 2018): https://aclanthology.org/D18-2012
+- Modelo base: https://huggingface.co/cl-nagoya/ruri-v3-70m
+- Artículo Ruri (arXiv): https://arxiv.org/abs/2409.07737
+- SentencePiece (Google): https://google.github.io/sentencepiece/lite/
+- Repositorio SentencePiece: https://github.com/google/sentencepiece
 - Licencia Apache 2.0: http://www.apache.org/licenses/LICENSE-2.0
+- Fichero LICENSE del repositorio: https://huggingface.co/Chottokun/ruri-v3-70m-lite/blob/main/LICENSE

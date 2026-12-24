@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Set-70b-GGUF",
+  "slug": "mradermacher-set-70b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Set-70b-GGUF",
+  "created_at": "2025-01-20T10:27:33.000Z",
+  "updated_at": "2026-12-24T16:57:39.000Z",
+  "license": "llama3.3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "license:llama3.3",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 144,
+  "trending_score": 0,
+  "parameters": 70553706560,
+  "parameters_human": "70.55B",
+  "storage_bytes": 481303042912,
+  "storage_human": "481.3 GB",
+  "context_length": 131072,
+  "base_model": "Triangle104/Set-70b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,92 +2,106 @@
 
 ## Resumen
 
-ComfyUI-SOLRICKS es un conjunto de nodos personalizados para ComfyUI publicado por SOLRICKS, una empresa con sede en Estambul dedicada a produccion de contenido cinematografico, modelos de IA a medida, VFX y soluciones de IA empresarial. El repositorio de Hugging Face funciona como pagina de presentacion y recursos: el codigo fuente principal, las instrucciones de instalacion y las notas de version residen en GitHub, mientras que en Hugging Face se alojan los pesos del modelo ligero que utiliza el nodo.
+SOLRICKS ComfyUI es un paquete de nodos personalizados y utilidades para ComfyUI centrado en la producción de vídeo con IA, el postprocesado y la optimización de inferencia en GPU. Lo desarrolla SOLRICKS y se distribuye como repositorio de Hugging Face con licencia MIT, con un pipeline declarado de vídeo-a-vídeo. No contiene un modelo fundacional de propósito general, sino un conjunto de herramientas que se integran en flujos de trabajo de ComfyUI: seguimiento de texto en vídeo, optimizador de GPU, mejora HDR, escalado latente de vídeo, antialiasing temporal/espacial y reparación de planos.
 
-El paquete incluye dos ficheros de pesos en formato safetensors, `DLAANet.safetensors` y `DLAATexture.safetensors`, pensados para usarse exclusivamente con la suite de nodos ComfyUI-SOLRICKS. La model card describe su salida como "refinamiento visual" (visual refinement), e incluye un video de previsualizacion del resultado. La integracion se realiza a traves de ComfyUI Manager buscando "SOLRICKS".
+El paquete incluye además una aplicación web independiente para ComfyUI local con descubrimiento de flujos de trabajo, selección dinámica de modelos y LoRA y generación por lotes. También aporta pesos ligeros propios (DLAANet.safetensors y DLAATexture.safetensors) entrenados sobre el dataset SOLRICKS/DLAA-Trainer para limpieza de bordes y refinado de texturas.
 
-No se trata de un modelo de lenguaje: la etiqueta de pipeline es `graph-ml` y la ficha no documenta parametros, contexto, idiomas ni proceso de entrenamiento. La relevancia actual se limita al ecosistema de generacion y post-procesado de imagen dentro de ComfyUI, no a tareas de NLP. Todos los datos tecnicos adicionales figuran como no disponibles en la informacion proporcionada.
+Su relevancia actual radica en que cubre tareas de cadena de producción de vídeo generativo que suelen quedar fuera de los nodos estándar de ComfyUI: restauración guiada por referencia de texto y logotipos, escalado en espacio latente con refinado LoRA, exportación HDR10 y optimización de memoria y tiempo de muestreo con kernels Triton.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (conjunto de nodos y utilidades para ComfyUI; incluye modelos ligeros propios DLAANet y DLAATexture) |
 | Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (`DLAANet.safetensors`, `DLAATexture.safetensors`) |
-| Tipo de pipeline | graph-ml (nodo personalizado de ComfyUI) |
-| Dataset asociado | SOLRICKS/DLAA-Trainer |
-| Tamano del repositorio | 0.0 GB |
-| Descargas / likes | 0 descargas / 2 likes |
-| Fecha de creacion | 2026-05-24 |
-| Ultima actualizacion | 2026-09-15 |
+| Idiomas soportados | no disponible (el nodo Safety Checker realiza comprobaciones multilingües de prompts) |
+| Licencia | MIT para el código de los nodos; los pesos descargados por separado conservan sus licencias respectivas (el refinador H3 sigue la MiniMax H3 Community License) |
+| Formato de pesos | safetensors (DLAANet.safetensors, DLAATexture.safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No disponible. La informacion proporcionada no describe la arquitectura de red de `DLAANet` ni de `DLAATexture`, ni el numero de parametros, ni la composicion del dataset de entrenamiento. El unico indicio documental es la referencia al dataset `SOLRICKS/DLAA-Trainer` en las etiquetas y en la cabecera de la model card, y la afirmacion del autor de que se trata de "pesos de modelo ligero entrenados" (trained lightweight model weights).
+El repositorio no documenta una arquitectura de modelo fundacional ni detalles de entrenamiento de un LM o difusor base. Lo que describe es un conjunto de componentes de inferencia y postprocesado para ComfyUI: un optimizador de GPU con computación adaptativa, kernels Triton y gestión de memoria consciente de la VRAM; un módulo TrueHDR con contraste adaptativo, refinado de detalle, estabilización temporal y gestión híbrida de memoria; un escalador en espacio latente con fragmentación temporal y teselado espacial; y un módulo de antialiasing temporal y espacial (TAA + DLAA) que reduce parpadeo, shimmer y bordes dentados a la resolución original.
 
-Tampoco se documenta si hubo ajuste por RLHF, DPO u otra tecnica de alineacion, ni innovaciones tecnicas concretas (atencion lineal, decodificacion especulativa, etcetera). El autor remite al repositorio de GitHub para codigo fuente, instalacion y notas de version, por lo que cualquier detalle de arquitectura o entrenamiento habria que consultarlo alli.
+Los pesos propios del repositorio son dos safetensors ligeros: DLAANet.safetensors para limpieza de bordes y DLAATexture.safetensors para refinado opcional de texturas. La model card indica que son una implementación independiente en PyTorch, sin dependencias del SDK propietario DLAA o DLSS de NVIDIA, y que se entrenaron sobre el dataset SOLRICKS/DLAA-Trainer. No se especifican número de tokens, composición del dataset, ni si hubo RLHF o DPO (no aplica a este tipo de componentes). El nodo de text tracking emplea seguimiento adaptativo de superficies, reconstrucción de impresión y protección frente a oclusiones; el optimizador de GPU reporta hasta un 32,6 % menos de tiempo de pared de muestreo en pruebas en caliente con MiniMax H3.
 
 ## Capacidades
 
-- Refinamiento visual dentro de un flujo de trabajo de ComfyUI: la model card muestra un video de previsualizacion etiquetado como "visual refinement output".
-- Procesado de texturas: uno de los dos ficheros de pesos se denomina `DLAATexture.safetensors`, lo que sugiere una funcion especifica sobre texturas.
-- Integracion como nodo personalizado: el paquete se instala y se ejecuta como extension de ComfyUI, no como modelo autonomo.
-- Automatizacion de GPU: la etiqueta `gpu-automation` aparece entre las etiquetas del repositorio.
-- Generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling, funcion calling, agentes, razonamiento multi-paso y capacidades multilingues: no disponibles; no hay evidencia de que el paquete ofrezca ninguna de estas capacidades.
-- Modo thinking, audio o vision fuera del ambito de refinado de imagen: no disponible.
+- Seguimiento de texto en vídeo: restauración guiada por referencia de texto, logotipos y etiquetas de producto en vídeos generados por IA, con seguimiento adaptativo de superficies y protección frente a oclusiones.
+- Optimización de inferencia en GPU: nodo GPU Optimizer con modos Fast (por defecto), Optimize y Monitor; computación adaptativa y gestión de memoria consciente de VRAM.
+- Mejora de vídeo TrueHDR: contraste adaptativo, refinado de detalle y estabilización temporal, con exportación SDR y HDR10 (BT.2020, ST.2084 PQ, HEVC Main 10).
+- Escalado de vídeo MiniMax H3: escalado en espacio latente con refinado LoRA H3, fragmentación temporal, teselado espacial y soporte de audio.
+- Antialiasing de vídeo: TAA y DLAA temporal/espacial para reducir parpadeo, shimmer y bordes dentados.
+- Reparación de planos (Shot Repair): detección de deriva de identidad facial y reparación de defectos confirmados en secuencias cortas.
+- Comprobación de seguridad de prompts: Safety Checker basado en CPU con comprobaciones multilingües de texto.
+- GB10-Attn (Beta): integración nativa de Sol-Attn en sistemas NVIDIA GB10 compatibles.
+- Aplicación web independiente: descubrimiento de flujos de trabajo, selección dinámica de modelos y LoRA y generación por lotes sobre ComfyUI local.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, tool calling ni agentes.
 
 ## Casos de uso
 
-Los siguientes escenarios se derivan unicamente de lo declarado en la model card (refinamiento visual, texturas, uso dentro de ComfyUI). No se dispone de documentacion adicional que los respalde.
-
-- Post-procesado de texturas en pipelines de generacion de imagen: el nodo `DLAATexture` se aplicaria al final de una cadena de ComfyUI para refinar el detalle de superficies antes de la exportacion final.
-- Refinado visual en produccion de contenido cinematografico: dado el perfil del autor (contenido cinematografico y VFX), el nodo encajaria como paso de mejora de fotogramas o planos generados previamente.
-- Estandarizacion de flujos de trabajo de estudio: al ser un nodo de ComfyUI, permite encapsular el refinado en un grafo reutilizable que el equipo comparte y versiona.
-- Integracion en pipelines de automatizacion de GPU: la etiqueta `gpu-automation` apunta a su uso dentro de procesos automatizados de generacion por lotes.
-- Prototipado rapido de variaciones visuales: al instalarse desde ComfyUI Manager buscando "SOLRICKS", un artista puede anadir el refinado a un grafo existente sin cambiar de herramienta.
-- Base para ajuste propio: la existencia del dataset `SOLRICKS/DLAA-Trainer` permitiria, en principio, reproducir o adaptar el entrenamiento de los pesos, aunque no se documentan recetas ni hiperparametros.
-- Despliegue en produccion a gran escala: no recomendable con la informacion disponible, dado que el repositorio tiene 0 descargas y no se documentan requisitos ni rendimiento.
+- Restauración de etiquetas y logotipos en vídeo publicitario generado: con el nodo Video Text Tracking se puede fijar una referencia de texto o marca y aplicarla a lo largo de toda la secuencia, de modo que el texto aparezca consistente aunque cambie la perspectiva o haya oclusiones.
+- Escalado de vídeo generado a resolución superior para entrega: el MiniMax H3 Upscaler permite pasar de 1376×768 a 1952×1088 en 243 fotogramas a 24 FPS mediante escalado latente con refinado LoRA y teselado espacial, sin necesidad de reentrenar el modelo base.
+- Exportación de vídeo en HDR10 para plataformas o televisión: TrueHDR aplica mejora con contraste adaptativo y estabilización temporal y exporta con transferencia ST.2084 PQ, BT.2020 y HEVC Main 10, cubriendo el requisito de entrega HDR sin herramientas externas.
+- Eliminación de flicker y dientes de sierra en vídeo IA: el módulo TAA + DLAA reduce los artefactos temporales y espaciales típicos de los frames generados por difusión, a la resolución original y sin reescalado.
+- Aceleración de pipelines de muestreo en ComfyUI: intercalando el nodo GPU Optimizer entre Load Diffusion Model, LoRA y Sampler, se reduce el tiempo de pared de muestreo (hasta 32,6 % reportado en pruebas con MiniMax H3) y se gestiona automáticamente la memoria.
+- Reparación de deriva de identidad en planos cortos: Shot Repair detecta y corrige defectos confirmados de identidad facial en secuencias cortas, útil en producción donde un parche puntual evita regenar todo el plano.
+- Automatización de generación por lotes: la aplicación web independiente permite lanzar lotes de generación sobre ComfyUI local con selección dinámica de modelos y LoRA, útil para pruebas A/B y producción en serie.
+- Filtrado previo de prompts: el Safety Checker en CPU realiza comprobaciones multilingües antes de lanzar la inferencia, sin consumir VRAM de la GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
-No hay metricas de calidad (PSNR, SSIM, FID, LPIPS u otras propias de refinado de imagen), ni comparaciones cuantitativas con alternativas. La unica evidencia de resultados es el video de previsualizacion enlazado en la model card, que no constituye una evaluacion reproducible.
+El único dato de rendimiento reportado por el autor es una cifra de reducción de tiempo de pared de muestreo: hasta un 32,6 % en pruebas en caliente con MiniMax H3, sujeta al hardware, la carga de trabajo y el modo de optimización.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible. El autor describe los pesos como "ligeros" (lightweight), pero no se aportan cifras de memoria ni de parametros que permitan confirmarlo.
-- Opciones de despliegue: ComfyUI, mediante la suite de nodos ComfyUI-SOLRICKS, instalable a traves de ComfyUI Manager (busqueda "SOLRICKS") o desde el repositorio de GitHub.
-- Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no aplicable; no es un modelo de lenguaje.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible para el conjunto de nodos en general; depende del modelo base y de los flujos de ComfyUI que se carguen. Los pesos propios (DLAANet.safetensors y DLAATexture.safetensors) son ligeros según la model card, pero no se da cifra exacta.
+- GPU recomendadas: no disponible. El GPU Optimizer soporta NVIDIA CUDA y funcionalidad limitada de AMD ROCm. GB10-Attn (Beta) requiere sistemas NVIDIA GB10 compatibles.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: ComfyUI Manager (búsqueda "SOLRICKS") o instalación manual desde GitHub; aplicación web independiente con Node.js 20+ (npm run dev).
+- Latencia y throughput: no disponibles; el único dato es la reducción de hasta 32,6 % en tiempo de muestreo en pruebas con MiniMax H3.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no identifica modelos comparables ni aporta datos de parametros, contexto, rendimiento o licencia de alternativas. Se desconoce tambien si existen otros nodos de refinado visual en ComfyUI con los que pueda contrastarse funcionalmente.
+| Herramienta | Tipo | Contexto/Params | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| SOLRICKS ComfyUI | Nodos ComfyUI + app web | no aplica | MIT (código); pesos con licencias propias | Hugging Face, GitHub |
+| ComfyUI estándar (nodos integrados) | Interfaz y nodos base | no aplica | GPL-3.0 / según versión | GitHub |
+| ComfyUI Manager | Gestor de nodos y modelos | no aplica | no disponible | GitHub |
+| Topaz Video AI | Suite comercial de mejora de vídeo | no aplica | propietaria | Comercial |
+
+No se dispone de datos de rendimiento comparativo entre estas opciones en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene codigo: el propio autor indica que la fuente principal esta en GitHub, por lo que la pagina de Hugging Face es solo una vision general del proyecto.
-- El tamano del repositorio figura como 0.0 GB, lo que no permite confirmar que los pesos `DLAANet.safetensors` y `DLAATexture.safetensors` esten efectivamente alojados y descargables en este repositorio.
-- No hay documentacion de arquitectura, datos de entrenamiento, hiperparametros ni proceso de evaluacion.
-- No se declaran idiomas soportados; al no ser un modelo de lenguaje, la ausencia de esta informacion es esperable, pero tambien impide cualquier uso en tareas de NLP.
-- Riesgo de alucinacion o sesgos: no aplicable en el sentido habitual de los modelos generativos de texto; no se dispone de analisis de sesgos para la salida visual.
-- Licencia MIT: permite uso comercial, modificacion y redistribucion con atribucion y sin garantia, segun los terminos habituales de dicha licencia. Conviene verificar la licencia declarada en el repositorio de GitHub, ya que la model card no especifica si aplica a los pesos, al codigo o a ambos.
-- Traccion practica muy baja: 0 descargas y 2 likes en el momento de la ficha, sin evidencia de uso en produccion por terceros.
-- La fecha de actualizacion registrada (2026-09-15) es posterior a la de creacion (2026-05-24); no se detalla que cambios se introdujeron.
-- Los resultados de la busqueda web realizada no guardan ninguna relacion con el proyecto, por lo que no aportan verificacion externa alguna.
+- El repositorio no contiene un modelo generativo de propósito general; las capacidades descritas dependen de los modelos base de ComfyUI y de los pesos externos que el usuario descargue.
+- El rendimiento y la calidad de salida del GPU Optimizer dependen del hardware, la carga de trabajo y el modo de optimización seleccionado.
+- El soporte de AMD ROCm es limitado; el de NVIDIA GB10 es beta.
+- Los pesos descargados por separado conservan sus licencias, en particular el refinador H3, sujeto a la MiniMax H3 Community License. Debe revisarse antes de uso comercial.
+- No se documentan sesgos concretos ni riesgo de alucinación, pero la restauración de texto guiada por referencia puede producir artefactos si la referencia no coincide con el contenido del fotograma.
+- No hay información sobre idiomas soportados ni sobre el alcance de las comprobaciones multilingües del Safety Checker.
+- No se publican benchmarks formales ni cifras de latencia absolutas; la única cifra de rendimiento disponible es relativa y condicionada al entorno de prueba.
+- El repositorio tiene 0 descargas y 4 likes en el momento de la consulta, por lo que la validación comunitaria es muy escasa.
+- La app web requiere Node.js 20+ y un ComfyUI en ejecución; no es un servicio autónomo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/SOLRICKS/comfyui-solricks
-- GitHub (repositorio principal): https://github.com/SOLRICKS/comfyui-solricks
-- Dataset referenciado: https://huggingface.co/datasets/SOLRICKS/DLAA-Trainer
-- Video de previsualizacion: https://github.com/user-attachments/assets/ddf7c74b-289d-48a7-ab43-47558aa9deab
-- Papers, blogs o demos adicionales: no disponible. La busqueda web realizada devolvio unicamente resultados sin relacion con el proyecto (disputas de distribucion entre YouTube TV y Fox), por lo que no se incluyen.
+- GitHub: https://github.com/SOLRICKS/comfyui-solricks
+- Última release: https://github.com/SOLRICKS/comfyui-solricks/releases/latest
+- Instalación: https://github.com/SOLRICKS/comfyui-solricks#installation
+- Documentación GPU Optimizer: https://github.com/SOLRICKS/comfyui-solricks#gpu-optimizer
+- Licencia MIT: https://github.com/SOLRICKS/comfyui-solricks/blob/main/LICENSE
+- Pesos: https://huggingface.co/SOLRICKS/comfyui-solricks/tree/main
+- Workflows de ejemplo: https://huggingface.co/SOLRICKS/comfyui-solricks/tree/main/workflows
+- Aplicación web (ZIP): https://huggingface.co/SOLRICKS/comfyui-solricks/resolve/main/comfyui-solricks-app/comfyui-solricks-app.zip?download=true
+- Setup de la app: https://huggingface.co/SOLRICKS/comfyui-solricks/blob/main/comfyui-solricks-app/README.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/SOLRICKS/DLAA-Trainer
+- MiniMax H3 Upscaler: https://huggingface.co/SOLRICKS/MiniMax-H3-Upscaler
+- Colección Visual AI Models & Tools: https://huggingface.co/collections/SOLRICKS/visual-ai-models-and-tools
+- Sitio del autor: https://solricks.com/en
+- Vídeo de comparación TrueHDR: https://huggingface.co/SOLRICKS/comfyui-solricks/resolve/main/TrueHDR-Comparison.mp4

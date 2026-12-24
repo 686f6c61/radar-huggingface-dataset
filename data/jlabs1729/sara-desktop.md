@@ -2,104 +2,91 @@
 
 ## Resumen
 
-SARA Desktop es una aplicacion de escritorio de espacio de trabajo con IA privada que se ejecuta integramente en el ordenador del usuario, sin depender de modelos en la nube. La desarrolla J1729 Labs y se distribuye a traves del repositorio de Hugging Face jlabs1729/SARA-Desktop. Mas que un modelo de lenguaje, este repositorio contiene los instaladores de la aplicacion (macOS Apple Silicon y Windows x64/ARM64, version 1.5.6) junto con el runtime que orquesta un modelo local.
+SARA-Desktop es el repositorio de distribución de la aplicación de escritorio SARA, un espacio de trabajo de IA privado que se ejecuta íntegramente en el ordenador del usuario. No es un modelo de pesos en sí: el repositorio contiene instaladores para macOS (Apple Silicon, versión 1.5.6) y Windows x64/ARM64 (versión 1.5.7, en acceso anticipado), y agrupa un runtime de Ollama integrado que ejecuta localmente el modelo SARA MathCore 8B, alojado en un repositorio distinto del mismo autor (jlabs1729).
 
-La aplicacion incorpora el modelo SARA MathCore 8B en formato GGUF, servido mediante un runtime de Ollama empaquetado. Durante la instalacion inicial descarga aproximadamente 5 GB del modelo desde su repositorio hermano; a partir de ahi funciona sin conexion. El enfoque del producto es la privacidad: ninguna conversacion ni archivo del usuario se envia a un modelo en la nube.
+El problema que aborda es la privacidad: ninguna conversación ni archivo del usuario pasa por un modelo en la nube. La aplicación ofrece chat con verificación de afirmaciones contra fuentes, base de conocimiento local con pseudonimización de datos personales, revisión y reparación de código (DevSpace), un agente que opera aplicaciones y mensajería con confirmación previa (CoworkSpace), generación de documentos (PaperSpace) y una capa antiransomware con bóveda de recuperación (NullGuard). En la primera ejecución descarga una única vez unos 5 GB del modelo GGUF y después funciona sin conexión.
 
-La version 1.5.6 introduce un mecanismo de verificacion de respuestas web basado en un kernel de logica determinista que clasifica cada frase como implicada, contradicha o indecidida respecto a las fuentes, con un coste de unos 12 segundos por frase (hasta 8 frases). El producto esta en acceso anticipado, con instaladores sin firma de codigo y builds de Windows probadas solo en maquinas virtuales.
+Su relevancia actual radica en el modelo de entrega: un paquete de 1,7 GB en el repositorio que incluye instaladores sin firmar, con hashes SHA-256 publicados, requisitos moderados (16 GB de RAM recomendados, 8 GB mínimos, unos 10 GB de disco) y una licencia EULA propia, lo que lo sitúa en la categoría de asistentes locales de escritorio más que en la de modelos entrenados desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (aplicacion de escritorio; modelo subyacente SARA MathCore 8B servido via Ollama) |
-| Parametros totales | 8B (modelo subyacente SARA MathCore 8B) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (cuantizacion concreta no disponible) |
-| Idiomas soportados | No disponible |
-| Licencia | sara-desktop-eula (EULA propia, enlazada a sara-ai.site/terms) |
-| Formato de pesos | GGUF (modelo subyacente); instaladores .dmg, .exe y .msi para la aplicacion |
+| Arquitectura | no disponible (aplicación de escritorio que ejecuta SARA MathCore 8B mediante Ollama; arquitectura del modelo no especificada) |
+| Parametros totales | 8B (del modelo SARA MathCore 8B referenciado; el paquete incluye instaladores, no pesos) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (formato del modelo descargado en la primera ejecución; cuantización concreta no disponible) |
+| Idiomas soportados | no disponible (interfaz y documentación en inglés) |
+| Licencia | sara-desktop-eula (licencia propia; enlace: https://sara-ai.site/terms) |
+| Formato de pesos | no aplica al repositorio (contiene .dmg, .exe y .msi); el modelo se distribuye como GGUF en el repositorio SARA-MathCore-8B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se proporciona informacion sobre la arquitectura del modelo subyacente SARA MathCore 8B mas alla de su tamano (8B parametros) y su formato GGUF. El repositorio SARA-Desktop no contiene pesos de modelo, sino instaladores de la aplicacion de escritorio y el runtime que orquesta el modelo. No hay datos sobre composicion del dataset de entrenamiento, numero de tokens, tecnicas de alineacion (RLHF/DPO) ni innovaciones de atencion.
+El repositorio SARA-Desktop no contiene un modelo entrenado, sino artefactos de distribución: instaladores de escritorio con un runtime de Ollama embebido que carga el modelo local SARA MathCore 8B en formato GGUF. No se dispone de información sobre arquitectura interna del modelo, número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
 
-La innovacion tecnica documentada pertenece a la capa de aplicacion, no al modelo: en la version 1.5.6, cada frase de una respuesta web se convierte en la pregunta que responde, se consulta a las fuentes con esa misma pregunta y un kernel de logica determinista decide si la frase queda implicada (se conserva), contradicha (se reescriben las palabras erroneas a partir de las fuentes, con verificacion de que la reescritura tambien queda implicada) o indecidida (se marca como no resuelta por las fuentes). Segun la model card, en una prueba de 40 frases contra articulos reales de Wikipedia ninguna frase verdadera se clasifico como falsa.
+Las innovaciones descritas en la model card son de sistema, no de entrenamiento: verificación de afirmaciones oración a oración contra las fuentes mediante un kernel lógico determinista que clasifica cada oración como implicada, contradicha o indecidida (con reescritura obligatoria a partir de las fuentes cuando hay contradicción); división de respuestas de tres o más partes en escritura secuencial para preguntas que lo exigen y modo directo para hechos simples; y una capa de comprobación de hechos que solo marca una afirmación cuando la oración fuente la enuncia explícitamente. El autor indica que, en una prueba de 40 oraciones contra artículos reales de Wikipedia, ninguna oración verdadera se marcó como falsa.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno mediante el modelo local SARA MathCore 8B.
-- Verificacion de respuestas web: contraste frase a frase contra fuentes, con pie que muestra que afirmaciones quedaron respaldadas.
-- Base de conocimiento privada: indexacion local de archivos del usuario con pseudonimizacion previa de informacion personal.
-- DevSpace: revision y reparacion de codigo funcion a funcion.
-- CoworkSpace: agente que opera aplicaciones y mensajeros, solicitando confirmacion antes de cada accion.
-- PaperSpace: generacion de informes y documentos exportables a archivo.
-- NullGuard: congelacion de cambios masivos de archivos similares a ransomware y boveda de recuperacion.
-- Busqueda web con fuentes verificadas y citas depuradas (elimina citas de fuentes que no estan en la lista).
-- Marcado de nombres no obtenidos de las fuentes y aviso explicito cuando un hecho no pudo confirmarse.
-- Preguntas remotas desde sara-ai.site/chat con "Answer from my computer", respondidas por el runtime completo del equipo local (macOS desde 1.5.4, Windows desde 1.5.5).
-- Soporte de tool calling, function calling, agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Chat local con verificación de afirmaciones contra fuentes y pie que indica el respaldo de cada afirmación.
+- Base de conocimiento privada: indexación local de archivos con pseudonimización previa de información personal.
+- DevSpace: revisión y reparación de código función por función.
+- CoworkSpace: agente que opera aplicaciones y mensajeros, con confirmación del usuario antes de cada acción.
+- PaperSpace: generación de informes y documentos exportables a archivo.
+- NullGuard: congelación de cambios masivos de archivos con patrón de ransomware y bóveda de recuperación.
+- Búsqueda web con control de fuentes y detección de citas inexistentes (1.5.5 y 1.5.6).
+- Respuestas de detalle variable: el modelo decide la extensión; "en más detalle" amplía y los hechos simples se mantienen breves.
+- Control remoto desde sara-ai.site/chat con "Answer from my computer" hacia el runtime completo en Mac (1.5.4 en macOS, 1.5.5 en Windows).
+- Soporte de emparejamiento por LAN con el móvil (no disponible aún en Windows ARM64).
+- Tool calling, function calling y modo de razonamiento explícito: no documentados en la información disponible.
 
 ## Casos de uso
 
-- Asistente de escritorio con privacidad estricta: profesionales que manejan documentos sensibles (legal, salud, finanzas) pueden consultar y resumir archivos sin que salgan del equipo, gracias a la base de conocimiento local con pseudonimizacion.
-- Investigacion web con verificacion de afirmaciones: periodistas y analistas obtienen respuestas web cuyas frases se contrastan contra las fuentes mediante el kernel de logica, con pie de verificacion y eliminacion de citas invalidas.
-- Revision de codigo en local: DevSpace permite revision y reparacion funcion a funcion sin enviar el codigo a servicios externos, adecuado para repositorios con clausulas de confidencialidad.
-- Automatizacion de tareas ofimaticas: CoworkSpace opera aplicaciones y mensajeros con confirmacion previa de cada accion, util para flujos repetitivos en escritorio.
-- Generacion de informes y documentos: PaperSpace produce informes exportables a archivo a partir de la base de conocimiento y las conversaciones, sin salida a la nube.
-- Proteccion frente a ransomware: NullGuard congela cambios masivos de archivos y mantiene una boveda de recuperacion, relevante en estaciones de trabajo con datos criticos.
-- Despliegue en entornos con conectividad restringida: tras la descarga inicial de 5 GB, la aplicacion funciona sin conexion, lo que encaja en redes aisladas o con requisitos de soberania del dato.
-- Consulta remota desde navegador: el usuario envia preguntas desde sara-ai.site/chat y las responde su propio equipo con el runtime completo, manteniendo el procesamiento en local.
+- Asistente personal sin conexión: tras la descarga inicial de 5 GB, el usuario conversa con un modelo local sin que las conversaciones salgan del equipo, lo que encaja en entornos con requisitos de privacidad estrictos o sin internet fiable.
+- Análisis documental interno: la base de conocimiento local indexa archivos propios y pseudonimiza datos personales antes de procesarlos, adecuada para consultar contratos, notas o documentación interna sin subirlos a terceros.
+- Revisión de código en escritorio: DevSpace permite revisar y reparar funciones una a una antes de integrarlas en el repositorio, útil para desarrolladores que no quieren exponer código propietario a APIs externas.
+- Automatización asistida con supervisión: CoworkSpace automatiza tareas entre aplicaciones y mensajería pero pide confirmación en cada paso, un patrón apto para flujos internos donde la autonomía total es inaceptable.
+- Redacción de informes y documentos: PaperSpace genera documentos exportables a archivo, con la ventaja de que el contenido y las fuentes quedan en la máquina.
+- Protección contra ransomware: NullGuard congela cambios masivos de archivos y mantiene una bóveda de recuperación, relevante en puestos de trabajo expuestos a adjuntos sospechosos.
+- Verificación de afirmaciones sobre fuentes web: el kernel lógico descarta o reescribe oraciones no entailed y marca las no decididas, útil para resúmenes de investigación donde importa distinguir lo respaldado de lo incierto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
+
+El autor solo aporta una referencia cualitativa de latencia: en un Mac Apple Silicon de 16 GB, una pregunta ordinaria tardó aproximadamente un minuto y una detallada varios minutos; la verificación lógica añade unos 12 segundos por oración (máximo 8 oraciones).
 
 ## Requisitos de hardware
 
-- RAM: 16 GB recomendados, 8 GB minimos.
-- Disco: aproximadamente 10 GB libres (incluye la descarga inicial de unos 5 GB del modelo).
-- macOS: solo Apple Silicon (build arm64, .dmg de 30 MB).
-- Windows: x64 (Intel/AMD) y ARM64 en acceso anticipado, con instaladores .exe (66 MB x64, 59 MB ARM64) y .msi para despliegue IT (94 MB x64, 81 MB ARM64).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible de forma explicita; el modelo subyacente es de 8B en GGUF, lo que en general permite ejecucion en GPU de consumo, pero la informacion proporcionada no lo confirma.
-- Opciones de despliegue: aplicacion de escritorio con runtime de Ollama empaquetado; no se documentan vLLM, llama.cpp, TGI ni otros backends alternativos.
-- Latencia y throughput: no disponibles; el unico dato de latencia es el de la verificacion de respuestas web, aproximadamente 12 segundos por frase (hasta 8 frases).
+- RAM: 16 GB recomendados, 8 GB mínimos; unos 10 GB de disco libre.
+- Descarga inicial: aproximadamente 5 GB del modelo GGUF en la primera ejecución; después, funcionamiento offline.
+- Plataformas soportadas: macOS Apple Silicon (1.5.6), Windows x64 y ARM64 (1.5.7, acceso anticipado).
+- GPU dedicada: no se especifica; no se documenta aceleración por CUDA ni requisitos de VRAM.
+- Rendimiento medido por el autor: en un Mac Apple Silicon de 16 GB, una pregunta ordinaria tarda alrededor de un minuto y una detallada varios minutos.
+- Despliegue: aplicación de escritorio autocontenida con runtime de Ollama integrado; no se documentan opciones alternativas como vLLM, llama.cpp, Ollama independiente o TGI.
 
 ## Comparativa con modelos similares
 
-| Aspecto | SARA Desktop (SARA MathCore 8B) | Alternativas de escritorio con LLM local | Modelos 8B abiertos (p. ej. Llama 3.1 8B, Qwen2.5 7B) |
-|---|---|---|---|
-| Tipo de producto | Aplicacion de escritorio completa con runtime y modelo | Aplicaciones de escritorio con LLM local | Pesos de modelo |
-| Parametros | 8B | Variable | 7-8B |
-| Contexto | No disponible | Variable | No disponible en esta ficha |
-| Licencia | EULA propia (sara-desktop-eula) | Variable | Licencias abiertas habituales |
-| Verificacion de respuestas | Si, con kernel de logica determinista | No habitual | No aplica |
-| Formatos | GGUF via Ollama empaquetado | Variable | Safetensors, GGUF |
-| Datos de benchmark | No disponibles | No disponibles | No disponibles en esta ficha |
-
-No se dispone de datos de rendimiento que permitan una comparacion cuantitativa con alternativas concretas.
+No disponible. La información proporcionada no incluye modelos comparables ni datos cuantitativos de rendimiento frente a alternativas. La categoría análoga sería la de asistentes de escritorio con modelo local integrado (Ollama o LM Studio como contenedores de un modelo GGUF), pero no se aportan datos que permitan una tabla comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- Acceso anticipado: las builds de Windows se han probado en maquinas virtuales, no en una amplia variedad de equipos.
-- Instaladores sin firma de codigo: Windows SmartScreen muestra "Windows protected your PC" (hay que usar Mas informacion > Ejecutar de todas formas) y en macOS la app no esta notarizada (requiere clic derecho > Abrir o autorizacion en Ajustes del sistema).
-- Verificacion de descargas: conviene comparar el SHA-256 con 1.5.6/SHA256SUMS.txt antes de instalar.
-- Windows ARM64: el enlace de telefono (emparejamiento por LAN) no esta disponible en esta build.
-- Licencia EULA propia: las condiciones de uso comercial deben revisarse en sara-ai.site/terms; no es una licencia de codigo abierto.
-- Coste de la verificacion: aproximadamente 12 segundos por frase, con un maximo de 8 frases, lo que penaliza la latencia en respuestas web largas.
-- Sesgos conocidos, riesgo de alucinacion y limitaciones de contexto o idioma: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de tool calling, function calling ni agentes multi-paso a nivel de modelo; la automatizacion descrita (CoworkSpace) es una funcion de la aplicacion con confirmacion del usuario.
-- El repositorio no contiene los pesos del modelo; quien necesite los pesos debe acudir al repositorio SARA-MathCore-8B-GGUF.
+- Acceso anticipado: las compilaciones de Windows se han probado en máquinas virtuales, no en una gama amplia de equipos.
+- Instaladores sin firma de código: Windows SmartScreen bloquea la ejecución por defecto y macOS no está notarizado; el usuario debe seguir los pasos indicados en la model card y verificar el SHA-256 antes de instalar.
+- En Windows ARM64 no está disponible el emparejamiento por LAN con el móvil.
+- Calidad del modelo subyacente: el propio autor advierte de que, como cualquier modelo de 8B, conviene comprobar los hechos importantes; el riesgo de alucinación no es cero pese a la verificación.
+- Latencia alta: entre un minuto y varios minutos por respuesta según detalle, lo que limita su uso interactivo intensivo.
+- Licencia propia (sara-desktop-eula, https://sara-ai.site/terms): no es una licencia de código abierto y las condiciones de uso comercial, redistribución y modificación deben consultarse en el enlace; no se detallan en la información disponible.
+- Idiomas y sesgos: no se documentan idiomas soportados ni evaluaciones de sesgo.
+- Sin trazabilidad de publicación: el repositorio muestra 0 descargas y 0 "me gusta" en el momento de la consulta, por lo que no hay evidencia externa de adopción.
 
 ## Enlaces
 
-- Repositorio de la aplicacion: https://huggingface.co/jlabs1729/SARA-Desktop
-- Modelo subyacente: https://huggingface.co/jlabs1729/SARA-MathCore-8B-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/jlabs1729/SARA-Desktop
+- Modelo GGUF referenciado: https://huggingface.co/jlabs1729/SARA-MathCore-8B-GGUF
 - Sitio oficial: https://sara-ai.site
-- Chat remoto: https://sara-ai.site/chat
-- Privacidad: https://sara-ai.site/privacy
-- Terminos y EULA: https://sara-ai.site/terms
-- Sumas SHA-256: https://huggingface.co/jlabs1729/SARA-Desktop/blob/main/1.5.6/SHA256SUMS.txt
-- Contacto: director@j1729labs.online
+- Condiciones de licencia: https://sara-ai.site/terms
+- Chat web: https://sara-ai.site/chat
+- Sumas de verificación Windows 1.5.7: https://huggingface.co/jlabs1729/SARA-Desktop/blob/main/1.5.7/SHA256SUMS.txt
+- Sumas de verificación macOS 1.5.6: https://huggingface.co/jlabs1729/SARA-Desktop/blob/main/1.5.6/SHA256SUMS.txt

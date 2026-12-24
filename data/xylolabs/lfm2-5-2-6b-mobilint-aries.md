@@ -2,113 +2,120 @@
 
 ## Resumen
 
-LFM2.5-2.6B-Mobilint-ARIES es un paquete cuantizado en formato `.mxqpack` del modelo LiquidAI/LFM2.5-2.6B, preparado por Xylolabs para ejecutarse sobre la NPU Mobilint ARIES (MLA100). El modelo subyacente es un transformer hibrido de 2,69B parametros disenado por Liquid AI para despliegue en dispositivo, con una ventana de contexto de 131.072 tokens y entrenamiento sobre 34 billones de tokens. Esta variante concreta aplica cuantizacion W8A16/O16 con un esquema denominado Global8 y empaqueta los pesos para el runtime `aries-open-runtime`.
+LFM2.5-2.6B-Mobilint-ARIES es un paquete de cuantización e empaquetado para NPU de Mobilint ARIES (MLA100) del modelo LiquidAI/LFM2.5-2.6B, publicado por Xylolabs. No se trata de un modelo entrenado desde cero, sino de una conversión del checkpoint BF16 original al formato `.mxqpack` propietario de la NPU MLA100, con precisión W8A16/O16 (activaciones y salida en 16 bits, pesos en 8 bits) y un empaquetado `Global8` de 8 núcleos con prefill batchado `M=64`.
 
-La relevancia de esta ficha radica en que muestra el patron habitual de publicacion de modelos para aceleradores especializados: el modelo base es abierto y bien documentado, pero la distribucion para hardware concreto (aqui, la NPU MLA100) introduce su propio formato de pesos, su propio runtime y sus propias metricas de rendimiento medidas en placa. El paquete ocupa 3,28 GB en disco y 2,54 GiB de DRAM en la NPU, y reporta 20,20 tok/s en generacion y 207,3 ms de tiempo hasta el primer token con prefill de 128 tokens.
+El modelo base es un transformer híbrido de 2,69B de parámetros y 30 capas (22 bloques de convolución corta con doble compuerta y 8 capas de atención GQA), entrenado con 34 billones de tokens y con una ventana de contexto de 131.072 tokens. Está orientado a despliegue en dispositivo y a cargas agenticas: tool calling, seguimiento de instrucciones y razonamiento multi-paso. Su relevancia reside en que demuestra la ejecución de un modelo de 2,6B en una NPU dedicada con un consumo medido de 24,54 W y 20,20 tok/s en decodificación codiciosa.
 
-Se trata de un proyecto comunitario independiente, sin afiliacion con Mobilint, Inc., y hereda la licencia LFM Open License v1.0 del modelo base, que restringe el uso comercial a entidades con ingresos anuales inferiores a 10 millones de dolares sin licencia adicional de Liquid AI.
+La distribución se realiza a través de los repositorios `aries-open-compiler`, `aries-open-runtime` y `aries-open-driver`, y requiere hardware Mobilint MLA100 en `/dev/aries0`. La licencia es LFM Open License v1.0, con restricción para uso comercial en entidades con ingresos anuales de 10 millones de dólares o más.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido: 22 bloques de convolucion corta con doble compuerta (shortconv) + 8 bloques de atencion GQA, 30 capas en total |
-| Parametros totales | 2,69B (2.6B nominales) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer híbrido: 22 bloques de convolución corta con doble compuerta + 8 capas de atención GQA (30 capas) |
+| Parámetros totales | 2,69B (2,6B en la denominación comercial) |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | W8A16/O16 (Global8) empaquetado en `.mxqpack`; el checkpoint base original esta en BF16 |
-| Idiomas soportados | Ingles, arabe, chino, frances, aleman, japones, coreano y espanol (la model card del modelo base lista ademas italiano, portugues, vietnamita, tailandes, indonesio, hindi, ruso y polaco) |
-| Licencia | LFM Open License v1.0 (etiquetada como "other" en el repo) |
-| Formato de pesos | `.mxqpack` (formato propietario de Mobilint ARIES); el modelo base en safetensors/BF16 |
+| Tipos de cuantización | W8A16/O16 empaquetado en `.mxqpack` (Global8); checkpoint base en BF16 |
+| Idiomas soportados | Inglés, árabe, chino, francés, alemán, japonés, coreano y español (según metadatos del repo); la model card upstream añade italiano, portugués, vietnamita, tailandés e indonesio |
+| Licencia | LFM Open License v1.0 (`other`, `license_name: lfm1.0`) |
+| Formato de pesos | `.mxqpack` (formato propietario Mobilint ARIES); el modelo base en safetensors BF16 |
+| Vocabulario | 128.000 tokens |
+| Tamaño del repo | 3,3 GB |
+| Tamaño del bundle | 3,28 GB |
+| DRAM de la NPU | 2,54 GiB |
+| Librería | `mobilint` |
+| Modelo base | LiquidAI/LFM2.5-2.6B (commit `3048f2902e`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LFM2.5-2.6B emplea una arquitectura hibrida que alterna 22 bloques de convolucion corta con doble compuerta (shortconv) y 8 bloques de atencion con query grouping (GQA), sumando 30 capas. Este diseno busca reducir el coste computacional y de memoria frente a un transformer puramente atencional, algo coherente con su objetivo de despliegue en dispositivo. El vocabulario es de 128.000 tokens y el presupuesto de entrenamiento asciende a 34 billones de tokens. La model card del modelo base menciona post-entrenamiento con aprendizaje por refuerzo en entornos agénticos (agentic reinforcement learning) para mejorar la compatibilidad con harnesses de agentes populares.
+El modelo base LFM2.5-2.6B emplea una arquitectura híbrida que combina 22 bloques de convolución corta con doble compuerta (`shortconv`) y 8 capas de atención con query grouping (GQA), sobre un total de 30 capas. Esta combinación busca reducir el coste de atención en contextos largos manteniendo capacidad de modelado local. El vocabulario es de 128.000 tokens y la ventana de contexto alcanza 131.072 tokens.
 
-La variante ARIES no modifica la arquitectura, sino que cuantiza el checkpoint BF16 original a W8A16/O16 y lo empaqueta en el formato `.mxqpack` mediante el compilador `aries-open-compiler`. La cuantizacion se evaluo frente a la referencia FP32 de Hugging Face sobre WikiText-2 (256 tokens) y prompts de chat en ingles y coreano: la divergencia KL es de 0,0067 en WikiText-2 (95,31% de coincidencia top-1) y de 0,0033 en chat (98,05% top-1). No se documenta en la informacion disponible si el modelo base uso RLHF o DPO mas alla de la mencion al post-entrenamiento agéntico.
+El entrenamiento del modelo base consumió 34 billones de tokens. Según la model card upstream, el modelo recibió post-entrenamiento agentico, incluyendo aprendizaje por refuerzo dentro de los entornos de agentes más utilizados para mejorar la compatibilidad con herramientas y flujos multi-paso. La variante publicada por Xylolabs parte del checkpoint BF16 y aplica una cuantización W8A16/O16 junto con un empaquetado `Global8` (8 núcleos, prefill batchado `M=64`) mediante el compilador `aries-open-compiler` (commit `aa00f0a`). La conversión fue realizada por Jiyong Youn (hletrd) en Xylolabs Inc.
 
 ## Capacidades
 
-- Generacion de texto en ocho idiomas declarados en el repo (ingles, arabe, chino, frances, aleman, japones, coreano y espanol), con cobertura adicional en el modelo base.
-- Razonamiento multi-paso y tareas agénticas: la model card del modelo base afirma que compite con modelos cuatro veces mayores en uso de herramientas, seguimiento de instrucciones y tareas agénticas multi-paso.
-- Soporte de tool calling y function calling, entrenado dentro de harnesses de agentes populares segun la documentacion de Liquid AI.
-- Ventana de contexto de 131.072 tokens, adecuada para conversaciones largas y documentos extensos.
-- Generacion de codigo y matematicas: no se detallan capacidades especificas en la informacion disponible, pero el modelo base se presenta como de proposito general.
-- Modo texto unicamente: no se declaran capacidades de vision, audio ni thinking mode en la informacion disponible.
-- Ejecucion en NPU Mobilint ARIES mediante el runtime `aries-rt`, con soporte de chat y prefill batcheado (`Global8`, 8 nucleos, `M=64`).
+- Generación de texto en ocho idiomas declarados en el repo: inglés, árabe, chino, francés, alemán, japonés, coreano y español.
+- Razonamiento e instrucciones multi-paso, con post-entrenamiento agentico según la model card upstream.
+- Uso de herramientas y function calling, entrenado dentro de entornos de agentes.
+- Seguimiento de instrucciones con ventana de contexto de hasta 131.072 tokens.
+- Ejecución en NPU Mobilint MLA100 mediante `aries-rt` v0.2.1 o superior, con plantilla de chat aplicada por el runtime (`--chat`).
+- Capacidad de empaquetado y compilación con `aries-open-compiler` para ejecución en el hardware ARIES.
+- No es multimodal: la model card upstream lo describe como modelo general-purpose solo de texto.
 
 ## Casos de uso
 
-- Asistente conversacional en dispositivo: el modelo cabe en 2,54 GiB de DRAM de la NPU MLA100 y sostiene 131.072 tokens de contexto, lo que permite mantener historiales largos en equipos con recursos limitados sin depender de la nube.
-- Agente con uso de herramientas en local: el post-entrenamiento agéntico y el soporte de tool calling lo hacen adecuado para flujos de automatizacion que invocan APIs o funciones del sistema, ejecutandose integramente en la NPU.
-- Procesamiento de documentos largos en espanol: con 131K de contexto y soporte declarado de espanol, puede resumir o extraer informacion de contratos, informes o expedientes sin trocear el texto.
-- Generacion de codigo asistida en entornos de desarrollo con hardware restringido: el modelo puede integrarse en un flujo local de autocompletado o explicacion de codigo, con la ventaja de no enviar codigo propietario a servicios externos.
-- Atencion al cliente multilingue: la cobertura de ocho idiomas y el contexto largo permiten gestionar conversaciones multi-turno con clientes de distintas regiones desde un unico despliegue.
-- Clasificacion y extraccion de informacion en pipelines de datos: el bajo coste por token (1,217 J/tok medido en la MLA100) lo hace viable para procesar volumenes grandes de texto en tareas de etiquetado o extraccion estructurada.
-- Evaluacion de hardware especializado: como paquete de referencia para validar el compilador y runtime de ARIES, con metricas publicadas de calidad (KL) y rendimiento (tok/s, TTFT, vatios).
+- Atención al cliente en dispositivo: el modelo puede gestionar conversaciones multi-turno con hasta 131.072 tokens de contexto, ejecutándose en una NPU MLA100 con 2,54 GiB de DRAM y 24,54 W de consumo medido, lo que permite desplegarlo en equipos locales sin GPU dedicada.
+- Agentes de investigación y resumen: el modelo base se distribuye con una demo de agente de investigación en navegador; la versión ARIES puede integrarse en pipelines locales que consultan fuentes y resumen respuestas.
+- Automatización de flujos con tool calling: el post-entrenamiento agentico permite encadenar llamadas a funciones dentro de harnesses de agentes, con latencia de 207,3 ms hasta el primer token en un prompt de 128 tokens.
+- Generación de código en local: con 131.072 tokens de contexto y plantilla de chat, puede completar funcionalidades y revisar fragmentos extensos en una estación de trabajo sin GPU.
+- Procesamiento multilingüe en el borde: soporta inglés, español, francés, alemán, árabe, chino, japonés y coreano, útil para dispositivos con usuarios de varios idiomas.
+- Prototipado de pipelines agenticos con NPU: el bundle `.mxqpack` permite validar el comportamiento de un modelo de 2,6B en hardware MLA100 antes de decidir un despliegue mayor, usando las métricas de fidelidad frente a FP32 (KL de 0,0067 en WikiText-2 y 0,0033 en chat EN+KO).
+- Despliegue energéticamente contenido: el consumo medido de 1,215 J/token y 24,54 W lo hace adecuado para entornos con restricciones térmicas o de alimentación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card del paquete ARIES si reporta metricas de fidelidad de cuantizacion y rendimiento en la NPU MLA100:
+Resultados medidos en Mobilint MLA100 (PCIe 4.0 x8, firmware 1.2.8, Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, decodificación codiciosa, `Global8` con prefill batchado `M=64`), evaluados sobre WikiText-2 de 256 tokens y prompts de chat en inglés y coreano frente a FP32 de Hugging Face.
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Tamano del archivo | 3,28 GB |
-| DRAM en NPU | 2,54 GiB |
-| WikiText-2 KL (256 tokens) | 0,0067 |
-| WikiText-2 top-1 | 95,31% |
-| Chat EN+KO KL | 0,0033 |
-| Chat EN+KO top-1 | 98,05% |
-| Throughput (`tg128`) | 20,20 tok/s |
-| TTFT @ 128 tokens | 207,3 ms |
-| Consumo activo | 24,58 W (media completa 21,43 W) |
-| Energia por token | 1,217 J/tok |
+| Precisión | W8A16 (Global8) |
+| Tamaño del bundle | 3,28 GB |
+| DRAM de la NPU | 2,54 GiB |
+| Fidelidad WikiText-2 | KL 0,0067 (95,31 % top-1) |
+| Fidelidad chat EN+KO | KL 0,0033 (98,05 % top-1) |
+| Throughput (tg128) | 20,20 tok/s |
+| TTFT @128 | 207,3 ms |
+| Consumo | 24,54 W |
+| Energía por token | 1,215 J/tok |
 
-La model card del modelo base cita ademas 220 tok/s en un Apple M5 Max y 113 tok/s en una CPU AMD Ryzen, con menos de 2,5 GB de memoria, aunque esas cifras corresponden al modelo sin cuantizar en otro hardware y no son directamente comparables con las de la MLA100.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card upstream menciona para el modelo base 220 tok/s en Apple M5 Max y 113 tok/s en CPU AMD Ryzen, en menos de 2,5 GB de memoria, sin cifras de benchmarks de calidad.
 
 ## Requisitos de hardware
 
-- NPU Mobilint ARIES (MLA100) con 2,54 GiB de DRAM dedicada; el paquete esta pensado exclusivamente para este acelerador.
-- Interfaz PCIe 4.0 x8 segun la configuracion de medida (firmware 1.2.8).
-- Entorno de prueba: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS.
-- Requiere `aries-open-driver` y `aries-rt` (version >= ac6bfd3) con el dispositivo en `/dev/aries0`.
-- No se documenta soporte para GPU consumer (RTX 4090, etc.) ni para vLLM, llama.cpp, Ollama o TGI en esta variante; el formato `.mxqpack` es especifico de ARIES.
-- Para ejecutar el modelo base sin cuantizar en GPU o CPU habria que usar el checkpoint original LiquidAI/LFM2.5-2.6B, no este paquete.
-- Latencia y throughput medidos: 20,20 tok/s en generacion y 207,3 ms de TTFT con prefill de 128 tokens en la MLA100.
+- Hardware obligatorio: NPU Mobilint MLA100, accesible como `/dev/aries0`. El bundle `.mxqpack` no está pensado para GPU ni CPU convencionales.
+- DRAM de la NPU: 2,54 GiB para el bundle W8A16/O16 `Global8`.
+- Repo descargado: 3,3 GB en disco.
+- Software: `aries-open-runtime` v0.2.1 o superior, `aries-open-driver` (commit `13c3856` como referencia), `aries-rt` v0.2.1 o posterior. Con versiones anteriores, `--chat` no aplica la plantilla de chat del modelo.
+- Plataforma de referencia de las mediciones: Ryzen 5 9600X, 64 GB DDR5, Ubuntu 26.04.1 LTS, enlace PCIe 4.0 x8, firmware 1.2.8.
+- Throughput medido: 20,20 tok/s en `tg128`; TTFT de 207,3 ms en 128 tokens; 24,54 W y 1,215 J/token.
+- Opciones de despliegue: `aries-rt pack-llm` con el comando de descarga `hf download Xylolabs/LFM2.5-2.6B-Mobilint-ARIES --local-dir ...`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI para este bundle.
+- No cabe en GPU de consumo: el formato `.mxqpack` es específico de la NPU MLA100. Para el modelo base sin empaquetar, la model card upstream cita 220 tok/s en Apple M5 Max y 113 tok/s en CPU AMD Ryzen con menos de 2,5 GB de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / hardware | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM2.5-2.6B-Mobilint-ARIES (este) | 2,69B | 131.072 | `.mxqpack` / NPU MLA100 | LFM Open License v1.0 | Hugging Face, repo Xylolabs |
-| LiquidAI/LFM2.5-2.6B | 2,69B | 131.072 | safetensors BF16 / GPU, CPU, Apple Silicon | LFM Open License v1.0 | Hugging Face, repo oficial |
-| LiquidAI/LFM2.5-2.6B-Base | 2,69B | 131.072 | safetensors BF16 / fine-tuning | LFM Open License v1.0 | Hugging Face, repo oficial |
+| Modelo | Parámetros | Contexto | Precisión / formato | Hardware | Licencia | Notas |
+|---|---|---|---|---|---|---|
+| Xylolabs/LFM2.5-2.6B-Mobilint-ARIES | 2,69B | 131.072 | W8A16/O16, `.mxqpack` | NPU MLA100 | LFM1.0 | 20,20 tok/s y 24,54 W en MLA100 |
+| LiquidAI/LFM2.5-2.6B | 2,69B | 131.072 | BF16, safetensors | GPU, CPU, NPU | LFM1.0 | Modelo base; 220 tok/s en M5 Max y 113 tok/s en Ryzen según la model card |
+| LiquidAI/LFM2.5-2.6B-Base | 2,6B | No disponible en la información | BF16 | GPU, CPU | LFM1.0 | Checkpoint preentrenado para ajuste fino |
 
-La diferencia principal entre las tres variantes es el formato y el hardware objetivo: el paquete ARIES anade cuantizacion W8A16 y empaquetado para NPU, mientras que los checkpoints de Liquid AI son la referencia sin cuantizar. No se dispone de datos de benchmarks comparativos frente a otros modelos de tamano similar en la informacion proporcionada.
+No se dispone de datos de rendimiento frente a otros modelos de tamaño comparable en la información proporcionada, por lo que la comparación se limita a variantes de la misma familia y al mismo modelo base.
 
 ## Limitaciones y advertencias
 
-- El paquete solo funciona en la NPU Mobilint ARIES (MLA100) con el driver y runtime correspondientes; no es portable a GPU ni a otros aceleradores.
-- La cuantizacion W8A16 introduce una divergencia medible frente a FP32 (KL 0,0067 en WikiText-2, 0,0033 en chat), lo que puede afectar a tareas sensibles a la precision.
-- La licencia LFM Open License v1.0 exige una licencia separada de Liquid AI, Inc. para entidades con 10 millones de dolares o mas de ingresos anuales.
-- Es un proyecto comunitario independiente, sin respaldo de Mobilint, Inc.; "Mobilint" y "ARIES" son marcas registradas de esa empresa.
-- La model card del modelo base no documenta sesgos conocidos ni tasas de alucinacion; al ser un modelo de 2,69B parametros, cabe esperar limitaciones de razonamiento frente a modelos mayores, aunque no hay datos publicados en la informacion disponible.
-- La generacion recomendada usa `temperature: 0.1` y `top_k` (valor no disponible en la informacion), lo que sugiere un uso orientado a respuestas deterministas.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de adopcion comunitaria.
-- Los idiomas declarados en el repo (8) son un subconjunto de los 16 que lista el modelo base; la cobertura real en los idiomas no listados no esta verificada en esta variante.
+- Vincuación al hardware: el bundle `.mxqpack` solo se ejecuta en NPU Mobilint MLA100; no es portable a GPU ni a otras NPU sin recompilación.
+- Dependencia de versiones: con `aries-rt` anterior a v0.2.1, la opción `--chat` no aplica la plantilla de chat del modelo, lo que degrada los resultados en prompts conversacionales.
+- Licencia: LFM Open License v1.0. El uso comercial por entidades con ingresos anuales de 10 millones de dólares o más requiere una licencia independiente de Liquid AI, Inc.
+- Sesgos y alucinación: la información disponible no documenta evaluaciones de sesgos ni tasas de alucinación del modelo base. Al ser un modelo de 2,69B, cabe esperar degradación en tareas de conocimiento extenso frente a modelos mayores, aunque no hay datos que lo cuantifiquen aquí.
+- Fidelidad de la cuantización: la pérdida medida frente a FP32 es de KL 0,0067 (95,31 % top-1) en WikiText-2 y 0,0033 (98,05 % top-1) en chat EN+KO; en tareas sensibles a la precisión puede aparecer deriva adicional.
+- Idiomas: los metadatos del repo declaran 8 idiomas, mientras que la model card upstream enumera más (incluyendo italiano, portugués, vietnamita, tailandés e indonesio). La cobertura real de ese último grupo no está validada en la información disponible.
+- Marcas: "Mobilint" y "ARIES" son marcas de Mobilint, Inc. El proyecto es independiente y no está afiliado ni respaldado por Mobilint.
+- Uso en producción: no se documentan evaluaciones de seguridad, control de contenido ni pruebas de estrés; las métricas publicadas se limitan a un único hardware y a prompts cortos de chat y WikiText-2.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-2.6B-Mobilint-ARIES
+- Repositorio en Hugging Face: https://huggingface.co/Xylolabs/LFM2.5-2.6B-Mobilint-ARIES
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-2.6B
-- Modelo base pre-entrenado: https://huggingface.co/LiquidAI/LFM2.5-2.6B-Base
-- Blog de Liquid AI sobre LFM2.5-2.6B: https://www.liquid.ai/blog/lfm2-5-2-6b
-- Documentacion de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
-- Playground: https://playground.liquid.ai/
-- Demo WebGPU: https://huggingface.co/spaces/LiquidAI/LFM2.5-2.6B-WebGPU
-- Compilador ARIES: https://github.com/XylolabsInc/aries-open-compiler
-- Runtime ARIES: https://github.com/XylolabsInc/aries-open-runtime
-- Driver ARIES: https://github.com/XylolabsInc/aries-open-driver
-- Benchmarks NPU: https://github.com/XylolabsInc/npu-benchmarks
-- Repositorio tensix-bfp-gptq: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Paper referenciado (arxiv:2511.23404): https://arxiv.org/abs/2511.23404
+- Modelo base preentrenado: https://huggingface.co/LiquidAI/LFM2.5-2.6B-Base
+- Compilador: https://github.com/XylolabsInc/aries-open-compiler
+- Runtime: https://github.com/XylolabsInc/aries-open-runtime
+- Driver: https://github.com/XylolabsInc/aries-open-driver
+- Benchmarks de la NPU: https://github.com/XylolabsInc/npu-benchmarks
+- Repo de GPTQ (referencia de assets): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Blog de LFM2.5-2.6B: https://www.liquid.ai/blog/lfm2-5-2-6b
+- Documentación de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
+- Demo de agente de investigación en navegador: https://huggingface.co/spaces/LiquidAI/LFM2.5-2.6B-WebGPU
+- Playground de Liquid: https://playground.liquid.ai/
+- Discord de Liquid AI: https://discord.com/invite/liquid-ai
+- Paper referenciado en los metadatos: arxiv:2511.23404

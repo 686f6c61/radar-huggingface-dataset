@@ -2,111 +2,98 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-EXL3-Trunk-d7v6 es un paquete de pesos cuantizados en formato EXL3 MUL1, publicado por el usuario thepiratelab, que actúa como complemento (sidecar) del checkpoint base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. No es un modelo entrenado desde cero, sino una recompresión calibrada con Hessians de las capas lineales densas del modelo original, pensada para ejecutarse con el motor vLLM-Moet sobre GPUs NVIDIA de arquitectura SM120 (RTX 5090).
+NemoChonk-Nano-95B-A7B-EXL3-Trunk-d7v6 es un paquete de pesos cuantizados en formato EXL3 MUL1 publicado por thepiratelab para el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un transformer MoE multimodal de Mistral AI con 95,2B parámetros totales y 6,7B activos. El paquete actúa como sidecar: contiene 486 tensores del tronco cuantizados con calibración Hessiana más un `draft_lm_head_k3.safetensors` opcional, y depende de los expertos enrutados MXFP4 y las capas BF16 del checkpoint oficial.
 
-El modelo base es un Mixture-of-Experts multimodal de 95,2B parámetros totales y 6,7B activos, con visión Pixtral, soporte de tool calling y modo de predicción multi-token (MTP). El paquete ocupa 4,39 GiB en 486 tensores y mantiene los expertos enrutados en su formato nativo MXFP4 (46,22 GiB), de modo que la cuantización solo afecta al tronco de texto, la torre de visión, el `lm_head` y el módulo MTP.
+Su relevancia es práctica: con 4,68 GiB de pesos cuantizados permite ejecutar el modelo completo, incluida la visión Pixtral Vision y decodificación especulativa MTP, en una o dos RTX 5090 (SM120) usando el runtime vLLM-Moet. El autor reporta 747,9 tok/s con C=1 en configuración de 2× RTX 5090 con TP=2 y 100 % en GPU, o 366,9 tok/s en 1× RTX 5090 con descarga híbrida a RAM, con una divergencia KL de 0,0067–0,0081 frente al checkpoint BF16 oficial sobre 4.782 tokens de validación.
 
-Su relevancia práctica es que permite servir el modelo completo en una única RTX 5090 (32 GB VRAM más al menos 64 GB de RAM con AVX-512) mediante un esquema híbrido GPU/RAM, o en dos RTX 5090 con paralelismo tensorial, con una pérdida de calidad medida muy baja frente al checkpoint BF16 oficial (divergencia KL de 0,00706 con KV en FP8).
+La ficha describe una publicación comunitaria con 0 descargas y 0 likes: no dispone de model card de Mistral para el modelo base ni de resultados de benchmarks públicos comparables, por lo que varios campos figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts multimodal (tronco de texto con GDP, DSA + indexador y shared_experts; torre de visión Pixtral de 30 capas con patch_merger y adaptador; módulo MTP) |
-| Parametros totales | 95,2B en el modelo base; 2.356.419.584 parametros en los pesos del paquete cuantizado |
-| Parametros activos | 6,7B |
-| Longitud de contexto | Hasta 530K tokens en VRAM (4/4 NIAH PASS) y hasta ~1M tokens con UVA sobre RAM (1M NIAH PASS); 406K en VRAM con KV FP8 en configuración TP=2 |
-| Tipos de cuantizacion | EXL3 MUL1 con K=7 bpw en el tronco de texto y K=6 bpw en visión, lm_head y MTP; expertos enrutados en MXFP4 nativo sin pérdida; capas BF16 sin cuantizar (moe.gate, routed_expert_down/up, normas, conv, beta/decay, tok_embeddings); KV cache en FP8 o 4-bit trellis-kv |
+| Arquitectura | Transformer MoE multimodal (tronco de texto con expertos enrutados MXFP4 + torre de visión Pixtral Vision de 30 capas y patch merger); soporta decodificacion especulativa MTP |
+| Parametros totales | 95,2 B (segun la model card; recuento sin verificar) |
+| Parametros activos | 6,7 B (segun la model card; recuento sin verificar) |
+| Longitud de contexto | No disponible como valor nominal; el autor reporta NIAH PASS hasta 252K en FP8 KV, 268,7K con trellis-kv y 1M con Cold-RAM UVA en 1× RTX 5090 |
+| Tipos de cuantizacion | EXL3 MUL1 con K=7 bpw (tronco de texto), K=6 bpw (Pixtral Vision, lm_head y MTP), K=3 bpw (draft lm_head opcional); expertos enrutados en MXFP4 nativo y capas BF16 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (paquete EXL3 de 486 tensores, 4,39 GiB), cargado por vLLM-Moet junto al checkpoint base |
+| Formato de pesos | safetensors (paquete sidecar de 4,68 GiB con draft head; 486 tensores de tronco + `draft_lm_head_k3.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no implica entrenamiento nuevo: es una cuantización post-entrenamiento del checkpoint `mistralai/NemoChonk-Nano-95B-A7B-Preview`. La calibración se realizó con Hessians exactos `H = X^T X` sobre 282 grupos únicos de activaciones de entrada, capturados a partir de 150.375 tokens mixtos de texto y multimodal y 73.728 parches de visión Pixtral del checkpoint BF16 oficial.
+El paquete cuantiza solo una parte del modelo base: el checkpoint oficial `mistralai/NemoChonk-Nano-95B-A7B-Preview` aporta los expertos enrutados en MXFP4 nativo (46,22 GiB), las capas BF16 (gate del MoE, `routed_expert_down/up`, normas, convoluciones, beta/decay) y los embeddings. Sobre esa base, thepiratelab aplica cuantización EXL3 MUL1 con asignación de bits por bloques alineados a 128×128, de modo que el pack es idéntico para TP=1 y TP=2. La calibración usa Hessianos exactos `H = X^T X` sobre 282 grupos de activaciones de entrada, capturados a partir de 150.375 tokens mixtos de texto e imagen y 73.728 parches de visión Pixtral del checkpoint BF16 oficial.
 
-La asignación de bits es diferenciada: 264 capas lineales del tronco de texto (GDP, DSA con indexador, shared_experts y FFN densas) se cuantizan a K=7 bpw con un error proxy medio de 0,000015; 222 capas lineales de Pixtral Vision (30 capas, patch_merger y adaptador), el `lm_head` y el módulo MTP se cuantizan a K=6 bpw con error proxy medio de 0,000024. Todas las lineales 2D están alineadas a 128×128, lo que permite usar el mismo paquete tanto en TP=1 como en TP=2. Los expertos enrutados se mantienen en MXFP4 nativo (46,22 GiB) sin recompresión, y las capas sensibles (gates, normas, embeddings, parámetros de decaimiento) permanecen en BF16.
-
-Entre las innovaciones del motor destacan la decodificación MTP con k=2, el kernel `cubit` con SASS directo para SM120 y política de caché L2::evict_first (regcount=64), los embeddings en UVA sin ocupar VRAM y una caché KV `trellis-kv` de 4 bits con L=12.
+La asignación de bits es discriminatoria: 264 lineales del tronco de texto (incluyendo GDP, DSA con indexador, expertos compartidos y FFN densos) van a K=7 bpw con error proxy medio de 0,000015; 222 lineales de Pixtral Vision, `lm_head` objetivo y MTP denso van a K=6 bpw con error proxy medio de 0,000024; y el `draft_lm_head_k3.safetensors` opcional (289 MiB) usa K=3 bpw con coseno de 0,9871 y error proxy de 0,00357, pensado para MTP con rechazo de muestreo matemáticamente sin pérdida respecto a la distribución del token objetivo. No se documentan datos de entrenamiento adicionales ni etapas de RLHF o DPO: es un trabajo de cuantización y postprocesado, no un fine-tuning con datos nuevos.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo MoE de 95,2B totales con 6,7B activos.
-- Razonamiento matemático: GSM8K-100 con 99/100 aciertos en modo greedy con C=2, idéntico al checkpoint BF16 oficial.
-- Capacidad multimodal de visión mediante la torre Pixtral (30 capas, patch_merger y adaptador), con OCR verificado como PASS.
-- Tool calling y function calling en el estilo de Mistral, verificado como PASS.
-- Contexto largo extremo: NIAH superado en 4/4 pruebas hasta 490K en VRAM, y superado a 500K y 999.913 tokens (~1M) con UVA sobre RAM.
-- Predicción multi-token (MTP k=2) para acelerar la decodificación.
-- Cuantización de caché KV seleccionable entre FP8 y 4-bit trellis-kv.
-- Idiomas soportados: no disponible en la información proporcionada.
+- Generación de texto y razonamiento en un MoE de 95,2B con 6,7B activos.
+- Comprensión de imagen con Pixtral Vision (30 capas, patch merger y adaptador), incluido OCR: el autor reporta PASS en OCR con Pixtral Vision.
+- Tool calling al estilo Mistral: el autor reporta PASS en la prueba de tool calling de Mistral.
+- Decodificación especulativa MTP con draft head K=3 opcional, detectada automáticamente por los launchers `nemochonk-nano-r6`.
+- Razonamiento matemático medido: GSM8K-100 con 98–99 aciertos frente a 99 del BF16 oficial.
+- Contexto largo con NIAH: 3/3 en FP8 hasta 252K, PASS en 268,7K con `trellis-kv` V2 y PASS en 1M con Cold-RAM UVA.
+- Multimodalidad texto+imagen en el mismo forward pass.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto de hasta 530K tokens en VRAM o ~1M con UVA sobre RAM, lo que permite mantener historiales largos y documentación de producto sin truncar.
-- Generación de código en producción: el soporte verificado de tool calling permite integrarlo en pipelines de CI/CD para revisión de parches, generación de tests o consulta a herramientas externas.
-- Análisis de documentos extensos con OCR: la torre Pixtral con OCR verificado permite extraer texto de facturas, contratos o informes escaneados y razonar sobre ellos en una sola pasada de contexto largo.
-- Asistentes de investigación sobre corpus masivos: el NIAH superado a ~1M tokens con UVA sobre RAM permite hacer preguntas sobre libros completos o bases documentales sin recuperación previa.
-- Despliegue en estación de trabajo con una sola RTX 5090: el esquema MoET Hybrid (32 GB VRAM más 64 GB de RAM AVX-512) ofrece 331,9 tok/s con overclock a 600 W, suficiente para uso interactivo individual.
-- Servicio con concurrencia moderada en dos RTX 5090: con TP=2 y 100% en GPU se alcanzan 540,6 tok/s a C=1, 1.056,6 tok/s a C=8 y 14,7K tok/s de prefill en frío, adecuado para un equipo pequeño o una API interna.
-- Evaluación de modelos MoE de gran tamaño en hardware consumer: sirve como banco de pruebas para medir el impacto de la cuantización EXL3 frente al BF16 oficial con métricas de divergencia KL y acuerdo top-1.
+- Inferencia local de un MoE de 95B en dos RTX 5090: el pack de 4,68 GiB más los expertos MXFP4 permite servir el modelo al 100 % en GPU con TP=2 a 747,9 tok/s C=1 (600 W OC) o 698,2 tok/s (400 W stock), y 1.253,2 tok/s con concurrencia C=8.
+- Despliegue en una única RTX 5090 con modo híbrido MoET: con 32 GB de VRAM y al menos 64 GB de RAM AVX-512, el runtime descarga expertos a RAM por UVA y sostiene 366,9 tok/s (600 W OC) o 348,5 tok/s (400 W stock), lo que permite ofrecer el modelo a un usuario individual en una estación de trabajo.
+- Procesamiento documental con OCR y visión: la torre Pixtral Vision está incluida en el pack (K=6 bpw) y el autor reporta PASS en OCR, por lo que se puede usar para extracción de texto de facturas, formularios o capturas en pipelines por lotes.
+- Atención al cliente con contexto largo: los 293K de VRAM FP8, 546K con `trellis-kv` V2 y 1,38M en Cold-RAM UVA, con NIAH PASS hasta 268,7K y 1M respectivamente, permiten conversaciones multi-turno con historiales muy extensos o análisis de corpus completos.
+- Agentes con tool calling: el runtime vLLM-Moet y la compatibilidad declarada con tool calling de Mistral permiten construir agentes que invocan funciones y encadenan varios pasos en un bucle autónomo.
+- Razonamiento matemático y verificación en producción: GSM8K-100 en 98–99 sobre 100 con 1.329 tok/s agregados a C=8 en 2× 5090 es suficiente para resolución de problemas en línea con latencia interactiva.
+- Servicio de alto rendimiento con vLLM-Moet: el prefilling en frío alcanza 17,5K tok/s con contexto de 48K en 2× RTX 5090, adecuado para resúmenes y RAG sobre documentos largos.
+- Evaluación comparativa de cuantizaciones: con divergencia KL de 0,0067–0,0081 y acuerdo top-1 del 97,2–97,5 % frente al BF16 oficial sobre 4.782 tokens, el pack sirve como referencia reproducible para medir el impacto de EXL3 y de `trellis-kv` V2 en un MoE grande.
 
 ## Benchmarks y rendimiento
 
-| Metrica | BF16 oficial (4x 5090) | Este paquete (1x 5090 + trellis-kv) |
+| Metrica | BF16 oficial (4× 5090) | Este pack (2× / 1× 5090) |
 |---|---:|---:|
-| Divergencia KL (4.782 tokens held-out) | 0,00000 (referencia) | 0,00706 (KV FP8) / 0,00837 (trellis-kv 4-bit) |
-| Acuerdo top-1 | 100,0% | 97,28% (KV FP8) / 96,97% (trellis-kv) |
-| GSM8K-100 (C=2 greedy) | 99/100 (99,0%) | 99/100 (99,0%), mismo fallo #12 |
-| NIAH en VRAM (hasta 530K) | PASS | 4/4 PASS hasta 490K; 500K PASS |
-| NIAH en RAM (1M) | PASS | 999.913 tokens PASS |
-| OCR Pixtral y tool calling Mistral | PASS | PASS |
-
-Rendimiento de inferencia declarado por el autor:
-
-| Configuracion | Tokens/s (C=1) | Tokens/s (C=8) | Prefill en frio |
-|---|---:|---:|---:|
-| 1x RTX 5090, 600 W OC | 331,9 | no disponible | no disponible |
-| 1x RTX 5090, 400 W stock | 304,7 | no disponible | no disponible |
-| Simulacion 14 hilos Ryzen 9950X | 294,9 | no disponible | no disponible |
-| 2x RTX 5090, TP=2, 600 W OC | 540,6 | 1.056,6 | 14,7K tok/s |
-| 2x RTX 5090, TP=2, 400 W stock | 492,9 | no disponible | no disponible |
-
-El índice de inteligencia AA Intelligence Index v5.0.2 del modelo base es 35,7.
+| Divergencia KL (4.782 tokens de validacion) | 0,00000 (ref.) | 0,00670–0,00679 (FP8 KV) / 0,00808 (trellis-kv V2 4 bits) |
+| Acuerdo top-1 | 100,0 % | 97,22–97,53 % (FP8 KV) / 97,16 % (trellis-kv V2) |
+| GSM8K-100 | 99 / 100 (99,0 %) | 98–99 / 100 |
+| NIAH (531K en VRAM / 1M en Cold-RAM) | PASS | 3/3 FP8 hasta 252K PASS; 268,7K trellis-kv PASS; 1M Cold-RAM PASS |
+| OCR Pixtral Vision y tool calling Mistral | PASS | PASS |
+| AA Intelligence Index v5.0.2 (modelo base) | 35,7 | No disponible de forma independiente |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete EXL3 ocupa 4,39 GiB, pero el modelo completo requiere cargar los expertos MXFP4 (46,22 GiB) más capas BF16. En configuración de una GPU se usa un esquema híbrido con 32 GB de VRAM y al menos 64 GB de RAM con AVX-512. En dos GPU, 64 GB de VRAM en total con TP=2 y 100% en GPU.
-- GPU recomendadas: RTX 5090 (SM120) es el objetivo declarado; el kernel `cubit` está compilado para SM120. El autor reporta el BF16 oficial sobre 4x RTX 5090. No se mencionan A100, H100 ni otras arquitecturas como soportadas.
-- Cabe en GPU consumer: sí, en una RTX 5090 con el esquema híbrido GPU/RAM, o en dos RTX 5090 en modo totalmente GPU.
-- Opciones de despliegue: vLLM-Moet, con la imagen de contenedor `ghcr.io/kacper-daftcode/vllm-moet:nemochonk-nano-r5`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 331,9 tok/s a C=1 en una RTX 5090 a 600 W OC; 540,6 tok/s a C=1 y 1.056,6 tok/s a C=8 en dos RTX 5090 con TP=2; prefill en frío de 14,7K tok/s.
+- VRAM para el pack cuantizado: 4,68 GiB de sidecar más los expertos MXFP4 nativos (46,22 GiB) y las capas BF16; en 2× RTX 5090 (64 GB, TP=2) el autor reporta 293K de VRAM con FP8 KV y 546K con `trellis-kv` V2.
+- Configuración de 2× RTX 5090 (SM120): 747,9 tok/s C=1 a 600 W OC y 698,2 tok/s a 400 W stock, 1.253,2 tok/s a C=8 y prefilling en frío de 17,5K tok/s a 48K.
+- Configuración de 1× RTX 5090 (32 GB) + ≥64 GB de RAM AVX-512 en modo MoET híbrido: 366,9 tok/s a 600 W OC, 348,5 tok/s (mejor 374,3) a 400 W stock; 531K de VRAM GPU con 336,3 tok/s y Cold-RAM UVA de 1,09M con 1M NIAH PASS.
+- GPU recomendadas: RTX 5090 (SM120) exclusivamente, según los tags `sm120` y `rtx-5090`; no hay datos de compatibilidad con A100, H100 u otras generaciones.
+- No cabe en GPU de consumo de gama media: requiere SM120 y al menos 32 GB de VRAM en configuración híbrida.
+- Opciones de despliegue: vLLM-Moet (`ghcr.io/kacper-daftcode/vllm-moet:nemochonk-nano-r6`), con 135 cubins SASS directos `cubit` SM120 (`ol1_k6`, `fe2r48`, `fe2`, `k7_splitk`) y kernels de draft `fe2_k3_m{8,16}_k3072_sk1_wk8` a 102,7 µs por llamada en TP=2, con −100 MiB de VRAM frente a k4.
+- No disponible: requisitos para vLLM estándar, llama.cpp, Ollama o TGI, así como latencia p95 y consumo térmico detallado.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-EXL3-Trunk-d7v6 (este paquete) | 95,2B totales / 6,7B activos | Hasta 530K en VRAM, ~1M con UVA | GSM8K 99/100, KL 0,00706 frente a BF16 | Apache 2.0 | Hugging Face, requiere vLLM-Moet |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (BF16 oficial) | 95,2B totales / 6,7B activos | No disponible | Referencia de calidad; AA Intelligence Index 35,7 | Apache 2.0 | Hugging Face; el autor lo ejecuta en 4x RTX 5090 |
-| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La información proporcionada solo permite comparar con el checkpoint BF16 del que deriva; no se aportan datos de otros modelos MoE multimodales de tamaño comparable.
+| NemoChonk-Nano-95B-A7B-EXL3-Trunk-d7v6 (este pack) | 95,2 B totales / 6,7 B activos | NIAH PASS hasta 268,7K (trellis-kv) y 1M (Cold-RAM) | GSM8K-100: 98–99; KL 0,0067–0,0081 frente al base | Apache 2.0 | Hugging Face, 0 descargas; requiere vLLM-Moet y SM120 |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (modelo base) | 95,2 B totales / 6,7 B activos | No disponible en la informacion proporcionada | AA Intelligence Index v5.0.2 = 35,7; GSM8K-100 = 99 | Apache 2.0 | Hugging Face, checkpoint oficial BF16 |
+| Otras cuantizaciones del mismo base | No disponible | No disponible | No disponible | Apache 2.0 | No disponible en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al heredar el comportamiento del modelo base, los sesgos de este se trasladan al paquete cuantizado.
-- Riesgo de alucinación: no se aportan métricas específicas de fidelidad factual; la divergencia KL de 0,00706 y el acuerdo top-1 del 97,28% indican una desviación pequeña pero no nula respecto al BF16.
-- Limitaciones de contexto e idioma: el contexto máximo de 530K en VRAM o ~1M con UVA depende del motor y de la RAM disponible; los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar que el checkpoint base mantiene la misma licencia y que los pesos MXFP4 redistribuidos cumplen sus términos.
-- Dependencia de hardware y software: el paquete está diseñado para vLLM-Moet y SM120 (RTX 5090); no hay evidencia de funcionamiento en otras GPUs o motores de inferencia.
-- Requisito de memoria del sistema: el modo de una GPU exige al menos 64 GB de RAM con AVX-512, lo que descarta muchas configuraciones de escritorio convencionales.
-- Madurez del proyecto: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la versión del paquete (d7v6) sugiere iteraciones recientes; no hay pipeline declarado en el Hub.
-- Dependencia de la caché KV: el uso de trellis-kv de 4 bits reduce el acuerdo top-1 del 97,28% al 96,97% y aumenta la divergencia KL de 0,00706 a 0,00837 frente a FP8.
+- El paquete es un sidecar, no un modelo autocontenido: requiere descargar y montar `mistralai/NemoChonk-Nano-95B-A7B-Preview` (expertos MXFP4 y capas BF16) junto al pack.
+- Depende del runtime vLLM-Moet y de cubins SASS específicos de SM120; no funciona con vLLM estándar ni con GPU de generaciones anteriores salvo que se añadan kernels equivalentes.
+- Divergencia no nula frente al BF16 oficial: KL de 0,0067–0,0081 y acuerdo top-1 del 97,2–97,5 %, lo que puede alterar decisiones de generación en tareas sensibles.
+- El draft head K=3 es opcional y puede no estar presente en todos los despliegues; los recuentos de parámetros no están verificados.
+- La licencia Apache 2.0 del pack no sustituye a la del modelo base; conviene comprobar la del checkpoint de Mistral AI antes de un uso comercial.
+- Modelo publicado hace pocos días (18–21 de diciembre de 2026) con 0 descargas y 0 likes: no hay validación independiente de los números reportados por el autor.
+- No se documentan sesgos, idiomas soportados ni comportamiento fuera de los escenarios medidos (OCR, tool calling, GSM8K, NIAH).
+- Riesgo de alucinación no cuantificado: no hay evaluación de veracidad ni de tasas de falsos positivos en tareas abiertas.
+- El modo Cold-RAM UVA (hasta 1M de contexto) requiere ≥64 GB de RAM AVX-512 y tiene un throughput muy inferior al modo 100 % GPU.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thepiratelab/NemoChonk-Nano-95B-A7B-EXL3-Trunk-d7v6
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Motor vLLM-Moet: https://github.com/kacper-daftcode/vLLM-Moet
-- Receta para 1x RTX 5090: https://github.com/kacper-daftcode/vLLM-Moet/blob/main/recipes/nemochonk-nano-1x5090.md
-- Receta para 2x RTX 5090: https://github.com/kacper-daftcode/vLLM-Moet/blob/main/recipes/nemochonk-nano-2x5090.md
-- Imagen de contenedor: ghcr.io/kacper-daftcode/vllm-moet:nemochonk-nano-r5
+- Runtime vLLM-Moet: https://github.com/kacper-daftcode/vLLM-Moet
+- Receta 2× RTX 5090: https://github.com/kacper-daftcode/vLLM-Moet/blob/main/recipes/nemochonk-nano-2x5090.md
+- Receta 1× RTX 5090: https://github.com/kacper-daftcode/vLLM-Moet/blob/main/recipes/nemochonk-nano-1x5090.md
+- Imagen de contenedor: ghcr.io/kacper-daftcode/vllm-moet:nemochonk-nano-r6

@@ -2,77 +2,98 @@
 
 ## Resumen
 
-`anatolicvs/g1-dex3-walking-policy` es una política de control entrenada con aprendizaje por refuerzo (PPO) que permite a un robot humanoide Unitree G1 equipado con manos Dex3-1 caminar siguiendo comandos de velocidad (avance, desplazamiento lateral y giro). El modelo lo desarrolla el autor independiente anatolicvs y se distribuye como un único grafo ONNX de 850 KB, con observación como entrada y objetivos articulares como salida.
+`g1-dex3-walking-policy` es una política de locomoción entrenada con PPO (Proximal Policy Optimization) para el humanoides Unitree G1 equipado con manos Dex3-1. Desarrollada por el usuario anatolicvs, resuelve un problema concreto de robótica: mantener el equilibrio y seguir comandos de marcha (velocidad hacia delante, velocidad lateral, velocidad de giro) mientras los brazos se mueven de forma aleatoria y las manos transportan una carga. Forma parte de la cadena de tareas real2sim2real del autor, donde esta política actúa como base bajo políticas de brazo y mano.
 
-El problema que resuelve es la locomoción bípeda estable con perturbaciones: la política mantiene el equilibrio mientras los brazos se mueven de forma aleatoria y las manos transportan una carga. Está pensada para integrarse como capa de locomoción dentro de tareas real2sim2real más amplias, donde otras políticas controlan brazos y manos.
+El modelo se distribuye como un único grafo ONNX (`policy.onnx`, 850,3 KB) que recibe observaciones y devuelve consignas articulares. El repositorio completo ocupa 1,2 MB repartidos en 10 archivos, incluyendo archivos de evaluación, benchmarks por GPU, un vídeo de demostración y ficheros de verificación numérica. No es un modelo de propósito general: es un componente de bajo nivel dentro de una pila jerárquica de control.
 
-Es relevante porque demuestra un flujo completo de entrenamiento en simulación con Brax PPO sobre MuJoCo MJX (8.192 entornos paralelos, 600 millones de pasos) y exportación a un formato ligero y portable (ONNX) listo para inferencia. No es un modelo de lenguaje: es un controlador de robótica, por lo que las métricas de "idiomas", "contexto" o "benchmarks de NLP" no aplican.
+Su relevancia actual radica en su tamaño reducido inflable a pie de cámara y en que expone un contrato de interfaz claro (observación dentro, targets articulares fuera) verificable mediante `obs_crosscheck.npz`. Fue creado el 19 de diciembre de 2026 y actualizado el 23 de diciembre de 2026, sin descargas ni me gusta registrados en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Política neuronal PPO (red de control para locomoción, exportada como grafo ONNX) |
-| Parametros totales | no disponible (el grafo ONNX ocupa 850,3 KB) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (no es un modelo de lenguaje; la entrada es un vector de observación) |
+| Arquitectura | Red neuronal de política PPO exportada a ONNX (arquitectura interna no detallada en la model card) |
+| Parametros totales | no disponible (el peso del grafo ONNX es de 850,3 KB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica: no es un modelo de lenguaje, es una política de control con observación fija por paso |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (modelo de robótica) |
+| Idiomas soportados | no aplica (no es un modelo de lenguaje; la model card indica idiomas no disponibles) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | ONNX (`policy.onnx`) |
 
+Otros metadatos relevantes: librería `onnx`, pipeline `robotics`, tags `robotics`, `reinforcement-learning`, `ppo`, `mujoco`, `unitree-g1`, `humanoid`, `locomotion`, `onnx`. El repositorio incluye 10 archivos en total, con un listado de SHA-256 en `backup.json` (mencionado en la model card aunque no aparece en la tabla de contenido listada).
+
 ## Arquitectura y entrenamiento
 
-La política se entrenó con Brax PPO sobre MuJoCo MJX utilizando 8.192 entornos paralelos, 600 millones de pasos de entrenamiento y randomización de dominio. Se lanzaron cuatro semillas y se seleccionó la mejor (semilla 3) evaluándola sobre episodios reservados (`eval.json`). Los ajustes de entrenamiento siguen la tarea de joystick del G1 de MuJoCo Playground.
+La política se entrenó con Brax PPO sobre MuJoCo MJX, con 8.192 entornos paralelos y 600 millones de pasos de entrenamiento bajo domain randomization. Se lanzaron cuatro semillas y se seleccionó la mejor (semilla 3) sobre episodios de validación, cuyos resultados se guardan en `eval.json`. La configuración de entrenamiento sigue la tarea G1 joystick de MuJoCo Playground.
 
-El artefacto final es un único grafo ONNX que mapea observaciones a objetivos articulares de piernas y cintura. El repositorio incluye `obs_crosscheck.npz`, con observaciones y acciones de referencia que el grafo ONNX debe reproducir, lo que permite validar la exportación. El código de entorno, recompensa y exportación está en el repositorio `intelligentmachinevision` del autor, y el trabajo se ejecutó como job de Slurm (26304643) en estado finalizado.
+La innovación técnica destacable está en el dominio de entrenamiento: el agente aprende a mantener el equilibrio mientras los brazos se mueven de forma aleatoria y las manos soportan una carga (el repositorio incluye el vídeo `media/walk_payload_0.3kg.mp4`, que sugiere una carga de 0,3 kg). Esto convierte la política en una base estable sobre la que se pueden acoplar políticas de brazo y mano en cascada. El artefacto final es un único grafo ONNX exportado con `export.py`, y `obs_crosscheck.npz` contiene observaciones y acciones de referencia que el grafo ONNX debe reproducir, lo que permite validar la exportación de forma numérica.
+
+El código de la tarea y configuración vive en `real2sim2real/robots/g1_loco` (entorno en `env.py`, configuración en `train.py`, exportación en `export.py`, reproductor en `player.py`). El job de entrenamiento en Slurm fue el 26304643, con estado finalizado.
 
 ## Capacidades
 
-- Locomoción bípeda del Unitree G1 controlada por comandos de velocidad: avance, desplazamiento lateral y tasa de giro.
-- Mantenimiento del equilibrio ante movimiento aleatorio de los brazos.
-- Estabilidad con carga transportada en las manos Dex3-1 (hay un vídeo de demostración con 0,3 kg de payload).
-- Control de piernas y cintura, dejando libres brazos y manos para que otras políticas actúen.
-- Inferencia portable mediante un único grafo ONNX (observación como entrada, objetivos articulares como salida).
-- Integración como capa de locomoción en tareas real2sim2real bajo políticas de brazo y mano.
+- Seguimiento de comandos de marcha en un humanoides Unitree G1: velocidad hacia delante, velocidad lateral y velocidad de giro.
+- Mantenimiento del equilibrio con perturbaciones en los brazos: los brazos se mueven de forma aleatoria mientras la política mantiene la marcha.
+- Locomoción bajo carga: soporta el uso de las manos para transportar carga (vídeo de referencia con 0,3 kg) sin caer.
+- Interfaz de control de bajo nivel: entrada de observación según el layout de `real2sim2real/robots/g1_loco/env.py`, salida de consignas articulares.
+- Exportación ONNX: el grafo se puede ejecutar en cualquier runtime compatible con ONNX, sin depender de Brax ni MuJoCo en inferencia.
+- Control jerárquico: diseñada para operar como capa base bajo políticas de brazo y mano; en el proyecto se integra con `pi0.5 drives a humanoid` y la tarea `Unitree G1 moves a tea tin`.
+- Verificación reproducible: `obs_crosscheck.npz` permite comprobar que el grafo ONNX reproduce las acciones esperadas.
+
+No se documentan capacidades de visión, audio, lenguaje natural, tool calling, agentes multi-paso ni razonamiento simbólico. No es un modelo de propósito general.
 
 ## Casos de uso
 
-- Control de locomoción en simulación: usar `policy.onnx` como capa base de caminata en entornos MuJoCo para humanoides G1, alimentándola con el layout de observación de `env.py` y obteniendo objetivos articulares para los actuadores.
-- Investigación en aprendizaje por refuerzo: servir como política de referencia entrenada con PPO y como caso de estudio de exportación ONNX con verificación numérica mediante `obs_crosscheck.npz`.
-- Transporte de carga en simulación: evaluar la estabilidad de la marcha con payloads en las manos usando el escenario del vídeo de 0,3 kg como punto de partida.
-- Desarrollo de tareas compuestas: combinar esta política de piernas y cintura con políticas de brazo y mano en pipelines real2sim2real para tareas de manipulación mientras el robot camina.
-- Validación de despliegues ONNX: emplear el grafo y los ficheros de benchmark (`bench/bench_gpu*.json`) para medir latencia y comprobar la reproducibilidad de la exportación en distintas GPUs.
-- Base para transferencia a robot real: punto de partida para experimentos de sim-a-real, teniendo en cuenta que la política aún no se ha probado en hardware físico.
+- Control de locomoción en simulación para humanoides Unitree G1: usar `policy.onnx` en MuJoCo con la observación de `env.py` para mover al robot según comandos de velocidad y giro; válido para validar tareas de manipulación antes de portar a hardware.
+- Base jerárquica para políticas de brazo y mano: integrar esta política como capa inferior y ejecutar encima políticas como `pi0.5 drives a humanoid`, de modo que el robot camine mientras los brazos ejecutan tareas de manipulación.
+- Transporte de carga durante la marcha: entrenada con perturbaciones en brazos y carga en manos, es adecuada para escenarios de transporte en los que la estabilidad del cuerpo no debe depender del estado de los brazos.
+- Evaluación de robustez y domain randomization: reutilizar `eval.json` y `obs_crosscheck.npz` como suite reproducible para medir el impacto de cambios en el entorno, en la exportación ONNX o en los parámetros de control.
+- Integración en pilas de simulación en tiempo casi real: al ser un grafo ONNX de 850,3 KB, se puede desplegar en un runtime ONNX junto a otros módulos sin arrastrar todo el ecosistema Brax/MuJoCo de entrenamiento.
+- Reproducción de benchmarks por GPU: los archivos `bench/bench_gpu0.json` a `bench_gpu3.json` y `bench/code` permiten medir latencia y rendimiento en distintas GPU y comparar con los resultados publicados por el autor.
+- Referencia para transferencia sim-to-real: como documento de un flujo real2sim2real con reproductor `G1LocoPlayer`, sirve como plantilla para portar políticas de locomoción a hardware real en fases posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio incluye ficheros de evaluación (`eval.json`, `results/g1_loco.json`) y de benchmark por GPU (`bench/bench_gpu0.json` a `bench_gpu3.json`), pero sus valores numéricos no se detallan en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `eval.json` (1,7 KB), `results/g1_loco.json` (20,8 KB) y cuatro archivos de benchmark por GPU (`bench_gpu0.json` a `bench_gpu3.json`), pero su contenido numérico no figura en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada: muy baja; el grafo ONNX ocupa 850,3 KB, por lo que la inferencia cabe en cualquier GPU e incluso en CPU.
-- GPU recomendadas: no se especifica un mínimo; el repositorio incluye benchmarks para cuatro GPUs distintas (`bench_gpu0` a `bench_gpu3`), lo que sugiere ejecución en equipos con varias GPU.
-- Cabe en GPU de consumo: sí, con amplio margen, dado el tamaño del modelo.
-- Opciones de despliegue: runtime ONNX (ONNX Runtime) para inferencia; el entrenamiento y la evaluación se realizan con MuJoCo MJX y Brax.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el grafo ONNX pesa 850,3 KB, por lo que la huella en memoria de las variables del modelo es mínima (del orden de kilobytes a unos pocos megabytes de activaciones).
+- GPU recomendadas: no disponibles. El repositorio incluye benchmarks para cuatro GPU (`bench_gpu0` a `bench_gpu3`) sin detallar los modelos.
+- Cabe en GPU de consumo: previsiblemente sí, dado el tamaño del grafo, aunque no hay datos publicados que lo confirmen.
+- Opciones de despliegue: runtime ONNX (la librería declarada es `onnx`), reproductor `real2sim2real.robots.g1_loco.player.G1LocoPlayer`, y evaluación con `real2sim2real.robots.g1_loco.evaluate`. No hay evidencia de soporte para vLLM, llama.cpp, Ollama o TGI, que no son aplicables a una política de control.
+- Latencia y throughput estimados: no disponibles en la model card; están en los archivos de `bench/`, pero sus cifras no se han incluido en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye políticas comparables de locomoción para el Unitree G1 ni datos de rendimiento de alternativas.
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| `anatolicvs/g1-dex3-walking-policy` | Política de locomoción for Unitree G1 con manos Dex3-1 | no disponible (ONNX de 850,3 KB) | no aplica | No publicado en la model card | Apache-2.0 | Hugging Face, Kaggle y repositorio GitHub |
+| `anatolicvs/digit-v3-velocity-flat-ppo` | Política de seguimiento de velocidad para Digit V3 | no disponible | no aplica | No disponible | no disponible | Hugging Face |
+| `anatolicvs/pi05-r2s-g1-tabletop-lora` | Política/loRA de manipulación de sobremesa para G1 (pi0.5) | no disponible | no aplica | No disponible | no disponible | Hugging Face |
+
+Este modelo se compara con los dos anteriores según la propia model card ("Compare with"). La diferencia clave es el robot objetivo: la política `g1-dex3-walking-policy` controla el Unitree G1 con manos Dex3-1 y se centra en la marcha, mientras que `digit-v3-velocity-flat-ppo` actúa sobre Digit V3 y `pi05-r2s-g1-tabletop-lora` se centra en manipulación con pi0.5 y se usa como capa superior en la pila del G1.
 
 ## Limitaciones y advertencias
 
-- Solo simulación: la política nunca se ha ejecutado en un robot real.
-- Dependencia del layout de observación: espera exactamente el formato definido en `real2sim2real/robots/g1_loco/env.py`; cualquier cambio en el orden o la normalización de las observaciones invalida el control.
-- Alcance limitado: controla piernas y cintura; no gestiona brazos ni manos, que deben ser controlados por otras políticas.
-- Sin métricas públicas de rendimiento: los ficheros de evaluación y benchmark están en el repositorio, pero sus valores no se han publicado en la información disponible.
-- Licencia Apache-2.0: permite uso comercial, pero las dependencias de entrenamiento (MuJoCo Playground, Apache-2.0) y el modelo del robot (MuJoCo Menagerie, BSD-3-Clause) tienen sus propias condiciones.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso o validación por parte de la comunidad.
+- Solo simulación: la política nunca se ha ejecutado en un robot real, según la propia model card.
+- Dependencia estricta del layout de observación de `real2sim2real/robots/g1_loco/env.py`; cualquier cambio en el orden o definición de observaciones rompe la política.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica en el sentido habitual (no es un LLM); el riesgo análogo es que la política aplique comandos erróneos o inestables fuera del dominio de entrenamiento.
+- Limitación de dominio: entrenada para comandos de velocidad y perturbaciones de brazos en simulación MJX; el comportamiento fuera de ese rango no está garantizado.
+- Idiomas: no aplica; la model card no declara idiomas.
+- Licencia: Apache-2.0, permisiva para uso comercial y modificación, con los requisitos estándar de atribución y aviso de licencia. Las entradas heredadas (MuJoCo Playground, Apache-2.0; MuJoCo Menagerie, BSD-3-Clause) mantienen sus condiciones en los componentes derivados.
+- Caveats de producción: sin datos de latencia, throughput ni comportamiento en hardware real; no debe considerarse lista para despliegue en robot físico sin validación adicional.
+- Tamaño del repositorio declarado como 0.0 GB en los metadatos de Hugging Face frente a 1,2 MB listados en la model card; redundancia en la información pero sin implicación práctica.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anatolicvs/g1-dex3-walking-policy
-- Código del autor (entorno, recompensa y exportación): https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real/robots/g1_loco
-- MuJoCo Playground (ajustes de entrenamiento y Brax PPO): https://github.com/google-deepmind/mujoco_playground
-- MuJoCo Menagerie (modelo Unitree G1 con manos Dex3-1): https://github.com/google-deepmind/mujoco_menagerie
+- Hugging Face: https://huggingface.co/anatolicvs/g1-dex3-walking-policy
+- Kaggle (mismos archivos): https://www.kaggle.com/models/aytacozkan/g1-dex3-walking-policy
+- Código y lección: https://github.com/anatolicvs/intelligentmachinevision/tree/main/real2sim2real/robots/g1_loco
+- MuJoCo Playground: https://github.com/google-deepmind/mujoco_playground
+- MuJoCo Menagerie: https://github.com/google-deepmind/mujoco_menagerie
+- Modelo relacionado (capa superior): https://huggingface.co/anatolicvs/pi05-r2s-g1-tabletop-lora
+- Dataset de demostraciones: https://huggingface.co/datasets/anatolicvs/r2s-g1-tabletop-demos
+- Modelo comparado: https://huggingface.co/anatolicvs/digit-v3-velocity-flat-ppo
