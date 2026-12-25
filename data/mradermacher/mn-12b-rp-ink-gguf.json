@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/MN-12b-RP-Ink-GGUF",
+  "slug": "mradermacher-mn-12b-rp-ink-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/MN-12b-RP-Ink-GGUF",
+  "created_at": "2025-01-03T08:35:04.000Z",
+  "updated_at": "2026-12-25T04:23:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "roleplay",
+    "conversational",
+    "en",
+    "base_model:allura-org/MN-12b-RP-Ink",
+    "base_model:quantized:allura-org/MN-12b-RP-Ink",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 277,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 84692309056,
+  "storage_human": "84.7 GB",
+  "context_length": 131072,
+  "base_model": "allura-org/MN-12b-RP-Ink",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

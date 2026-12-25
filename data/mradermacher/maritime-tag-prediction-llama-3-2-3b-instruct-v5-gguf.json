@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/maritime-tag-prediction-Llama-3.2-3B-Instruct-v5-GGUF",
+  "slug": "mradermacher-maritime-tag-prediction-llama-3-2-3b-instruct-v5-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/maritime-tag-prediction-Llama-3.2-3B-Instruct-v5-GGUF",
+  "created_at": "2024-10-05T02:01:03.000Z",
+  "updated_at": "2026-12-24T22:46:28.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:pranay27sy/maritime-tag-prediction-Llama-3.2-3B-Instruct-v5",
+    "base_model:quantized:pranay27sy/maritime-tag-prediction-Llama-3.2-3B-Instruct-v5",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 156,
+  "trending_score": 0,
+  "parameters": 3212749888,
+  "parameters_human": "3.21B",
+  "storage_bytes": 33908191680,
+  "storage_human": "33.9 GB",
+  "context_length": 131072,
+  "base_model": "pranay27sy/maritime-tag-prediction-Llama-3.2-3B-Instruct-v5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

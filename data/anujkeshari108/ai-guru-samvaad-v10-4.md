@@ -2,72 +2,86 @@
 
 ## Resumen
 
-El modelo `AnujKeshari108/ai-guru-samvaad-v10-4` es un sistema de diálogo multimodal (imagen y texto) publicado en Hugging Face por el usuario Anuj Kesharwani. Con aproximadamente 7.940 millones de parámetros, el modelo está etiquetado con el prefijo `gemma4`, lo que sugiere una posible base en la familia Gemma de Google, aunque no se ha confirmado oficialmente. El repositorio contiene pesos en formato `safetensors` y el pipeline declarado es `image-text-to-text`, por lo que está diseñado para procesar entradas visuales y textuales de forma conjunta.
+AI Guru Samvaad v10.4 es un ajuste fino por QLoRA del modelo google/gemma-4-e4b-it, orientado a generar respuestas conversacionales con el estilo de los discursos espirituales (satsang, Ekantik Vartalap) de Pujya Sant Shri Hit Premanand Govind Sharan Ji Maharaj. Lo desarrolla AnujKeshari108 como proyecto educativo independiente y no comercial, y su propósito es ofrecer un compañero espiritual que responda en hindi en escritura devanagari, con apoyo de inglés y sánscrito.
 
-La relevancia de este modelo radica en su tamaño moderado (7,94B) y su naturaleza multimodal, que lo hace potencialmente útil para tareas de conversación con soporte de imágenes, como asistentes virtuales o sistemas de descripción de contenido visual. Sin embargo, la model card es una plantilla vacía sin información concreta sobre arquitectura, entrenamiento, licencia o idiomas, y el modelo no presenta descargas ni valoraciones, lo que indica que se encuentra en una fase muy temprana de publicación. La fecha de creación (septiembre de 2026) es posterior a la fecha actual, lo que sugiere que se trata de un modelo recién subido o con metadatos inconsistentes.
+El modelo parte de la familia Gemma 4 (arquitectura multimodal image-text-to-text de Google) y se ha entrenado con pares de preguntas y respuestas bilingües extraídos de discursos públicos mediante un pipeline de curación con cuatro agentes CrewAI. El resultado se ha fusionado en pesos bfloat16 de 9,30 GB, con una variante GGUF cuantizada publicada aparte para inferencia en CPU.
 
-## Especificaciones técnicas
+Es relevante como ejemplo de adaptación de dominio de un modelo base moderno a un caso de uso cultural y religioso muy específico, con un conjunto de datos construido de forma semi-automática y una aplicación web asociada (Samvaad AI) que combina el modelo con recuperación aumentada (RAG) sobre escrituras.
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (tag sugiere base `gemma4`, sin confirmar) |
-| Parametros totales | 7.941.100.874 (~7,94B) |
-| Parametros activos | no disponible (no se indica si es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (tag `4-bit`, `bitsandbytes`), otros no disponibles |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
+| Arquitectura | Gemma 4 (`Gemma4ForConditionalGeneration`), transformer multimodal image-text-to-text |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; no se infiere del tamano de los pesos) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
+| Longitud de contexto | 4096 tokens (max_seq_length usado en el entrenamiento) |
+| Tipos de cuantizacion | bfloat16 (pesos fusionados), GGUF Q8_0 (8,03 GB) y Q4_K_M (5,34 GB); entrenamiento en 4-bit (bitsandbytes/QLoRA) |
+| Idiomas soportados | hindi (devanagari), ingles y sanscrito (segun la model card) |
+| Licencia | Gemma Terms of Use (`license: gemma`) |
+| Formato de pesos | safetensors (`model.safetensors`, 9,30 GB) y GGUF en el repo cuantizado |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información técnica sobre la arquitectura interna del modelo. Los únicos datos disponibles son los incluidos en los metadatos de Hugging Face: el pipeline es `image-text-to-text`, lo que implica una arquitectura multimodal que combina un codificador visual con un decodificador de lenguaje. El tag `gemma4` sugiere que podría derivar de la familia Gemma 4, pero no hay confirmación oficial ni documentación al respecto. Tampoco se conocen detalles sobre el conjunto de datos de entrenamiento, el número de tokens procesados, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La ausencia de una model card sustancial impide cualquier análisis técnico riguroso.
+El modelo se basa en `google/gemma-4-e4b-it`, un transformer multimodal de la familia Gemma 4 con pipeline image-text-to-text. El ajuste se realizó mediante QLoRA en 4 bits sobre la versión `unsloth/gemma-4-e4b-it-bnb-4bit`, con rango r = 16, lora_alpha = 16, lora_dropout = 0 y bias = "none". Los módulos objetivo fueron `q_proj`, `k_proj`, `v_proj`, `o_proj`, `gate_proj`, `up_proj` y `down_proj`. Los hiperparámetros incluyen max_seq_length = 4096, learning rate 2e-4 con planificador coseno, warmup_ratio = 0.05, optimizador adamw_8bit, weight_decay = 0.01, batch_size = 2 y acumulación de gradiente de 4. Tras el entrenamiento, los adaptadores se fusionaron en pesos bfloat16.
+
+El conjunto de datos son pares de preguntas y respuestas bilingües de satsang, construidos a partir de discursos públicos mediante un pipeline de curación con cuatro agentes CrewAI (segmenter, question_refiner, discourse_extractor y critic). No se indica el número de tokens de entrenamiento ni si hubo etapas de RLHF o DPO. La model card no menciona innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Procesamiento multimodal: el pipeline `image-text-to-text` indica que el modelo acepta imágenes y texto como entrada, y genera texto como salida.
-- Conversación: el tag `conversational` sugiere que está orientado a diálogos multi-turno, aunque no se especifican detalles sobre el manejo de contexto.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que puede desplegarse en la infraestructura de inferencia de Hugging Face.
-- Cuantización 4-bit: el modelo está disponible en formato cuantizado, lo que reduce los requisitos de memoria.
-- No se ha confirmado soporte para tool calling, agentes, razonamiento multi-paso ni capacidades multilingües específicas.
+- Generación de texto conversacional en hindi (devanagari), inglés y sánscrito, con registro devocional y tono de maestro espiritual.
+- Respuestas de orientación espiritual y reflexión sobre escrituras, en particular el Bhagavad Gita.
+- Formato de chat mediante plantilla Jinja (`chat_template.jinja`) con mensaje de sistema para fijar la persona.
+- Capacidad multimodal heredada del modelo base (image-text-to-text), aunque el ajuste se centra en texto.
+- No se documenta soporte de tool calling, function calling, uso de agentes ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-Debido a la falta de documentación, los casos de uso son hipotéticos y deben validarse mediante pruebas. Se sugieren los siguientes escenarios:
-
-- Asistente conversacional con entrada visual: el modelo podría emplearse en chatbots que necesiten interpretar imágenes enviadas por el usuario, como ayuda para describir fotografías o responder preguntas sobre contenido visual.
-- Descripción automática de imágenes en aplicaciones de accesibilidad: su capacidad multimodal permitiría generar texto alternativo para personas con discapacidad visual, aunque se requiere verificar la calidad de las descripciones.
-- Moderación de contenido visual: podría utilizarse para analizar imágenes y generar informes textuales sobre su contenido, siempre que se valide su precisión.
-- Soporte técnico con capturas de pantalla: en plataformas de atención al cliente, el modelo podría recibir capturas de pantalla y responder con instrucciones o diagnósticos.
-- Anotación de datos para datasets: podría ayudar a generar descripciones textuales de imágenes para entrenar otros modelos, aunque su fiabilidad no está probada.
-- Prototipos educativos: en entornos de aprendizaje, podría servir como herramienta para explicar conceptos a partir de imágenes, pero con supervisión humana.
+- Compañero espiritual conversacional: el modelo mantiene diálogos multi-turno con un mensaje de sistema que define la persona del maestro, respondiendo en devanagari con tono de satsang; es adecuado porque el ajuste se hizo exactamente sobre ese dominio.
+- Estudio de escrituras con RAG: la model card recomienda emparejarlo con un recuperador sobre escrituras para citar shlokas textuales, ya que la generación aislada puede fallar en números de versículo; sirve como capa de redacción sobre pasajes recuperados.
+- Aplicación web de satsang (Samvaad AI): integrado en la demo pública del proyecto, que combina el modelo con recuperación documental para preguntas de devotos.
+- Investigación en ajuste fino de dominio: como referencia reproducible de QLoRA en 4 bits sobre Gemma 4 con fusión a bfloat16 y publicación de GGUF, útil para estudiar pipelines de datos con agentes.
+- Generación de contenido devocional en hindi: redacción de respuestas, paráfrasis o explicaciones de pasajes en devanagari para boletines o foros comunitarios.
+- Evaluación de adaptación cultural y lingüística: caso de estudio para medir cómo un QLoRA pequeño desplaza el estilo de un modelo generalista hacia un registro religioso concreto.
+- Despliegue en CPU con llama.cpp u Ollama: la variante GGUF Q4_K_M (5,34 GB) permite ejecutar el modelo en equipos sin GPU para prototipos y demos locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No existen datos sobre MMLU, HumanEval, GSM8K u otras métricas estándar. Tampoco se han realizado evaluaciones comparativas con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Con 7,94B parámetros y cuantización 4-bit, el tamaño del modelo en memoria es aproximadamente 4 GB (7,94e9 × 4 bits / 8 = 3,97 GB). Con overhead, se estima un uso de VRAM de 5-6 GB.
-- En cuantización 8-bit, la VRAM necesaria rondaría los 8-9 GB; en precisión completa (16-bit), unos 16 GB.
-- Es probable que quepa en GPUs de consumo como la RTX 3090 (24 GB) o RTX 4090 (24 GB) incluso en 16-bit, y en tarjetas con 8 GB (p. ej., RTX 3060 Ti) si se usa 4-bit.
-- Para despliegue en producción, se recomienda usar vLLM, llama.cpp (con GGUF), o TGI (Text Generation Inference). El tag `endpoints_compatible` sugiere compatibilidad con los Inference Endpoints de Hugging Face.
-- No hay datos de latencia ni throughput medidos.
+- VRAM estimada para inferencia: los pesos bfloat16 ocupan 9,30 GB, por lo que se necesitan aproximadamente 10-12 GB de VRAM contando caché KV y overhead; con GGUF Q8_0 (8,03 GB) se reduce a unos 9-10 GB y con Q4_K_M (5,34 GB) a unos 6-7 GB.
+- GPU recomendadas: no se especifican en la información disponible; por tamaño de pesos, una RTX 4090 (24 GB) o una A100/H100 permiten ejecutar la versión bfloat16 con holgura.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más con la versión bfloat16 o Q8_0, y en tarjetas de 8 GB con Q4_K_M.
+- Opciones de despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM`), llama.cpp y Ollama mediante el repo GGUF; vLLM y TGI no se mencionan.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa. Como referencia, modelos de tamaño similar (7-8B) como Llama 3 8B, Gemma 7B o Mistral 7B tienen documentación extensa y benchmarks públicos, pero este modelo carece de esos datos. La comparación no es posible sin conocer su arquitectura exacta ni su rendimiento.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| AI Guru Samvaad v10.4 | no disponible (base Gemma 4 e4b) | 4096 | Satsang espiritual en hindi/ingles/sanscrito | Gemma Terms of Use | Hugging Face + GGUF + demo web |
+| google/gemma-4-e4b-it | no disponible | no disponible | Modelo generalista multimodal | Gemma Terms of Use | Hugging Face |
+| AnujKeshari108/ai-guru-samvaad-v10-4-GGUF | no disponible | 4096 | Misma variante cuantizada para CPU | Gemma Terms of Use | Hugging Face |
+
+No se dispone de datos de benchmarks ni de otros modelos de la misma categoría (ajustes de dominio espiritual en hindi) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no contiene información sobre sesgos, alucinaciones o limitaciones lingüísticas. Se desconoce si el modelo fue sometido a evaluación de sesgos.
-- El riesgo de alucinación es inherente a cualquier modelo generativo, y al no haber evaluación publicada, este riesgo no está cuantificado.
-- No se especifican los idiomas soportados; es posible que el modelo solo funcione bien en inglés, aunque no hay confirmación.
-- La licencia es desconocida, por lo que no se puede garantizar su uso comercial. Se debe contactar al autor antes de utilizarlo en entornos empresariales.
-- La ausencia de documentación técnica impide conocer la longitud de contexto, lo que puede provocar fallos en conversaciones largas.
-- El modelo no tiene descargas ni valoraciones, lo que sugiere que no ha sido probado por la comunidad. Se recomienda realizar pruebas exhaustivas antes de cualquier uso en producción.
+- Riesgo de alucinación en citas: la generación aislada puede recordar mal números de versículo; la model card recomienda acompañarlo de un recuperador RAG sobre escrituras para shlokas textuales.
+- Sesgos y persona: el modelo imita la voz de una persona real concreta; su uso debe respetar la imagen y la obra del maestro y evitar suplantaciones engañosas.
+- Restricciones de licencia: los pesos heredan los Gemma Terms of Use, que imponen obligaciones de uso y distribución; el proyecto se declara no comercial y no afiliado a ningún ashram o trust.
+- Ámbito: no es sustituto de consejo médico, psiquiátrico ni legal; no debe usarse para diagnóstico o tratamiento.
+- Cobertura lingüística: el ajuste se centra en hindi y sánscrito; el rendimiento en otros idiomas no está documentado.
+- Contexto limitado a 4096 tokens, suficiente para conversación pero no para documentos largos sin troceado.
+- Proyecto con 59 descargas y 0 likes en el momento de la consulta: poca validación comunitaria y sin benchmarks publicados.
 
 ## Enlaces
 
-- [Página del modelo en Hugging Face](https://huggingface.co/AnujKeshari108/ai-guru-samvaad-v10-4)
-- [Perfil del autor en Hugging Face](https://huggingface.co/AnujKeshari108)
+- Modelo en Hugging Face: https://huggingface.co/AnujKeshari108/ai-guru-samvaad-v10-4
+- Repo GGUF cuantizado: https://huggingface.co/AnujKeshari108/ai-guru-samvaad-v10-4-GGUF
+- Repo de la aplicación: https://github.com/Cdbrain108/samvaad-ai
+- Repo del ajuste fino: https://github.com/Cdbrain108/samvaad-gemma4-finetuned
+- Demo en vivo: https://cdbrain108.github.io/samvaad-ai/
+- Modelo base: https://huggingface.co/google/gemma-4-e4b-it

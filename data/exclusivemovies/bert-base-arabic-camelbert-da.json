@@ -5,7 +5,7 @@
   "author": "ExclusiveMovies",
   "url": "https://huggingface.co/ExclusiveMovies/bert-base-arabic-camelbert-da",
   "created_at": "2026-12-12T09:22:41.000Z",
-  "updated_at": "2026-12-24T00:34:44.000Z",
+  "updated_at": "2026-12-25T02:14:37.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "fill-mask",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": 109081344,
   "parameters_human": "109.1M",

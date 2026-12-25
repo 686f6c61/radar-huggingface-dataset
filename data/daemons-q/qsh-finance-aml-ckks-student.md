@@ -2,112 +2,101 @@
 
 ## Resumen
 
-`qsh-finance-aml-ckks-student` es un modelo de clasificación tabular en formato ONNX desarrollado por Daemons-Q como parte del proyecto QSMPC-QKD-QHE-AI-Hybrid, una demostración de orquestación con criptografía post-cuántica. Se trata de una regresión logística destilada a partir de un profesor de gradient boosting (XGBoost/GFP) para la detección de blanqueo de capitales (AML) en el conjunto de datos sintético IBM AMLworld HI-Small.
+`qsh-finance-aml-ckks-student` es un modelo de clasificación tabular publicado por Daemons-Q, un estudiante de regresión logística destilado a partir de un profesor de gradient boosting (XGBoost) para detección de blanqueo de capitales (AML). Su rasgo diferencial es el tamaño: 115 parámetros en un único modelo lineal, lo que permite evaluarlo sobre datos cifrados con el esquema homomórfico CKKS dentro de la demo de orquestación cuántico-segura QSMPC-QKD-QHE-AI-Hybrid.
 
-Su relevancia radica en que está diseñado para ser evaluado bajo cifrado homomórfico CKKS: con solo 115 parámetros, es lo bastante pequeño como para ejecutarse sobre datos cifrados sin degradar el rendimiento de forma prohibitiva. No es un modelo de lenguaje ni un transformer, sino un clasificador lineal tabular pensado para inferencia privada y compatible con entornos web mediante `onnxruntime-web`.
+El modelo se distribuye en formato ONNX (repo de 0,1 GB) y está pensado para ejecutarse en el navegador vía `onnxruntime-web`, formando parte de una capa cifrada en la que la inferencia puede realizarse sin descifrar las características de entrada. No es un modelo de lenguaje ni un transformer: es una regresión logística sobre características tabulares z-normalizadas, con un mapa de calibración de Platt ajustado sobre el split de validación.
 
-El modelo se distribuye bajo licencia CDLA-Sharing-1.0, con un tamaño de repositorio de 0,1 GB, y forma parte de una demo de orquestación quantum-safe orientada al caso de uso `finance_aml`.
+Su relevancia radica en el compromiso entre privacidad y coste computacional: con 115 parámetros, la evaluación bajo CKKS es viable en entornos interactivos, algo inviable para el profesor de 123.956 parámetros. La contrapartida es una caída sustancial de calidad predictiva respecto al profesor, documentada explícitamente en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Regresión logística (clasificador lineal tabular) destilada de un profesor de gradient boosting |
-| Parámetros totales | 115 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo tabular, no secuencial) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible |
+| Arquitectura | Regresion logistica lineal (modelo tabular destilado) |
+| Parametros totales | 115 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo tabular, sin contexto secuencial) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | No disponible (modelo tabular, sin capacidades linguisticas) |
 | Licencia | CDLA-Sharing-1.0 |
 | Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un estudiante de destilación cuya arquitectura es una regresión logística pura: la probabilidad de blanqueo se calcula como `q = σ(wᵀz + c)`, donde `z` son las características estandarizadas (z-scored), `w` los pesos y `c` el intercepto con el umbral ajustado incorporado. El profesor del que se destila es un modelo de gradient boosting con parámetros de 123.956, frente a los 115 del estudiante, lo que supone una reducción de más de tres órdenes de magnitud.
+El modelo es una regresión logística pura: \(q = \sigma(w^\top z + c)\), donde \(z\) son las características z-normalizadas y \(c\) es el intercepto (con el umbral de operación plegado dentro de \(c\), de modo que el punto de decisión queda en \(q = 0.5\), logit 0). Se obtuvo por destilación desde un profesor de gradient boosting con 123.956 parámetros, del que hereda la señal de decisión pero no la capacidad representacional.
 
-El entrenamiento se realizó sobre el conjunto IBM AMLworld HI-Small (5 millones de transacciones, 515.000 cuentas, aproximadamente 1 transacción de blanqueo por cada 981), un dataset sintético generado por IBM con un modelo de mundo virtual multiagente. La partición empleada es 56 % para ajuste y 14 % para validación, evaluando sobre el último 30 % de las transacciones. El bloque estructural de las características de grafo se ajustó sobre la ventana de entrenamiento. El modelo incorpora además un mapa de calibración de Platt (parámetros `a = -0,8987` y `b = 2,4518`) ajustado sobre 710.969 filas de validación (801 positivas) y evaluado sobre 1.523.504 filas de test (2.321 positivas).
+Los datos de entrenamiento proceden del dataset IBM AMLworld HI-Small (5 millones de transacciones, 515.000 cuentas, aproximadamente 1 transacción de blanqueo cada 981), generado sintéticamente con un modelo de mundo virtual multiagente y publicado en NeurIPS 2023 Datasets and Benchmarks (Altman et al.). El protocolo de evaluación usa el último 30 % de las transacciones como test, con un 56 % para ajuste y un 14 % para validación; las características de grafo se ajustan sobre la ventana de entrenamiento. El modelo incluye además un mapa de calibración de Platt (\(a = -0.8987138518434814\), \(b = 2.451842975513334\)) ajustado sobre 710.969 filas de validación (801 positivas) y evaluado sobre 1.523.504 filas de test (2.321 positivas).
 
 ## Capacidades
 
-- Clasificación binaria tabular de transacciones financieras como sospechosas o no de blanqueo de capitales.
-- Inferencia sobre datos cifrados mediante esquema CKKS (evaluación homomórfica de una regresión logística).
-- Ejecución en navegador mediante `onnxruntime-web`, gracias a su formato ONNX y su reducido tamaño.
-- Calibración de probabilidades mediante mapa de Platt estrictamente monótono, que preserva el orden de las puntuaciones (AUPRC crudo y calibrado de 0,18400147).
-- No dispone de capacidades de generación de texto, razonamiento, código, visión, tool calling ni agentes.
+- Clasificación binaria tabular de transacciones financieras (blanqueo de capitales frente a operativa normal).
+- Evaluación bajo cifrado homomórfico CKKS, gracias a su tamaño de 115 parámetros.
+- Ejecución en navegador mediante `onnxruntime-web`, sin servidor de inferencia dedicado.
+- Salida de probabilidad calibrada mediante mapa de Platt (Brier score de 0,00367774 sin calibrar a 0,00138016 calibrado; log-loss de 0,01594755 a 0,00620012).
+- Integración en pipelines de orquestación cuántico-segura (QSMPC-QKD-QHE-AI-Hybrid).
+- No soporta generación de texto, razonamiento, código, visión, tool calling, agentes ni capacidades multilingües: es un clasificador tabular.
 
 ## Casos de uso
 
-- Detección de blanqueo en entornos con privacidad reforzada: el modelo puede evaluarse bajo CKKS sobre transacciones cifradas, de modo que el proveedor de servicios no expone los datos en claro al operador del modelo.
-- Inferencia en el navegador del cliente: al exportarse en ONNX y ejecutarse con `onnxruntime-web`, permite puntuar transacciones localmente sin enviar datos a un servidor.
-- Filtrado previo de alertas en pipelines AML: con 115 parámetros y una curva de decisión calibrada, actúa como primera capa de triaje antes de modelos más costosos.
-- Demostraciones de orquestación quantum-safe: forma parte del proyecto QSMPC-QKD-QHE-AI-Hybrid como modelo de la capa cifrada del caso `finance_aml`.
-- Evaluación de calibración en producción: el mapa de Platt y las métricas Brier/log-loss publicadas permiten integrar el modelo en sistemas que requieran probabilidades bien calibradas (Brier calibrado de 0,00138016 frente a 0,00367774 crudo).
-- Investigación en destilación de modelos tabulares para cifrado homomórfico: sirve como referencia de hasta qué punto un estudiante lineal puede aproximar a un profesor de gradient boosting (acuerdo de 0,996803).
+- Detección de blanqueo en tiempo real en banca digital: el modelo evalúa cada transacción con 115 parámetros y latencia mínima, apto para scoring en línea dentro de un flujo de autorización.
+- Scoring con privacidad reforzada en entorno cifrado: al ser evaluable bajo CKKS, permite calcular la probabilidad de riesgo sobre características cifradas sin exponer los datos del cliente al operador del servicio.
+- Inferencia en el cliente (navegador): el formato ONNX y `onnxruntime-web` permiten ejecutar el clasificador en el propio dispositivo del usuario, reduciendo la exposición de datos financieros en tránsito.
+- Filtro de primera etapa en una cascada de modelos: su bajo coste lo hace adecuado como preclasificador que descarte la mayoría de transacciones y derive solo las sospechosas al profesor de gradient boosting o a un modelo de grafo más costoso.
+- Demo educativa de orquestación cuántico-segura: sirve como pieza de la capa cifrada en la demo QSMPC-QKD-QHE-AI-Hybrid para ilustrar inferencia homomórfica sobre un caso financiero realista.
+- Auditoría y reproducibilidad de calibración: el mapa de Platt y las métricas documentadas (Brier, log-loss, CORP MCB) permiten usar el modelo como referencia en estudios sobre calibración de clasificadores de fraude.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor |
+| Metrica | Valor |
 |---|---|
-| `agreement` con el profesor | 0,996803 |
-| `disagreement_on_positives` | 0,244722 |
-| `metric_delta` | 0,307281 |
-| `metric_delta_pp` | 30,7281 |
-| `n_eval` | 1.523.504 |
-| `student_metric` (F1 clase minoritaria) | 0,308775 |
-| `teacher_metric` (F1 clase minoritaria) | 0,616056 |
-| `student_params` | 115 |
-| `teacher_params` | 123.956 |
-| Brier score, crudo a calibrado | 0,00367774 a 0,00138016 |
-| Log-loss, crudo a calibrado | 0,01594755 a 0,00620012 |
-| CORP miscalibration (MCB), crudo a calibrado | 0,0023748 a 0,00007722 |
-| Brier skill frente a la tasa base | 0,0927 |
+| Agreement con el profesor | 0,996803 |
+| Disagreement on positives | 0,244722 |
+| Student metric (F1 clase minoritaria) | 0,308775 |
+| Teacher metric (F1 clase minoritaria) | 0,616056 |
+| Metric delta | 0,307281 (30,7281 pp) |
+| n_eval | 1.523.504 |
+| Baseline a superar (GFP+XGBoost, HI-Small) | 0,6323 ± 0,17 |
+| Techo publicado (ExSTraQt, HI-Small) | 0,789 ± 0,23 |
+| Brier score (sin calibrar / calibrado) | 0,00367774 / 0,00138016 |
+| Log-loss (sin calibrar / calibrado) | 0,01594755 / 0,00620012 |
+| Brier skill frente a tasa base | 0,0927 |
 
-Líneas base publicadas citadas en la model card (con protocolos distintos al de este proyecto):
-
-- GFP+XGBoost: 0,6323 en HI-Small (NeurIPS 2023 D&B).
-- ExSTraQt (arXiv:2604.02899v1): 0,789 en HI-Small.
-- TCEE-PNA (arXiv:2610.29667v1): 0,7788 en su propia partición.
-- MEGA / Multi-FraudGT (arXiv:2412.00241v3): 0,7581 en Small HI.
+El estudiante queda muy por debajo del profesor (0,3088 frente a 0,6161 en F1 de la clase minoritaria) y del baseline publicado (0,6323). La model card advierte explícitamente de que estas cifras deben leerse contra el profesor y no contra la literatura publicada, ya que el protocolo de evaluación difiere del usado en los trabajos de referencia.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB dados los 115 parámetros y el tamaño de repositorio de 0,1 GB (que incluye artefactos adicionales).
-- GPU recomendadas: no requiere GPU; puede ejecutarse en CPU. Cualquier GPU consumer (RTX 4090, etc.) es sobradamente suficiente, aunque innecesaria.
-- Cabe en cualquier GPU consumer y en dispositivos sin GPU, incluidos navegadores.
-- Opciones de despliegue: ONNX Runtime, `onnxruntime-web` (navegador), y evaluación bajo esquemas CKKS para inferencia cifrada.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: inferior a 1 MB para los pesos (115 parámetros en ONNX); el repositorio completo ocupa 0,1 GB.
+- GPU recomendadas: no requiere GPU; ejecuta en CPU sin penalización apreciable.
+- Compatibilidad con GPU de consumo: total, incluso en dispositivos sin GPU dedicada.
+- Opciones de despliegue: `onnxruntime` (Python/C++), `onnxruntime-web` (navegador), y evaluación bajo CKKS mediante la demo QSMPC-QKD-QHE-AI-Hybrid.
+- Latencia y throughput: no disponibles de forma explícita; por el tamaño del modelo se espera latencia de microsegundos en CPU para inferencia en claro, y el coste dominante en el camino cifrado proviene de las operaciones CKKS, no del modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | F1 clase minoritaria (HI-Small) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | F1 clase minoritaria (HI-Small) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qsh-finance-aml-ckks-student | 115 | no aplica (tabular) | 0,308775 | CDLA-Sharing-1.0 | Hugging Face (ONNX) |
-| Profesor gradient boosting (GFP+XGBoost) | 123.956 | no aplica (tabular) | 0,616056 | no disponible | no disponible |
-| ExSTraQt | no disponible | no disponible | 0,789 | no disponible | preprint arXiv:2604.02899 |
-| TCEE-PNA | no disponible | no disponible | 0,7788 | no disponible | preprint arXiv:2610.29667 |
-
-La comparativa debe leerse con cautela: cada línea base emplea un protocolo de partición distinto al de este proyecto, tal como advierte la propia model card.
+| qsh-finance-aml-ckks-student | 115 | No aplica | 0,3088 | CDLA-Sharing-1.0 | Hugging Face (ONNX) |
+| Profesor gradient boosting (mismo proyecto) | 123.956 | No aplica | 0,6161 | CDLA-Sharing-1.0 (datos) | No publicado como modelo separado |
+| GFP+XGBoost (baseline publicado) | No disponible | No aplica | 0,6323 ± 0,17 | No disponible | Referencia en paper (NeurIPS 2023 D&B) |
+| ExSTraQt (techo publicado) | No disponible | No aplica | 0,789 ± 0,23 | No disponible | Referencia en paper (ACM SAC '26) |
 
 ## Limitaciones y advertencias
 
-- El estudiante pierde aproximadamente 30,7 puntos porcentuales de F1 respecto a su profesor (0,308775 frente a 0,616056); no debe compararse directamente con la literatura publicada.
-- El desacuerdo en positivos es de 0,244722, lo que implica que una fracción significativa de transacciones de blanqueo no se detecta.
-- Los datos de entrenamiento son sintéticos (IBM AMLworld HI-Small); el rendimiento sobre datos reales no está validado.
-- El modelo es una regresión logística lineal: no captura interacciones no lineales complejas más allá de las características precalculadas.
-- La licencia CDLA-Sharing-1.0 impone obligaciones de compartición de datos derivados; debe revisarse antes de uso comercial.
-- El mapa de calibración de Platt se ajustó sobre una ventana concreta; su validez fuera de esa distribución no está garantizada.
-- No hay información sobre sesgos, idiomas ni comportamiento fuera del dominio financiero AML.
-- La evaluación bajo CKKS se midió en texto claro (offline); el rendimiento en el camino cifrado puede diferir.
+- Pérdida de rendimiento severa frente al profesor: 30,73 puntos porcentuales de F1 en la clase minoritaria (0,3088 frente a 0,6161).
+- Desacuerdo elevado en positivos: `disagreement_on_positives` de 0,244722, es decir, cerca del 24,5 % de los casos positivos del profesor no son reconocidos como tales por el estudiante.
+- Entrenado sobre datos sintéticos: IBM AMLworld HI-Small es generado por un modelo de mundo virtual multiagente; la model card subraya que no es data real y que no se encontró un corpus real etiquetado bajo licencia permisiva.
+- Protocolo de evaluación no comparable con la literatura: el split (último 30 % de transacciones) y las características de grafo propias difieren de los protocolos de GFP, ExSTraQt y otros trabajos citados.
+- Calibración dependiente de la ventana: el mapa de Platt se ajustó sobre la validación de este proyecto; su transferencia a otras distribuciones no está garantizada.
+- Licencia CDLA-Sharing-1.0: permite uso comercial pero exige compartir mejoras bajo la misma licencia; conviene revisar las obligaciones antes de integrarlo en producto.
+- Modelo tabular sin capacidades lingüísticas ni de razonamiento: no debe emplearse fuera de su tarea de clasificación.
+- La model card advierte de que no todos los casos de uso de la demo cifran este modelo; el camino cifrado concreto depende del caso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-ckks-student
+- Hugging Face: https://huggingface.co/Daemons-Q/qsh-finance-aml-ckks-student
 - Repositorio del proyecto: https://github.com/Quantum-Daemons/QSMPC-QKD-QHE-AI-Hybrid
 - Dataset IBM AMLworld HI-Small: https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml
-- Paper de atribución del dataset: Altman et al., "Realistic Synthetic Financial Transactions for Anti-Money Laundering Models", NeurIPS 2023 Datasets and Benchmarks
-- arXiv:2402.08593 (GFP, Blanusa et al.)
-- arXiv:2604.02899 (ExSTraQt)
-- arXiv:2610.29667 (TCEE-PNA, Savvidi et al., ACM ICAIF '26)
-- arXiv:2412.00241 (MEGA, TMLR 08/2026)
-- arXiv:2507.08835
-- arXiv:2611.18914
+- Paper del dataset (Altman et al., NeurIPS 2023 D&B): https://arxiv.org/abs/2402.08593
+- ExSTraQt (Tariq y Hassani, ACM SAC '26): doi:10.1145/3748522.3779790, citado en https://arxiv.org/abs/2604.02899
+- TCEE-PNA (Savvidi et al., ACM ICAIF '26): https://arxiv.org/abs/2610.29667
+- MEGA (TMLR 08/2026): https://arxiv.org/abs/2412.00241

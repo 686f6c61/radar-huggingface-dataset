@@ -2,90 +2,87 @@
 
 ## Resumen
 
-Ornith-1.5-35B-A3B-W4A16-SYM es una re-cuantización simétrica en formato W4A16 (4 bits por peso, activaciones en BF16) del modelo MoE multimodal Ornith-1.5-35B-A3B, realizada por el equipo Milner (MIRALABS). El modelo base, desarrollado por Ornith AI, es un fine-tune de la familia Qwen3.5/3.6 A3B con arquitectura mixture-of-experts (MoE) que activa solo ~3.000 millones de parámetros por token, a pesar de tener 35.000 millones en total. Incluye un vision tower y una cabeza MTP (multi-token prediction) en BF16.
+Ornith-1.5-35B-A3B-W4A16-SYM es una recuantizacion simetrica W4A16 de 4 bits del modelo multimodal ornith-ai/Ornith-1.5-35B-A3B, publicada por MIRALABS en formato compressed-tensors (pack-quantized) para su uso en vLLM. El modelo base es un fine-tune de la familia Qwen3.5/3.6 A3B MoE con arquitectura de mezcla de expertos y capacidad de entrada imagen-texto.
 
-Esta versión cuantizada resuelve un problema concreto: la versión AWQ original (asimétrica) no cargaba en vLLM debido a que sus kernels MoE exigen cuantización simétrica. MIRALABS ha re-cuantizado los expertos enrutados de forma simétrica con grupo de tamaño 32, manteniendo el resto del modelo intacto, lo que permite servirlo con vLLM en hardware de consumo (por ejemplo, dos RTX 3090 con ~20 GB por GPU). Es relevante para desarrolladores que quieren ejecutar un modelo de 35B multimodal y agéntico en entornos locales o con presupuesto de hardware limitado, manteniendo la licencia MIT.
+La aportacion principal de esta version es la compatibilidad con vLLM en GPU NVIDIA: el checkpoint asimetrico original (ulkaa/Ornith-1.5-35B-A3B-AWQ-INT4) solo estaba validado para SGLang en Intel Arc, porque los kernels MoE WNA16 de vLLM exigen cuantizacion simetrica inevitablemente. MIRALABS recuantiza las proyecciones de expertos MoE (40 capas x 256 expertos x 3 proyecciones = 30.720 modulos) con group size 32 y zero-points eliminados, manteniendo la torre de vision y la cabeza MTP en BF16.
 
-## Especificaciones técnicas
+Con 1.304 descargas y 25,6 GB de repositorio, interesa a desarrolladores que necesiten desplegar un MoE multimodal de ~35B parametros totales y ~3B activos en GPU de consumo o servidores NVIDIA con vLLM, sacrificando algo de fidelidad numerica frente al BF16 a cambio de reduccion de memoria.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture-of-experts) basada en Qwen3.5/3.6 A3B, con vision tower y MTP head |
-| Parámetros totales | 35B |
-| Parámetros activos | ~3B |
-| Longitud de contexto | 262K (modelo base); en el ejemplo de vLLM se sirve con 32K |
-| Tipos de cuantización | W4A16 simétrica, grupo de 32, int4 (pack-quantized) |
+| Arquitectura | Mezcla de expertos (MoE) tipo qwen3_5_moe, multimodal imagen-texto, con cabeza MTP y torre de vision |
+| Parametros totales | 35B (segun nombre del modelo; recuento no verificado por el autor de la ficha) |
+| Parametros activos | 3B (segun nombre del modelo; recuento no verificado) |
+| Longitud de contexto | no disponible (la configuracion de ejemplo de vLLM usa max-model-len 32768) |
+| Tipos de cuantizacion | W4A16 simetrico, group size 32, int4, formato compressed-tensors / pack-quantized; torre de vision y cabeza MTP en BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (compressed-tensors / pack-quantized) |
+| Licencia | MIT (heredada de ornith-ai/Ornith-1.5-35B-A3B) |
+| Formato de pesos | safetensors (compressed-tensors / pack-quantized); archivo adicional model-mtp.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ornith-1.5-35B-A3B es un fine-tune de la familia Qwen3.5/3.6 A3B, que usa una arquitectura MoE con 40 capas y 256 expertos enrutados, activando solo ~3B parámetros por token. Además, incorpora un vision tower (para procesamiento de imágenes y video) y una cabeza MTP (multi-token prediction) que mejora la eficiencia en generación de código y razonamiento. El entrenamiento original sigue el marco de "self-scaffolding" y "self-improvement" descrito en el blog de Ornith-1.5: el modelo propone nuevas tareas, genera scaffolds específicos y produce rollouts de solución para aprendizaje por refuerzo, lo que explica su fuerte rendimiento en tareas agénticas y de código.
+El modelo base es un transformer de mezcla de expertos con capacidades multimodales, derivado de la familia Qwen3.5/3.6 A3B MoE y afinado por ornith-ai. Esta version concreta es una recuantizacion, no un nuevo entrenamiento: cada proyeccion de experto enrutado se desquantizo exactamente a float32 a partir del checkpoint asimetrico original (W = (q - zp) * s), se recuantizo de forma simetrica alrededor de cero con nuevas escalas por grupo (s_new = amax(W, grupo 32) / 7.5, almacenada en bf16) y codigos limitados a [-8, 7], empaquetados de 8 en 8 en int32. Los zero-points se eliminaron y la configuracion paso a symmetric: true con zp_dtype: null.
 
-La cuantización aquí documentada no modifica el entrenamiento sino el formato de los pesos. Partiendo de la versión AWQ asimétrica (ulkaa/Ornith-1.5-35B-A3B-AWQ-INT4), se des-cuantizó cada proyección de expertos a float32, se re-cuantizó de forma simétrica con escalas por grupo de 32 (s_new = amax/7.5) y se eliminaron los zero-points. El resto del modelo (vision tower, atención completa, expertos compartidos, normas, lm_head, embeddings, biases, A_log/dt_bias/conv1d y MTP head) permanece en BF16 idéntico al original. El script de conversión es determinista y resumible.
+vLLM reconstruye cada peso como (q - 8) * s_new en el kernel CompressedTensorsWNA16MarlinMoEMethod (backend Marlin). Todo lo no cuantizado es identico byte a byte al checkpoint fuente: torre de vision BF16, atencion linear y full, expertos compartidos, normalizaciones, lm_head, embeddings, sesgos, parametros A_log/dt_bias/conv1d y la cabeza MTP completa. El coste de calidad es un paso adicional de recuantizacion (~amax/15 por grupo) sobre la cuantizacion AWQ original. No hay datos disponibles sobre tokens de entrenamiento, composicion del dataset ni alineacion (RLHF/DPO) de esta version.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, incluyendo aritmética, lógica silogística y razonamiento simbólico (verificado en la gate de coherencia del modelo cuantizado).
-- Generación de código y soporte de tool calling / function calling, integrado en el modelo (parsers de razonamiento y herramientas incorporados).
-- Capacidades agénticas: el modelo base está optimizado para tareas de agentes autónomos, con planificación y ejecución multi-paso.
-- Multimodal: procesa imágenes y video (según el ejemplo de vLLM con --limit-mm-prompt, admite una imagen y un video por prompt).
-- Capacidad de "thinking mode" (modo de razonamiento interno) y generación de respuestas estructuradas.
-- Multilingüe: no se ha especificado los idiomas exactos, pero al ser fine-tune de Qwen se espera soporte amplio, aunque no se confirma.
+- Generacion de texto y conversacion multiturno con pipeline image-text-to-text.
+- Comprension de imagenes y video (el ejemplo de despliegue limita a 1 imagen y 1 video por prompt, con max_pixels 401408).
+- Razonamiento multi-paso: la model card verifica aritmetica multi-paso, razonamiento silogistico y codigo Python con memoizacion.
+- Parsers de razonamiento y tool calling integrados en la configuracion de vLLM ("model-built-in").
+- Cabeza MTP (multi-token prediction) preservada en BF16 para decodificacion especulativa.
+- Capacidades multilingues no disponibles (no documentadas).
+- Salida determinista en modo greedy divergira respecto al BF16 por la cuantizacion de 4 bits.
 
 ## Casos de uso
 
-- Asistente de atención al cliente multimodal: el modelo puede procesar capturas de pantalla o imágenes de productos y mantener conversaciones multi-turno con contexto de 32K (o más si se configura), útil para soporte técnico visual.
-- Generación de código en producción: con tool calling integrado, puede usarse en pipelines de CI/CD para generar código, revisar PRs o autocompletar funciones, ejecutándose en GPUs locales con vLLM.
-- Agente autónomo para investigación: su capacidad de razonamiento multi-paso y planificación permite usarlo en tareas de automatización de flujos de trabajo (por ejemplo, scraping web, análisis de documentos).
-- Análisis de imágenes en entornos con privacidad: al ser desplegable en local, permite procesar imágenes médicas o industriales sin enviar datos a la nube.
-- Prototipado de aplicaciones de IA en hardware de consumo: con 2x RTX 3090 (o similar) se puede ejecutar en un entorno de laboratorio o pequeña empresa.
-- Educación y experimentación: su licencia MIT y tamaño activo de 3B lo hacen ideal para enseñar arquitecturas MoE y cuantización sin necesidad de clusters grandes.
+- Atencion al cliente multimodal automatizada: el modelo acepta imagenes junto al texto (por ejemplo, capturas de error o fotos de productos) y mantiene conversaciones multiturno; con max-model-len de 32768 en vLLM puede manejar historiales largos con adjuntos.
+- Triaje de tickets con adjuntos visuales: clasificacion y respuesta inicial de incidencias donde el usuario envia capturas; la torre de vision en BF16 mantiene la calidad en la parte visual mientras los expertos comprimidos abaratan la generacion.
+- Asistente de codigo con razonamiento: la model card valida generacion de Python con memoizacion; los parsers de razonamiento y tool calling integrados permiten integrarlo en agentes que llaman a herramientas (ejecucion de tests, consulta a repositorios).
+- Razonamiento aritmetico y logico en pipelines internos: se ha verificado aritmetica multi-paso y silogismos en vLLM, util para validadores automaticos o generacion de explicaciones sobre reglas de negocio.
+- Despliegue en servidores con GPU Ampere: en dos RTX 3090 con tensor-parallel-size 2 ocupa ~20 GB por GPU, lo que permite servir el modelo en hardware de gama profesional antigua sin depender de fp8 ni de H100.
+- Prototipado de agentes con multi-token prediction: la cabeza MTP en BF16 permitida por vLLM puede activarse para decodificacion especulativa y reducir latencia en flujos de agente multi-paso.
+- Evaluacion comparativa de cuantizaciones: al ser deterministico y estar documentado el script de conversion (ornith_asym_to_sym.py), sirve como referencia para medir la deriva de calidad frente al checkpoint BF16 en tareas propias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks específicos para la cuantización W4A16. La card de la cuantización solo menciona una "verificación de coherencia" con ejemplos concretos, pero sin números comparativos. Los datos de rendimiento corresponden al modelo base, que según el blog y la card original supera a Qwen 3.6-35B en benchmarks de código y agentes, y a Gemma 4-31B y Muse Glimmer-30B en coding agéntico. No obstante, no se proporcionan cifras concretas en la información disponible. El modelo base obtiene una puntuación de 49.22/100 en el leaderboard de BenchLM (posición #137 de 224), pero sin cobertura suficiente para posición verificada.
-
-| Benchmark | Valor (modelo base) | Nota |
-|---|---|---|
-| BenchLM score | 49.22/100 | No verificado, cobertura insuficiente |
-| Rendimiento en agentic coding | Supera a Qwen 3.6-35B, Gemma 4-31B, Muse Glimmer-30B | Según la card del modelo base, sin cifras exactas |
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta una verificacion cualitativa ("coherence gate") en vLLM: aritmetica multi-paso correcta, silogistico correcto, Python con memoizacion correcto y color dominante correcto en una imagen basica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~20 GB por GPU en configuración de 2x RTX 3090 (Ampere) con contexto de 32K y tensor-parallel-size 2. Para contexto más largo se necesitará más memoria.
-- GPUs compatibles: NVIDIA Ampere o superior (RTX 3090, A100, H100, etc.). Se recomienda usar --kv-cache-dtype auto en Ampere (no fp8).
-- Inferencia en consumer: sí, con 2x RTX 3090 (24 GB cada una) se puede servir el modelo completo con cuantización W4A16.
-- Opciones de despliegue: vLLM ≥ 0.19 con `CompressedTensorsWNA16MarlinMoEMethod` (backend Marlin). No se menciona soporte para llama.cpp u Ollama en esta cuantización específica.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Memoria: el ejemplo de despliegue ocupa ~20 GB por GPU en dos RTX 3090 con tensor-parallel-size 2, es decir, en torno a 40 GB de VRAM total entre ambas tarjetas.
+- GPU recomendadas: NVIDIA Ampere (RTX 3090 verificada) o posteriores con soporte de Marlin; la cuantizacion W4A16 simetrica se sirve con kernels WNA16, sin necesidad de fp8.
+- Uso en GPU de consumo: cabe en dos RTX 3090; con una sola tarjeta no hay datos verificados en la informacion disponible, aunque el tamanio de repo de 25,6 GB sugiere que necesitaria al menos una GPU de 24-32 GB.
+- Backend de despliegue: vLLM >= 0.19 con CompressedTensorsWNA16MarlinMoEMethod (Marlin). No se menciona compatibilidad con llama.cpp, Ollama ni TGI.
+- Ajustes recomendados: --max-model-len 32768, --gpu-memory-utilization 0.90, --limit-mm-per-prompt '{"image":1,"video":1}', --mm-processor-kwargs '{"max_pixels":401408}' y --kv-cache-dtype auto en Ampere (sin fp8).
+- Latencia y throughput: no disponibles de forma numerica.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros totales | Activos | Contexto | Rendimiento agéntico | Licencia |
+| Modelo | Parametros | Contexto | Cuantizacion | Servidor validado | Licencia |
 |---|---|---|---|---|---|
-| Ornith-1.5-35B-A3B (este) | 35B | 3B | 262K | Superior a Qwen 3.6-35B en agentic coding | MIT |
-| Qwen 3.6-35B | 35B | 3B | 262K | Inferior según card del modelo | Apache 2.0 (asumido) |
-| Gemma 4-31B | 31B | 31B (dense) | 256K | Inferior en agentic coding | Gemma License |
-| Muse Glimmer-30B | 30B | 30B (dense) | no disponible | Inferior en agentic coding | no disponible |
+| MIRALABS/Ornith-1.5-35B-A3B-W4A16-SYM | 35B totales / 3B activos | no disponible (ejemplo: 32768) | W4A16 simetrico, group 32 | vLLM (NVIDIA, Marlin) | MIT |
+| ulkaa/Ornith-1.5-35B-A3B-AWQ-INT4 | 35B totales / 3B activos | no disponible | W4A16 asimetrico, int8 zero-points | SGLang en Intel Arc | MIT |
+| ornith-ai/Ornith-1.5-35B-A3B | 35B totales / 3B activos | no disponible | BF16 (original) | Hugging Face transformers | MIT |
 
-Nota: los datos de Qwen, Gemma y Muse Glimmer provienen de la card del modelo base y no se han verificado con fuentes primarias.
+La diferencia clave entre las tres variantes es el backend de despliegue: el checkpoint BF16 es la referencia de calidad, la version AWQ asimetrica solo esta validada para SGLang en Intel Arc y esta version simetrica es la unica de las tres que loads y ejecuta en vLLM sobre NVIDIA. No hay modelos comparables de terceros documentados en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- La cuantización 4-bit introduce divergencia respecto al modelo BF16; el rendimiento puede degradarse en tareas de precisión numérica o razonamiento complejo.
-- Solo es compatible con vLLM ≥ 0.19 en GPUs NVIDIA con backend Marlin. No funciona con otros runtimes (llama.cpp, TGI) sin conversión adicional.
-- La ventana de contexto en el ejemplo se limita a 32K tokens, aunque el modelo base soporta 262K; para usar el máximo se necesitaría más VRAM y ajuste fino de parámetros.
-- El modelo base no especifica los idiomas soportados; se asume multilingüe por su origen Qwen, pero no se garantiza.
-- Riesgo de alucinación y sesgos presentes en los modelos MoE grandes, no mitigados por la cuantización.
-- La licencia MIT permite uso comercial, pero la re-cuantización es obra derivada del modelo base MIT, por lo que se hereda la misma licencia.
-- No hay garantías de rendimiento en producción; se recomienda validar con casos de uso específicos.
+- Perdida de calidad por doble cuantizacion: se parte de un checkpoint AWQ ya cuantizado y se aplica una recuantizacion simetrica adicional (~amax/15 por grupo); la salida greedy diverge del BF16.
+- Solo expertos MoE cuantizados: torre de vision, expertos compartidos, atencion, lm_head y MTP permanecen en BF16, por lo que el ahorro de memoria no es proporcional al de un 4-bit completo.
+- Dependencia estricta del backend: requiere vLLM >= 0.19 con kernel Marlin y no documenta soporte para llama.cpp, Ollama, TGI ni SGLang en esta variante.
+- En Ampere no hay fp8 para KV cache: hay que usar --kv-cache-dtype auto.
+- Idiomas y sesgos: no disponibles; el autor no documenta cobertura linguistica ni evaluaciones de sesgo.
+- Riesgo de alucinacion: no cuantificado; como cualquier modelo de 4 bits en tareas de razonamiento, conviene validar salidas en produccion.
+- Recuentos de parametros no verificados: 35B/3B proceden del nombre del modelo y del autor; el sistema de Hugging Face advierte que su recuento no esta verificado.
+- Licencia MIT: permite uso comercial, pero incluye el codigo y los pesos sin garantia; hay que atribuir correctamente al modelo base, a ulkaa y a MIRALABS.
 
 ## Enlaces
 
-- Modelo cuantizado: https://huggingface.co/MIRALABS/Ornith-1.5-35B-A3B-W4A16-SYM
+- Modelo en Hugging Face: https://huggingface.co/MIRALABS/Ornith-1.5-35B-A3B-W4A16-SYM
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-35B-A3B
-- Modelo AWQ asimétrico (fuente): https://huggingface.co/ulkaa/Ornith-1.5-35B-A3B-AWQ-INT4
-- Blog de Ornith-1.5 (entrenamiento): https://ornith.ai/ornith_1_5.html
-- Análisis de despliegue local: https://www.mindstudio.ai/blog/ornith-1-5-35b-a3b-local-run
-- Benchmarks y contexto (BenchLM): https://benchlm.ai/models/ornith-1-5-35b-a3b
+- Checkpoint asimetrico de origen: https://huggingface.co/ulkaa/Ornith-1.5-35B-A3B-AWQ-INT4

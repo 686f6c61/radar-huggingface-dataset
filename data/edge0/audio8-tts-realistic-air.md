@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Audio8-TTS-Realistic-Air es un modelo de síntesis de voz (text-to-speech) desarrollado por Edge0, publicado en octubre de 2026 como una evolución del modelo base Audio8-TTS-Preview-0.6b. Su objetivo es mejorar el realismo del habla sintetizada manteniendo una arquitectura compacta de 601 millones de parámetros en el modelo principal, lo que lo hace viable para despliegue en hardware modesto. Incorpora clonación de voz zero-shot a partir de una grabación de referencia y su transcripción, así como generación sin referencia.
+Audio8-TTS-Realistic-Air es un modelo de síntesis de voz (text-to-speech) de la familia Audio8, desarrollado por Edge0. Se trata de una iteración sobre Audio8-TTS-Preview-0.6b que mantiene la arquitectura compacta de 0,6B de parámetros (601.159.424 en el modelo principal, sin contar el códec de audio) y mejora la naturalidad y expresividad del habla. Su rasgo diferencial es la cobertura multilingüe ampliada a 23 idiomas, 12 de ellos nuevos respecto a la versión Preview, y la clonación de voz zero-shot a partir de una grabación de referencia con su transcripción.
 
-La arquitectura es DualAR, inspirada en Fish Audio S2 Pro: un transformer autorregresivo lento que predice un token semántico por trama de audio y un transformer autorregresivo rápido que predice los codebooks del códec condicionado al estado oculto del primero. El modelo cubre 23 idiomas, doce más que su predecesor, y se distribuye con un códec de audio neuronal a 44,1 kHz incluido en el repositorio.
+El modelo emplea una arquitectura DualAR inspirada en Fish Audio S2 Pro: un transformer autorregresivo lento predice un token semántico por trama de audio y un transformer autorregresivo rápido predice los codebooks del códec condicionado por el estado oculto del primero. Incluye un códec neuronal de 44,1 kHz con 10 codebooks de 4.096 entradas cada uno y una ventana de contexto de hasta 2.048 posiciones empaquetadas de texto y audio.
 
-Su relevancia actual radica en la combinación de tamaño reducido (0,6B), licencia Apache 2.0, soporte nativo para llama.cpp/GGUF y un adaptador de serving SGLang Omni con API compatible con OpenAI. Esto permite tanto inferencia local en CPU/GPU de consumo como despliegue de alta concurrencia en servidores, algo poco habitual en modelos TTS de calidad comparable.
+Es relevante porque combina un tamaño reducido (desplegable en GPU de consumo) con clonación de voz zero-shot, 23 idiomas y dos vías de despliegue nativo: integración con llama.cpp/GGUF para inferencia local y un adaptador SGLang Omni para servir con API compatible con OpenAI. La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DualAR (transformer autorregresivo lento + rápido) con códec de audio neuronal |
-| Parametros totales | 601.159.424 (modelo principal, excluye códec) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 2.048 posiciones empaquetadas de texto/audio |
-| Tipos de cuantizacion | GGUF (bundle F32 compartido para llama.cpp); BF16 en Transformers; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | 23: chino, inglés, japonés, coreano, alemán, francés, español, italiano, ruso, árabe, finlandés, hindi, indonesio, malayo, neerlandés, noruego, polaco, portugués, sueco, tailandés, turco, vietnamita, cantonés |
+| Arquitectura | DualAR (transformer autorregresivo lento + transformer autorregresivo rápido) con códec neuronal integrado |
+| Parámetros totales | 601.159.424 (modelo principal, excluyendo el códec) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 2.048 posiciones empaquetadas de texto y audio |
+| Tipos de cuantización | GGUF (bundle F32 compartido para llama.cpp); BF16 en el paquete de Transformers |
+| Idiomas soportados | 23: zh, en, ja, ko, de, fr, es, it, ru, ar, fi, hi, id, ms, nl, no, pl, pt, sv, th, tr, vi, yue |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
-| Frecuencia del códec | 44,1 kHz, 2.048 muestras por trama (~21,5 tramas/s) |
-| Codebooks acústicos | 10 codebooks, 4.096 entradas por codebook |
-| Capas slow AR | 24 capas, ancho 896, 14 cabezas de atención, 2 cabezas KV |
-| Capas fast AR | 4 capas, ancho 896, 14 cabezas de atención, 2 cabezas KV |
-| Tamaño del repositorio | 6,3 GB |
+
+Datos adicionales de arquitectura: el transformer lento tiene 24 capas, anchura 896, 14 cabezas de atención y 2 cabezas KV; el transformer rápido tiene 4 capas, anchura 896, 14 cabezas de atención y 2 cabezas KV. El códec opera a 44,1 kHz con 2.048 muestras por trama del modelo, lo que equivale a aproximadamente 21,5 tramas por segundo.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura DualAR en la que el transformer lento (slow AR, 24 capas) procesa la secuencia empaquetada de texto y audio y predice un token semántico por cada trama de audio. El transformer rápido (fast AR, 4 capas) toma el estado oculto del slow AR y los codebooks ya generados para predecir los diez codebooks acústicos restantes de la trama. El códec de audio neuronal, incluido en el repositorio, opera a 44,1 kHz con 2.048 muestras por trama y se encarga tanto de la codificación del audio de referencia como de la decodificación de la forma de onda final, por lo que no requiere un checkpoint de códec separado.
+El modelo sigue una arquitectura DualAR (doble autorregresivo) inspirada en Fish Audio S2 Pro. El componente lento es un transformer de 24 capas que predice un token semántico por cada trama de audio. El componente rápido, de 4 capas, predice los codebooks del códec de esa trama condicionado por el estado oculto del componente lento y por los codebooks previos. La representación acústica se compone de 10 codebooks con 4.096 entradas cada uno, y el códec neuronal de 44,1 kHz incluido en el repositorio se encarga tanto de codificar el audio de referencia como de decodificar la forma de onda generada, por lo que no hace falta un checkpoint de códec adicional.
 
-El contexto máximo es de 2.048 posiciones empaquetadas de texto y audio. El modelo se distribuye con código personalizado de Transformers, lo que exige cargarlo con `trust_remote_code=True`. No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card menciona el bundle F32 compartido para llama.cpp y un adaptador SGLang Omni con paged attention y batching dinámico.
+El modelo es una continuación de Audio8-TTS-Preview-0.6b. La model card indica mejoras en prosodia natural y expresividad, así como la ampliación de 11 a 23 idiomas. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se describen innovaciones adicionales como decodificación especulativa o atención lineal. El paquete de Transformers se probó con PyTorch 2.8.0 y Transformers 4.57.3 en una NVIDIA H20 con BF16, cubriendo carga del modelo, generación en inglés y chino con y sin audio de referencia, y generación en árabe, cantonés, portugués y ruso.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 23 idiomas, con calidad variable según el idioma.
+- Generación de voz a partir de texto en 23 idiomas, con calidad variable según el idioma.
 - Clonación de voz zero-shot a partir de una grabación de referencia limpia y su transcripción exacta.
-- Generación de habla sin audio de referencia.
-- Prosodia más natural y entrega expresiva que el modelo Preview, según el autor.
-- Inferencia local nativa mediante llama.cpp/GGUF, con CLI, clonación de voz y streaming.
-- Serving en GPU mediante adaptador SGLang Omni con paged attention, batching dinámico y API de voz compatible con OpenAI.
-- Integración con la interfaz de inferencia de Transformers (AutoModel/AutoProcessor).
-- Capacidad de streaming de audio en el flujo de llama.cpp.
+- Generación de voz sin referencia (modo TTS estándar).
+- Salida de audio a 44,1 kHz mediante el códec neuronal integrado.
+- Inferencia local nativa mediante llama.cpp con bundle GGUF F32, incluyendo clonación de voz y streaming.
+- Servido en GPU con adaptador SGLang Omni: paged attention, batching dinámico y API de voz compatible con OpenAI.
+- Interfaz de inferencia en Transformers con código personalizado (`trust_remote_code=True`).
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada distinto de la referencia de voz ni modo de razonamiento.
 
 ## Casos de uso
 
-- Audiolibros y narración automatizada: el modelo sintetiza texto largo en 23 idiomas con prosodia natural, y su contexto de 2.048 posiciones permite procesar fragmentos extensos sin cortes bruscos de entonación.
-- Clonación de voz para doblaje y localización: a partir de una muestra de referencia y su transcripción, se puede generar el mismo timbre en otro idioma soportado, útil para adaptar contenido audiovisual a mercados nuevos.
-- Asistentes de voz en atención al cliente: el adaptador SGLang Omni con API compatible con OpenAI permite integrar el modelo en pipelines existentes de agentes conversacionales con batching dinámico para múltiples usuarios concurrentes.
-- Generación de voz para accesibilidad: conversión de texto a audio de alta fidelidad (44,1 kHz) para lectores de pantalla y aplicaciones de accesibilidad, con despliegue local en llama.cpp sobre hardware de consumo.
-- Prototipado de videojuegos y contenido interactivo: la inferencia local con streaming permite generar diálogos de personajes en tiempo real sin depender de servicios en la nube, con voces clonadas de actores de referencia.
-- Investigación en TTS y evaluación de modelos: al ser Apache 2.0 y de 0,6B, sirve como base para fine-tuning, ablaciones y comparativas académicas de clonación zero-shot multilingüe.
-- Generación de podcasts y contenido educativo: síntesis de guiones largos en varios idiomas con una sola GPU, reduciendo el coste frente a modelos TTS propietarios.
+- Atención al cliente automatizada: el modelo puede generar respuestas habladas en 23 idiomas con voz consistente por agente mediante clonación zero-shot, y servirse con el adaptador SGLang Omni para batching dinámico en producción.
+- Audiolibros y narración de contenidos: la clonación de voz zero-shot permite mantener una voz de narrador uniforme a lo largo de capítulos largos, con contexto de hasta 2.048 posiciones de texto y audio empaquetados.
+- Doblaje y localización de vídeo: la cobertura de 23 idiomas, incluidos cantonés, árabe, hindi y vietnamita, permite generar pistas de voz localizadas a partir de guiones traducidos.
+- Asistentes de voz embebidos y en el borde: el tamaño de 0,6B y el bundle GGUF para llama.cpp permiten ejecutar TTS local con streaming sin depender de servicios en la nube.
+- Accesibilidad y lectura de pantalla: generación de voz natural a 44,1 kHz para aplicaciones de lectura de texto en dispositivos con GPU de consumo.
+- Prototipado de personajes y voces sintéticas: la clonación zero-shot a partir de una grabación de referencia con transcripción exacta facilita crear voces de personaje en demos y prototipos.
+- Generación de avisos y locuciones dinámicas: integración vía API compatible con OpenAI para producir mensajes de voz personalizados en flujos automatizados.
 
 ## Benchmarks y rendimiento
 
-La información proporcionada menciona una sección de evaluación con resultados por idioma, pero no incluye las cifras concretas de los benchmarks en el fragmento disponible. No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las comprobaciones de runtime citadas (carga del modelo, generación en inglés y chino con y sin referencia, y generación en árabe, cantonés, portugués y ruso) son pruebas de humo sobre una NVIDIA H20 con BF16, no resultados de benchmark.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una evaluación por idioma y que la cobertura de benchmarks incluye algunos idiomas adicionales distintos de la lista de idiomas soportados, pero no se incluyen cifras en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 601 millones de parámetros en BF16 el modelo principal ocupa aproximadamente 1,2 GB, más el códec y las activaciones. El repositorio completo pesa 6,3 GB.
-- GPU recomendadas: NVIDIA H20 (probada por el autor con PyTorch 2.8.0 y Transformers 4.57.3 en BF16); cualquier GPU CUDA con suficiente VRAM para BF16.
-- GPU de consumo: por el tamaño del modelo principal, es probable que quepa en GPUs de consumo con 8 GB o más, aunque el dato no está confirmado en la información disponible.
-- Despliegue: Transformers (con `trust_remote_code=True`), llama.cpp/GGUF para inferencia local nativa, SGLang Omni para serving en GPU con API compatible con OpenAI.
-- Requisitos de software: Python 3.10 o superior, torch>=2.5.0, torchaudio>=2.5.0, transformers>=4.57.0 y <5, soundfile>=0.12, safetensors>=0.4.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo principal tiene 601.159.424 parámetros; en BF16 ocuparía del orden de 1,2 GB solo en pesos, más el códec y las activaciones, pero no se proporciona una cifra oficial.
+- GPU recomendadas: la prueba de humo del paquete de Transformers se realizó en una NVIDIA H20 con BF16. No se listan otras GPU recomendadas.
+- GPU de consumo: no se confirma compatibilidad con GPU de consumo en la información disponible; el bundle GGUF para llama.cpp sugiere despliegue local, pero no se especifican requisitos de VRAM.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`, llama.cpp con bundle GGUF F32 (CLI, clonación de voz y streaming), SGLang Omni con paged attention, batching dinámico y API compatible con OpenAI, y un Playground en Hugging Face Spaces sobre ZeroGPU.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formatos |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Audio8-TTS-Realistic-Air | 601 M (sin códec) | 2.048 posiciones | 23 | Apache 2.0 | safetensors, GGUF |
-| Audio8-TTS-Preview-0.6b (modelo base) | 0,6 B | no disponible | 11 | no disponible en la información | no disponible en la información |
-| Fish Audio S2 Pro (inspiración arquitectónica) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Audio8-TTS-Realistic-Air | 601.159.424 (sin códec) | 2.048 posiciones | 23 | Apache 2.0 | Hugging Face, llama.cpp, SGLang Omni |
+| Audio8-TTS-Preview-0.6b | 0,6B (modelo base) | No disponible | 11 | Apache 2.0 (según repositorio base) | Hugging Face |
+| Fish Audio S2 Pro | No disponible | No disponible | No disponible | No disponible | Referencia de arquitectura citada en la model card |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa con Fish Audio S2 Pro se limita a la inspiración arquitectónica declarada; no se dispone de datos de parámetros, contexto, idiomas ni licencia en la información proporcionada. Frente a Audio8-TTS-Preview-0.6b, la versión Realistic-Air mantiene el tamaño de 0,6B y amplía los idiomas de 11 a 23, además de añadir despliegue nativo con llama.cpp y SGLang Omni.
 
 ## Limitaciones y advertencias
 
-- La calidad varía según el idioma; el propio autor advierte que la cobertura de benchmarks incluye idiomas adicionales y es distinta de la lista de idiomas soportados.
-- La clonación de voz zero-shot requiere una grabación de referencia limpia cuya transcripción coincida exactamente con el contenido hablado; una transcripción incorrecta degrada el resultado.
-- Riesgo de uso indebido para suplantación de identidad o deepfakes de voz; la licencia Apache 2.0 no impone restricciones de uso, por lo que la responsabilidad recae en el desplegador.
-- El modelo requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene revisar los archivos antes de cargarlo.
-- No se han publicado detalles sobre sesgos del dataset de entrenamiento ni sobre tasas de alucinación o artefactos acústicos.
-- El contexto está limitado a 2.048 posiciones empaquetadas de texto/audio, lo que acota la duración máxima de generación por pasada.
-- El recuento de 0,6B excluye el códec, que se suma al consumo de memoria y cómputo real.
-- No hay información publicada sobre latencia, throughput ni resultados numéricos de evaluación en la documentación disponible.
+- La calidad de la voz varía según el idioma; la model card advierte explícitamente de que la calidad por idioma no es uniforme.
+- La clonación de voz zero-shot exige una grabación de referencia limpia y una transcripción que coincida exactamente con el contenido hablado; discrepancias degradan el resultado.
+- No se documentan sesgos conocidos ni tasas de alucinación en la información disponible.
+- El modelo requiere código personalizado de Transformers (`trust_remote_code=True`), lo que implica revisar los archivos del repositorio antes de cargarlo.
+- El recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM necesaria.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales sobre el uso de voces clonadas ni sobre datos de referencia.
+- El Playground en Hugging Face Spaces depende de ZeroGPU, con disponibilidad sujeta a cola y cuota diaria de GPU.
+- No se especifican requisitos de VRAM ni rendimiento en producción, por lo que el dimensionamiento debe validarse en el entorno objetivo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air
 - Modelo base: https://huggingface.co/Edge0/Audio8-TTS-Preview-0.6b
+- Sitio web de Edge0: https://edge0.ai/
 - Repositorio GitHub: https://github.com/Edge0-AI/Audio8_TTS
 - Demo: https://edge0-ai.github.io/Audio8_TTS/realistic-0.6b/
-- Paper (arXiv): https://arxiv.org/abs/2610.14776
-- Playground (Hugging Face Spaces): https://huggingface.co/spaces/Edge0/Audio8-TTS-Realistic-Air
-- Guía llama.cpp: https://github.com/Edge0-AI/Audio8_TTS/blob/0f8c4fade0cb14e38fbf737d0488553f16a0d658/guides/llama-cpp.md
-- Guía llama.cpp (chino): https://github.com/Edge0-AI/Audio8_TTS/blob/0f8c4fade0cb14e38fbf737d0488553f16a0d658/guides/llama-cpp_zh.md
-- Fish Audio S2 Pro (referencia arquitectónica): https://github.com/fishaudio/fish-speech
+- Paper arXiv: https://arxiv.org/abs/2610.14776
+- Playground en Hugging Face Spaces: https://huggingface.co/spaces/Edge0/Audio8-TTS-Realistic-Air
+- Guía de llama.cpp: https://github.com/Edge0-AI/Audio8_TTS/blob/0f8c4fade0cb14e38fbf737d0488553f16a0d658/guides/llama-cpp.md
+- Guía de llama.cpp en chino: https://github.com/Edge0-AI/Audio8_TTS/blob/0f8c4fade0cb14e38fbf737d0488553f16a0d658/guides/llama-cpp_zh.md
+- Bundle GGUF: https://huggingface.co/Edge0/Audio8-TTS-Realistic-Air/tree/main/llama-cpp
+- Repositorio de referencia arquitectónica (Fish Audio): https://github.com/fishaudio/fish-speech

@@ -5,7 +5,7 @@
   "author": "Edge0",
   "url": "https://huggingface.co/Edge0/Edge0-120B-NVFP4",
   "created_at": "2026-11-11T05:22:36.000Z",
-  "updated_at": "2026-12-01T06:38:00.000Z",
+  "updated_at": "2026-12-24T05:06:58.000Z",
   "license": "edge0-community-model-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 53,
-  "downloads_30d": 7451,
+  "downloads_30d": 6339,
   "trending_score": 9.5,
   "parameters": 4947698560,
   "parameters_human": "4.95B",

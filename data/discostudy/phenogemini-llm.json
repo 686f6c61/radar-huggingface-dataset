@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "DISCOStudy/PhenoGemini-LLM",
+  "slug": "discostudy-phenogemini-llm",
+  "author": "DISCOStudy",
+  "url": "https://huggingface.co/DISCOStudy/PhenoGemini-LLM",
+  "created_at": "2026-01-05T11:10:44.000Z",
+  "updated_at": "2026-12-25T04:24:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "medical",
+    "en",
+    "base_model:Qwen/Qwen3-30B-A3B",
+    "base_model:finetune:Qwen/Qwen3-30B-A3B",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 129509702466,
+  "storage_human": "129.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-30B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

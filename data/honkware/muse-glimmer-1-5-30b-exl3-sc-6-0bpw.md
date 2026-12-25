@@ -2,112 +2,130 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-exl3-SC-6.0bpw es una cuantizacion en formato EXL3 (ExLlamaV3) del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, publicada por el usuario Honkware. El modelo base es un modelo de 30.000 millones de parametros de nombre, con 12.019.063.168 parametros reales en los pesos segun los metadatos del Hub, orientado a tareas de codigo agentico, uso de herramientas y entrada imagen-texto. Esta version concreta aplica una receta de cuantizacion de 6,0 bits por peso en modo SC (half-integer rates, codebook mul1) que reduce el repositorio a 24,1 GB y requiere aproximadamente 18,6 GiB de VRAM en inferencia.
+Muse-Glimmer-1.5-30B-exl3-SC-6.0bpw es una cuantización EXL3-SC de 6,0 bits por peso (H6) del modelo multimodal meta-models/Muse-Glimmer-1.5-30B, realizada por Honkware mediante la herramienta pack-llama con calibración propia sobre las salidas del modelo (self-calibrated) y asignación de bits sensible a la sensibilidad de cada capa. El artefacto se distribuye en formato EXL3 para ExLlamaV3, pesa 24,1 GB en disco y requiere unos 18,5 GiB de VRAM para inferencia.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo multimodal de gran tamano en GPU de consumo de gama alta o en GPUs de servidor de un solo nodo, con una perdida de calidad medida muy baja: el PPL pasa de 6,05 (referencia sin cuantizar) a 6,06 (+0,29 %) y el KL medio es 0,0017 sobre wiki2 con 10x2048 tokens. La cuantizacion incluye atencion fusionada Q/K/V/G, un suelo de atencion completa NoPE de al menos 4 bits y cuantizacion separada de cabezas y vision a 6 bits.
+El modelo subyacente es un modelo de visión-lenguaje (pipeline image-text-to-text) de 30B de parámetros nominales, cuyos metadatos del Hub declaran 12.019.063.168 parámetros en los tensores de pesos. La cuantización busca preservar la calidad del BF16 original con una pérdida mínima: frente a la referencia BF16 (PPL 6,56 en wiki2 y 1,55 en self-gen), esta build alcanza PPL 6,58 (+0,20 %) y 1,55 (+0,10 %), con una divergencia KL de 0,0013 en ambos conjuntos.
 
-Al tratarse de un artefacto derivado y no de un modelo original, la ficha describe principalmente el proceso de cuantizacion, los requisitos de despliegue y las limitaciones de usar EXL3, ya que la model card del autor no documenta arquitectura interna, datos de entrenamiento ni benchmarks de capacidades.
+Es relevante ahora porque permite ejecutar un modelo multimodal de 30B en GPUs de consumo de gama alta o en GPUs profesionales de 24 GB, con soporte de decodificación especulativa mediante drafters DFlash-2 de 1,3-1,6 GB y licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal tipo transformer; detalles internos no documentados en la model card) |
-| Parametros totales | 12.019.063.168 (metadatos del Hub); el nombre comercial indica 30B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 30B nominales (12.019.063.168 parametros en los tensores de pesos segun metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 a 6,0 bits por peso (SC, codebook mul1, k_step=0.5); cabezas 6 bits, vision 6 bits; calibracion con 250 filas |
+| Tipos de cuantizacion | EXL3-SC (self-calibrated), 6,0 bpw, formato H6; variantes de 2,0 a 6,0 bpw en la coleccion del autor |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (formato EXL3, libreria exllamav3) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors en formato EXL3 (ExLlamaV3) |
+| Bits por peso | 6,0 (H6) |
+| Tamano en disco | 24,1 GB |
+| VRAM estimada | 18,5 GiB |
+| Libreria de inferencia | exllamav3 |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B |
+| Cuantizado por | Honkware (pack-llama) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una cuantizacion del modelo base meta-models/Muse-Glimmer-1.5-30B mediante ExLlamaV3 en su version 1.7.5. La receta aplicada incluye un codebook mul1 con tasas semi-enteras, fusion de atencion Q/K/V/G, un suelo de al menos 4 bits para la atencion completa NoPE y cuantizacion a 6 bits para las cabezas de salida y el codificador de vision. La calibracion se realizo con 250 filas y los out-scales se calcularon en modo automatico. El resultado es un checkpoint de 24,1 GB con 6,0 bits por peso efectivos.
+No se dispone de informacion sobre la arquitectura interna del modelo base (tipo de atencion, capas, mecanismos de fusion vision-lenguaje) ni sobre su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO). Lo unico documentado es que se trata de un modelo multimodal de tipo image-text-to-text con 30B de parametros nominales.
 
-No hay informacion disponible sobre la arquitectura interna del modelo base (si es transformer denso, MoE o hibrido), el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones de entrenamiento. La unica innovacion tecnica descrita es la propia cuantizacion EXL3 y el soporte de decodificacion especulativa mediante un drafter DFlash-2 emparejado, que acelera la generacion manteniendo la tasa de aceptacion cercana a BF16.
+La innovacion documentada corresponde al proceso de cuantizacion: EXL3-SC con calibracion self-calibrated, en la que el conjunto de calibracion se genera a partir de las propias salidas del modelo en lugar de un corpus generico, combinado con asignacion de bits sensible a la sensibilidad (sensitivity-aware bit allocation) mediante pack-llama. El autor publica metricas de calidad frente a la referencia BF16 en dos regimenes: general (wiki2, 32x2048, sin plantilla, PPL 6,56) e in-domain (self-gen, traza multidominio, PPL 1,55). Esta build de 6,0 bpw obtiene KL 0,0013 y PPL 6,58 (+0,20 %) en general, y KL 0,0013 y PPL 1,55 (+0,10 %) en in-domain.
 
 ## Capacidades
 
-- Generacion de texto conversacional en pipeline image-text-to-text, segun los tags del repositorio.
-- Procesamiento multimodal de entrada imagen y texto, con el codificador de vision cuantizado a 6 bits.
-- Codigo agentico (tag agentic-coding) y uso de herramientas (tag tool-use), orientado a flujos de agentes.
-- Soporte de function calling y tool calling implicito en los tags del modelo.
-- Razonamiento multi-paso y ejecucion de tareas agenticas, segun la etiqueta agentic-coding.
-- Decodificacion especulativa mediante drafters DFlash-2 de la coleccion del autor (1,4 GB a 3,0 GB segun receta).
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (pipeline conversational).
+- Comprension de imagen y texto (image-text-to-text, vision).
+- Capacidades de razonamiento, codigo y matematicas: no documentadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (idiomas no listados).
+- Modo thinking: no disponible.
+- Decodificacion especulativa: soportada mediante drafters DFlash-2 de Honkware (1,3-1,6 GB), con factor de aceleracion tau de 4,11-4,13 en greedy (99,9-100,3 % de la calidad BF16) y 3,74-3,79 con temperatura 0,6 (97,9-99,2 %).
 
 ## Casos de uso
 
-- Asistente de programacion agentico en local: el modelo puede integrarse en un bucle de agente que invoque herramientas (lectura de ficheros, ejecucion de comandos, edicion de codigo) gracias a su soporte de tool calling y a su orientacion agentic-coding, ejecutandose en una unica GPU de 24 GB con TabbyAPI como servidor compatible con OpenAI.
-- Atencion al cliente multimodal: el pipeline image-text-to-text permite recibir capturas de pantalla o fotos del usuario junto con texto y mantener conversaciones multi-turno; la cuantizacion a 6 bpw conserva el PPL practicamente sin cambios respecto al modelo sin cuantizar.
-- Analisis de documentacion tecnica con imagenes: el modelo puede procesar diagramas, capturas de interfaces o esquemas junto con preguntas en texto, util para soporte de producto o revision de documentacion.
-- Automatizacion de tareas de desarrollo en pipelines de CI/CD: mediante el servidor OpenAI-compatible de TabbyAPI, el modelo puede actuar como generador de parches o revisor de codigo en un flujo automatizado, con la ventaja de ejecutarse en infraestructura propia sin salida de datos.
-- Prototipado de agentes de investigacion: el modelo puede encadenar razonamiento multi-paso y llamadas a herramientas para tareas de busqueda y sintesis, aprovechando la decodificacion especulativa con un drafter de 2,4 GB para reducir latencia.
-- Despliegue en estaciones de trabajo con GPU de 24 GB: con 18,6 GiB de VRAM estimados, el modelo cabe en una RTX 4090 o RTX 3090 junto con el drafter recomendado de 6,0 bpw (2,4 GB), lo que permite uso interactivo local sin servidor externo.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KL y PPL para siete tasas de bits (2,0 a 6,0 bpw), lo que lo convierte en un punto de referencia para estudios de compromiso calidad-VRAM en modelos multimodales.
+- Asistente multimodal conversacional en local: el modelo procesa entradas de imagen y texto en un unico pipeline image-text-to-text, lo que permite construir un asistente que responde preguntas sobre capturas, documentos escaneados o fotografias sin depender de APIs externas, con la cuantizacion de 6,0 bpw reduciendo el requisito a 18,5 GiB de VRAM.
+- Analisis de documentos con imagenes: extraccion y resumen de informacion de facturas, formularios o graficos mediante conversaciones multi-turno donde el usuario adjunta imagenes y refina la consulta; la licencia Apache-2.0 permite integrarlo en productos comerciales.
+- Atencion al cliente con soporte visual: gestion de conversaciones donde el cliente envia una foto del producto o del error y el modelo responde con contexto; la decodificacion especulativa con drafters DFlash-2 mantiene la latencia baja en produccion.
+- Generacion de codigo asistida por capturas: a partir de una imagen de una interfaz o de un mensaje de error, el modelo puede generar o corregir codigo en un flujo de desarrollo; requiere validar empíricamente la calidad de codigo del modelo base, no documentada.
+- Despliegue en estacion de trabajo con GPU de 24 GB: al ocupar 18,5 GiB, cabe en una RTX 4090 o RTX 3090 con margen para el contexto y el drafter, lo que permite prototipado e investigacion sin infraestructura de datacenter.
+- Evaluacion comparativa de cuantizaciones: el autor publica la curva completa de 2,0 a 6,0 bpw con KL y PPL, lo que permite elegir el punto de equilibrio calidad/VRAM para cada caso (por ejemplo, 4,0 bpw con 12,7 GiB de VRAM y +0,97 % de PPL).
+- Servidor de inferencia con TabbyAPI: ExLlamaV3 >= 1.7.5 y TabbyAPI soportan el formato EXL3 y los drafters, lo que facilita exponer el modelo como API compatible con OpenAI en un entorno propio.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks de capacidades (MMLU, HumanEval, GSM8K, etc.). Solo se documentan metricas de fidelidad de la cuantizacion frente al modelo sin cuantizar, evaluadas sobre wiki2 con 10x2048 tokens:
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos de rendimiento son las metricas de calidad de la cuantizacion frente a la referencia BF16:
 
-| BPW | Tamano | VRAM | med KL | mean KL | p95 KL | PPL | Delta PPL |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| 2,0 (SC) | 11,4 GB | 6,8 GiB | 0,0953 | 0,2662 | 1,0564 | 7,42 | +22,79 % |
-| 2,5 (SC) | 13,1 GB | 8,3 GiB | 0,0369 | 0,1163 | 0,4392 | 6,58 | +8,76 % |
-| 3,0 (SC) | 14,6 GB | 9,8 GiB | 0,0194 | 0,0703 | 0,2826 | 6,23 | +3,05 % |
-| 3,5 (SC) | 16,2 GB | 11,3 GiB | 0,0098 | 0,0381 | 0,1558 | 6,14 | +1,61 % |
-| 4,0 (SC) | 17,8 GB | 12,7 GiB | 0,0054 | 0,0288 | 0,1141 | 6,07 | +0,33 % |
-| 5,0 (SC) | 20,9 GB | 15,6 GiB | 0,0019 | 0,0223 | 0,0676 | 6,01 | -0,60 % |
-| **6,0 (SC)** | **24,1 GB** | **18,6 GiB** | **0,0005** | **0,0017** | **0,0063** | **6,06** | **+0,29 %** |
+| Build | Huella | VRAM | KL (wiki2) | PPL wiki2 (delta) | KL (self-gen) | PPL self-gen (delta) |
+|---|---|---|---|---|---|---|
+| SC 2.0 bpw (H4) | 11,4 GB | 6,7 GiB | 0,2161 | 7,78 (+18,47 %) | 0,1855 | 1,86 (+20,00 %) |
+| SC 2.5 bpw (H5) | 13,1 GB | 8,3 GiB | 0,1019 | 7,08 (+7,90 %) | 0,0874 | 1,68 (+8,73 %) |
+| SC 3.0 bpw (H5) | 14,6 GB | 9,7 GiB | 0,0518 | 6,81 (+3,74 %) | 0,0442 | 1,61 (+4,34 %) |
+| SC 3.5 bpw (H6) | 16,2 GB | 11,2 GiB | 0,0263 | 6,68 (+1,82 %) | 0,0230 | 1,58 (+2,15 %) |
+| SC 4.0 bpw (H6) | 17,8 GB | 12,7 GiB | 0,0151 | 6,63 (+0,97 %) | 0,0127 | 1,56 (+1,12 %) |
+| SC 5.0 bpw (H6) | 20,9 GB | 15,6 GiB | 0,0049 | 6,59 (+0,40 %) | 0,0045 | 1,55 (+0,44 %) |
+| SC 6.0 bpw (H6) | 24,1 GB | 18,5 GiB | 0,0013 | 6,58 (+0,20 %) | 0,0013 | 1,55 (+0,10 %) |
 
-Referencia sin cuantizar: PPL 6,05. No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+Referencia BF16: PPL 6,56 en wiki2 (32x2048 sin plantilla) y 1,55 en self-gen (traza multidominio). Evaluado con ExLlamaV3 qbench.
+
+Rendimiento de decodificacion especulativa con drafters DFlash-2:
+
+| Drafter | Tamano | tau greedy (% BF16) | tau t=0,6 (% BF16) |
+|---|---|---|---|
+| 2.8 bpw | 1,3 GB | 4,13 (100,3 %) | 3,74 (97,9 %) |
+| 3.0 bpw | 1,3 GB | 4,12 (100,1 %) | 3,79 (99,2 %) |
+| 4.0 bpw | 1,6 GB | 4,11 (99,9 %) | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 18,6 GiB segun la model card para la cuantizacion de 6,0 bpw; el repositorio ocupa 24,1 GB en disco.
-- GPU recomendadas: cualquier GPU con 24 GB o mas de VRAM para el modelo solo (RTX 3090, RTX 4090, A5000, L4 de 24 GB, A100 40/80 GB, H100). Con drafter DFlash-2 de 6,0 bpw (2,4 GB) se recomienda margen adicional, por lo que 24 GB es el minimo practico y 32 GB o mas da holgura.
-- Cabe en GPU de consumo: si, en RTX 3090 y RTX 4090 de 24 GB, y en GPUs de 16 GB solo con cuantizaciones menores de la misma coleccion (4,0 bpw: 12,7 GiB; 3,5 bpw: 11,3 GiB) y drafters compactos de 1,4 a 1,7 GB.
-- Opciones de despliegue: TabbyAPI (servidor HTTP compatible con OpenAI), text-generation-webui (loader ExLlamaV3) y la API Python directa de ExLlamaV3 (version 1.7.5 o superior). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponibles. La model card solo indica que la decodificacion especulativa con el drafter de 6,0 bpw iguala la aceptacion de BF16 con menos de la mitad de VRAM.
+- VRAM estimada para esta build: 18,5 GiB (24,1 GB en disco). Para las variantes inferiores: 6,7 GiB (2,0 bpw), 8,3 GiB (2,5 bpw), 9,7 GiB (3,0 bpw), 11,2 GiB (3,5 bpw), 12,7 GiB (4,0 bpw) y 15,6 GiB (5,0 bpw).
+- GPU recomendadas: una RTX 4090 (24 GB) o RTX 3090 (24 GB) es suficiente para esta build con margen para el contexto; una A100 40/80 GB o H100 permite mayor margen de contexto y concurrencia. Las builds de 2,0-3,5 bpw caben en GPUs de 8-12 GB.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 para la build de 6,0 bpw; en GPUs de 12-16 GB para las builds de 2,0-4,0 bpw.
+- Opciones de despliegue: ExLlamaV3 (>= 1.7.5 para drafters) y TabbyAPI. No es compatible con llama.cpp, Ollama, vLLM ni TGI al tratarse de un formato EXL3 propietario de ExLlamaV3.
+- Latencia y throughput: no disponibles en valores absolutos; los drafters DFlash-2 documentan factores de aceleracion tau de 4,11-4,13 en greedy, lo que indica una mejora sustancial de la velocidad de decodificacion respecto a la generacion autoregresiva estandar.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas para comparar con modelos de la misma categoria. La comparativa se limita a las variantes de cuantizacion de la misma coleccion del autor:
+No se dispone de datos de modelos comparables de 30B multimodales en la informacion proporcionada. La comparativa disponible es interna a la familia de cuantizaciones del mismo modelo:
 
-| Variante | BPW | Tamano | VRAM | Delta PPL | Licencia |
-|---|---:|---:|---:|---:|---|
-| Muse-Glimmer-1.5-30B-exl3-SC-6.0bpw | 6,0 | 24,1 GB | 18,6 GiB | +0,29 % | apache-2.0 |
-| Muse-Glimmer-1.5-30B-exl3-SC-4.0bpw | 4,0 | 17,8 GB | 12,7 GiB | +0,33 % | apache-2.0 |
-| Muse-Glimmer-1.5-30B-exl3-SC-3.0bpw | 3,0 | 14,6 GB | 9,8 GiB | +3,05 % | apache-2.0 |
-| Modelo base sin cuantizar (meta-models/Muse-Glimmer-1.5-30B) | BF16 | no disponible | no disponible | referencia (PPL 6,05) | apache-2.0 |
+| Build | Tamano | VRAM | PPL wiki2 (delta) | PPL self-gen (delta) | Licencia |
+|---|---|---|---|---|---|
+| SC 2.0 bpw | 11,4 GB | 6,7 GiB | 7,78 (+18,47 %) | 1,86 (+20,00 %) | Apache-2.0 |
+| SC 3.0 bpw | 14,6 GB | 9,7 GiB | 6,81 (+3,74 %) | 1,61 (+4,34 %) | Apache-2.0 |
+| SC 4.0 bpw | 17,8 GB | 12,7 GiB | 6,63 (+0,97 %) | 1,56 (+1,12 %) | Apache-2.0 |
+| SC 5.0 bpw | 20,9 GB | 15,6 GiB | 6,59 (+0,40 %) | 1,55 (+0,44 %) | Apache-2.0 |
+| SC 6.0 bpw (esta) | 24,1 GB | 18,5 GiB | 6,58 (+0,20 %) | 1,55 (+0,10 %) | Apache-2.0 |
 
-No hay informacion sobre modelos alternativos de otros autores con los que comparar parametros, contexto o rendimiento.
+Alternativas de cuantizacion: el autor publica una coleccion Standard EXL3 con calibracion general (wiki2) para el mismo modelo base, ademas de las builds self-calibrated aqui descritas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser una cuantizacion, hereda los sesgos del modelo base, que no se documentan.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion para el modelo base ni para la cuantizacion.
-- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan documentados en la model card.
-- Restricciones de licencia: licencia apache-2.0, que permite uso comercial con atribucion y sin garantia; debe verificarse la licencia del modelo base antes de produccion, ya que la model card solo declara apache-2.0 para el artefacto cuantizado.
-- Dependencia de ExLlamaV3: el checkpoint solo es utilizable con exllamav3 1.7.5 o superior (TabbyAPI, text-generation-webui o API Python); no es compatible con llama.cpp, Ollama, vLLM ni otras runtimes sin reconversion.
-- Perdida de calidad: aunque el delta de PPL es de +0,29 %, la evaluacion se limita a wiki2 con 10x2048 tokens; no hay medicion de impacto en tareas agenticas, codigo o vision.
-- Repositorio con muy poca traccion: 3 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia de uso en produccion.
-- La cuantizacion de las capas de vision a 6 bits puede afectar a tareas de percepcion fina; no se publican metricas especificas de vision.
-- El nombre del modelo indica 30B pero los metadatos del Hub registran 12.019.063.168 parametros; conviene verificar el tamano real del modelo base antes de planificar el despliegue.
+- No hay datos publicados sobre sesgos del modelo base ni sobre su comportamiento en dominios sensibles.
+- Riesgo de alucinacion: no cuantificado; al ser un modelo multimodal, las alucinaciones sobre contenido de imagenes son un riesgo a validar en produccion.
+- Idiomas soportados no documentados: no se puede asumir cobertura multilingue sin evaluacion previa.
+- Longitud de contexto no documentada: el presupuesto real de contexto dependera de la arquitectura del modelo base y de la VRAM disponible tras cargar los 18,5 GiB de pesos.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base meta-models/Muse-Glimmer-1.5-30B, ya que la cuantizacion hereda sus condiciones.
+- Formato EXL3 exclusivo de ExLlamaV3: no es portable a otros motores de inferencia (llama.cpp, vLLM, TGI, Ollama), lo que limita las opciones de despliegue.
+- La calibracion self-calibrated optimiza para las distribuciones de salida del propio modelo; en dominios muy alejados de esas salidas la degradacion podria ser mayor que la indicada por las metricas publicadas.
+- Las metricas de calidad son de perplejidad y divergencia KL, no de tareas; no garantizan el rendimiento en benchmarks especificos.
+- El repositorio tiene 71 descargas y 1 like en el momento de la consulta: es un artefacto reciente (creado el 2026-12-20) con poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-6.0bpw
+- Hugging Face: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-6.0bpw
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Coleccion de cuantizaciones SC: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-exl3-sc-6b273f9fa3e4fc79afbf9046
-- Coleccion de cuantizaciones EXL3 estandar: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-exl3-6b25bb4c2d51fcef685abb9c
+- Coleccion EXL3-SC: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-exl3-sc-6b273f9fa3e4fc79afbf9046
+- Coleccion Standard EXL3: https://huggingface.co/collections/Honkware/muse-glimmer-15-30b-exl3-6b25bb4c2d51fcef685abb9c
 - ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- TabbyAPI: https://github.com/theroyallab/tabbyAPI
-- text-generation-webui: https://github.com/oobabooga/text-generation-webui
-- Drafter recomendado (6,0 bpw): https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-6.0bpw
-- Drafter compacto (3,0 bpw): https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw
-- Drafter compacto (4,0 bpw): https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw
-- Drafter near-lossless (8,0 bpw): https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-8.0bpw
-- Drafter de referencia BF16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- pack-llama: https://github.com/Honkware/pack-llama
+- Drafter DFlash-2 2.8 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-2.8bpw
+- Drafter DFlash-2 3.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-3.0bpw
+- Drafter DFlash-2 4.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-assistant-exl3-4.0bpw
+- Variante SC 2.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-2.0bpw
+- Variante SC 2.5 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-2.5bpw
+- Variante SC 3.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-3.0bpw
+- Variante SC 3.5 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-3.5bpw
+- Variante SC 4.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-4.0bpw
+- Variante SC 5.0 bpw: https://huggingface.co/Honkware/Muse-Glimmer-1.5-30B-exl3-SC-5.0bpw

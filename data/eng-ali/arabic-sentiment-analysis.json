@@ -5,7 +5,7 @@
   "author": "Eng-Ali",
   "url": "https://huggingface.co/Eng-Ali/arabic-sentiment-analysis",
   "created_at": "2026-12-04T14:06:00.000Z",
-  "updated_at": "2026-12-04T14:06:03.000Z",
+  "updated_at": "2026-12-24T19:21:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -22,7 +22,9 @@
     "fasttext",
     "text-classification",
     "ar",
+    "dataset:Eng-Ali/arabic-100k-reviews",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 3,
@@ -43,6 +45,13 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Arabic 100k Reviews (20% held-out)",
+      "metric": "Accuracy",
+      "value": 0.624
+    }
+  ],
   "sources": []
 }

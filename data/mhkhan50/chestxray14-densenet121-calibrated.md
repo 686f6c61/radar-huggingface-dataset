@@ -2,117 +2,110 @@
 
 ## Resumen
 
-`chestxray14-densenet121-calibrated` es un clasificador de imagen multi-etiqueta basado en DenseNet121, preentrenado en ImageNet y afinado sobre el conjunto NIH ChestX-ray14, que devuelve una probabilidad para cada uno de los 14 hallazgos radiológicos del dataset (atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia). Lo desarrolla Muzammal Hussain (MHkhan50) y se distribuye en formato ONNX junto con los parámetros de calibración de Platt por clase.
+`MHkhan50/chestxray14-densenet121-calibrated` es un clasificador multi-etiqueta de radiografías de tórax frontales basado en DenseNet121, preentrenado en ImageNet y ajustado sobre el conjunto NIH ChestX-ray14. Devuelve una probabilidad independiente para cada uno de los 14 hallazgos clínicos del dataset (atelectasia, cardiomegalia, derrame, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia) junto con mapas de activación de clase (CAM) de 7×7 para localizar la región relevante de la imagen.
 
-Su rasgo diferencial no es la arquitectura —DenseNet121 estándar con entrada de 224 × 224 en escala de grises replicada a tres canales— sino el tratamiento de la calibración: las puntuaciones sigmoideas sin calibrar, entrenadas con cross-entropy binaria ponderada por clase, presentan un error de calibración esperado (ECE) medio de 0,261, que baja a 0,011 tras aplicar una transformación de Platt ajustada por clase sobre las 8.805 imágenes de validación. El modelo también expone mapas de activación de clase (7 × 7 para una entrada de 224 × 224) como segunda salida del grafo ONNX.
+Su rasgo diferencial es la calibración: los autores aplican una calibración de Platt por clase, ajustada sobre las 8.805 imágenes de validación, que convierte las salidas sigmoides brutas en probabilidades fiables. En el test oficial (25.596 imágenes, partición por paciente) el error de calibración esperado medio (ECE) baja de 0,261 a 0,011 y el Brier score de 0,174 a 0,058, manteniendo un AUROC medio de 0,803. Se distribuye como grafo ONNX (float32, entrada 1×3×224×224) para inferencia ligera con `onnxruntime`.
 
-Es relevante para investigadores que trabajen en clasificación débilmente supervisada de radiografías de tórax y, sobre todo, para quienes necesiten probabilidades interpretables como frecuencias esperadas y no solo rankings de AUROC. El autor lo publica explícitamente como material de investigación y no como dispositivo médico.
+El modelo es de investigación: el propio autor advierte que no es un dispositivo médico y que sus salidas no son diagnósticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DenseNet121 (preentrenada en ImageNet, afinada) |
-| Parametros totales | no disponible (DenseNet121 estándar, ~8 M; el autor no lo indica) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 224 × 224) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32 ONNX) |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
-| Licencia | MIT (con la restricción declarada de uso solo en investigación) |
-| Formato de pesos | ONNX (`chest_xray_densenet121.onnx`) + JSON de calibración (`platt_params.json`) |
-| Entrada | `image`, float32 `[1, 3, 224, 224]`, gris replicado a 3 canales, normalización ImageNet |
-| Salidas | `probs` (14 sigmoides crudas) y `cams` (mapas de activación de clase 7 × 7) |
-| Tarea | Clasificación multi-etiqueta de 14 hallazgos torácicos |
+| Arquitectura | DenseNet121 (CNN convolucional densa), preentrenada en ImageNet y ajustada |
+| Parametros totales | no disponible (DenseNet121 estándar, no se indica recuento en la ficha) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no aplica (modelo de visión; entrada fija de 1×3×224×224 píxeles) |
+| Tipos de cuantizacion | no disponible (el artefacto publicado es ONNX float32) |
+| Idiomas soportados | no aplica (clasificación de imagen) |
+| Licencia | MIT (con aviso de uso exclusivamente investigador en la model card) |
+| Formato de pesos | ONNX (`chest_xray_densenet121.onnx`) y parámetros de calibración en JSON (`platt_params.json`) |
 
 ## Arquitectura y entrenamiento
 
-La red es una DenseNet121 preentrenada en ImageNet y adaptada a entrada de un solo canal replicado en tres canales, con resolución de 224 × 224. El entrenamiento emplea el split oficial por paciente de NIH ChestX-ray14 (Wang et al., 2017): 77.719 imágenes de entrenamiento, 8.805 de validación y 25.596 de test, sin pacientes compartidos entre particiones. Se usaron volteos horizontales como aumento de datos, optimizador AdamW con tasa de aprendizaje 1e-4, tamaño de lote 128 y cross-entropy binaria ponderada por clase, con parada temprana según el AUROC medio de validación. El entrenamiento se realizó en una GPU Kaggle T4.
+DenseNet121 con entrada en escala de grises repetida en tres canales, redimensionada a 224×224 con interpolación bilineal, normalizada con media y desviación típica de ImageNet. El grafo ONNX expone dos salidas: `probs` (14 sigmoides brutas, una por hallazgo) y `cams` (mapas de activación de clase de 7×7). La calibración se aplica fuera del grafo mediante `p_cal = sigmoid(a · logit(p_raw) + b)`, con un par (a, b) por clase ajustado en validación.
 
-Se entrenaron tres semillas y se seleccionó la semilla 2 por tener el mejor AUROC medio de validación (0,831), decisión tomada sobre validación y no sobre test. La innovación técnica principal es la calibración post-hoc: se ajusta un par `(a, b)` por clase sobre los logits de las 8.805 imágenes de validación mediante `p_cal = sigmoid(a · logit(p_raw) + b)`, de modo que las probabilidades resultantes reflejen la prevalencia real de cada hallazgo. El trabajo asociado, *Class Weights Miscalibrate Chest X-ray Classifiers by a Predictable Amount*, documenta que el uso de pesos de clase en el entrenamiento introduce un sesgo de calibración cuantificable y corregible.
+Entrenamiento sobre NIH ChestX-ray14 (Wang et al., 2017) con la partición oficial por paciente: 77.719 imágenes de entrenamiento, 8.805 de validación y 25.596 de test, sin pacientes compartidos entre particiones. Se usaron volteos horizontales como aumento de datos, AdamW con tasa de aprendizaje 1e-4, batch de 128, entropía cruzada binaria ponderada por clase y parada temprana según AUROC medio de validación, en una GPU Kaggle T4. Se entrenaron tres semillas; el checkpoint publicado es la semilla 2, elegida por AUROC medio de validación (0,831) y no por test.
 
 ## Capacidades
 
-- Clasificación multi-etiqueta simultánea de 14 hallazgos torácicos sobre radiografía frontal de tórax.
-- Probabilidades calibradas por clase, interpretables como frecuencias esperadas (ECE medio de 0,011 tras calibración).
-- Mapas de activación de clase (7 × 7) como salida del propio grafo ONNX, útiles para localización aproximada y revisión cualitativa.
-- Inferencia ligera con ONNX Runtime, sin dependencia de PyTorch en producción; el autor reporta coincidencia con el modelo PyTorch dentro de 0,2 puntos porcentuales en tres imágenes de ejemplo.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un clasificador de imagen puro.
-- No incluye modo de razonamiento ni etiquetas think.
+- Clasificación multi-etiqueta de 14 hallazgos torácicos en radiografías frontales, con probabilidades independientes por hallazgo.
+- Calibración de probabilidades por clase mediante Platt scaling, con ECE medio de 0,011 tras calibrar.
+- Localización débil mediante mapas de activación de clase (7×7 para entrada 224×224), pensados para reescalarse a la radiografía original.
+- Inferencia portable en ONNX Runtime, sin dependencias de PyTorch.
+- No incluye generación de texto, razonamiento, tool calling, agentes ni capacidades multilingües.
+- No es un modelo multimodal: no acepta informes, texto clínico ni preguntas en lenguaje natural.
 
 ## Casos de uso
 
-- Investigación en clasificación débilmente supervisada: reproducción y comparación de resultados sobre el split oficial de ChestX-ray14 con métricas de calibración además de AUROC.
-- Estudio del efecto de los pesos de clase en la calibración: el checkpoint sirve como caso de referencia para medir cómo la cross-entropy ponderada desplaza las probabilidades y cómo Platt por clase lo corrige.
-- Selección de umbrales operativos en pipelines de cribado experimental: al estar calibradas las probabilidades, un umbral de 0,10 corresponde aproximadamente a una prevalencia esperada del 10 % para esa clase, lo que simplifica la elección de puntos de corte.
-- Auditoría de modelos mediante mapas de activación: la salida `cams` permite inspeccionar qué región de la radiografía impulsa cada puntuación y detectar falsos positivos asociados a artefactos o a errores de etiquetado, como el caso de cardiomegalia descrito por el autor.
-- Docencia y demostración en el navegador: el Space asociado ejecuta el ONNX en cliente, lo que permite ilustrar calibración y clasificación multi-etiqueta sin infraestructura de servidor.
-- Prototipado de sistemas de triaje en entornos de investigación: integración vía ONNX Runtime en servicios Python o C++ para experimentar con umbrales por hallazgo antes de cualquier validación externa.
-- Análisis de sensibilidad a la prevalencia: útil para estudiar cómo se degrada la calibración cuando la distribución del centro receptor difiere de la del dataset original (el autor documenta el caso de neumotórax, con media predicha de 0,065 frente a prevalencia de 0,104 en test).
+- Investigación en clasificación multi-etiqueta de radiología: sirve como línea base reproducible sobre la partición oficial de ChestX-ray14 para comparar arquitecturas o métodos de calibración.
+- Estudio de calibración de modelos médicos: el par de checkpoints bruto y calibrado permite medir el efecto de los pesos de clase sobre ECE y Brier score.
+- Experimentos de localización débil: las CAM permiten generar mapas de calor sobre hallazgos concretos sin anotaciones de caja delimitadora.
+- Prototipos de triaje académico: con probabilidades calibradas, un investigador puede fijar umbrales por hallazgo de forma más sensata que con sigmoides sin calibrar.
+- Extracción de características para modelos aguas abajo: el modelo puede actuar como extractor congelado en estudios de transferencia sobre otros datasets torácicos.
+- Demostración educativa en navegador: el Space asociado ejecuta el ONNX en cliente, útil para docencia sobre incertidumbre y calibración.
+- Auditoría de sesgo y prevalencia: útil para estudiar cómo cambia el rendimiento entre subpoblaciones o entre particiones con distinta prevalencia de hallazgos.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto de test oficial (25.596 imágenes, split por paciente):
+Resultados en el test oficial de NIH ChestX-ray14 (25.596 imágenes, partición por paciente):
 
 | Metrica | Valor |
 |---|---|
-| AUROC medio (14 hallazgos) | 0,803 (intervalo bootstrap por paciente al 95 %: 0,797 a 0,808) |
-| AUROC medio en validación (semilla 2) | 0,831 |
-| ECE medio, crudo → calibrado | 0,261 → 0,011 |
-| Brier score medio, crudo → calibrado | 0,174 → 0,058 |
+| AUROC medio (14 hallazgos) | 0,803 (intervalo bootstrap por paciente al 95%: 0,797 a 0,808) |
+| ECE medio, bruto a calibrado | 0,261 a 0,011 |
+| Brier score medio, bruto a calibrado | 0,174 a 0,058 |
+| AUROC medio en validación | 0,831 (semilla 2) |
 
-AUROC por hallazgo en test:
+AUROC por hallazgo:
 
-| Hallazgo | AUROC |
-|---|---|
-| Atelectasis | 0,759 |
-| Cardiomegaly | 0,874 |
-| Effusion | 0,822 |
-| Infiltration | 0,692 |
-| Mass | 0,807 |
-| Nodule | 0,745 |
-| Pneumonia | 0,703 |
-| Pneumothorax | 0,857 |
-| Consolidation | 0,733 |
-| Edema | 0,835 |
-| Emphysema | 0,918 |
-| Fibrosis | 0,812 |
-| Pleural thickening | 0,771 |
-| Hernia | 0,911 |
+| Hallazgo | AUROC | Hallazgo | AUROC |
+|---|---|---|---|
+| Atelectasis | 0,759 | Neumotórax | 0,857 |
+| Cardiomegaly | 0,874 | Consolidación | 0,733 |
+| Effusion | 0,822 | Edema | 0,835 |
+| Infiltración | 0,692 | Enfisema | 0,918 |
+| Masa | 0,807 | Fibrosis | 0,812 |
+| Nódulo | 0,745 | Engrosamiento pleural | 0,771 |
+| Neumonía | 0,703 | Hernia | 0,911 |
+
+Consistencia de la exportación: en el Space de demostración, el ONNX coincide con el modelo PyTorch dentro de 0,2 puntos porcentuales en las tres imágenes de ejemplo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja; DenseNet121 en float32 con entrada 1 × 3 × 224 × 224 ocupa del orden de decenas de megabytes de pesos, por lo que cabe holgadamente en cualquier GPU consumer y también en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; el autor entrenó en una Kaggle T4, pero la inferencia funciona en CPU con ONNX Runtime. Cualquier RTX, GTX o incluso un Apple Silicon vía Core ML/ONNX es suficiente.
-- Cabe en GPU consumer: sí, en todas las gamas actuales y en hardware integrado.
-- Opciones de despliegue: ONNX Runtime (Python, C++, C#, Java), ejecución en navegador vía el Space del autor, o exportación a otros runtimes compatibles con ONNX. No hay pesos GGUF ni safetensors en el repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño reducido del modelo, se espera inferencia en milisegundos por imagen en CPU moderna y sub-milisegundo en GPU, pero el autor no publica cifras.
+- Inferencia en CPU: viable para uso individual en un único grafo ONNX de DenseNet121 a 224×224; el tamaño exacto del fichero no está disponible en la información proporcionada.
+- VRAM: no se indica cifra concreta; por la arquitectura (DenseNet121 a 224×224 con batch 1) el requisito es reducido y cabe en GPUs de consumo.
+- GPU recomendadas: no se especifican en la ficha; el autor entrenó en una Kaggle T4.
+- Cabe en GPU de consumo: sí, dado el tamaño y la resolución de entrada, aunque no se publican mediciones de latencia.
+- Opciones de despliegue: ONNX Runtime (Python y navegador vía Space), sin soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | AUROC medio en ChestX-ray14 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MHkhan50/chestxray14-densenet121-calibrated | DenseNet121 (~8 M, no confirmado) | 224 × 224 | 0,803 (test oficial, con calibración) | MIT (research only declarado) | ONNX en HF |
-| DenseNet121 baseline de Wang et al. (2017) | DenseNet121 | 224 × 224 | 0,745 (referencia publicada en el paper original) | según implementación | Repos académicos |
-| Otros clasificadores ChestX-ray14 en HF | no disponible | no disponible | no disponible | variable | variable |
+| Modelo | Arquitectura | Contexto/entrada | AUROC medio en ChestX-ray14 | Calibración | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Este modelo (DenseNet121 calibrado) | DenseNet121 | 224×224×3 | 0,803 (test oficial) | Platt por clase | MIT | Hugging Face, ONNX |
+| Wang et al. (2017), línea base ChestX-ray14 | ResNet-50 / DenseNet-121 | 224×224 | Resultados publicados en el paper original (no reproducidos aquí) | Sin calibrar | Uso académico del dataset | Peso no incluido en esta ficha |
+| Clasificadores DenseNet121 sin calibrar sobre ChestX-ray14 | DenseNet121 | 224×224 | no disponible | Sin calibrar | Variable | Múltiples repositorios públicos, no comparados aquí |
 
-La comparación con el baseline de Wang et al. se incluye como referencia histórica del propio dataset; el autor no publica una tabla comparativa con otros checkpoints de la comunidad. No se dispone de datos verificados de alternativas concretas en la información proporcionada.
+No se dispone en la información proporcionada de comparativas directas con otros checkpoints concretos de Hugging Face.
 
 ## Limitaciones y advertencias
 
-- Uso solo en investigación: el autor declara explícitamente que no es un dispositivo médico y que las salidas no son diagnósticos ni deben usarse para atención al paciente.
-- Las etiquetas de ChestX-ray14 se extrajeron de informes radiológicos mediante NLP y contienen errores; el propio autor documenta un falso positivo de cardiomegalia que corresponde a otra película del mismo paciente etiquetada como "No Finding".
-- Un único dataset y un único sistema hospitalario, sin validación externa; cualquier otro centro requeriría recalibrar con sus propios pacientes.
-- El conjunto de test está más enfermo que el de validación (62 % frente a 43 % de imágenes con algún hallazgo), lo que provoca subestimación tras la calibración en algunas clases: neumotórax tiene media predicha de 0,065 frente a una prevalencia de 0,104.
+- Aviso explícito del autor: uso exclusivamente investigador, no es un dispositivo médico; las salidas no son diagnósticos y no deben usarse para atención al paciente.
+- Las etiquetas de NIH ChestX-ray14 se extrajeron automáticamente de informes radiológicos mediante NLP y contienen errores.
+- Entrenado y evaluado con un único dataset de un único sistema hospitalario; no hay validación externa.
+- El test es más grave que la validación (62% frente a 43% de imágenes con algún hallazgo), lo que distorsiona la calibración: el neumotórax queda subpredicho (media 0,065 frente a prevalencia 0,104). Cualquier otro centro debe recalibrar sobre sus propios pacientes.
 - Hallazgos más débiles: infiltración (AUROC 0,692) y neumonía (AUROC 0,703).
-- Riesgo de alucinación en el sentido de falsos positivos y falsos negativos: los mapas de activación muestran falsos positivos que siguen líneas de la pared torácica, lo que sugiere dependencia de artefactos.
-- Aunque la licencia es MIT, la model card incluye la etiqueta `research-only` y un aviso explícito contra el uso clínico; conviene tratar esa restricción como condición de uso aunque no esté reflejada en el texto legal de la licencia.
-- Sin soporte multilingüe ni de texto: no es un modelo de lenguaje y no debe evaluarse como tal.
+- Solo acepta radiografías frontales en escala de grises; no cubre proyecciones laterales ni otras modalidades.
+- La licencia declarada es MIT, pero la model card restringe el uso a investigación; conviene revisar esa contradicción antes de cualquier uso derivado.
+- Al ser un clasificador sobre etiquetas minadas de informes, hereda los sesgos de codificación y prevalencia del dataset de origen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/chestxray14-densenet121-calibrated
-- Demo en el navegador (Space): https://huggingface.co/spaces/MHkhan50/chest-xray-14-findings
-- Repositorio de código: https://github.com/MHKhan50/lung-disease-classification
+- Demo en el navegador: https://huggingface.co/spaces/MHkhan50/chest-xray-14-findings
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.23840865
-- Software y resultados (Zenodo): https://doi.org/10.5281/zenodo.23065563
-- Dataset original: Wang, X., Peng, Y., Lu, L., Lu, Z., Bagheri, M. and Summers, R. M. (2017), *ChestX-ray8: Hospital-scale chest X-ray database and benchmarks on weakly-supervised classification and localization of common thorax diseases*, CVPR.
+- Código y resultados (Zenodo): https://doi.org/10.5281/zenodo.23065563
+- Repositorio GitHub: https://github.com/MHKhan50/lung-disease-classification
+- Dataset original (Wang et al., CVPR 2017): NIH ChestX-ray14

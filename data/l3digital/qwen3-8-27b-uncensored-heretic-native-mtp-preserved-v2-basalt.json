@@ -5,7 +5,7 @@
   "author": "L3Digital",
   "url": "https://huggingface.co/L3Digital/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v2-Basalt",
   "created_at": "2026-12-19T21:12:06.000Z",
-  "updated_at": "2026-12-23T12:50:55.000Z",
+  "updated_at": "2026-12-24T20:42:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2383,
+  "downloads_30d": 2531,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

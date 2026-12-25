@@ -5,7 +5,7 @@
   "author": "ChangyuLiu",
   "url": "https://huggingface.co/ChangyuLiu/deepseek_v41-vision",
   "created_at": "2026-12-17T06:27:25.000Z",
-  "updated_at": "2026-12-17T06:28:36.000Z",
+  "updated_at": "2026-12-25T01:48:57.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-feature-extraction",
@@ -16,6 +16,7 @@
     "safetensors",
     "deepseek_v41_vision",
     "feature-extraction",
+    "vision-encoder",
     "deepseek_v41",
     "image-feature-extraction",
     "custom_code",
@@ -25,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 411842560,
   "parameters_human": "411.8M",
@@ -42,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "ChangyuLiu/deepseek_v41_vision",
+  "renamed_at": "2026-12-25T02:55:36.405Z",
   "benchmarks": [],
   "sources": []
 }

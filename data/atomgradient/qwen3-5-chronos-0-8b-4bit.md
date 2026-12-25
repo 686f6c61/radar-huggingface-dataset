@@ -2,79 +2,87 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-0.8B-4bit es una adaptación cuantizada a 4 bits del modelo base Qwen/Qwen3.5-0.8B, publicada por el usuario AtomGradient en Hugging Face. Su propósito es ejecutar generación de texto de un modelo Qwen 3.5 de 0,8 mil millones de parámetros en dispositivos locales mediante el runtime Chronos (versión 0.6.16), con soporte para Apple Metal y CPU SIMD. El paquete emplea pesos en formato safetensors cuantizados a 4 bits y se distribuye junto a ficheros puente `.v9rk` para funciones opcionales de memoria del runtime.
+Qwen3.5-Chronos-0.8B-4bit es un paquete de modelo `llm` en cuantizacion de 4 bits publicado por AtomGradient, construido sobre la familia Qwen3.5 y distribuido como "lockless model package" para el runtime Chronos v0.7.0. Segun la model card, incluye un puente continuo de roles denominado `256d` role-manifold bridge, orientado a ejecucion on-device con enrutado `AUTO` inferior a 2 ms entre backends `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, ademas de arbitraje Tier-2 `VSP1` sin texto y relay Path B.
 
-La relevancia de esta ficha es limitada: se trata de un repositorio con 8 descargas y 0 likes, creado en diciembre de 2026, sin model card técnica detallada, sin licencia declarada y sin resultados de benchmarks. El único dato verificable sobre el modelo base es su nombre (Qwen3.5-0.8B) y su origen en Qwen; el resto de especificaciones (arquitectura, contexto, idiomas, licencia) no está disponible en la información proporcionada.
+El modelo se presenta como una pieza de un stack de inferencia y aprendizaje continuo (paquetes `chronos-learn==0.7.0` y `chronos-infer==0.7.0`), no como un checkpoint convencional autocontenido. El repositorio ocupa 0,5 GB y se distribuye en formato safetensors con licencia Apache 2.0. La informacion publica disponible es muy escasa: no se detallan datos de entrenamiento, benchmarks ni composicion del dataset, y la model card remite a `NOTICE.md` y `LICENSE-weights.txt` para atribucion y licencia de los pesos subyacentes.
 
-## Especificaciones técnicas
+Su relevancia actual es limitada pero especifica: interesa a quien evalue despliegues on-device de modelos pequenos con enrutado multi-backend y mecanismos de aprendizaje continuo, no a quien busque un modelo generalista con documentacion exhaustiva.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag `qwen3_5` sugiere familia Qwen 3.5, sin detalle de arquitectura) |
-| Parámetros totales | no disponible (el nombre indica 0.8B, dato no verificado en la información) |
-| Parámetros activos | no disponible |
+| Arquitectura | Qwen3.5 (transformer) segun tags; detalles internos no disponibles |
+| Parametros totales | 0.8B segun el nombre del repositorio; alcance del recuento sin verificar |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 4-bit (safetensors) |
+| Tipos de cuantizacion | 4-bit (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (4-bit) + ficheros puente `.v9rk` |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Qwen3.5-0.8B en la documentación proporcionada. La model card únicamente indica que el paquete adapta los pesos de Qwen/Qwen3.5-0.8B para el backend Chronos 0.6.16, con cuantización a 4 bits y ejecución sobre Apple Metal o CPU SIMD. No se detallan datos de entrenamiento, número de tokens, composición del dataset ni si hubo fases de RLHF o DPO.
+La model card identifica el modelo como miembro de la familia Qwen3.5, con etiquetas `qwen3_5`, `chronos`, `on-device`, `continual-learning` y `llm`. No se documenta la arquitectura interna mas alla de esa pertenencia: no hay informacion sobre numero de capas, dimension de atencion, tipo de atencion (estandar o lineal), ni sobre si emplea mezcla de expertos. El nombre del repositorio sugiere 0.8B de parametros, pero la propia ficha de Hugging Face advierte que el alcance del recuento de parametros no esta verificado.
 
-La innovación técnica declarada se limita al propio runtime Chronos: un SDK (`chronos-infer==0.6.16`) que expone una sesión de inferencia (`LLMSession`) con opción `disable_thinking=True`, formateo de prompts mediante `format_capsule_prompt` y generación con `max_new_tokens`. El manifiesto del repositorio incluye tamaños y checksums SHA-256 de los ficheros, y los ficheros `.v9rk` habilitan funciones opcionales de memoria del runtime. No se mencionan técnicas como decodificación especulativa, atención lineal ni arquitecturas híbridas.
+El componente diferencial declarado es el "signed `256d` continuous role-manifold bridge" para Chronos v0.7.0, junto con un mecanismo de enrutado `AUTO` entre cinco backends (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencia declarada inferior a 2 ms, arbitraje Tier-2 `VSP1` sin texto y relay Path B. No se aportan datos sobre tokens de entrenamiento, composicion del dataset, ni sobre si hubo RLHF, DPO o ajuste por instrucciones. Tampoco se describe ninguna innovacion de decodificacion especulativa ni de atencion lineal.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante el runtime Chronos.
-- Modo de razonamiento desactivable (`disable_thinking=True` en la API del SDK), lo que sugiere que el modelo base soporta etiquetas think.
-- Ejecución en dispositivo local sobre Apple Metal y CPU SIMD.
-- Funciones opcionales de memoria del runtime a través de ficheros `.v9rk`.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo en la información disponible.
+- Generacion de texto como capacidad base derivada de la familia Qwen3.5; el alcance concreto no esta documentado en la model card.
+- Ejecucion on-device con enrutado automatico entre backends de aceleracion por hardware (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`).
+- Aprendizaje continuo, segun la etiqueta `continual-learning` y el ecosistema `chronos-learn`.
+- Arbitraje Tier-2 `VSP1` sin texto y relay Path B, mecanismos propios del runtime Chronos.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo pensamiento, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en portátiles Apple Silicon: el paquete está diseñado para ejecutarse sobre Metal con pesos de 4 bits, lo que permite generar texto en un Mac sin GPU dedicada usando el SDK Chronos.
-- Prototipado de aplicaciones de chat offline: el ejemplo de la model card muestra una sesión `LLMSession` que responde a preguntas cortas ("What is the capital of Japan?"), útil para asistentes locales sin conexión.
-- Evaluación de runtimes alternativos: sirve para probar el SDK Chronos 0.6.16 frente a otros runtimes (llama.cpp, Ollama) con un modelo pequeño de la familia Qwen 3.5.
-- Pruebas de cuantización 4-bit en safetensors: el repositorio permite validar la calidad de la cuantización 4-bit de un modelo de 0,8B en tareas de generación corta.
-- Integración en pipelines de CI para verificación de formato de pesos: el manifiesto con checksums SHA-256 facilita comprobar la integridad de los ficheros descargados.
-- Experimentación con funciones de memoria del runtime: los ficheros `.v9rk` permiten probar las capacidades opcionales de memoria de Chronos en un modelo pequeño.
+- Inferencia on-device en portatiles y equipos de sobremesa: el modelo se distribuye en 4 bits con un repositorio de 0,5 GB y un runtime que selecciona backend automaticamente entre Metal, CUDA, OpenVINO, Vulkan y CPU SIMD, lo que permite desplegarlo en equipos sin GPU dedicada o con GPU integrada.
+- Prototipado de pipelines de aprendizaje continuo: la etiqueta `continual-learning` y el paquete `chronos-learn` apuntan a escenarios de actualizacion incremental del modelo en local, utiles para experimentacion academica con modelos pequenos.
+- Evaluacion de enrutado multi-backend: el enrutado `AUTO` con latencia declarada inferior a 2 ms permite comparar el rendimiento de Metal, CUDA, OpenVINO, Vulkan y CPU SIMD sobre la misma carga de trabajo.
+- Aplicaciones de texto de baja latencia en local: un modelo de 0.8B en 4 bits es adecuado para tareas de clasificacion, resumen corto o generacion asistida donde la privacidad de los datos exige no salir del dispositivo.
+- Integracion en entornos Apple Silicon: el soporte explicito de `APPLE_METAL` lo hace candidato para aplicaciones de escritorio en macOS que necesiten un LLM embebido.
+- Arbitraje de decisiones sin texto: el mecanismo Tier-2 `VSP1` descrito en la model card sugiere uso en sistemas de seleccion de ruta o de rol dentro de un runtime mayor, aunque la documentacion publica no detalla su interfaz.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la información proporcionada. El tamaño del repositorio es de 0,5 GB, lo que da una cota superior aproximada del espacio en disco necesario, pero no se confirma el consumo en VRAM.
-- GPU recomendadas: no disponible. La model card indica soporte para Apple Metal y CPU SIMD, sin mencionar GPU NVIDIA ni AMD.
-- Cabe en consumer GPU: no confirmado; el runtime declarado es Apple Metal / CPU SIMD.
-- Opciones de despliegue: SDK Chronos (`chronos-infer==0.6.16`) con `LLMSession.open(...)`; descarga mediante `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 0,5 GB en disco en cuantizacion de 4 bits, pero la ficha advierte que no debe inferirse el tamano de pesos ni la VRAM a partir del recuento de parametros.
+- GPU recomendadas: no disponibles. Los backends declarados son `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, lo que cubre GPU Apple, NVIDIA, Intel y cualquier GPU con Vulkan.
+- Cabe en GPU de consumo: previsiblemente si, dado el tamano del repositorio (0,5 GB), aunque no hay confirmacion oficial en la informacion disponible.
+- Opciones de despliegue: paquetes `chronos-learn==0.7.0` y `chronos-infer==0.7.0`, con descarga mediante `hf download`. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se declara una latencia de enrutado `AUTO` inferior a 2 ms; no hay datos de latencia de generacion ni de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de este modelo, por lo que la comparativa cuantitativa no es posible. A modo de referencia estructural:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-Chronos-0.8B-4bit | no disponible (nombre indica 0.8B) | no disponible | no disponible | Hugging Face (8 descargas) | Adaptación 4-bit para runtime Chronos |
-| Qwen/Qwen3.5-0.8B | no disponible en la información | no disponible | no disponible | Hugging Face (modelo base citado) | Pesos originales sin cuantizar |
-| Otras alternativas de 0,8B | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de modelos comparables |
+| Qwen3.5-Chronos-0.8B-4bit | 0.8B (sin verificar) | no disponible | apache-2.0 | safetensors (4-bit) | Runtime Chronos, on-device, continual-learning |
+| Alternativas de la familia Qwen3.5 | no disponible | no disponible | no disponible | no disponible | No se aportan datos en la informacion disponible |
+| Otros modelos on-device de ~0.8B | no disponible | no disponible | no disponible | no disponible | No se aportan datos en la informacion disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en la información proporcionada; no se puede confirmar el uso comercial.
-- No hay model card técnica con arquitectura, contexto, idiomas ni datos de entrenamiento.
-- El repositorio tiene 8 descargas y 0 likes, lo que indica una validación comunitaria muy baja.
-- El alcance del recuento de parámetros no está verificado; no se debe inferir tamaño de pesos ni VRAM a partir del nombre.
-- El runtime Chronos 0.6.16 es específico y poco extendido; la portabilidad a otros motores de inferencia no está documentada.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible.
-- La dependencia de ficheros `.v9rk` para funciones de memoria implica que su omisión desactiva esas capacidades.
+- Documentacion muy escasa: la model card no describe arquitectura interna, datos de entrenamiento, idiomas ni capacidades concretas, lo que dificulta evaluar su idoneidad en produccion.
+- El recuento de parametros (0.8B) procede del nombre del repositorio y no esta verificado, segun la propia ficha de Hugging Face.
+- No hay benchmarks publicados, por lo que no existe evidencia cuantitativa de calidad frente a alternativas.
+- Dependencia de un runtime propietario del ecosistema Chronos (`chronos-learn`, `chronos-infer` en version 0.7.0): el modelo no se presenta como checkpoint estandar cargable en vLLM, llama.cpp u Ollama.
+- La licencia del repositorio es Apache 2.0, pero la model card remite a `LICENSE-weights.txt` y `NOTICE.md` para la licencia y atribucion de los pesos subyacentes; conviene revisarlos antes de un uso comercial.
+- Riesgo de alucinacion y sesgos: no disponible, al no haber evaluaciones publicadas.
+- Idiomas soportados: no disponible.
+- El mecanismo de arbitraje `VSP1` y el relay Path B no estan documentados publicamente en la informacion disponible, lo que limita la reproducibilidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-4bit
-- Modelo base citado: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Aviso de atribución de pesos: NOTICE.md (referenciado en la model card, sin URL directa en la información)
-- SDK Chronos: `chronos-infer==0.6.16` (instalable vía pip, sin URL de repositorio en la información)
+- Repositorio en Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-4bit
+- NOTICE.md (referenciado en la model card): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-4bit/blob/main/NOTICE.md
+- LICENSE-weights.txt (referenciado en la model card): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-4bit/blob/main/LICENSE-weights.txt
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

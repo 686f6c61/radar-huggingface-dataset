@@ -2,92 +2,96 @@
 
 ## Resumen
 
-`Atlas3D/llama.cpp-sm70-cuda12.9` no es un modelo de lenguaje, sino una distribución binaria de llama.cpp compilada específicamente para GPUs NVIDIA Volta (arquitectura `sm_70`, principalmente Tesla V100). El repositorio empaqueta el runtime `llama.cpp` en su versión `0.7.0-dev`, congelada en el commit upstream `f74e2fa6a31cc33ab4ee4ae516641cfe62df3924`, junto con dos parches locales (uno de ellos para corregir un fallo de despacho en Flash Attention con 16 columnas en Volta) y un conjunto de artefactos de validación.
+`Atlas3D/llama.cpp-sm70-cuda12.9` no es un modelo de lenguaje, sino una distribucion binaria de `llama.cpp` compilada especificamente para GPU NVIDIA Volta (`sm_70`, Tesla V100) con CUDA 12.9. El autor, Atlas3D, la publica bajo licencia MIT con el objetivo de cubrir un hueco que CUDA 13.0 dejo abierto: la eliminacion del soporte de compilacion y de librerias CUDA para Volta. Incluye un parche para evitar un fallo de despacho de Flash Attention con MMA de 16 columnas en Volta y otro para omitir operaciones LoRA con escala efectiva cero.
 
-El problema que aborda es la falta de soporte fiable de llama.cpp en hardware Volta, que NVIDIA ya no cubre con las versiones más recientes de CUDA y cuyos kernels requieren compilación específica para `sm_70`. La distribución incluye binarios precompilados con CUDA 12.9 y validaciones numéricas documentadas contra una CPU de referencia, lo que permite a operadores de V100 desplegar inferencia GGUF sin recompilar desde fuente.
+El paquete ocupa 46,6 MB en formato `.tar.zst` y contiene los binarios (`llama-server`, `llama-cli`, `llama-bench`, `llama-quantize`, `llama-perplexity`, `test-backend-ops`), librerias compartidas, sumas SHA256, parches y ficheros de auditoria. Esta compilado desde el commit `f74e2fa` de `ggml-org/llama.cpp` con GCC 13.3.0 y NVCC 12.9.86. Es relevante para operadores con V100 que necesiten seguir ejecutando modelos GGUF en produccion tras la retirada de Volta en CUDA 13.
 
-La relevancia es acotada pero real: la V100 PCIe de 32 GB sigue siendo hardware abundante en entornos de investigación y clusters legacy, y este paquete ofrece una vía de despliegue reproducible con trazabilidad de fallos (incluido un fallo histórico de `Q5_1` en `MUL_MAT` que el autor documenta explícitamente como no resuelto). No incluye pesos de modelo; el consumidor debe aportar sus propios ficheros GGUF.
+La release se publica con una advertencia explicita: un fallo historico de `MUL_MAT` con cuantizacion `Q5_1`/`F32` (NMSE 1,48022 veces el limite) no ha podido reproducirse porque no se guardaron las entradas aleatorias, por lo que `REVALIDATION.json` queda en `passed: false` y `release_ready: false`, sin marcador `BUILD-OK`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Runtime de inferencia llama.cpp (no es un modelo); kernels CUDA compilados para `sm_70` |
-| Parametros totales | no disponible (no aplica) |
-| Parametros activos | no disponible (no aplica) |
-| Longitud de contexto | no disponible (depende del modelo GGUF cargado) |
-| Tipos de cuantizacion | Soporta los formatos GGUF de llama.cpp; validado numéricamente con `Q4_K`, `Q6_K`, `F32`; `Q5_1` con fallo histórico sin resolver |
-| Idiomas soportados | no disponible (depende del modelo cargado) |
+| Arquitectura | No aplica: distribucion binaria de `llama.cpp` (runtime de inferencia GGUF), no un modelo |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible (no es un modelo) |
+| Longitud de contexto | No disponible (depende del modelo GGUF cargado) |
+| Tipos de cuantizacion | Soporta los formatos GGUF de `llama.cpp`; validado numericamente solo con `Q4_K_M` y parcialmente con `Q5_1` |
+| Idiomas soportados | No disponible (depende del modelo cargado) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (runtime); binarios distribuidos como `llama.cpp-f74e2fa-cuda12.9-sm70-linux-x64.tar.zst` (46.636.322 bytes) |
+| Formato de pesos | No aplica: el paquete es un archivo `.tar.zst` con binarios y librerias; los pesos GGUF los aporta el usuario |
 
 ## Arquitectura y entrenamiento
 
-No se trata de un modelo entrenado, sino de una cadena de herramientas de inferencia. El artefacto principal es un tarball con binarios de llama.cpp compilados para CUDA 12.9 y arquitectura `sm_70`, acompañado de `SHA256SUMS`, `REVALIDATION.json`, `REVALIDATION.md`, `VALIDATION.json` y `validation-corpus.txt` (estos dos últimos referenciados pero no publicados como ficheros independientes en la raíz del repositorio). Se incluyen dos parches: `source-local.patch`, que introduce un salto de LoRA con escala cero en `src/llama-graph.cpp` (sin pruebas de ejecución ni regresión registradas), y `sm70-flash-attention.patch`, que corrige un caso de crash en el despacho de 16 columnas de `FLASH_ATTN_EXT` en Volta.
+No aplica en el sentido habitual: no hay arquitectura de red neuronal ni entrenamiento. El artefacto es un build de `llama.cpp` compilado con NVCC 12.9.86 y GCC 13.3.0 contra el commit `f74e2fa6a31cc33ab4ee4ae516641cfe62df3924` (version `0.7.0-dev (build 1, commit f74e2fa-modified)`, que incluye el soporte `qwen35moe`). El codigo CUDA embebido apunta exclusivamente a `sm_70`, por lo que no funciona en GPU no Volta.
 
-La validación registrada cubre tres ejecuciones completas de `test-backend-ops` sobre 8 familias de operadores filtradas (`MUL_MAT.*`, `FLASH_ATTN_EXT`, `SSM_CONV.*`, `GATED_DELTA_NET.*`, `RMS_NORM`, `ROPE`, `SOFT_MAX`), con 29.352 casos soportados aprobados (9.784 por ejecución) y 5.379 casos no soportados omitidos. La verificación numérica de modelo se limita a inferencia de texto con un único GGUF (`MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf`, arquitectura `qwen35moe`) sobre cuatro ventanas de 512 tokens (1.020 posiciones puntuadas), con KLD media de 0,000597 frente a CPU, 99,510 % de coincidencia en top-p y 0,072694 % de diferencia relativa absoluta de perplejidad. El parche de Flash Attention se valida con 12.012 casos soportados en 3 ejecuciones completas sin fallos.
+Sobre el upstream se aplican dos parches: `sm70-flash-attention.patch` (SHA256 `fd61cc17...`) evita el despacho MMA de 16 columnas no soportado en Volta dentro de `ggml/src/ggml-cuda/fattn.cu` y cae al kernel de 32 columnas existente; `source-local.patch` (SHA256 `f1886f55...`) omite operaciones de adaptadores LoRA cuando la escala efectiva es cero en `src/llama-graph.cpp`. La validacion numerica cubre 8 familias filtradas de `test-backend-ops` con 29.352 casos superados y 5.379 no soportados o saltados, mas inferencia solo texto sobre `MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf` con 1.020 posiciones evaluadas y perplejidad aproximada de 1,155.
 
 ## Capacidades
 
-- Ejecución de inferencia GGUF sobre GPUs NVIDIA Volta (`sm_70`), incluyendo Tesla V100 PCIe de 32 GB.
-- Soporte de Flash Attention en Volta mediante parche específico (corrige el caso de crash con `hsk=128, hsv=128, nh=1, nr23=[8,1], kv=5003, nb=4`).
-- Cobertura de operadores verificada en `MUL_MAT.*`, `FLASH_ATTN_EXT`, `SSM_CONV.*`, `GATED_DELTA_NET.*`, `RMS_NORM`, `ROPE` y `SOFT_MAX`.
-- Compatibilidad con arquitecturas GGUF de tipo MoE (validado con `qwen35moe`).
-- No incluye soporte de descarga de modelos por HTTPS (OpenSSL deshabilitado).
-- No incluye soporte multi-GPU (NCCL deshabilitado).
-- No incluye soporte multimodal verificado (`libmtmd.so.0.7.0` sin probar).
-- No incluye decodificación especulativa validada (DSpark/MTP sin probar).
+- Ejecucion de modelos GGUF en GPU Volta (`sm_70`) mediante `llama-server`, `llama-cli`, `llama-bench`, `llama-quantize`, `llama-perplexity` y `test-backend-ops`.
+- Servidor HTTP local con `llama-server` (pensado para enlazarse a localhost, ya que OpenSSL/HTTPS esta desactivado con `LLAMA_CURL=OFF`).
+- Benchmarking de rendimiento con `llama-bench` y evaluacion de perplejidad con `llama-perplexity`.
+- Cuantizacion de modelos con `llama-quantize` (solo se ha probado `--help`; no hay ejecucion completa validada).
+- Soporte de LoRA con la correccion de escala cero incluida en `source-local.patch` (parche no probado segun la model card).
+- Sin soporte multimodal validado: `libmtmd` no se ha probado.
+- Sin NCCL multi-GPU y sin descargas HTTPS integradas.
 
 ## Casos de uso
 
-- Despliegue de inferencia en clusters legacy con Tesla V100: el paquete permite ejecutar modelos GGUF en V100 PCIe 32 GB sin recompilar llama.cpp desde fuente ni resolver manualmente las incompatibilidades de CUDA 12.9 con `sm_70`.
-- Servicio de inferencia de texto en investigación: adecuado para cargas de trabajo con modelos MoE cuantizados en `Q4_K`/`Q6_K` sobre corpus de baja perplejidad, donde la validación numérica registrada (KLD 0,000597 frente a CPU) es representativa.
-- Reproducibilidad de resultados: los artefactos `REVALIDATION.json`, `SHA256SUMS` y los parches permiten auditar la cadena de compilación y verificar la integridad del binario antes de desplegarlo.
-- Benchmarking de hardware Volta: útil para comparar throughput de V100 frente a GPUs más modernas con la misma versión de llama.cpp, aunque las tablas de velocidad del README carecen de logs crudos asociados.
-- Corrección de fallos de Flash Attention en Volta: el parche `sm70-flash-attention.patch` puede reutilizarse en compilaciones propias para evitar el crash en el caso de despacho de 16 columnas.
-- Entornos aislados sin acceso a red: al tener OpenSSL deshabilitado, el binario es apropiado para despliegues air-gapped donde los GGUF se transfieren por otros medios.
+- Inferencia de modelos GGUF en Tesla V100: el caso principal. Permite seguir sirviendo modelos en V100 tras la retirada de Volta en CUDA 13.0, usando CUDA 12.9 y driver R580 o superior.
+- Servidor de inferencia local con `llama-server`: despliegue en un host Linux x86-64 con V100 PCIe 32 GB, enlazado a localhost y con modelos GGUF locales, sin dependencia de descargas HTTPS.
+- Evaluacion de perplejidad en hardware Volta: `llama-perplexity` permite medir la calidad de modelos GGUF cuantizados antes de desplegarlos, usando la misma build que se usara en produccion.
+- Benchmarking comparativo en V100: `llama-bench` facilita medir throughput y latencia por configuracion de cuantizacion y contexto en el mismo entorno compilado.
+- Entornos aislados sin acceso a internet: al estar desactivado `LLAMA_CURL`, el binario encaja en redes air-gapped donde los modelos se copian manualmente al host.
+- Auditoria de backend CUDA: `test-backend-ops` permite verificar la correccion numerica de las operaciones CUDA en `sm_70` antes de aceptar una actualizacion del runtime.
+- Flujos con adaptadores LoRA: el parche `source-local.patch` evita operaciones innecesarias cuando la escala efectiva es cero, util en pipelines que alternan adaptadores (aunque el parche no esta probado).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Las tablas de velocidad de `llama-bench` y `llama-server` incluidas en el README y en `RELEASE-NOTES.md` no tienen logs crudos ni ficheros JSON asociados en el repositorio; `REVALIDATION.json` registra `"speed_results": "placeholder requested"`. Los únicos datos numéricos verificables son los de validación numérica (KLD, coincidencia top-p, diferencia de PPL) y los recuentos de casos de `test-backend-ops`, ya citados en la sección de arquitectura.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las tablas de velocidad del README y de `RELEASE-NOTES.md` no tienen ficheros JSON ni logs de benchmark asociados en el repositorio, y que `REVALIDATION.json` contiene `"speed_results": "placeholder requested"`.
+
+Los unicos datos numericos de validacion disponibles son:
+
+| Prueba | Resultado |
+|---|---|
+| `test-backend-ops` (8 familias filtradas) | 29.352 superados, 0 fallos, 5.379 no soportados o saltados |
+| Inferencia texto `MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf` | 1.020 posiciones, PPL ~ 1,155 |
+| `MUL_MAT` `Q5_1`/`F32` (historico) | NMSE 0,000740110 frente a limite 0,000500000 (1,48022x), no reproducible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: depende del GGUF cargado; el entorno validado es una Tesla V100 PCIe de 32 GB.
-- GPU soportadas: exclusivamente Volta `sm_70` (Tesla V100 PCIe 32 GB validada; V100 SXM2/16 GB y Titan V no validadas). El código máquina CUDA embebido es solo `sm_70`, por lo que no funciona en GPUs no Volta.
-- Cabe en GPU consumer: no, al estar compilado únicamente para `sm_70`; las RTX consumer (Turing, Ampere, Ada) no están cubiertas.
-- Opciones de despliegue: binarios `llama.cpp` incluidos en el tarball; no se documenta integración con vLLM, TGI, Ollama ni llama-cpp-python.
-- Latencia y throughput: no disponibles (las tablas del README carecen de logs de respaldo).
-- Requisitos de sistema: driver NVIDIA `580.178.04` en el host de validación, glibc y CPU ISA no especificados; validado sobre un directorio preexistente desempaquetado, no sobre una imagen de sistema limpia.
+- VRAM: no disponible como cifra fija; depende del modelo GGUF y del contexto. La validacion se hizo en una Tesla V100 PCIe de 32 GB.
+- GPU: exclusivamente NVIDIA Volta (`sm_70`). Validado en Tesla V100 PCIe 32 GB; V100 SXM2 16 GB y Titan V no estan probados. No funciona en GPU no Volta.
+- GPU de consumo: no aplica; el codigo CUDA embebido solo incluye `sm_70`.
+- Sistema operativo: Linux x86-64 con `glibc >= 2.38`, `libstdc++` con `GLIBCXX_3.4.32` o superior y `libgomp`.
+- CPU: x86-64 con SSE4.2, AVX, AVX2, FMA, F16C y BMI2 (`GGML_NATIVE=OFF`).
+- Driver NVIDIA: compatible con Volta, `>= 575.57.08`; validado con `580.178.04`. R580 es la ultima rama que soporta Volta.
+- Librerias externas: `libcudart.so.12`, `libcublas.so.12`, `libcublasLt.so.12` (preferiblemente de CUDA 12.9) y `libcuda.so.1` del driver. Las librerias de CUDA 13 no sustituyen a las de CUDA 12.
+- Opciones de despliegue: binarios `llama-server`, `llama-cli`, `llama-bench`, `llama-quantize`, `llama-perplexity` y `test-backend-ops` incluidos en el archivo `.tar.zst`.
+- Latencia y throughput: no disponibles; no hay datos de benchmark publicados en el repositorio.
 
 ## Comparativa con modelos similares
 
-| Distribución | Hardware objetivo | Versión upstream | Parches incluidos | Validación numérica | Licencia |
-|---|---|---|---|---|---|
-| `Atlas3D/llama.cpp-sm70-cuda12.9` | Volta `sm_70` (V100 PCIe 32 GB) | `f74e2fa` (0.7.0-dev, 2026-10-20) | `source-local.patch`, `sm70-flash-attention.patch` | Sí, limitada a un GGUF y 1.020 posiciones | MIT |
-| llama.cpp upstream (ggml-org) | Multi-arquitectura | Última disponible | No | No documentada por release | MIT |
-| Compilaciones CUDA comunitarias para V100 | Volta `sm_70` | Variable | Variable | Generalmente no documentada | Variable |
-
-No se dispone de información sobre otras distribuciones comparables con validación numérica publicada; los datos de la tabla se limitan a lo que consta en la información proporcionada.
+No disponible. No se han proporcionado datos de otras builds de `llama.cpp` para Volta ni de runtimes alternativos con los que comparar parametros, rendimiento o licencia.
 
 ## Limitaciones y advertencias
 
-- Fallo histórico de `Q5_1` sin resolver: un caso `Q5_1`/`F32` `MUL_MAT` (`m=16, n=1, k=256`) registró NMSE 0,000740110 frente al límite 0,000500000 (1,48022×) sin guardar los tensores de entrada, por lo que no se puede descartar un defecto aritmético de `Q5_1` en CUDA Volta.
-- `REVALIDATION.json` registra `passed: false` y `release_ready: false`; la puerta interna de calificación de release está marcada como falsificada.
-- Alcance numérico estrecho: un solo modelo (`MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf`), solo texto, cuatro ventanas de 512 tokens y corpus de baja perplejidad (PPL ~ 1,155). No hay validación para otras arquitecturas, cuantizaciones, contextos largos ni entradas multimodales.
-- `source-local.patch` (salto de LoRA con escala cero) no tiene prueba de ejecución ni regresión registrada.
-- `llama-quantize` solo se probó con `--help` (código de salida 1), no sobre una carga real de cuantización.
-- Validación en un único hardware y una única GPU, sin aislamiento; no se garantiza compatibilidad con imágenes de sistema limpias, otras SKUs Volta, GPUs no Volta, ISAs de CPU antiguas ni configuraciones multi-GPU.
-- OpenSSL deshabilitado: no se pueden descargar modelos por HTTPS desde el propio runtime.
-- NCCL deshabilitado: sin soporte multi-GPU.
-- `libmtmd.so.0.7.0` sin probar: el soporte multimodal no está verificado.
-- Binarios congelados en un snapshot upstream de 2026-10-20; no incorporan correcciones ni parches de seguridad posteriores.
-- Artefactos de validación incompletos: `VALIDATION.json` y `validation-corpus.txt` no se publican como ficheros independientes en la raíz del repositorio.
-- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre defectos de corrupción silenciosa, memoria o concurrencia en configuraciones no probadas.
+- Solo Volta (`sm_70`): el codigo CUDA embebido no funciona en GPU Ampere, Ada, Hopper ni anteriores.
+- Estado de release no limpio: `REVALIDATION.json` registra `passed: false` y `release_ready: false`; no se emitio marcador `BUILD-OK`.
+- Fallo historico sin explicar: `MUL_MAT` con `Q5_1`/`F32` (m=16, n=1, k=256) supero el limite de NMSE en 1,48022 veces y no se puede reproducir porque no se guardaron las entradas aleatorias.
+- Validacion limitada: solo se comprobo inferencia de texto con un modelo (`MiniCPM-V-4_7-35B-A3B-Q4_K_M.gguf`); no se probaron `libmtmd` multimodal, `Tess-4.5-27B`, `llama-quantize` (solo `--help`), `source-local.patch`, borradores especulativos ni una imagen de sistema operativo aislada solo con runtime.
+- Sin datos de rendimiento: las tablas de velocidad del README no tienen JSON ni logs de benchmark asociados.
+- Sin librerias CUDA ni pesos GGUF incluidos: el host debe aportar el runtime CUDA 12 y los modelos.
+- Sin NCCL ni HTTPS: no hay multi-GPU por NCCL y `LLAMA_CURL=OFF` desactiva OpenSSL; usar modelos locales y enlazar `llama-server` a localhost.
+- Dependencia de driver: requiere driver Volta `>= 575.57.08`; R580 es la ultima rama con soporte de Volta, por lo que el entorno queda congelado en esa linea.
+- Licencia MIT: permite uso comercial, pero el software se distribuye sin garantias y con el caveat de validacion incompleta descrito.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Atlas3D/llama.cpp-sm70-cuda12.9
-- Upstream llama.cpp (commit congelado): https://github.com/ggml-org/llama.cpp/tree/f74e2fa6a31cc33ab4ee4ae516641cfe62df3924
-- Documentación de llama.cpp: https://github.com/ggml-org/llama.cpp/tree/master/docs
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, demos o repositorios asociados.
+- Hugging Face: https://huggingface.co/Atlas3D/llama.cpp-sm70-cuda12.9
+- GitHub release `sm70-cuda12.9-f74e2fa`: https://github.com/Atlas3DSS/llama.cpp/releases/tag/sm70-cuda12.9-f74e2fa
+- Commit upstream de `llama.cpp`: https://github.com/ggml-org/llama.cpp/commit/f74e2fa6a31cc33ab4ee4ae516641cfe62df3924
+- Notas de CUDA 13.0 (retirada de Volta): https://docs.nvidia.com/cuda/archive/13.0.0/cuda-toolkit-release-notes/
+- Notas de CUDA 12.9 Update 1: https://docs.nvidia.com/cuda/archive/12.9.1/cuda-toolkit-release-notes/index.html
+- Guia de NVIDIA sobre CUDA 13.0 y soporte de Volta: https://developer.nvidia.com/blog/whats-new-and-important-in-cuda-toolkit-13-0/

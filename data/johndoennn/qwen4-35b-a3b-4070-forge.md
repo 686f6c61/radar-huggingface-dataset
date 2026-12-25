@@ -2,107 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B 4070 Forge es una familia de cuantizaciones GGUF derivadas del modelo MoE Qwen/Qwen4-35B-A3B, publicada por el usuario JohnDOeNNN. No se trata de un modelo entrenado desde cero, sino de un proceso de poda no uniforme de expertos (REAP) seguido de un "sanado" mediante destilacion de conocimiento con divergencia KL on-policy, orientado a reducir el modelo hasta que quepa en los 8 GB de VRAM de una GPU consumer como la RTX 4070 Laptop.
+Qwen4-35B-A3B 4070 Forge (V2 On-Policy KL-Healed) es una familia de cuantizaciones GGUF derivadas de Qwen/Qwen4-35B-A3B, publicada por el usuario JohnDOeNNN. El modelo base es un transformer MoE (mixture of experts) de Qwen con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos, segun la nomenclatura A3B. La aportacion de esta ficha no es el modelo base, sino un proceso de poda no uniforme con REAP (router-based expert pruning), destilacion de conocimiento y "sanado" mediante KL on-policy, orientado a ejecutar el modelo en GPU de 8 GB de VRAM (RTX 4070 Laptop) junto a CPUs con AVX-512 (Ryzen 7 7745HX).
 
-El objetivo declarado es ejecutar un MoE de gran tamano en hardware modesto manteniendo la mayor parte de la calidad del maestro. Para ello se podan expertos con perfiles de saliencia por dominio (codigo, herramientas de agente, matematicas y prosa) y se conservan intactos los tensores sensibles (atencion, SSM, embeddings, salida) en Q6_K, mientras que las capas MoE intermedias se cuantizan a Q3_K o Q4_K.
+El autor publica dos variantes principales: H96-V2-Q3K4K (7,9 GiB, 96 expertos retenidos) y H64-V2-Q3K (5,9 GiB, 64 expertos retenidos), ademas de dos troncos maestros en Q8_0 (16,8 GB y 12,5 GB) para recuantizacion personalizada y matrices de importancia de 80 chunks. Los tensores sensibles no MoE (atencion, SSM, embeddings, salida) se mantienen en Q6_K, y se preserva la cabeza MTP nativa (blk.40) para decodificacion especulativa con llama.cpp.
 
-La relevancia actual radica en que demuestra un flujo completo y reproducible de poda mas destilacion mas cuantizacion adaptada al hardware, con artefactos publicados (perfiles, mascaras, scripts y matrices de importancia) y metricas de velocidad en una maquina real. El repositorio incluye pesos GGUF de 7,9 GiB y 5,9 GiB, ademas de troncos maestros Q8_0 para recuantizacion.
+La relevancia actual reside en que el autor documenta, con correcciones explicitas, que la poda de expertos degrada de forma medible las capacidades de codigo y matematicas frente al modelo sin podar (por ejemplo, HumanEval+ baja de 90,8 % a 81,6 % en H96 y a 70,6 % en H64). El valor practico esta en la velocidad: hasta 209,9 t/s de pico en una RTX 4070 Laptop con 4,9 GB de RAM para H64, a cambio de una perdida de calidad considerable en razonamiento matematico y codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE derivada de Qwen4 (transformer con componentes SSM y MTP; detalles completos no disponibles) |
-| Parametros totales | 11.721.312.128 (dato de safetensors del repo); el modelo base se denomina 35B-A3B |
-| Parametros activos | k=8 expertos activos por token (configuracion recomendada); numero exacto de parametros activos no disponible |
-| Longitud de contexto | 32.768 tokens en la configuracion de referencia (limitado por la cache KV q4_0 en 8 GB) |
-| Tipos de cuantizacion | Q3_K, Q4_K en capas MoE; Q6_K en tensores sensibles; troncos maestros Q8_0 |
+| Arquitectura | Transformer MoE (mixture of experts) con componentes SSM y MTP nativa (blk.40); poda REAP no uniforme de expertos |
+| Parametros totales | 35B en el modelo base Qwen4-35B-A3B (metadatos del Hub: 11.721.312.128 parametros en los pesos publicados) |
+| Parametros activos | Aproximadamente 3B (nomenclatura A3B); k=8 expertos activos por token |
+| Longitud de contexto | Hasta 32.768 tokens con cache KV q4_0 en la configuracion de referencia del autor |
+| Tipos de cuantizacion | Q3_K, Q4_K, Q6_K (tensores sensibles) y Q8_0 (troncos maestros); kernels K-quant nativos para Zen 4 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); troncos maestros Q8_0 GGUF |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (para llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un MoE con enrutado por token y componentes adicionales tipo SSM y Multi-Token Prediction (MTP), segun se deduce de los nombres de tensores citados en la model card (`attn_*`, `ssm_*`, `shexp`, `hc_*`, `ple_*`, `nextn.*`, `output`, `blk.40` FullMTP). Sobre esa base se aplica una poda REAP no uniforme: se seleccionan que expertos conservar mediante perfiles de saliencia calculados en cuatro dominios (codigo algoritmico, herramientas de agente, matematicas y prosa), generando mascaras hibridas (`hyb64`, `hyb80`, `hyb96`, `hyb128`).
+El modelo base Qwen4-35B-A3B es un transformer con capas MoE dispersas, del que esta ficha hereda la estructura. Sobre el se aplica un pipeline propio del autor: seleccion de expertos mediante perfiles de saliencia del router (REAP) en cuatro dominios (codigo, uso de herramientas/agentes, matematicas y prosa), combinacion por consenso no uniforme para obtener mascaras hyb64 y hyb96, destilacion desde un profesor Q8_0 de 256 expertos (top-32 logprobs en cache, teacher_val_ppl = 2.9679) y una fase de sanado KL on-policy (heal_qwen4.py) que ajusta los modelos podados para reducir la divergencia respecto al profesor.
 
-Tras la poda se realiza una destilacion de conocimiento on-policy con correccion por divergencia KL ("KL-healed"), usando como profesor el modelo original con 256 expertos en Q8_0 y top-32 logprobs cacheados. La perplejidad del profesor en validacion se reporta como 2,9679. Se generan matrices de importancia de 80 chunks para la recuantizacion posterior y se conservan los tensores no-MoE en Q6_K para limitar la degradacion. El resultado son variantes GGUF con kernels K-quant puros para Zen 4, evitando IQ3_XXS por su lentitud en CPU, y con soporte de decodificacion especulativa mediante MTP y n-gram engram externo (`--ple`).
+El proceso se ejecuta sobre corpus on-policy generados con build_onpolicy_corpus.py y se apoya en un puente PyTorch-GGUF (qwen4_gguf_bridge.py), un slicer de troncos (slice_qwen4_v2.py) y un selector hibrido (select_hybrid_reap.py). Los tensores sensibles (attn_*, ssm_*, shexp, hc_*, ple_*, nextn.*, output) se congelan en Q6_K para no degradar la atencion ni el flujo residual, mientras que las capas MoE intermedias usan Q3_K o Q4_K segun la variante. Ademas, el modelo requiere el fichero engram n-gram de Qwen4 (Qwen4-35B-A3B-engram-Q8_0.gguf_file) cargado via --ple, y una parcheada de llama.cpp (contra el commit 7a7142b) que soporta conteo de expertos variable por capa.
 
 ## Capacidades
 
-- Generacion de texto conversacional y prosa, con modo de razonamiento mediante etiquetas think.
-- Razonamiento multi-paso y resolucion de tareas agenticas con llamadas a herramientas (tool calling), segun los perfiles de saliencia y las pruebas de tool-call reportadas.
-- Generacion y refactorizacion de codigo, incluyendo tareas de refactor de 1,7k tokens con velocidades medidas.
-- Razonamiento matematico (dominio incluido en los perfiles REAP).
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
-- Decodificacion especulativa con MTP (`--spec-type ngram-mod,draft-mtp`) y engram n-gram externo.
+- Generacion de texto conversacional en ingles y, presumiblemente, multilenguaje (idiomas no documentados en la ficha).
+- Razonamiento con modo "thinking" mediante etiquetas think; el autor evalua con el modo activado y desactivado.
+- Generacion de codigo (HumanEval+, MBPP+) y matematicas (GSM8K, MATH-500), con degradacion medible respecto al modelo sin podar.
+- Tool calling y function calling, evaluado con BFCL multiple (84,9 % en H96 y 83,4 % en H64 frente a 90,5 % del Q8_0 sin podar).
+- Razonamiento multi-paso y uso en flujos agenticos con el formato de plantilla Jinja (--jinja).
+- Decodificacion especulativa nativa: MTP (multi-token prediction) y n-gram speculative decoding disponibles en llama.cpp.
+- Carga de conocimiento externo via engram n-gram (--ple) y embeddings de contexto largo.
+- No se documentan capacidades de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en portatil con GPU de 8 GB: la variante H64 permite generar y refactorizar codigo a mas de 200 t/s en picos, adecuada para autocompletado interactivo y edicion en IDE sin conexion a la nube.
-- Agentes con tool calling en local: el modelo mantiene el modo de razonamiento y llamadas a herramientas a unos 63-69 t/s, suficiente para pipelines de agentes multi-paso en estaciones de trabajo modestas.
-- Procesamiento por lotes de documentacion tecnica: con 32k de contexto y cache KV q4_0, puede resumir y reescribir documentos largos en una sola pasada.
-- Prototipado de razonamiento matematico: util para validar pipelines de evaluacion y generacion de problemas antes de escalar a modelos mayores.
-- Servidor de inferencia personal con llama-server: la configuracion documentada permite desplegar una API compatible con endpoints en una RTX 4070 Laptop con 7 GB de RAM en uso.
-- Recuantizacion personalizada: los troncos maestros Q8_0 y las matrices de importancia publicadas permiten generar nuevas cuantizaciones adaptadas a otros presupuestos de VRAM.
-- Investigacion en poda y destilacion: los perfiles de saliencia, mascaras y scripts permiten reproducir y extender el proceso REAP sobre otros MoE.
+- Asistente de codigo local en portatil con GPU de 8 GB: ejecutar la variante H64-V2-Q3K con llama-server, 32k de contexto y cache KV q4_0 permite autocompletado y refactorizacion con latencias de 63-210 t/s, apto para desarrollo offline sin enviar codigo a la nube.
+- Agente de herramientas en escritorio: con tool calling a 63-69 t/s y contexto de 32k tokens, el modelo puede encadenar llamadas a funciones en flujos agenticos basicos (busqueda, calculo, edicion de archivos) siempre que el esquema de herramientas sea simple.
+- Prototipado y evaluacion de tecnicas de poda de MoE: el repositorio incluye perfiles REAP, mascaras, caches de destilacion y scripts, lo que lo convierte en una plataforma para reproducir experimentos de poda + destilacion en hardware consumer.
+- Recuantizacion personalizada: los troncos maestros Q8_0 (16,8 GB y 12,5 GB) permiten generar variantes Q4_K_M, Q5_K_M u otras para GPU de 12-24 GB con mejor fidelidad que las forjadas.
+- Despliegue edge con RAM limitada: H64 consume unos 4,9 GB de RAM y ningun swap, apropiado para mini-PC, NUC con iGPU o portatiles con 16 GB de RAM compartida.
+- Investigacion sobre decodificacion especulativa MTP: la cabeza MTP nativa mas n-gram speculative puede servir para estudiar aceleracion en MoE con cuantizacion agresiva.
+- Purposes de comparativa de cuantizacion: permite medir el efecto de la poda frente a la cuantizacion (el autor documenta que la perdida en codigo viene de la poda, no del bit-depth).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta metricas internas de calidad y velocidad:
+Resultados publicados por el autor el 2026-12-24 con thinking off, generacion greedy y limite de 2.048 tokens salvo indicacion:
 
-| Metrica | H96-V2-Q3K4K | H64-V2-Q3K |
-|---|---:|---:|
-| Perplejidad de codigo (16ch) | 3,1643 | 3,4693 |
-| Hardcore-16 (T=0.0) | 15/16 | 13/16 |
-| Hardcore-16 (T=1.0) | 13/16 | 11/16 |
-| Tamano del archivo | 7,9 GiB | 5,9 GiB |
-| Tamano MoE | 5,36 GiB | 3,30 GiB |
-| RAM en uso | 7,0 GB | 4,9 GB |
-| Prosa con etiquetas think (T=1.0) | 62,6 t/s | 65,8 t/s |
-| Codigo en frio (T=1.0) | 64,3 t/s | 63,4 t/s |
-| Refactor 1,7k | 73,5-116,1 t/s | 209,9 t/s |
-| Tool-call omp | 63,6 t/s | 69,3 t/s |
-| Media de 4 tareas | 66,0-73,9 t/s | 102,1 t/s |
-| Pico | 116,1 t/s | 209,9 t/s |
+| Test | Q8_0 sin podar | H96-V2-Q3K4K | H64-V2-Q3K | UD-Q3_K_XL sin podar |
+|---|---:|---:|---:|---:|
+| HumanEval+ (163/164) | 90,8 % | 81,6 % | 70,6 % | 91,4 % |
+| MBPP+ (200 de 378) | 78,0 % | 67,5 % | 60,0 % | 76,5 % |
+| GSM8K (200) | 96,0 % | 88,5 % | 92,0 % | 95,0 % |
+| MATH-500 (200) | 94,0 % | 72,5 % | 50,5 % | 92,0 % |
+| BFCL multiple (199/200) | 90,5 % | 84,9 % | 83,4 % | 88,4 % |
+| HumanEval+ (thinking on, 10.240) | 92,0 % | 74,2 % | 58,9 % | en ejecucion |
+| MATH-500 (thinking on, 10.240) | 95,0 % | 81,5 % | 41,5 % | en ejecucion |
 
-El maestro Q8_0 hyb96 reporta perplejidad 3,1426 y 14/16 en Hardcore-16 a T=0.0; el profesor original, 2,9679.
+Desglose propio del autor sobre HumanEval+ y MBPP+ combinados (363 problemas): Q8_0 304 aciertos, H96 podado sin sanar 261, H96 sanado en 8 bits 269, H96 sanado en 3/4 bits 268. Conclusion explicita: la ganancia del sanado esta dentro del ruido y la perdida en codigo proviene de la poda de expertos, no de la cuantizacion.
+
+Perplejidad de codigo (16 chunks): H96-V2-Q3K4K 3,1643; H64-V2-Q3K 3,4693; troncos Q8_0 sanados 3,1426 y 3,3993.
+
+Rendimiento medido en RTX 4070 Laptop 8 GB + Ryzen 7 7745HX en modo powersave, 32k q4_0 KV cache, ub=512, 8 hilos:
+
+| Configuracion | RAM / Swap | Prosa think (T=1,0) | Codigo frio (T=1,0) | Refactor 1,7k | Tool-call omp | Media 4 tareas | Pico |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Baseline GSQ-RCO-REAP128 (DFlash2) | 7,7 GB / 0 | 21,8 t/s | 26,8 t/s | 47,3 t/s | 16,7 t/s | 28,1 t/s | 47,3 t/s |
+| H96-V2-Q3K4K (MTP n=1, ub=16) | 7,0 GB / 0 | 62,6 t/s | 64,3 t/s | 73,5-116,1 t/s | 63,6 t/s | 66,0-73,9 t/s | 116,1 t/s |
+| H64-V2-Q3K (MTP n=2, ub=16) | 4,9 GB / 0 | 65,8 t/s | 63,4 t/s | 209,9 t/s | 69,3 t/s | 102,1 t/s | 209,9 t/s |
 
 ## Requisitos de hardware
 
-- VRAM: aproximadamente 5,2 GiB libres en la prueba de referencia; el H96 requiere ajustar `--moe-cache-mib` a VRAM libre menos 3400 MiB (1800 MiB en el ejemplo).
-- GPU probada: RTX 4070 Laptop con 8 GB de VRAM.
-- CPU probada: Ryzen 7 7745HX (Zen 4, AVX-512) en modo powersave, 8 hilos.
-- RAM del sistema: 7,0 GB para H96 y 4,9 GB para H64, sin swap.
-- Cabe en GPU consumer de 8 GB; no se han publicado pruebas en otras GPU.
-- Despliegue: llama.cpp / llama-server con soporte de MoE cache, decodificacion especulativa MTP y engram n-gram (`--ple`).
-- Throughput: entre 62 y 210 t/s segun variante y tarea, con cache KV q4_0 de 32k y `-ub 512`.
+- VRAM: la variante H96 ocupa 5,36 GiB de tensores MoE (7,9 GiB en disco) y requiere unos 4,6-7,0 GB de VRAM/RAM en funcion de --moe-cache-mib; H64 ocupa 3,30 GiB de MoE (5,9 GiB en disco) y unos 4,9 GB de RAM.
+- GPU objetivo: RTX 4070 Laptop 8 GB (el autor compensa con -cmoe y --moe-cache-cpu-share 0,99 descargando parte de expertos a CPU); no se prueban A100/H100 ni GPU de escritorio, aunque cabria razonablemente en RTX 4060 Ti 16 GB, RTX 4070 Ti o superiores.
+- GPU consumer: si, en cualquier GPU con 8 GB de VRAM o mas, aunque con GPU de 12 GB o superior se puede incrementar --moe-cache-mib y reducir la lanzadera a CPU.
+- CPU: Ryzen 7 7745HX con AVX-512 demuestran 63-210 t/s; sin AVX-512 el autor no documenta rendimiento.
+- Motor de despliegue: llama.cpp parcheado (commit 7a7142b con soporte de per-layer expert count), llama-server con --jinja, MTP, n-gram speculative y engram n-gram via --ple. Compatible con cualquier frontend OpenAI (endpoints_compatible).
+- Latencia/throughput: 62,6-64,3 t/s en generacion continua y 209,9 t/s pico en H64 con MTP n=2; H96 se queda en 116,1 t/s pico.
+- Memoria adicional: el KV cache a 32k con q4_0, cache de RAM 0 y una compilacion de llama.cpp con parche, mas el fichero engram Qwen4-35B-A3B-engram-Q8_0.gguf_file (~12-13 GB en disco).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B 4070 Forge H96 | 11,7B (repo) | 32k en la config probada | apache-2.0 | GGUF en HF | Poda REAP + destilacion KL |
-| Qwen4-35B-A3B 4070 Forge H64 | 11,7B (repo) | 32k en la config probada | apache-2.0 | GGUF en HF | Mayor poda, mayor velocidad |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible | no disponible | HF | Modelo original sin podar |
-| Baseline GSQ-RCO-REAP128 | no disponible | no disponible | no disponible | no disponible | Referencia interna de la model card |
+| Modelo | Parametros | Contexto | Code/Math | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Qwen4-35B-A3B Q8_0 sin podar | 35B (A3B) | 32k+ | 90,8 % HumanEval+, 94,0 % MATH-500 | Apache 2.0 | HF Qwen |
+| Qwen4-35B-A3B UD-Q3_K_XL sin podar | 35B (A3B) | 32k+ | 91,4 % HumanEval+, 92,0 % MATH-500 | Apache 2.0 | HF |
+| H96-V2-Q3K4K (esta ficha) | 35B (A3B), poda 96 expertos | 32k | 81,6 % HumanEval+, 72,5 % MATH-500 | Apache 2.0 | 7,9 GiB GGUF |
+| H64-V2-Q3K (esta ficha) | 35B (A3B), poda 64 expertos | 32k | 70,6 % HumanEval+, 50,5 % MATH-500 | Apache 2.0 | 5,9 GiB GGUF |
+| Baseline GSQ-RCO-REAP128 (del autor) | 35B (A3B), poda 128 expertos | 32k | no disponible en la ficha | Apache 2.0 | 28,1 t/s media |
 
-No se dispone de datos de benchmarks comparables con otros modelos de la misma categoria en la informacion proporcionada.
+La comparativa relevante es dentro del mismo modelo base: la variante UD-Q3_K_XL sin podar mantiene 91,4 % en HumanEval+ y 92,0 % en MATH-500 con un tamano manejable, mientras que H96 (7,9 GiB) y H64 (5,9 GiB) sacrifican 9-20 puntos en codigo y 20-43 puntos en matematicas a cambio de 2,5-4 veces mas throughput en una RTX 4070 Laptop. No se han identificado alternativas claras de otros autores con el mismo perfil hardware-matched.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos reduce la calidad respecto al maestro; la propia model card muestra una caida de 15/16 a 13/16 en Hardcore-16 entre configuraciones y temperaturas.
-- El rendimiento medido depende de hardware muy concreto (RTX 4070 Laptop, Ryzen 7 7745HX); en otras plataformas las velocidades pueden diferir sustancialmente.
-- Requiere un archivo engram externo (`--ple`) y flags especificos de llama.cpp; no es un GGUF generico cargable en cualquier runtime.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingue.
-- Licencia apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
-- El contexto practico esta limitado a 32k por la cache KV cuantizada en 8 GB de VRAM.
+- Perdida severa de calidad en razonamiento matematico y codigo: H96 cae de 94 % a 72,5 % en MATH-500 y H64 a 50,5 %; la poda es la causa, no la cuantizacion.
+- Respuestas que no terminan: en MATH (thinking off), 46 de 200 de H96 y 79 de 200 de H64 agotan el limite de 2.048 tokens; los re-runs con limite ampliado son optimistas segun el propio autor (24 de 26 pasos ocurren antes del limite original).
+- Thinking activado degrada los resultados medidos: HumanEval+ H96 pasa de 81,6 % a 74,2 % con thinking on.
+- Dependencia de un motor parcheado: hay que recompilar llama.cpp contra 7a7142b aplicando el patch de eval_2026-12-24/engine/; las builds estandar de llama.cpp no cargan los GGUF correctamente.
+- Requiere el fichero engram de Qwen4 (--ple); sin el, la carga fallara.
+- El autor advierte que la afirmacion inicial de que H96 "empataba con Q8_0 de 38 GB" era incorrecta y provenia de un test de 16 preguntas.
+- Idiomas soportados no documentados: la ficha no declara cobertura multilingue verificada; los benchmarks publicados son todos en ingles.
+- Sesgos y alucinaciones: no hay evaluacion publicada de sesgos ni de tasas de alucinacion en la informacion disponible; al estar podado frente al original, cabe esperar mayor propension a errores factuales y codigo no ejecutable.
+- Licencia Apache 2.0 del modelo base; los pesos derivados declaran la misma licencia, pero el autor no aporta terminos adicionales ni notas sobre redistribucion comercial.
+- Estado de evaluacion incompleto: algunos resultados con thinking on para UD-Q3_K_XL seguian en ejecucion en la ultima actualizacion (2026-12-24).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-4070-forge
+- Hugging Face: https://huggingface.co/JohnDOeNNN/qwen4-35b-a3b-4070-forge
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado papers, blogs, repositorios o demos adicionales en la informacion disponible.
+- Ficheros de evaluacion, scripts, perfiles REAP y caches de destilacion: directorios eval_2026-12-24/, reap_profiles/, selections_hyb/, distill_v2/ y scripts/ dentro del repo de Hugging Face.
+- Documentacion de llama.cpp: https://github.com/ggml-org/llama.cpp (commit de referencia 7a7142b con el patch de per-layer expert count incluido en eval_2026-12-24/engine/).

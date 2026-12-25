@@ -2,98 +2,98 @@
 
 ## Resumen
 
-RetinaNet lung nodule detection MLX es un checkpoint de deteccion de objetos en imagenes medicas que detecta candidatos a nodulos pulmonares en tomografias computarizadas (CT) de torax en 3D. Lo publica MedMLX como repackaging nativo para MLX del bundle `lung_nodule_ct_detection` del consorcio MONAI, que a su vez se basa en la arquitectura RetinaNet de Lin y coautores (arXiv:1708.02002). El modelo original y los pesos pertenecen a MONAI; este repositorio solo adapta el bundle para ejecucion en Apple Silicon con el framework MLX.
+RetinaNet lung nodule detection MLX es un checkpoint de deteccion de objetos derivado del bundle `lung_nodule_ct_detection` de MONAI Consortium, que implementa la arquitectura RetinaNet de Lin et al. (2017). El repositorio, publicado por MedMLX, no entrena un modelo nuevo: reempaqueta los pesos originales de MONAI para ejecutarlos de forma nativa en MLX sobre Apple Silicon (Metal), pensando en inferencia local en Mac.
 
-El modelo resuelve una tarea concreta de vision por computador medica: localizar y puntuar regiones candidatas a nodulos en volumenes CT en formato NIfTI. Recibe un volumen 3D y devuelve cajas delimitadoras (bounding boxes) junto con sus puntuaciones de confianza. Es relevante para desarrolladores e investigadores que trabajan en pipelines de imagen medica en Mac con Apple Silicon, porque permite ejecutar inferencia local sin depender de CUDA ni de servicios en la nube.
+El modelo resuelve la deteccion de candidatos a nodulos pulmonares en TAC de torax 3D en formato NIfTI, devolviendo cajas delimitadoras con puntuaciones de confianza. Su relevancia actual es de infraestructura: permite ejecutar un modelo medico de deteccion en un portatil Apple sin depender de CUDA ni de servicios en la nube, algo relevante para investigacion y prototipado con datos clinicos sensibles que conviene no sacar del entorno local.
 
-El repositorio ocupa aproximadamente 0,1 GB, usa la libreria `mlx`, tiene licencia Apache-2.0 y esta etiquetado con `inference: false` en la model card, lo que indica que no se expone una API de inferencia alojada en Hugging Face. El autor advierte explicitamente que las salidas son candidatos que requieren revision y que el modelo no esta validado para uso clinico.
+El repo ocupa 0,1 GB, se distribuye bajo Apache-2.0 y esta etiquetado para investigacion y educacion, sin validacion clinica. El pipeline de Hugging Face es `object-detection` y la libreria es `mlx`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RetinaNet (detector denso de objetos con Focal Loss), adaptado a CT 3D segun el bundle MONAI |
+| Arquitectura | RetinaNet (detector denso de una etapa con Focal Loss), ejecutado en 3D sobre TAC de torax |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; entrada es volumen CT 3D en NIfTI) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (etiqueta de idioma del repositorio) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | no disponible (pesos MLX; no se documentan variantes cuantizadas) |
+| Idiomas soportados | en (etiqueta de idioma del repo; la tarea es de imagen, no textual) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | no disponible (pesos del bundle MONAI descargados desde el repositorio; tamano del repo ~0,1 GB) |
+| Formato de pesos | MLX (pesos convertidos para Apple Silicon / Metal); modelo base en safetensors de MONAI |
+
+Otros datos del repo: tamano 0,1 GB, 132 descargas, 0 likes, creado el 2026-10-13, actualizado el 2026-12-24. Inferencia declarada en la model card como `inference: false`, aunque el README describe ejecucion local mediante el CLI de MedMLX o el paquete `lung-nodule-mlx`.
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura RetinaNet descrita en el articulo "Focal Loss for Dense Object Detection" (Lin et al., 2017, arXiv:1708.02002), caracterizada por una red backbone con feature pyramid y cabezas de clasificacion y regresion de cajas, entrenada con Focal Loss para mitigar el desbalance extremo entre ejemplos positivos y negativos en deteccion densa. La implementacion concreta corresponde al bundle `lung_nodule_ct_detection` del consorcio MONAI, orientado a deteccion de nodulos pulmonares en CT de torax 3D.
+La arquitectura es RetinaNet, un detector de objetos de una sola etapa con backbone de extraccion de caracteristicas, feature pyramid network y cabezas separadas de clasificacion y regresion de cajas, entrenado con Focal Loss para mitigar el desequilibrio extremo entre ejemplos positivos y negativos. En este caso la version original de MONAI adapta el detector a volumenes 3D de TAC de torax, de modo que las cajas predichas son candidatos a nodulo en el espacio volumetrico del estudio.
 
-No se proporcionan en la informacion disponible datos sobre el numero de tokens, la composicion del dataset de entrenamiento, el uso de RLHF/DPO (no aplica a un detector de objetos) ni innovaciones tecnicas adicionales mas alla del repackaging para MLX en Apple Silicon. El repositorio de MedMLX no reentrena el modelo: redistribuye los pesos liberados por MONAI y anade el codigo de inferencia para MLX. La model card remite al repositorio original `Project-MONAI/model-zoo` y a los pesos originales en `MONAI/lung_nodule_ct_detection` para cualquier detalle de entrenamiento.
+No se dispone de datos sobre el entrenamiento (numero de tokens o volumenes, composicion del dataset, regimen de aumento de datos, o si hubo ajuste fino adicional) porque este repositorio no entrena: solo reempaqueta el checkpoint `MONAI/lung_nodule_ct_detection` en formato MLX para su ejecucion en Apple Silicon. La innovacion tecnica aqui no esta en el modelo sino en el port a MLX con Metal, que habilita inferencia nativa en hardware de Apple. El README indica que las salidas son candidatos que requieren revision.
 
 ## Capacidades
 
-- Deteccion de objetos en imagenes medicas: localiza nodulos pulmonares candidatos en CT de torax 3D y devuelve cajas delimitadoras con puntuaciones.
-- Procesamiento de volumenes 3D en formato NIfTI como entrada.
-- Inferencia local en Apple Silicon mediante MLX y Metal.
-- Integracion con CLI y servidor MCP de MedMLX (`medmlx run lung-nodule ...`) y con el paquete independiente `lung-nodule-mlx`.
-- Descarga automatica de pesos desde el repositorio con revision fijada (pinned revision).
-- No es un modelo de lenguaje: no genera texto, no soporta tool calling, no tiene modo de razonamiento ni capacidades multilingues mas alla de la etiqueta `en` del repositorio.
-- No dispone de soporte de agentes ni de razonamiento multi-paso.
+- Deteccion de candidatos a nodulos pulmonares en TAC de torax 3D en NIfTI.
+- Salida de cajas delimitadoras con puntuaciones de confianza (pipeline `object-detection`).
+- Ejecucion nativa en Apple Silicon mediante MLX y Metal, sin CUDA.
+- Integracion con el CLI de MedMLX y con un servidor MCP, segun el README.
+- Uso como libreria Python (`from lung_nodule_mlx import run`).
+- Idiomas: etiqueta `en`; no hay capacidades linguisticas ni de generacion de texto.
+- No hay tool calling, no hay agentes, no hay modo multimodal texto-imagen ni audio: es un detector de vision puro.
 
 ## Casos de uso
 
-- Revision asistida de CT de torax en investigacion: el modelo genera cajas candidatas sobre el volumen NIfTI que un radiologo o investigador revisa manualmente, acelerando el triaje de estudios en conjuntos de datos de investigacion.
-- Pipelines de imagen medica en Mac: equipos que desarrollan con Apple Silicon pueden ejecutar la deteccion en local gracias al backend MLX/Metal, sin necesidad de GPU NVIDIA ni de infraestructura en la nube.
-- Preprocesado y etiquetado de datasets: usar las detecciones como propuesta inicial para anotacion semi-automatica de nodulos en conjuntos de CT de investigacion, con revision humana posterior.
-- Educacion y formacion: demostraciones docentes de deteccion de objetos en imagen medica 3D y de despliegue de modelos MONAI en entornos Apple.
-- Integracion en herramientas MCP: el servidor MCP de MedMLX permite exponer la deteccion como herramienta invocable desde asistentes o flujos automatizados de investigacion.
-- Prototipado de sistemas CAD (computer-aided detection): base para experimentar con umbrales de confianza, post-procesado de cajas y comparacion con otros detectores antes de abordar validacion formal.
-- Benchmarking de rendimiento MLX frente a PyTorch/MONAI: comparar latencia y resultados del mismo bundle en Apple Silicon y en GPU convencional.
+- Prototipado de investigacion en Mac: investigadores que desarrollan pipelines de deteccion de nodulos pueden ejecutar el checkpoint sin GPU NVIDIA, gracias al port a MLX y al peso reducido (0,1 GB) del repositorio.
+- Preprocesado de cohortes locales: generar candidatos preliminares sobre un conjunto de TAC almacenados en un equipo Apple antes de un analisis mas cuantitativo o de una revision por un radiologo.
+- Integracion en herramientas de escritorio medicas: paquetes como `lung-nodule-mlx` permiten llamar a `run(image_path=..., output_dir=...)` desde una aplicacion local, lo que es practico cuando los datos no deben salir del entorno.
+- Automatizacion de estudios con servidor MCP: el CLI de MedMLX y su MCP server permiten conectar el detector a un asistente que orqueste tareas sobre una carpeta de NIfTI.
+- Docencia y formacion en imagen medica: sirve para ilustrar deteccion en 3D, Focal Loss y el flujo MONAI-to-MLX con un modelo pequeno y ejecutable en portatil.
+- Evaluacion comparativa de despliegue: util para medir latencia y calidad del port MLX frente al bundle original de MONAI en CUDA como experiencia de migracion de modelos medicos.
+- Generacion de etiquetas candidatas para anotacion: producir propuestas de caja que un anotador revise en lugar de dibujar desde cero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio y la model card no incluyen metricas como sensibilidad a 1/FP, mAP o evaluaciones LUNA16 en el material proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa ~0,1 GB, lo que sugiere un modelo pequeno, pero no se detalla el consumo de memoria durante la inferencia sobre volumenes CT 3D.
-- GPU recomendadas: el modelo esta disenado para Apple Silicon con Metal; no se indican GPU NVIDIA ni CUDA como objetivo.
-- Cabe en consumer GPU: si, en equipos Apple Silicon (Mac con chip M-series); no se especifican modelos concretos ni requisitos minimos de memoria unificada.
-- Opciones de despliegue: MLX (framework nativo), CLI de MedMLX (`medmlx run lung-nodule`), servidor MCP de MedMLX, paquete Python `lung-nodule-mlx>=0.4.0`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un detector de objetos).
-- Latencia y throughput estimados: no disponible.
-- Entorno: Python 3.13, instalacion via `uv`; pesos descargados con `huggingface-hub` en la revision `ea44bf53244fb23b90495e9cba63e8dc5d1a4387`.
+- Hardware objetivo: Apple Silicon (Metal). El README especifica Python 3.13 y spawn con Apple Silicon + Metal.
+- VRAM: no disponible. Al ser un detector volumetrico 3D, el consumo de memoria depende del tamano del TAC de entrada y de la ventana de sliding window, no solo de los pesos (0,1 GB en el repo).
+- GPU recomendadas: chips Apple M-series con Metal; no se documenta compatibilidad con CUDA.
+- Cabe en GPU de consumo: si, en GPU integradas de Apple Silicon, segun el diseno del proyecto.
+- Despliegue: paquete `lung-nodule-mlx` (Python), CLI `medmlx run`, servidor MCP de MedMLX. No se citan vLLM, llama.cpp, Ollama ni TGI (no aplica a un detector de vision).
+- Latencia y throughput: no disponibles. La inferencia usa sliding window sobre volumenes 3D, por lo que el tiempo depende del estudio y de la ventana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MedMLX/retinanet-lung-nodule-mlx | Detector RetinaNet (MLX) | no disponible | CT 3D NIfTI | Apache-2.0 | Hugging Face, MLX |
-| MONAI/lung_nodule_ct_detection | Detector RetinaNet (MONAI/PyTorch) | no disponible | CT 3D NIfTI | Apache-2.0 (segun repositorio original) | Hugging Face, MONAI model-zoo |
-| Otros detectores de nodulos pulmonares | no disponible | no disponible | no disponible | no disponible | no disponible |
+No hay comparativa cuantitativa publicada en la informacion disponible. Como referencia cualitativa:
 
-La comparativa directa mas relevante es con el bundle original de MONAI: mismo modelo y mismos pesos, con la diferencia de que MedMLX lo empaqueta para MLX en Apple Silicon. No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas.
+| Modelo | Tipo de tarea | Formato / runtime | Licencia | Notas |
+|---|---|---|---|---|
+| MedMLX/retinanet-lung-nodule-mlx | Deteccion 3D de nodulos en TAC | MLX (Apple Silicon) | Apache-2.0 | Port de MONAI; sin validacion clinica |
+| MONAI/lung_nodule_ct_detection | Deteccion 3D de nodulos en TAC | PyTorch / MONAI | Apache-2.0 (segun modelo base, no detallado en la card sim) | Modelo original; requiere CUDA o CPU |
+| Otros detectores 3D (p. ej. nnDetection) | Deteccion 3D en imagen medica | no disponible | no disponible | No se aportan datos en esta busqueda |
 
 ## Limitaciones y advertencias
 
-- No validado para uso clinico: la model card indica explicitamente "For research and education. Not validated for clinical use."
-- Las salidas son candidatos que requieren revision humana; no deben interpretarse como diagnostico.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto, pero si existe riesgo de falsos positivos y falsos negativos en la deteccion, no cuantificado en la informacion disponible.
-- Limitaciones de contexto o idioma: la entrada debe ser CT de torax en NIfTI; no se documentan otros formatos ni modalidades.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero la advertencia de uso exclusivamente investigador y educativo limita su aplicacion en produccion clinica.
-- La model card marca `inference: false`: no hay inferencia alojada en Hugging Face; hay que ejecutar el modelo localmente.
-- Dependencia de Apple Silicon y Metal: no es portable a CUDA sin usar el bundle original de MONAI.
-- El repositorio es un repackaging; los pesos y el modelo son de MONAI y los autores piden citar su paper y el articulo de RetinaNet.
+- No validado para uso clinico: la model card indica explicitamente "For research and education. Not validated for clinical use" y que las salidas son candidatos que requieren revision.
+- Riesgo de falsos positivos y falsos negativos en un detector de una etapa; cualquier uso debe pasar por revision experta.
+- Sesgos desconocidos: no se documenta composicion del dataset de entrenamiento ni poblacion objetivo, por lo que no se puede evaluar el sesgo.
+- El idioma declarado es `en` y la tarea es de imagen; no hay capacidades linguisticas.
+- Restriccion de plataforma: la ejecucion documentada es en Apple Silicon con MLX y Python 3.13; fuera de ese entorno el port no esta soportado.
+- Uso comercial: licencia Apache-2.0 permisiva, pero la finalidad declarada es investigacion y educacion; un uso en producto clinico requeriria validacion regulatoria independiente.
+- Requiere descargar pesos por revision fijada (`ea44bf53244fb23b90495e9cba63e8dc5d1a4387`); no usar revisiones no fijadas si se necesita reproducibilidad.
+- El modelo no es un sistema de diagnostico: predice cajas, no informes ni clasificaciones histologicas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx
+- Modelo base (MONAI): https://huggingface.co/MONAI/lung_nodule_ct_detection/tree/9d6622fda0e52be0a4155fed2e0afb9c17bcd80b
+- Repositorio original MONAI model zoo: https://github.com/Project-MONAI/model-zoo
+- Articulo de RetinaNet (arXiv:1708.02002): https://arxiv.org/abs/1708.02002
 - Pagina del modelo en MedMLX: https://medmlx.org/models/lung-nodule-mlx/
 - Guia de inicio de MedMLX: https://medmlx.org/get-started/
-- GitHub de MedMLX lung-nodule-mlx: https://github.com/MedMLX/lung-nodule-mlx
-- GitHub de MedMLX (CLI y MCP): https://github.com/MedMLX/medmlx
-- Archivos del repositorio: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx/tree/main
-- Paper de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
-- Repositorio original MONAI model-zoo: https://github.com/Project-MONAI/model-zoo
-- Paper original de RetinaNet: https://arxiv.org/abs/1708.02002
-- Pesos originales MONAI: https://huggingface.co/MONAI/lung_nodule_ct_detection/tree/9d6622fda0e52be0a4155fed2e0afb9c17bcd80b
+- Repositorio GitHub del proyecto: https://github.com/MedMLX/lung-nodule-mlx
+- Repositorio del CLI y paquete: https://github.com/MedMLX/medmlx
 - Documentacion de ejecucion: https://github.com/MedMLX/lung-nodule-mlx/blob/main/README.md#run
-- Licencia: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx/blob/main/LICENSE
-- Avisos legales: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx/blob/main/NOTICE
+- Articulo de MedMLX (medRxiv): https://doi.org/10.64898/2026.10.28.26366762
+- Notices / licencia: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx/blob/main/NOTICE
+- Archivos del repositorio: https://huggingface.co/MedMLX/retinanet-lung-nodule-mlx/tree/main

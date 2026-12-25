@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Agentic RAG Router es un conjunto de dos routers neuronales pequenos (aproximadamente 0,89 M de parametros cada uno) publicados por MHkhan50 (Muzammal Hussain) que, a partir unicamente del embedding de una pregunta generado con `intfloat/multilingual-e5-base`, deciden cual de cinco agentes de question answering conviene invocar. Los agentes estan ordenados de menor a mayor coste computacional: respuesta directa con Qwen2.5-1.5B-Instruct, respuesta directa con Qwen2.5-7B-Instruct, RAG con recuperacion top-5 y generador pequeno, RAG con recuperacion top-5 y generador grande, y un agente iterativo con hasta tres pasos de razonamiento y recuperacion sobre el modelo de 7B.
+Agentic RAG Router es un conjunto de dos enrutadores neuronales pequenos publicados por MHkhan50 en Hugging Face. Su funcion no es generar texto, sino elegir, a partir unicamente de la pregunta del usuario, cual de cinco agentes de respuesta (combinaciones de Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct con y sin recuperacion) debe atenderla, ordenados de menor a mayor coste computacional.
 
-El modelo no es un generador de texto, sino un componente de enrutamiento para sistemas multi-agente de RAG. Su relevancia reside en que acompana a un paper con resultado negativo: *Routers and Cascades Miss a 15-Point Oracle Gap in Multi-Agent RAG* (Zenodo, 2026). Mientras que un oraculo que elige el agente correcto mas barato alcanza un 61,0 % de precision sobre 300 preguntas de test, los routers basados solo en la pregunta —incluidos estos pesos— se quedan a menos de 1,5 puntos de una mezcla fija de agentes con el mismo presupuesto de computo. Los pesos se liberan para que se puedan verificar los numeros del paper, no como router recomendado para produccion.
+El modelo parte de los embeddings de `intfloat/multilingual-e5-base` (768 dimensiones) y aplica una red `DynamicNeuralRouter` de aproximadamente 0,89 millones de parametros con una puerta sigmoide sobre caracteristicas, seguida de una capa lineal 768→384, LayerNorm, GELU, dropout y una capa lineal 384→5. Existen dos variantes: `router_correctness.pt`, que predice con cinco sigmoides la probabilidad de acierto de cada agente, y `router_oracle.pt`, que mediante softmax estima cual es el agente correcto mas barato.
+
+Su relevancia actual es sobre todo metodologica y negativa: el articulo asociado (*Routers and Cascades Miss a 15-Point Oracle Gap in Multi-Agent RAG*, Zenodo) concluye que los enrutadores que solo ven la pregunta no logran acercarse al oraculo, que alcanza un 61,0 % de exactitud frente al 45,7 % del mejor agente individual. Los pesos se publican para reproducir esos resultados, no como enrutador recomendado para produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red neuronal feed-forward (`DynamicNeuralRouter`): feature gate sigmoide, Linear 768→384, LayerNorm, GELU, Dropout, Linear 384→5 |
-| Parametros totales | Aproximadamente 0,89 M por router |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (el router consume un unico embedding de 768 dimensiones por pregunta) |
-| Tipos de cuantizacion | No disponible (pesos PyTorch `.pt` en precision estandar) |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache 2.0, con la etiqueta adicional `research-only` en la model card |
-| Formato de pesos | PyTorch (`.pt`, diccionario `{"state_dict": ...}`, carga con `torch.load(..., weights_only=True)`) |
-| Modelo base del encoder | `intfloat/multilingual-e5-base` |
-| Tamano del repositorio | 0,0 GB |
-| Pipeline | `other` |
+| Arquitectura | Red neuronal feed-forward sobre embeddings: puerta sigmoide de caracteristicas + Linear 768→384 + LayerNorm + GELU + Dropout + Linear 384→5 (`DynamicNeuralRouter`) |
+| Parametros totales | Aproximadamente 0,89 M |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (consume un unico vector de embedding de 768 dimensiones por pregunta) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | PyTorch `.pt` (diccionario `{"state_dict": ...}`, cargable con `torch.load(..., weights_only=True)`) |
 
 ## Arquitectura y entrenamiento
 
-Cada router es una red `DynamicNeuralRouter` que recibe el embedding medio (mean pooling) y normalizado L2 de la pregunta, calculado con `intfloat/multilingual-e5-base`. La red aplica un feature gate sigmoide sobre las 768 dimensiones de entrada y pasa el resultado por una capa Linear 768→384, LayerNorm, activacion GELU, Dropout y una capa final Linear 384→5. Se publican dos variantes: `router_correctness.pt`, que produce cinco sigmoides (una probabilidad de acierto por agente) y selecciona el agente mas barato con probabilidad por encima del umbral τ* elegido en validacion; y `router_oracle.pt`, que produce un softmax sobre los cinco agentes y elige el de mayor probabilidad (τ* = 0).
+El enrutador es una red de clasificacion ligera que recibe el embedding de la pregunta, calculado con `intfloat/multilingual-e5-base` mediante mean pooling sobre la ultima capa oculta y normalizacion L2. La red aplica primero una puerta sigmoide sobre las caracteristicas de entrada (sigmoid feature gate), despues proyecta de 768 a 384 dimensiones, normaliza con LayerNorm, aplica activacion GELU y dropout 0,1, y termina en una proyeccion a 5 salidas. En `router_correctness.pt` las cinco salidas se interpretan como sigmoides independientes (probabilidad de acierto por agente); en `router_oracle.pt`, como un softmax sobre los cinco agentes.
 
-El entrenamiento se realizo sobre 2.000 preguntas en ingles, 500 de cada uno de los splits de validacion de NQ-Open, SQuAD v1.1, HotpotQA (distractor) y MuSiQue-Ans, divididas en 1.400 / 300 / 300 para entrenamiento, validacion y test. Cada pregunta fue respondida por los cinco agentes en Kaggle (2 × T4) y se considero correcta una respuesta con token F1 ≥ 0,6. El computo se mide por pregunta en GFLOPs. Los routers `router_correctness.pt` (seed 4 de 5) y `router_oracle.pt` (seed 0 de 5) corresponden a las semillas con menor perdida de validacion.
+El entrenamiento utilizo 2.000 preguntas en ingles, 500 de cada uno de los splits de validacion de NQ-Open, SQuAD v1.1, HotpotQA (distractor) y MuSiQue-Ans, divididas en 1.400 / 300 / 300 para entrenamiento, validacion y test. Cada pregunta fue respondida por los cinco agentes en Kaggle (2 × T4); una respuesta se considera correcta si su token F1 es mayor o igual que 0,6. El coste computacional se mide por pregunta en GFLOPs. Los agentes cubiertos son `A_direct_small` (Qwen2.5-1.5B-Instruct sin recuperacion), `B_direct_large` (Qwen2.5-7B-Instruct sin recuperacion), `C_rag_small` (Qwen2.5-1.5B-Instruct con recuperacion top-5), `D_rag_large` (Qwen2.5-7B-Instruct con recuperacion top-5) y `E_iterative_large` (Qwen2.5-7B-Instruct con hasta 3 pasos de razonamiento y recuperacion). El umbral tau* de decision se elige sobre validacion y se distingue por semilla.
 
 ## Capacidades
 
-- Clasificacion de preguntas en una de cinco estrategias de respuesta (directa pequena, directa grande, RAG pequeno, RAG grande, RAG iterativo grande).
-- Estimacion de la probabilidad de acierto de cada agente mediante cinco sigmoides independientes.
-- Seleccion del agente mas barato que supere un umbral de confianza τ* configurable.
-- Seleccion del agente mas probable mediante softmax (variante `router_oracle`).
-- Funcionamiento exclusivamente con la pregunta: no consume pasajes recuperados ni respuestas previas.
-- Soporte de enrutamiento multi-agente en pipelines de RAG.
-- Capacidades multilingues: no disponibles; solo ingles.
+- Clasificacion de preguntas en ingles para elegir uno de cinco agentes de respuesta segun coste y probabilidad de acierto.
+- Estimacion por agente de la probabilidad de respuesta correcta (`router_correctness`), con salida sigmoide por agente.
+- Prediccion del agente correcto mas barato (`router_oracle`), con salida softmax sobre los cinco agentes.
+- Consumo de embeddings de `intfloat/multilingual-e5-base` generados por el propio usuario; el enrutador no incluye el codificador.
+- Integracion directa en pipelines de RAG multi-agente que combinen Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct.
+- No dispone de generacion de texto, tool calling, capacidades de agente propias, vision ni audio.
 
 ## Casos de uso
 
-- Verificacion de resultados de investigacion: reproducir las cifras del paper *Routers and Cascades Miss a 15-Point Oracle Gap in Multi-Agent RAG* cargando `router_correctness.pt` y `router_oracle.pt` junto con `config.json`, que incluye el umbral τ* y las metricas de test por semilla.
-- Enrutamiento en un sistema multi-agente de RAG: dado un pipeline con los cinco agentes descritos (Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct en configuraciones directa, RAG top-5 e iterativa), el router decide que agente invocar para cada pregunta y reduce el coste medio frente a usar siempre el agente mas caro.
-- Control de coste en produccion de QA: el router `router_correctness` selecciona el agente mas barato con P(correct) ≥ τ*, lo que en el conjunto de test supone un 97 % del computo del agente mas fuerte (45,3 % de precision frente al 45,7 % del agente E solo).
-- Linea base para experimentos de routing: comparar nuevos routers (por ejemplo, basados en kNN o en caracteristicas de recuperacion) contra estas redes de 0,89 M de parametros y contra la mezcla fija de agentes.
-- Analisis del gap al oraculo: usar `router_oracle.pt` como referencia de routing sin informacion de recuperacion y medir la distancia respecto al oraculo (61,0 % de precision) para justificar arquitecturas que incorporen pasajes recuperados.
-- Filtrado previo de consultas: en un sistema con agentes de distinto coste, el router puede evitar invocar el agente iterativo de 7B cuando una respuesta directa con el modelo pequeno tiene probabilidad suficiente.
-- Docencia y prototipado: el codigo de inferencia cabe en unas pocas lineas de PyTorch y sirve para ilustrar el diseno de routers neuronales sobre embeddings de sentence transformers.
+- Enrutado de coste en un pipeline RAG de produccion: dado que el enrutador solo consume un embedding de 768 dimensiones y devuelve cinco probabilidades, puede colocarse delante de un enjambre de agentes (1.5B directo, 1.5B con RAG, 7B directo, 7B con RAG, 7B iterativo) para decidir la ruta con coste GFLOPs por pregunta conocido.
+- Analisis de la brecha al oraculo en investigacion sobre enrutado: los pesos permiten reproducir las cifras del articulo (45,3 % del router de correccion, 43,7 % del router oracle, 61,0 % del oraculo) y servir como linea base para nuevas propuestas de enrutado o cascadas.
+- Estudio de politicas de umbral: `config.json` expone tau* elegido en validacion y las metricas de cada semilla, lo que permite experimentar con politicas "agente mas barato con P(correct) ≥ tau, si no el mas fuerte" sin reentrenar.
+- Comparacion de routers neuronales frente a kNN: el articulo reporta kNN (k=15) con 0,457 de exactitud media en el rango de computo 15,6-17,6 TFLOPs por pregunta, por lo que este modelo sirve de contraste en estudios de seleccion de estrategia de enrutado.
+- Prototipo de investigacion en entornos academicos o de laboratorio con licencia Apache 2.0: util para validar la viabilidad de enrutadores de pregunta unica antes de invertir en enrutadores que observen contextos recuperados.
+- Evaluacion de transferencia a otros dominios: al ser ponderado sobre un encoder multilingue E5, permite estudiar hasta que punto un router entrenado en NQ, SQuAD, HotpotQA y MuSiQue se degrada en otros conjuntos de preguntas cerradas.
+- Docencia y replicacion: el codigo (`router.py`), el manifiesto del dataset oraculo y las instrucciones de carga en PyTorch estan incluidos, lo que lo hace adecuado para practicas sobre evaluacion de sistemas multi-agente.
 
 ## Benchmarks y rendimiento
 
-Resultados de test publicados en la model card (300 preguntas):
+Resultados publicados en la model card sobre las 300 preguntas de test:
 
-| Router / politica | Precision | Computo frente al agente mas fuerte |
-|---|---|---|
-| `router_correctness` (agente mas barato con P ≥ 0,80, si no E) | 45,3 % | 97 % |
-| `router_oracle` (top agent, τ* = 0) | 43,7 % | 72 % |
-| Agente E solo (el mas fuerte) | 45,7 % | 100 % |
-| Oraculo (cota superior) | 61,0 % | 61 % |
+| Router | Politica en tau* | Exactitud | Computo frente al agente mas fuerte |
+|---|---|---|---|
+| `router_correctness` | Agente mas barato con P(correct) ≥ 0,80; si no, E | 45,3 % | 97 % |
+| `router_oracle` | Agente top (tau* = 0) | 43,7 % | 72 % |
+| Agente E solo | — | 45,7 % | 100 % |
+| Oraculo (cota superior) | — | 61,0 % | 61 % |
 
-Precision media en el rango de computo compartido del paper (15,6–17,6 TFLOPs por pregunta), 5 semillas:
-
-| Metodo | Precision media |
-|---|---|
-| Router de correccion | 0,456 ± 0,002 |
-| kNN (k = 15) | 0,457 |
-| Mezcla fija de agentes sin router | 0,452 |
+En el rango compartido de computo del articulo (15,6-17,6 TFLOPs por pregunta), media de 5 semillas: router de correccion 0,456 ± 0,002; kNN (k=15) 0,457; mezcla fija de agentes sin router 0,452.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia del router: inferior a 1 GB; los pesos ocupan unos pocos megabytes (0,89 M de parametros por router).
-- El cuello de botella es el encoder `intfloat/multilingual-e5-base` (aproximadamente 278 M de parametros), que requiere del orden de 1–2 GB de VRAM en FP32 o menos en FP16.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) y tambien en CPU para inferencia por lotes pequenos.
-- Despliegue: no requiere vLLM, llama.cpp ni Ollama; se carga directamente con PyTorch (`torch.load(..., weights_only=True)`) y `transformers` para el encoder. El autor proporciona un ejemplo de uso con `huggingface_hub`.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El coste de inferencia del router es despreciable frente al de los agentes generadores (Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct).
+- Inferencia del enrutador: aproximadamente 0,89 M de parametros mas el codificador E5-base (unos 278 M de parametros); cabeholgadamente en cualquier GPU de consumo.
+- GPU de consumo: cualquier RTX con al menos 4 GB de VRAM puede ejecutar el codificador E5 junto con la red; el enrutador en si ocupa apenas unos MB.
+- GPU profesionales: A100, H100 o similares no son necesarias para el enrutador, pero si resultan utiles para ejecutar el agente 7B iterativo en los experimentos completos.
+- Opciones de despliegue: el enrutador es PyTorch puro y se carga con `torch.load(..., weights_only=True)`; no se distribuye GGUF ni se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI, que irian destinados a los agentes subyacentes (Qwen2.5-1.5B-Instruct y 7B-Instruct), no al router.
+- Latencia y throughput: no disponibles; el articulo reporta coste en GFLOPs por pregunta, no latencias medidas para el enrutador.
 
 ## Comparativa con modelos similares
 
-| Modelo / metodo | Parametros | Contexto | Precision en el test del paper | Licencia | Disponibilidad |
+| Modelo / estrategia | Parametros | Contexto | Exactitud en el test (300 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Agentic RAG Router (`router_correctness`) | ~0,89 M | No aplica (embedding de 768 d) | 45,3 % (97 % computo) | Apache 2.0 con etiqueta `research-only` | Hugging Face |
-| Agentic RAG Router (`router_oracle`) | ~0,89 M | No aplica | 43,7 % (72 % computo) | Apache 2.0 con etiqueta `research-only` | Hugging Face |
-| kNN (k = 15) sobre embeddings | No aplica | No aplica | 0,457 (media en rango de computo) | No disponible | Baseline del paper |
-| Mezcla fija de agentes sin router | No aplica | No aplica | 0,452 (media en rango de computo) | No disponible | Baseline del paper |
-| Oraculo | No aplica | No aplica | 61,0 % | No disponible | Cota superior teorica |
+| `router_correctness` (este) | ~0,89 M + E5-base 278 M | Embedding unico | 45,3 % | Apache 2.0 | Hugging Face |
+| `router_oracle` (este) | ~0,89 M + E5-base 278 M | Embedding unico | 43,7 % | Apache 2.0 | Hugging Face |
+| kNN (k=15) | No aplica (basado en ejemplos) | Embedding unico | 0,457 de media en 15,6-17,6 TFLOPs | No disponible | Linea base del articulo |
+| Mezcla fija de agentes sin router | Cinco agentes Qwen2.5 (hasta 7B) | No aplica | 0,452 de media en 15,6-17,6 TFLOPs | Qwen2.5 (licencia propia) | Via los agentes originales |
+| Oraculo | No aplica | No aplica | 61,0 % | No disponible | Cota superior del articulo |
+
+No se ha encontrado en la informacion disponible una comparativa con otros enrutadores neuronales publicados.
 
 ## Limitaciones y advertencias
 
-- Routing basado solo en la pregunta: el router nunca ve los pasajes recuperados ni las respuestas, lo que segun el paper explica el gap de 15 puntos respecto al oraculo.
-- Solo ingles. La prueba planificada de codigo mezclado ingles / roman urdu no se ha ejecutado.
-- Los agentes, los prompts y el umbral de correccion estan fijados; un router entrenado para estos cinco agentes no transfiere a otros agentes sin reentrenamiento.
-- Uso exclusivamente de investigacion (`research-only` en las etiquetas de la model card), pese a la licencia Apache 2.0.
-- Los pesos se publican para verificar los numeros del paper, no como router recomendado para produccion.
-- Riesgo de alucinacion: no aplica directamente al router (no genera texto), pero si a los agentes generadores que enruta.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- El umbral τ* (0,80 para `router_correctness`) se eligio en validacion y puede no ser optimo para otros dominios o distribuciones de preguntas.
+- Enrutado solo por pregunta: el enrutador nunca ve los pasajes recuperados ni las respuestas, lo que el propio articulo senala como causa de la brecha de 15 puntos frente al oraculo.
+- Solo ingles: la prueba prevista de codigo mezclado ingles / roman urdu no se ha ejecutado.
+- Acoplamiento a agentes fijos: prompts, agentes y umbral de correccion estan fijados a Qwen2.5-1.5B-Instruct y Qwen2.5-7B-Instruct con las estrategias del articulo; no transferira a otros agentes sin reentrenar.
+- Uso exclusivamente de investigacion segun la model card ("research use only"), aunque la etiqueta de licencia es Apache 2.0; conviene revisar el conflicto antes de cualquier uso en produccion.
+- Resultado negativo: los pesos se publican para verificar las cifras del articulo, no como enrutador recomendado; la exactitud es practicamente identica a la de una mezcla fija de agentes.
+- Riesgo de sobreajuste al limite de 0,6 de token F1 como criterio de correccion y al tamano reducido de la muestra (2.000 preguntas en total, 300 de test).
+- El umbral tau* se elige en validacion y puede no generalizar a otras distribuciones de preguntas.
+- No hay informacion sobre sesgos o comportamientos de alucinacion porque el modelo no genera texto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MHkhan50/agentic-rag-router
-- Paper (Zenodo): https://doi.org/10.5281/zenodo.24464707
-- Codigo, pipeline de datos y baselines (GitHub): https://github.com/MHKhan50/agentic-rag-router
+- Modelo en Hugging Face: https://huggingface.co/MHkhan50/agentic-rag-router
+- Articulo: *Routers and Cascades Miss a 15-Point Oracle Gap in Multi-Agent RAG* (Zenodo), https://doi.org/10.5281/zenodo.24464707
+- Codigo y pipeline de datos: https://github.com/MHKhan50/agentic-rag-router
 - Software (Zenodo): https://doi.org/10.5281/zenodo.24339546
-- Modelo base del encoder: https://huggingface.co/intfloat/multilingual-e5-base
+- Modelo base del codificador: https://huggingface.co/intfloat/multilingual-e5-base

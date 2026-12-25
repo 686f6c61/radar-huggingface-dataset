@@ -2,53 +2,49 @@
 
 ## Resumen
 
-Qwen3.8-Chronos-27B-8bit es un paquete de pesos en safetensors de 8 bits derivado de `mlx-community/Qwen3.8-27B-8bit`, publicado por el usuario AtomGradient para su uso con el runtime **Chronos v0.6.16** sobre Apple Metal y CPU SIMD. El paquete elimina de forma sin perdida los tensores `vision_tower.*` y las configuraciones de procesador multimodal, conservando los pesos del modelo de lenguaje en 8 bits de forma bit-exacta. Incluye ademas un "puente de rol-manifold continuo" firmado, identificado como `0x1c9 (VSP1)` / `chronos_coupling.v9rk`, orientado al aprendizaje continuo (*continual learning*) en dispositivo.
+Qwen3.8-Chronos-27B-8bit es un paquete de modelo de tipo `llm` publicado por AtomGradient bajo el ecosistema Chronos v0.7.0, distribuido con licencia Apache 2.0 y pesos en formato 8-bit. La model card lo describe como un "lockless `llm` model package" acompañado de un "signed `256d` continuous role-manifold bridge", con soporte declarado para rutas de ejecucion en `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`, y enrutamiento `AUTO` con latencia declarada inferior a 2 ms.
 
-El modelo base pertenece a la familia Qwen 3.8 con 27B de parametros, y este paquete lo adapta a un flujo de memoria persistente gestionado por la libreria `chronos-learn` y el motor de inferencia `chronos-infer`. La propuesta es relevante para desarrolladores que quieran ejecutar un LLM de ~27B en hardware Apple con cuantizacion de 8 bits y un mecanismo de memoria de largo plazo, aunque el repositorio no publica detalles sobre arquitectura interna, datos de entrenamiento ni evaluaciones.
+El modelo se etiqueta con los identificadores `qwen3_5`, `qwen3_8`, `chronos`, `on-device` y `continual-learning`, lo que sugiere una variante derivada o adaptada de la familia Qwen orientada a inferencia en dispositivo y aprendizaje continuo. El repositorio ocupa 28,6 GB y se distribuye mediante los paquetes `chronos-learn==0.7.0` y `chronos-infer==0.7.0`, lo que indica que la ejecucion depende de un runtime propietario del autor en lugar de un stack estandar de Hugging Face Transformers.
 
-La informacion disponible es muy limitada: el repositorio tiene 0 descargas y 0 likes, no declara pipeline ni idiomas, y la model card se centra en instrucciones de ejecucion y atribucion de licencia Apache-2.0. Todo dato no presente en la informacion proporcionada se marca como "no disponible".
+La ficha se elabora a partir de la informacion publica disponible en el repositorio y la model card; no se han encontrado resultados de benchmarks, detalles de entrenamiento ni especificaciones de arquitectura mas alla de las etiquetas y la descripcion del runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el tag indica `qwen3_5`; el nombre sugiere familia Qwen 3.8) |
-| Parametros totales | 27B segun el nombre del modelo (no verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (pesos en 8-bit safetensors) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (8-bit), con puente `chronos_coupling.v9rk` |
-| Tamano del repo | 28.6 GB |
-| Runtime objetivo | Chronos v0.6.16 (Apple Metal y CPU SIMD) |
-| Dependencias | `chronos-learn`, `chronos-infer` |
+| Arquitectura | No disponible (etiquetas `qwen3_5`, `qwen3_8`; paquete `llm` de Chronos v0.7.0) |
+| Parametros totales | No disponible (el identificador incluye "27B", pero el recuento no esta verificado y no debe inferirse de los pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | 8-bit (formato del repositorio) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo de 28,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no detalla la arquitectura interna del modelo base. El tag `qwen3_5` y el nombre `Qwen3.8-27B` apuntan a un transformer de la familia Qwen, pero no se especifica si es denso o MoE, ni el numero de capas, dimensiones o mecanismo de atencion. El paquete es una adaptacion de `mlx-community/Qwen3.8-27B-8bit`, por lo que los pesos provienen de una cuantizacion a 8 bits del modelo original.
+La informacion disponible no detalla la arquitectura interna del modelo. Las etiquetas del repositorio remiten a `qwen3_5` y `qwen3_8`, lo que sugiere una base de la familia Qwen, pero no se especifica si se trata de un transformer denso, un MoE o una variante hibrida. El autor describe el artefacto como un "lockless `llm` model package" junto con un "signed `256d` continuous role-manifold bridge", un componente de enrutamiento y arbitraje de roles que forma parte del runtime Chronos v0.7.0.
 
-La innovacion declarada por el autor es la eliminacion sin perdida de los tensores `vision_tower.*` y de las configuraciones de procesador multimodal, manteniendo los pesos del modelo de lenguaje en 8 bits de forma bit-exacta. Ademas, se incluye un "puente de rol-manifold continuo" firmado (`0x1c9 (VSP1)`, `chronos_coupling.v9rk`) que habilita el aprendizaje continuo en Chronos v0.6.16. No se indica el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El runtime declara soporte para multiples backends de ejecucion (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`), enrutamiento `AUTO` con latencia inferior a 2 ms, arbitraje Tier-2 `VSP1` sin texto y un mecanismo de relay denominado Path B. Las etiquetas `on-device` y `continual-learning` apuntan a un enfoque de despliegue en dispositivo y actualizacion continua, aunque no se documentan los datos de entrenamiento, el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en modo puro texto (los tensores de vision fueron eliminados).
-- Memoria persistente y aprendizaje continuo mediante `ChronosBrain` (`remember` / `ask`) con un directorio de estado (`state_dir`).
-- Ejecucion en dispositivo sobre Apple Metal y CPU SIMD a traves de Chronos v0.6.16.
-- Inferencia con pesos cuantizados a 8 bits en formato safetensors.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (modo thinking, vision, audio): no disponible; la vision fue explicitamente eliminada del paquete.
+- Generacion de texto y ejecucion de un modelo de lenguaje etiquetado como `llm`, sin detalle de capacidades especificas en la model card.
+- Enrutamiento `AUTO` entre backends de ejecucion (Metal, CUDA, OpenVINO, Vulkan, CPU SIMD) con latencia declarada inferior a 2 ms.
+- Arbitraje Tier-2 `VSP1` sin texto y mecanismo de relay Path B integrados en el runtime Chronos.
+- Puente de roles continuo `256d` firmado, orientado a la gestion de roles o modos dentro del runtime.
+- Etiqueta `on-device`, orientada a inferencia en dispositivo.
+- Etiqueta `continual-learning`, orientada a aprendizaje continuo.
+- Soporte de tool calling, agentes, vision, audio, modo thinking o capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- **Asistente con memoria de proyecto en local**: usando `ChronosBrain.open(..., state_dir=...)`, el modelo puede recordar hechos entre sesiones (por ejemplo, "Project Helios launch port was moved to 8443") y responder consultas posteriores, lo que resulta adecuado para entornos de desarrollo en Apple Silicon donde se quiere persistencia sin servicios externos.
-- **Prototipado de agentes con estado en macOS**: el paquete esta pensado para Metal y CPU SIMD, por lo que sirve para validar flujos de memoria continua en portatiles Apple antes de migrar a infraestructura mayor.
-- **Inferencia de texto puro en 8 bits**: al haber eliminado los tensores de vision, el paquete reduce el peso del repositorio (28.6 GB) y se orienta a tareas exclusivamente textuales, como resumen, redaccion tecnica o generacion de codigo, siempre que el runtime Chronos este disponible.
-- **Investigacion sobre aprendizaje continuo**: el puente `chronos_coupling.v9rk` permite experimentar con actualizacion de memoria y rol-manifold sin reentrenar el modelo completo, un escenario util para laboratorios que estudian continual learning en LLM.
-- **Despliegue en entornos con requisitos de licencia permisiva**: al estar bajo Apache-2.0 con atribucion en `NOTICE.md` y `LICENSE-weights.txt`, puede integrarse en productos internos o comerciales respetando dichas atribuciones.
-- **Evaluacion comparativa de cuantizacion 8-bit**: sirve como referencia para medir el impacto de la cuantizacion 8-bit en Qwen 3.8 27B frente a otras variantes (por ejemplo, la version MLX original).
+- Despliegue en dispositivo con backend Metal en macOS: el runtime declara soporte `APPLE_METAL` con enrutamiento `AUTO`, lo que permite ejecutar el paquete en equipos Apple sin configurar manualmente el backend.
+- Servicio de inferencia en GPU con CUDA: el soporte `CUDA` y el enrutamiento `AUTO` permiten integrar el modelo en servidores con GPU NVIDIA, aunque no se documenta el throughput esperado.
+- Ejecucion en entornos sin GPU: los backends `OPENVINO`, `VULKAN` y `CPU_SIMD` habilitan despliegues en CPU o GPUs integradas, utiles para entornos de desarrollo o edge.
+- Flujos de arbitraje de roles multiples: el puente `256d` y el arbitraje Tier-2 `VSP1` estan disenados para gestionar roles o modos dentro del runtime, aplicable a asistentes con comportamiento diferenciado por rol.
+- Aprendizaje continuo en produccion: la etiqueta `continual-learning` sugiere escenarios de actualizacion incremental del modelo, aunque no se documenta el procedimiento.
+- Evaluacion de runtime Chronos: el paquete sirve como referencia para probar las capacidades de enrutamiento y relay del runtime v0.7.0 en distintos backends.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +52,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM / memoria unificada estimada**: el repositorio ocupa 28.6 GB en disco; se requiere al menos esa cantidad de memoria disponible para cargar los pesos en 8 bits, mas overhead del runtime. No se proporciona una cifra oficial de VRAM.
-- **GPU recomendadas**: el runtime objetivo es Apple Metal y CPU SIMD, por lo que el hardware natural son equipos Apple Silicon (serie M). No se mencionan GPU NVIDIA (A100, H100, RTX 4090) en la informacion disponible.
-- **Compatibilidad con GPU de consumo**: no confirmada; el paquete esta orientado a Apple Metal, no a CUDA.
-- **Opciones de despliegue**: `chronos-infer` (clase `ChronosBrain`) y `chronos-learn`, instalables via `pip`; descarga con `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada: no disponible. El repositorio ocupa 28,6 GB en formato 8-bit, pero el recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: runtime Chronos (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`) con backends `APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN` y `CPU_SIMD`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: el autor declara latencia de enrutamiento `AUTO` inferior a 2 ms; no se publica latencia de generacion ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-Chronos-27B-8bit | 27B (segun nombre) | no disponible | Apache-2.0 | safetensors 8-bit | Adaptado a Chronos v0.6.16, texto puro |
-| mlx-community/Qwen3.8-27B-8bit | 27B (segun nombre) | no disponible | no disponible en esta ficha | safetensors 8-bit (MLX) | Modelo origen; sin capa de aprendizaje continuo |
-| Otras variantes Qwen 3.8 27B | 27B | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion |
-
-No se dispone de datos de rendimiento ni de especificaciones detalladas de los modelos comparables en la informacion proporcionada.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- **Informacion muy escasa**: la model card no documenta arquitectura, contexto, idiomas ni evaluaciones; cualquier decision de produccion requiere validacion propia.
-- **Sin datos de benchmarks**: no hay evidencia publicada de calidad, razonamiento o codigo.
-- **Solo texto**: los tensores de vision y las configuraciones multimodales fueron eliminados, por lo que no hay capacidades visuales.
-- **Dependencia de un runtime propietario del autor**: requiere `chronos-learn` y `chronos-infer`, con un puente firmado (`chronos_coupling.v9rk`) cuyo funcionamiento interno no se detalla; esto introduce riesgo de acoplamiento y de soporte.
-- **Sesgos y alucinacion**: no disponibles; al ser un modelo derivado de Qwen, hereda los sesgos del modelo base, pero no se documentan.
-- **Licencia**: Apache-2.0, permisiva para uso comercial, pero exige conservar `NOTICE.md` y `LICENSE-weights.txt` con la atribucion correspondiente.
-- **Repositorio sin traccion**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de comunidad ni mantenimiento.
-- **Parametros sin verificar**: el propio repositorio advierte que el recuento de parametros no esta verificado; el tamano de 27B proviene solo del nombre.
+- El recuento de parametros no esta verificado; el identificador "27B" no debe usarse para inferir tamano de pesos ni requisitos de VRAM.
+- La model card no documenta arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar el modelo para produccion.
+- No se han publicado benchmarks; no hay evidencia publica de rendimiento en tareas estandar.
+- El despliegue depende de paquetes propietarios del autor (`chronos-learn`, `chronos-infer` en version 0.7.0), lo que introduce una dependencia de un runtime concreto no estandar.
+- La model card remite a `NOTICE.md` y `LICENSE-weights.txt` para detalles de licencia y atribucion del upstream; deben revisarse antes de uso comercial, ya que la licencia Apache 2.0 del repositorio puede no cubrir todos los componentes.
+- El repositorio tiene un numero muy bajo de descargas (37) y ningun like, lo que indica una adopcion muy limitada y ausencia de validacion comunitaria.
+- No se documentan sesgos conocidos, riesgo de alucinacion ni limitaciones de contexto o idioma.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomGradient/Qwen3.8-Chronos-27B-8bit
-- Modelo origen: https://huggingface.co/mlx-community/Qwen3.8-27B-8bit
-- Atribucion de licencia: `NOTICE.md` y `LICENSE-weights.txt` dentro del repositorio
+- Repositorio en Hugging Face: https://huggingface.co/AtomGradient/Qwen3.8-Chronos-27B-8bit
+- `NOTICE.md` (referenciado en la model card): https://huggingface.co/AtomGradient/Qwen3.8-Chronos-27B-8bit/blob/main/NOTICE.md
+- `LICENSE-weights.txt` (referenciado en la model card): https://huggingface.co/AtomGradient/Qwen3.8-Chronos-27B-8bit/blob/main/LICENSE-weights.txt

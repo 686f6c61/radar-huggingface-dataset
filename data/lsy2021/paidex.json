@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "lsy2021/Paidex",
+  "slug": "lsy2021-paidex",
+  "author": "lsy2021",
+  "url": "https://huggingface.co/lsy2021/Paidex",
+  "created_at": "2026-12-24T10:02:05.000Z",
+  "updated_at": "2026-12-25T03:13:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 117679847344,
+  "storage_human": "117.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "optimainetwork/handwriting-ocr-vietnamese-uit-hwdb",
+  "slug": "optimainetwork-handwriting-ocr-vietnamese-uit-hwdb",
+  "author": "optimainetwork",
+  "url": "https://huggingface.co/optimainetwork/handwriting-ocr-vietnamese-uit-hwdb",
+  "created_at": "2026-12-25T00:32:26.000Z",
+  "updated_at": "2026-12-25T00:32:57.000Z",
+  "license": "research-use-only",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "handwriting-recognition",
+    "ocr",
+    "vietnamese",
+    "image-text-to-text",
+    "vi",
+    "base_model:PaddlePaddle/PaddleOCR-VL-1.6",
+    "base_model:finetune:PaddlePaddle/PaddleOCR-VL-1.6",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 69788264,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/PaddleOCR-VL-1.6, Qwen/Qwen3-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

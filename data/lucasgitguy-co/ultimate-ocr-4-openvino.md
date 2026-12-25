@@ -2,100 +2,101 @@
 
 ## Resumen
 
-Ultimate-OCR-4-OpenVINO es la exportación a formato OpenVINO IR del modelo Ultimate-OCR-4, un sistema de reconocimiento óptico de caracteres (OCR) multimodal desarrollado por Lucasgitguy-co. El modelo original es un modelo de imagen-a-texto basado en la arquitectura Qwen3.5, especializado en la transcripción de texto impreso y manuscrito. Esta versión concreta ha sido exportada con optimum-intel y comprimida con NNCF para ejecutarse de forma eficiente en CPUs, GPUs y NPUs de Intel, así como en CPUs de Apple Silicon.
+Ultimate-OCR-4-OpenVINO es la version en formato OpenVINO IR del modelo Ultimate-OCR-4, un modelo multimodal de tipo image-text-to-text especializado en OCR de texto impreso y manuscrito. Lo desarrolla el usuario Lucasgitguy-co y se distribuye bajo licencia Apache 2.0. El modelo base esta construido sobre la familia Qwen3.5, segun las etiquetas del repositorio, y este repo contiene los pesos exportados con optimum-intel y comprimidos con NNCF para ejecutarse en CPUs, GPUs y NPUs de Intel, asi como en CPUs de Apple silicon.
 
-El modelo resuelve el problema de la digitalización de documentos con un único modelo que cubre tanto texto manuscrito como campos de formularios impresos, sin necesidad de pipelines separados de detección y reconocimiento. La relevancia de esta variante OpenVINO radica en que permite desplegar OCR de calidad en hardware de consumo sin GPU dedicada, con cuantizaciones int8 e int4 que mantienen una tasa de error de caracteres (CER) muy baja: 2,99% en int8 y 3,31% en int4 sobre líneas manuscritas de IAM.
+El problema que resuelve es el reconocimiento de texto en imagenes con un enfoque generativo: en lugar de un pipeline clasico de deteccion de lineas y reconocimiento, el modelo recibe la imagen y un prompt de texto y genera directamente la transcripcion. La relevancia practica esta en el despliegue en hardware sin GPU dedicada: la version int8 ocupa 1.096 MiB y reproduce practicamente el rendimiento del modelo BF16 original (2,99 % de CER en 200 lineas IAM frente a 2,98 %), mientras que la int4 baja a 868 MiB con un coste moderado en escritura a mano.
 
-El repositorio ocupa 1,7 GB e incluye los directorios int4 (868 MiB) e int8 (1.096 MiB), además de scripts de calibración y entrenamiento. La licencia es Apache 2.0, lo que facilita su uso comercial. No se dispone de información sobre el número de parámetros, la longitud de contexto ni los idiomas soportados en la documentación proporcionada.
+El repo incluye dos variantes cuantizadas (int4 e int8) y utilidades de preprocesado en el propio repositorio (`mirage_ocr`). El contexto, el numero de parametros y la composicion exacta del entrenamiento no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal imagen-a-texto basada en Qwen3.5 (según tags del repositorio) |
+| Arquitectura | Transformer multimodal image-text-to-text basada en Qwen3.5 (detalles de capas no disponibles) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int4 (asimétrica, group size 128, data-free), int8, BF16 (original) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | int4 (asimetrica, group size 128, data-free) e int8; original en BF16 |
+| Idiomas soportados | ingles (etiqueta `language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | OpenVINO IR (exportado con optimum-intel); el modelo original en safetensors y variantes GGUF y MLX en repos separados |
+| Formato de pesos | OpenVINO IR (carpetas `int4/` e `int8/`), exportado con optimum-intel; tambien existen GGUF y MLX en repos separados |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que el modelo base sigue la arquitectura Qwen3.5, un transformer multimodal para tareas de imagen-a-texto. El checkpoint original declara en su configuración una capa de predicción multi-token (MTP), pero los pesos entrenados no la contienen; para la exportación OpenVINO se utilizó una copia de la configuración con `mtp_num_hidden_layers: 0` para evitar exportar esa cabeza con pesos aleatorios. El resto de pesos y ajustes permanecen sin cambios.
+La informacion disponible indica que el modelo base deriva de la familia Qwen3.5 y que se exporta con la tarea `image-text-to-text` de optimum-intel. El checkpoint original declara una capa de multi-token prediction, pero los pesos entrenados no la contienen (Transformers nunca la carga); para evitar exportar esa cabeza con pesos aleatorios, la exportacion se hizo con una copia de la configuracion con `mtp_num_hidden_layers: 0`, sin modificar el resto de pesos ni ajustes.
 
-El modelo fue entrenado con al menos tres conjuntos de datos: Teklia/IAM-line (texto manuscrito a nivel de línea), radhakrishnadeshpande/gnhk-pagelevel (manuscrito a nivel de página) y nielsr/funsd (campos de formularios impresos). No se especifican el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. La compresión NNCF se realizó con calibración data-free para int4 e int8, y el repositorio incluye un conjunto de calibración y otro de validación junto con los comandos empleados.
+La compresion se realiza con NNCF: la variante int8 cuantiza los pesos a 8 bits y la int4 aplica cuantizacion asimetrica data-free con group size 128. Los datasets referenciados en la model card son Teklia/IAM-line (lineas manuscritas en ingles), radhakrishnadeshpande/gnhk-pagelevel (paginas de escritura a mano) y nielsr/funsd (formularios escaneados). No se especifican el numero de tokens de entrenamiento, la composicion completa del dataset ni si se aplicaron tecnicas de RLHF o DPO. La evaluacion se realizo en CPU con decodificacion greedy sobre 200 lineas IAM y 200 campos FUNSD (subconjunto con semilla del conjunto de 1.000 lineas del modelo original).
 
 ## Capacidades
 
-- Reconocimiento de texto manuscrito a nivel de línea y de página.
-- Extracción de campos de formularios impresos (dataset FUNSD).
-- Generación de texto condicionada por imagen mediante pipeline image-text-to-text.
-- Ejecución en CPU, GPU y NPU de Intel a través de OpenVINO, y en CPU de Apple Silicon.
-- Cuantización int8 con precisión prácticamente idéntica al modelo original (CER 2,99% frente a 2,98% en IAM).
-- Cuantización int4 con un incremento moderado de errores en manuscrito (CER 3,31%, un 11% más de errores de carácter) y sin degradación en campos impresos.
-- Soporte de decodificación greedy determinista para resultados reproducibles.
-- No se documentan capacidades de tool calling, agentes, visión general, audio ni modo de razonamiento extendido.
+- Reconocimiento optico de caracteres generativo sobre imagenes: transcribe texto impreso y manuscrito a partir de una imagen y un prompt.
+- Procesamiento de lineas manuscritas y de campos estructurados de formularios (FUNSD).
+- Generacion de texto condicionada a imagen (pipeline `image-text-to-text`) con decodificacion greedy o muestreada.
+- Multiples tareas a traves de prompts predefinidos incluidos en el repositorio (`PROMPTS`, `prepare_image`, `raw_prompt` en `mirage_ocr`).
+- Ejecucion en CPU, GPU y NPU de Intel y en CPU de Apple silicon mediante OpenVINO Runtime.
+- Soporte de tool calling, agentes, razonamiento multi-paso o vision general: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Digitalización masiva de documentos manuscritos: el modelo transcribe líneas y páginas completas con un CER en torno al 3%, adecuado para archivos históricos y correspondencia escaneada que se procesan por lotes en servidores con CPU Intel.
-- Extracción de datos de formularios: sobre el dataset FUNSD mantiene un CER del 3,31% en int8, lo que permite automatizar la captura de campos en facturas, solicitudes y formularios administrativos impresos.
-- Despliegue en equipos sin GPU: al ejecutarse en OpenVINO sobre CPU, GPU integrada o NPU Intel, encaja en estaciones de trabajo de oficina y portátiles donde no hay acelerador dedicado.
-- Procesamiento en el borde (edge): la variante int4 de 868 MiB cabe en dispositivos con poca memoria y permite OCR local en kioscos, escáneres conectados o equipos industriales sin conexión a la nube.
-- Aplicaciones en macOS: la exportación funciona en CPUs de Apple Silicon, lo que habilita herramientas de OCR nativas para Mac sin depender de CUDA.
-- Preprocesado de pipelines RAG documental: la transcripción de manuscritos y formularios alimenta índices de búsqueda o bases de conocimiento sin intervención manual.
-- Automatización de archivos administrativos: la licencia Apache 2.0 permite integrar el modelo en productos comerciales de gestión documental sin obligaciones de apertura de código.
+- Digitalizacion de notas manuscritas: a partir de una fotografia de una linea o pagina, se genera la transcripcion en ingles con un CER del 2,99 % en IAM-line (int8), adecuado para archivado personal o academico en equipos sin GPU.
+- Extraccion de campos de formularios escaneados: los prompts de procesado permiten obtener los valores de los campos FUNSD con un CER del 3,31 % en la variante int8, util en digitalizacion documental de pequenos volumenes.
+- Despliegue en portatiles y equipos de sobremesa con CPU Intel: la variante int8 (1.096 MiB) iguala al modelo BF16 original, de modo que se puede integrar un OCR de calidad en aplicaciones locales sin servicio en la nube.
+- Procesado en dispositivos con NPU Intel: al estar exportado como OpenVINO IR, puede delegarse la inferencia a la NPU integrada para liberar CPU en aplicaciones de captura de documentos en tiempo real.
+- Pipelines de OCR en lote sobre CPU: con decodificacion greedy y 160 tokens nuevos como maximo en el ejemplo, se puede procesar un conjunto de lineas o imagenes de forma determinista y reproductible.
+- Prototipado rapido de aplicaciones OCR: el ejemplo de la model card con `OVModelForVisualCausalLM` y `AutoProcessor` permite integrar el modelo en scripts Python con pocas lineas.
+- Uso en Apple silicon via CPU: la model card indica compatibilidad con CPUs de Apple silicon, lo que habilita OCR local en Mac sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, evaluados en CPU con decodificación greedy:
+Resultados publicados en la model card (evaluados en CPU con decodificacion greedy):
 
-| Formato | Tamano | CER IAM (200 lineas) | CER FUNSD (200 campos) |
-|---|---:|---:|---:|
-| int4 | 868 MiB | 3,31% | 3,42% |
-| int8 | 1.096 MiB | 2,99% | 3,31% |
-| BF16 original | no disponible | 2,98% | 3,49% |
+| Variante | Tamano | Compresion | CER, 200 lineas IAM test | CER, 200 campos FUNSD |
+|---|---:|---|---:|---:|
+| `int4/` | 868 MiB | pesos int4, data-free (asimetrica, group size 128) | 3,31 % | 3,42 % |
+| `int8/` | 1.096 MiB | pesos int8 | 2,99 % | 3,31 % |
+| Original BF16 (referencia) | no disponible | sin cuantizar | 2,98 % | 3,49 % |
 
-El conjunto de 200 líneas IAM es un subconjunto con semilla de las 1.000 del modelo principal; los 200 campos FUNSD son los mismos que en la model card original. int8 iguala al original, mientras que int4 añade un 11% más de errores de carácter en manuscrito (274 frente a 247) y ninguno más en campos impresos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la información disponible.
+Notas del autor: int8 iguala practicamente al original; int4 comete aproximadamente un 11 % mas de errores en escritura a mano (274 frente a 247 errores de caracter) y ninguno mas en campos impresos. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 868 MiB para la variante int4 y 1.096 MiB para int8, según los tamaños de repositorio publicados.
-- GPU recomendadas: no se especifican modelos concretos; el modelo está pensado para GPUs Intel integradas o dedicadas mediante OpenVINO. No se documenta soporte CUDA.
-- GPU de consumo: cabe en cualquier GPU Intel con soporte OpenVINO y en CPUs modernas; también se ejecuta en CPU de Apple Silicon.
-- Opciones de despliegue: OpenVINO Runtime a través de optimum-intel (`OVModelForVisualCausalLM`), con subcarpetas `int4` e `int8`. El modelo original dispone de variantes GGUF y MLX en repositorios separados.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM estimada para inferencia: no disponible de forma explicita; el tamano de los artefactos es 868 MiB (int4) y 1.096 MiB (int8) en disco, por lo que la memoria de trabajo sera del orden de 1-2 GB segun el backend y la longitud de secuencia.
+- GPUs recomendadas: no se indican modelos concretos; la model card menciona CPUs, GPUs y NPUs de Intel y CPUs de Apple silicon.
+- Compatibilidad con GPU de consumo: no disponible; el modelo esta pensado para OpenVINO, no para CUDA.
+- Opciones de despliegue: OpenVINO Runtime via `optimum.intel` (`OVModelForVisualCausalLM`) con subcarpetas `int4` o `int8`; existen variantes GGUF (`Ultimate-OCR-4-GGUF`) y MLX (`Ultimate-OCR-4-MLX`) en repos separados para otros backends.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CER manuscrito | Licencia | Formatos |
+| Modelo | Parametros | Contexto | Rendimiento OCR | Licencia | Formato |
 |---|---|---|---|---|---|
-| Ultimate-OCR-4-OpenVINO (int8) | no disponible | no disponible | 2,99% (IAM) | Apache 2.0 | OpenVINO IR |
-| Ultimate-OCR-4 (original) | no disponible | no disponible | 2,98% (IAM) | Apache 2.0 | safetensors |
+| Ultimate-OCR-4-OpenVINO (int8) | no disponible | no disponible | CER 2,99 % IAM / 3,31 % FUNSD | Apache 2.0 | OpenVINO IR |
+| Ultimate-OCR-4 (BF16 original) | no disponible | no disponible | CER 2,98 % IAM / 3,49 % FUNSD | Apache 2.0 | pesos Transformers |
 | Ultimate-OCR-4-GGUF | no disponible | no disponible | no disponible | Apache 2.0 | GGUF |
 | Ultimate-OCR-4-MLX | no disponible | no disponible | no disponible | Apache 2.0 | MLX |
 
-No se dispone de datos sobre otros modelos OCR comparables (como TrOCR, Donut o GOT-OCR) en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización int4 incrementa los errores en manuscrito en torno a un 11% respecto al original; para máxima fidelidad conviene usar int8.
-- No se documentan los idiomas soportados; los datasets de entrenamiento (IAM, FUNSD) son mayoritariamente en inglés, por lo que el rendimiento en castellano u otros idiomas no está garantizado.
-- No hay información sobre sesgos, tasas de alucinación ni comportamiento en documentos con ruido, rotaciones o baja resolución.
-- El modelo está orientado a OCR; no se documentan capacidades generales de razonamiento, código o matemáticas, y su uso fuera de la transcripción no está validado.
-- La exportación depende de OpenVINO y optimum-intel; no se ejecuta directamente en CUDA sin conversión adicional.
-- La configuración original declara una capa MTP que no existe en los pesos entrenados; la exportación la omite, pero herramientas que lean la configuración original podrían comportarse de forma inesperada.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene verificar las licencias de los datasets de entrenamiento antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción.
+- Idioma: el modelo esta etiquetado solo para ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- La cuantizacion int4 degrada la escritura a mano (un 11 % mas de errores de caracter frente al original); para manuscritos conviene preferir int8.
+- El checkpoint original declara una capa de multi-token prediction que no existe en los pesos entrenados; la exportacion elimina esa cabeza con `mtp_num_hidden_layers: 0`, por lo que no debe esperarse aceleracion por MTP.
+- Riesgo de alucinacion en OCR generativo: al generar texto libremente, puede producir transcripciones plausibles pero incorrectas; no se documentan mecanismos de confianza o rechazo.
+- El preprocesado y los prompts requieren utilidades especificas del repositorio (`mirage_ocr`), no incluidas en el paquete estandar de Transformers.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin garantias; revisar las condiciones de los datasets de entrenamiento (IAM-line, gnhk-pagelevel, FUNSD) si se requiere trazabilidad de datos.
+- No se documentan sesgos especificos, limites de longitud de contexto ni comportamiento con imagenes de baja calidad o resolucion.
+- Repositorio con pocas descargas (31) y sin likes en el momento de la consulta; el mantenimiento y soporte dependen de un unico autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-OpenVINO
 - Modelo original: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4
-- Variante GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-GGUF
-- Variante MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-MLX
-- Variante Autocorrect: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
-- Código, scripts de entrenamiento y evaluación: https://github.com/Gitguy268/ultimate-ocr-v4
-- Herramienta de calibración: https://github.com/Gitguy268/lvw-calibrate
+- Version GGUF: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-GGUF
+- Version MLX: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-MLX
+- Version Autocorrect: https://huggingface.co/Lucasgitguy-co/Ultimate-OCR-4-Autocorrect
+- Codigo, scripts de entrenamiento y evaluacion: https://github.com/Gitguy268/ultimate-ocr-v4
+- Herramienta de calibracion: https://github.com/Gitguy268/lvw-calibrate
+- Dataset Teklia/IAM-line: https://huggingface.co/datasets/Teklia/IAM-line
+- Dataset gnhk-pagelevel: https://huggingface.co/datasets/radhakrishnadeshpande/gnhk-pagelevel
+- Dataset FUNSD: https://huggingface.co/datasets/nielsr/funsd

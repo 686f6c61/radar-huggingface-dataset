@@ -5,7 +5,7 @@
   "author": "Baekpica",
   "url": "https://huggingface.co/Baekpica/INTELLECT-4-VQ-GGUF",
   "created_at": "2026-12-23T07:16:46.000Z",
-  "updated_at": "2026-12-24T02:16:28.000Z",
+  "updated_at": "2026-12-24T03:02:06.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 902,
   "trending_score": 0,
   "parameters": 284334567511,
   "parameters_human": "284.33B",

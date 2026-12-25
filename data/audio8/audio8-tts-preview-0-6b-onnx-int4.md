@@ -2,82 +2,89 @@
 
 ## Resumen
 
-Audio8 TTS Preview 0.6B es un modelo de síntesis de voz (text-to-speech) multilingüe de 0,6 mil millones de parámetros desarrollado por Audio8, una iniciativa open source que busca ofrecer capacidades de clonación de voz zero-shot a escala compacta. Esta versión concreta, el paquete ONNX INT4, está diseñada específicamente para inferencia en CPU sin necesidad de GPU ni dependencias de PyTorch o Transformers, lo que la hace atractiva para despliegues ligeros en entornos de producción o en hardware modesto.
+Audio8 TTS Preview 0.6B ONNX INT4 es la distribucion cuantizada en INT4 y empaquetada para ONNX Runtime del modelo de sintesis de voz multilingue Audio8 TTS Preview 0.6B, desarrollado por Audio8 (Edge0). Resuelve la generacion de voz natural con clonacion de voz zero-shot a partir de una grabacion de referencia de entre 0,5 y 30 segundos, sin necesidad de reentrenamiento. Su relevancia actual radica en que ofrece inferencia nativa en CPU con un consumo de memoria de aproximadamente 1 GiB tras la carga, lo que permite desplegar un sistema de TTS de calidad en portatiles y servidores sin GPU.
 
-El modelo emplea una arquitectura DualAR (dos transformadores autorregresivos) inspirada en Fish Audio S2 Pro: un transformer "slow AR" predice un token semántico por frame de audio, y un transformer "fast AR" predice los codebooks del codec neural condicionado por el estado oculto del primero. Soporta 11 idiomas, incluyendo español, y permite clonar voces a partir de una grabación de referencia de 0,5 a 30 segundos con su transcripción exacta. La ventana de contexto alcanza 2.048 posiciones empaquetadas de texto y audio.
-
-Esta versión ONNX INT4 es relevante porque democratiza el acceso a TTS multilingüe de calidad SOTA en entornos sin GPU, con un consumo de memoria de aproximadamente 1 GiB en síntesis, y ofrece un servicio local con API HTTP, streaming PCM y endpoint compatible con OpenAI, lo que facilita su integración en aplicaciones reales.
+El modelo emplea una arquitectura DualAR (dos transformers autorregresivos: uno lento que predice tokens semanticos y otro rapido que predice los codebooks del codec acustico) con 601.159.424 parametros excluyendo el codec, una ventana de contexto de hasta 2.048 posiciones empaquetadas de texto y audio, y soporte para 11 idiomas: cantonés, chino, neerlandes, ingles, frances, aleman, italiano, japones, coreano, polaco y espanol. El codigo de inferencia, servicio HTTP y registro de voces se distribuye por separado en el repositorio de GitHub del proyecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DualAR (slow AR + fast AR) con codec neural |
-| Parametros totales | 601.159.424 (excluyendo el codec) |
+| Arquitectura | DualAR (Slow AR + Fast AR sobre codec neural) |
+| Parametros totales | 601.159.424 (excluyendo codec) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | Hasta 2.048 posiciones empaquetadas de texto/audio |
-| Tipos de cuantizacion | Pesos INT4 (weight-only), activaciones y KV cache en FP16, codec en FP16, salida FP32 |
-| Idiomas soportados | Cantonés, chino, neerlandés, inglés, francés, alemán, italiano, japonés, coreano, polaco, español (11 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (archivos .onnx con pesos externos .data) |
+| Tipos de cuantizacion | Weight-only INT4 en pesos de Slow AR y Fast AR; activaciones, estados ocultos y KV cache en FP16; codec en FP16; salida en FP32 |
+| Idiomas soportados | yue, zh, nl, en, fr, de, it, ja, ko, pl, es |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (slow_ar_int4.onnx, fast_ar_int4.onnx, codec_decoder_fp16.onnx, codec_encoder_fp16.onnx) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura DualAR se compone de dos transformers autorregresivos. El slow AR tiene 24 capas, ancho 896, 14 cabezas de atención y 2 cabezas KV; el fast AR tiene 4 capas con las mismas dimensiones. El slow AR predice un token semántico por frame de audio, mientras que el fast AR predice los 10 codebooks del codec neural (4.096 entradas por codebook) condicionado por el estado oculto del slow AR y los codebooks anteriores. El codec opera a 44,1 kHz con 2.048 muestras por frame (aproximadamente 21,5 frames por segundo).
+Audio8 TTS utiliza una arquitectura DualAR inspirada en Fish Audio S2 Pro. El Slow AR es un transformer de 24 capas con anchura 896, 14 cabezas de atencion y 2 cabezas KV que predice un token semantico por cada frame de audio. El Fast AR es un transformer de 4 capas con la misma anchura y configuracion de atencion que predice los codebooks del codec del frame condicionado por el estado oculto del Slow AR y los codebooks previos. El codec acustico opera a 44,1 kHz con 2.048 muestras por frame del modelo (aproximadamente 21,5 frames por segundo) y 10 codebooks de 4.096 entradas cada uno.
 
-No se han publicado detalles sobre el dataset de entrenamiento, el número de tokens procesados ni el uso de técnicas como RLHF o DPO. La innovación principal de esta versión es la cuantización weight-only INT4 de los modelos AR, que reduce el tamaño a aproximadamente 572 MiB para los archivos de inferencia en línea, manteniendo activaciones y KV cache en FP16. El paquete completo, incluyendo el encoder de registro de voz, ocupa unos 968 MiB.
+En esta distribucion, los pesos de ambos transformers se cuantizan a INT4 weight-only, mientras que activaciones, estados ocultos y KV cache permanecen en FP16. El codec (encoder y decoder) se mantiene en FP16 y la salida de onda es FP32 mono a 44,1 kHz. La model card no detalla el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe de alta calidad en 11 idiomas, con soporte explícito para español, chino, japonés, coreano, etc.
-- Clonación de voz zero-shot: a partir de una grabación de referencia de 0,5 a 30 segundos y su transcripción exacta, el modelo genera un perfil de voz reutilizable.
-- Inferencia en CPU nativa mediante ONNX Runtime, sin necesidad de CUDA ni GPU.
-- Servicio local completo: CLI, interfaz web, API HTTP, streaming PCM y endpoint compatible con OpenAI.
-- Registro de voces con encoder FP16 opcional, que se carga solo durante el registro para liberar memoria en síntesis.
-- Salida de audio en formato PCM mono a 44,1 kHz.
-- Soporte para clonación cross-lingual (usar una voz de referencia en un idioma para sintetizar en otro), según se menciona en la demo.
-- Arquitectura de doble AR que permite un equilibrio entre calidad y velocidad de generación.
+- Sintesis de voz multilingue en 11 idiomas (cantonés, chino, neerlandes, ingles, frances, aleman, italiano, japones, coreano, polaco y espanol).
+- Clonacion de voz zero-shot a partir de grabaciones de referencia de 0,5 a 30 segundos con transcripcion exacta.
+- Registro de perfiles de voz reutilizables localmente mediante el encoder FP16 incluido en la carpeta `registration/`.
+- Inferencia nativa en CPU con ONNX Runtime (`CPUExecutionProvider`), sin requerir CUDA.
+- Servicio local con CLI, interfaz web, API HTTP, streaming PCM y endpoint compatible con OpenAI.
+- Ejecucion sin dependencias de PyTorch, Transformers ni Hugging Face Hub tras la descarga.
+- Salida de audio mono a 44,1 kHz.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede generar respuestas de voz naturales en varios idiomas desde un servicio HTTP, integrándose en sistemas de IVR o chatbots con voz. Su baja huella de memoria (≈1 GiB) permite ejecutarlo en servidores CPU estándar sin GPU.
-- Audiolibros y narración de contenidos: con clonación zero-shot, se puede crear una voz consistente para narrar libros, artículos o noticias en los 11 idiomas soportados, usando una única grabación de referencia.
-- Asistentes de voz locales y privados: al ejecutarse completamente en local, es adecuado para aplicaciones que requieren privacidad (datos médicos, legales, financieros) sin enviar audio a servicios en la nube.
-- Doblaje y localización de vídeo: la clonación cross-lingual permite doblar contenido usando la voz de un actor original, generando pistas de audio en otro idioma manteniendo el timbre y la entonación.
-- Accesibilidad para personas con discapacidad del habla: una persona puede grabar una muestra de su voz (si es posible) o usar una voz personalizada para sistemas de comunicación aumentativa y alternativa (CAA).
-- Generación de contenido educativo y e-learning: creación de lecciones de audio multilingües con una voz consistente, ideal para plataformas de formación online que necesitan actualizar contenido frecuentemente.
-- Pruebas de productos y prototipado: gracias al endpoint compatible con OpenAI y la API HTTP, se puede integrar rápidamente en pipelines de desarrollo para generar muestras de voz en tests de UX o demos.
+- Audiolibros y narracion de contenidos: el modelo puede generar voz natural a partir de texto largo en cualquiera de los 11 idiomas soportados, con una ventana de 2.048 posiciones que permite sintetizar fragmentos extensos sin fragmentar en exceso.
+- Atencion al cliente con voz sintetica: el endpoint compatible con OpenAI y el streaming PCM permiten integrar el modelo en sistemas de respuesta de voz interactiva (IVR) y asistentes telefonicos que corren en servidores sin GPU.
+- Clonacion de voz para accesibilidad: usuarios que han perdido el habla pueden registrar una voz de referencia de 0,5 a 30 segundos y generar mensajes personalizados con su propia voz.
+- Doblaje y localizacion de contenido: el soporte de 11 idiomas y la clonacion zero-shot permiten mantener la identidad vocal del hablante original al doblar videos o podcasts a otros idiomas.
+- Generacion de voz para videojuegos y prototipado: el registro de perfiles de voz reutilizables y el bajo consumo de memoria (aproximadamente 1 GiB tras la carga) facilitan la creacion de voces de personajes en equipos de desarrollo sin GPU dedicada.
+- Asistentes y agentes de voz en local: la ausencia de dependencia de la nube y la ejecucion en CPU permiten desplegar asistentes de voz en portatiles o dispositivos con recursos limitados, integrados mediante el servicio HTTP local.
+- Accesibilidad y lectura de pantalla: el modelo puede convertir texto de interfaces, documentos o notificaciones en audio en tiempo real en el propio dispositivo del usuario.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos comparativos con otros modelos TTS en términos de MOS (Mean Opinion Score), RTF (real-time factor) u otras métricas estándar.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta mediciones de consumo de memoria: aproximadamente 1.004 MiB tras la carga y 1,1-1,2 GiB en pico de sintesis en un Apple M2 de 16 GB con cinco hilos de ONNX Runtime; aproximadamente 1,55 GiB en pico durante el registro de voz. Los archivos del modelo online ocupan unos 572 MiB y el repositorio completo unos 968 MiB.
 
 ## Requisitos de hardware
 
-- VRAM: no requiere GPU; la inferencia se ejecuta en CPU con ONNX Runtime (CPUExecutionProvider).
-- Memoria RAM: aproximadamente 1.004 MiB tras la carga del modelo, entre 1,1 y 1,2 GiB en pico de síntesis, y alrededor de 1,55 GiB durante el registro de voz (medido en un MacBook Air M2 de 16 GB con 5 hilos de ONNX Runtime).
-- CPU recomendada: cualquier CPU moderna con soporte de instrucciones AVX2 o ARM (probado en macOS arm64). No se especifican requisitos mínimos de núcleos, pero se recomienda al menos 4-8 hilos para una latencia razonable.
-- GPU: no necesaria; el modelo está diseñado para CPU.
-- Opciones de despliegue: ONNX Runtime directamente, o mediante el servicio incluido en el repositorio (CLI, web UI, HTTP API, streaming PCM, endpoint OpenAI-compatible). También se puede integrar en aplicaciones Python 3.11+.
-- Latencia y throughput: no se proporcionan cifras concretas. La arquitectura DualAR con cuantización INT4 sugiere un rendimiento adecuado para síntesis en tiempo real o casi real en hardware moderno, pero no hay datos publicados.
+- VRAM estimada para inferencia: no aplica en modo CPU; el modelo esta empaquetado para ONNX Runtime CPU. En GPU no se documenta requisito de VRAM.
+- GPU recomendadas: no disponible; la distribucion esta orientada a CPU y no exige CUDA.
+- Cabe en consumer GPU: no disponible; el uso previsto es CPU, con aproximadamente 1 GiB de memoria tras la carga.
+- Opciones de despliegue: ONNX Runtime (`CPUExecutionProvider`), servicio local con CLI, interfaz web, API HTTP, streaming PCM y endpoint compatible con OpenAI.
+- Latencia y throughput estimados: no disponible. La model card solo indica que la configuracion probada es macOS arm64 con Python 3.11 o superior y cinco hilos de ONNX Runtime.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados con otros modelos TTS en la informacion proporcionada. La arquitectura está inspirada en Fish Audio S2 Pro, pero no se han facilitado mediciones comparativas. Como referencia cualitativa, se puede señalar que este modelo se diferencia de alternativas como XTTS v2 (Coqui) o VITS por su enfoque en CPU, su tamaño compacto (0,6B) y su licencia Apache 2.0, pero no hay datos objetivos de rendimiento para una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Audio8 TTS Preview 0.6B ONNX INT4 | 601.159.424 (sin codec) | 2.048 posiciones | Apache-2.0 | Hugging Face + GitHub |
+| Fish Audio S2 Pro | No disponible | No disponible | No disponible | GitHub (referencia arquitectonica) |
+| Alternativas TTS multilingue | No disponible | No disponible | No disponible | No disponible |
+
+La model card cita Fish Audio S2 Pro unicamente como inspiracion arquitectonica, sin ofrecer datos comparativos de parametros, contexto, rendimiento ni licencia. No se dispone de informacion suficiente para establecer una comparativa cuantitativa con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Estado preview: la cobertura de idiomas es intencionalmente limitada a 11 lenguas; el autor indica que se ampliará en futuras versiones. Fuera de estos idiomas, el rendimiento puede degradarse.
-- Riesgo de alucinación y errores de pronunciación: como todo modelo TTS, puede generar pronunciaciones incorrectas en nombres propios, palabras extranjeras o contextos fonéticamente ambiguos, especialmente en clonación cross-lingual.
-- Dependencia de la calidad de la referencia: la clonación de voz requiere una grabación limpia (0,5-30 segundos) y una transcripción exacta; ruido de fondo, reverberación o errores en la transcripción degradan significativamente el resultado.
-- Sesgos potenciales: no se han documentado sesgos específicos, pero al ser un modelo entrenado con datos no públicos, puede presentar variaciones en la calidad entre idiomas o acentos.
-- Restricciones de uso: la licencia Apache 2.0 permite uso comercial sin restricciones, pero el autor no ofrece garantías sobre la calidad en producción. Se recomienda validar el modelo en el caso de uso concreto.
-- Requisitos de entorno: requiere Python 3.11 o superior; la versión actual está probada solo en macOS arm64, aunque al ser ONNX Runtime debería funcionar en Linux y Windows, no está garantizado.
-- El registro de voz carga un encoder adicional que aumenta el pico de memoria a ~1,55 GiB; en sistemas con RAM limitada, esto puede ser un factor a considerar.
+- Estado preview: la cobertura de idiomas es intencionalmente limitada en esta version; se recomienda usar solo los 11 idiomas listados. La cobertura multilingue amplia y los dialectos chinos estan previstos para versiones futuras.
+- El repositorio contiene solo los archivos del modelo; el codigo de inferencia, el servicio de streaming y el registro de voces deben obtenerse del repositorio de GitHub del proyecto.
+- La version actual esta probada en macOS arm64; el comportamiento en otras plataformas puede variar en uso de memoria y latencia.
+- El registro de voz requiere una transcripcion exacta de la grabacion de referencia; errores en la transcripcion pueden degradar la calidad de la clonacion.
+- El modelo base no documenta sesgos conocidos ni tasas de alucinacion, pero al ser un sistema de sintesis de voz no genera contenido semantico propio; los riesgos se centran en la fidelidad de la voz clonada y en el uso indebido de voces de terceros.
+- La licencia Apache-2.0 permite uso comercial, pero no se documentan restricciones adicionales sobre el uso de voces clonadas ni sobre el consentimiento de los hablantes de referencia.
+- No se han publicado datos de entrenamiento, composicion del dataset ni proceso de alineacion, lo que limita la evaluacion de riesgos y sesgos.
 
 ## Enlaces
 
-- Hugging Face (modelo ONNX INT4): https://huggingface.co/Audio8/Audio8-TTS-Preview-0.6B-ONNX-INT4
-- Hugging Face (modelo base): https://huggingface.co/Audio8/Audio8-TTS-Preview-0.6b
+- Hugging Face: https://huggingface.co/Audio8/Audio8-TTS-Preview-0.6B-ONNX-INT4
+- Modelo base: https://huggingface.co/Audio8/Audio8-TTS-Preview-0.6b
 - Repositorio GitHub: https://github.com/Audio8-AI/Audio8_TTS
-- Demo de escucha: https://audio8-ai.github.io/Audio8_TTS/
+- Codigo de inferencia ONNX Runtime: https://github.com/Audio8-AI/Audio8_TTS/tree/master/onnx_runtime
+- Demo: https://audio8-ai.github.io/Audio8_TTS/
+- Web de Edge0: https://edge0.ai/
+- ONNX Runtime: https://onnxruntime.ai/
+- Fish Audio S2 Pro (referencia arquitectonica): https://github.com/fishaudio/fish-speech
+- Licencia: https://github.com/Audio8-AI/Audio8_TTS/blob/master/LICENSE

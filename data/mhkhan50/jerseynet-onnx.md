@@ -2,54 +2,54 @@
 
 ## Resumen
 
-JerseyNet es un detector de objetos anchor-free, en la línea de CenterNet, especializado en localizar números de camiseta en imágenes de hockey sobre hielo. Lo desarrolla Muzammal Hussain (Glasgow, Reino Unido) y se distribuye como exportación ONNX bajo licencia MIT. Su particularidad es que se ha entrenado desde inicialización aleatoria, sin pesos preentrenados de ImageNet ni COCO, y el trabajo asociado mide explícitamente cuánto de la brecha frente a YOLOv8n se debe al preentrenamiento.
+JerseyNet es un detector de objetos anchor-free, de estilo CenterNet, entrenado desde inicialización aleatoria para localizar números de camiseta en imágenes de hockey sobre hielo. Lo desarrolla Muzammal Hussain (Glasgow, Reino Unido) y se distribuye como exportación ONNX bajo el identificador MHkhan50/jerseynet-onnx. No lee los dígitos: únicamente dibuja una caja alrededor de cada número, de modo que un reconocedor de texto en escena (por ejemplo, un modelo de scene-text) tendría que ejecutarse sobre esas cajas para obtener el valor numérico.
 
-El modelo no lee los dígitos: solo dibuja una caja alrededor de cada número de camiseta, de modo que un reconocedor de texto en escena (por ejemplo, un modelo de scene-text) se ejecutaría sobre esas cajas. La entrada es una imagen RGB float32 de 384 × 384 píxeles letterboxeada, y las salidas son los tres mapas típicos de CenterNet (`heatmap`, `wh` y `offset`). El repositorio de Hugging Face ocupa 0,0 GB y acumula 17 descargas y 2 likes en el momento de la consulta.
+El modelo tiene relevancia fundamentalmente metodológica: demuestra cuánta brecha separa a un detector entrenado desde cero de uno con pesos preentrenados (YOLOv8n a 384 px), cuantificando en el paper asociado que aproximadamente dos tercios de la diferencia proviene de las técnicas de augmentación. En el split de test (147 imágenes, 234 cajas) alcanza 0,314 de AP50:95 y 0,593 de AP50, frente a 0,366 ± 0,005 y 0,649 ± 0,003 de YOLOv8n entrenado también desde cero.
 
-Es relevante ahora porque documenta con rigor experimental una pregunta poco tratada en detección de objetos: cuánto rendimiento se pierde al prescindir de preentrenamiento cuando el dominio es muy específico y el conjunto de datos es pequeño (3.165 imágenes de entrenamiento de 128 × 128 px). El modelo se ofrece para investigación, dado que las fotografías subyacentes pueden tener derechos propios.
+Es una exportación muy ligera (repo de 0,0 GB) con entradas fijas de 384×384 px, licencia MIT en el artefacto publicado y uso declarado para investigación, pensada para integraciones en navegador o pipelines de inferencia ligeros mediante ONNX Runtime.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Detector anchor-free estilo CenterNet (heatmap de centros, tamaño de caja y offset subcelda) |
+| Arquitectura | Detector anchor-free estilo CenterNet (heatmap de centros, tamaño de caja y offset sub-celda) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, entrada fija de 384 × 384 px) |
-| Tipos de cuantizacion | no disponible (exportación ONNX en float32) |
-| Idiomas soportados | no disponible (modelo de visión sin componente de texto) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, entrada fija de 384×384 px) |
+| Tipos de cuantizacion | no disponible (exportación ONNX en float32, según el ejemplo de uso) |
+| Idiomas soportados | no aplica (modelo de visión) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (`jerseynet.onnx`) |
+| Formato de pesos | ONNX (jerseynet.onnx) |
 
 ## Arquitectura y entrenamiento
 
-JerseyNet sigue el esquema de CenterNet: predice un heatmap de puntuaciones de centro, un mapa de anchura/altura de caja (`wh`) y un mapa de offset subcelda, que se decodifican conjuntamente para obtener las cajas. La entrada es `image` de forma `[1, 3, 384, 384]`, RGB, letterboxeada a cuadrado con valor de relleno 114, escalada a 0–1 y normalizada con media 0,5 y desviación típica 0,25. Las salidas del grafo ONNX son `heatmap`, `wh` y `offset`.
+JerseyNet es un detector denso anchor-free en el estilo de CenterNet: predice un heatmap de puntuaciones de centro, un mapa `wh` con las dimensiones de la caja y un mapa `offset` con el desplazamiento sub-celda. La entrada es un tensor float32 de forma `[1, 3, 384, 384]` en RGB, con letterbox (relleno de valor 114), escalado a 0–1 y normalización con media 0,5 y desviación 0,25. La decodificación sigue el esquema de CenterNet y está replicada en el repositorio (`detector.decode` en Python y `demo/core.js` en JavaScript).
 
-El entrenamiento parte de inicialización aleatoria, sin pesos de ImageNet ni COCO. La receta seleccionada en el ablation incluye aumentación mosaic, pérdida de caja GIoU y entrada de 384 px, con semilla 2; la receta se eligió sobre el split de validación y el de test no intervino. Los datos provienen de la exportación `jersey-2` de Roboflow: imágenes de hockey sobre hielo (mayoritariamente fotogramas de retransmisión y fotos de prensa) de 128 × 128 px, una sola clase (`number`) y 3.165 imágenes de entrenamiento. El paper asociado analiza de dónde procede la brecha restante frente a YOLOv8n y concluye que aproximadamente dos tercios se explican por la aumentación.
+El entrenamiento parte de inicialización aleatoria, sin pesos de ImageNet ni COCO. La receta seleccionada (elegida sobre el split de validación, sin tocar el de test) combina mosaic augmentation, pérdida de caja GIoU, entrada de 384 px y la semilla 2. Los datos provienen de la exportación `jersey-2` de Roboflow: 3.165 imágenes de hockey sobre hielo, mayoritariamente fotogramas de retransmisión y fotos de prensa, a 128×128 px y con una única clase (`number`). La exportación figura como dominio público en Roboflow, pero las fotografías subyacentes podrían conservar derechos propios, por lo que no se redistribuyen las imágenes y el modelo se ofrece para investigación.
 
 ## Capacidades
 
-- Localización de números de camiseta en imágenes de hockey sobre hielo mediante cajas delimitadoras.
-- Detección anchor-free con decodificación CenterNet (heatmap de centros, tamaño y offset).
-- Inferencia en ONNX Runtime con salidas verificadas: coinciden con una pasada forward en NumPy con una tolerancia de 1e-5.
-- Exportación validada: el modelo ONNX obtiene el mismo AP que el checkpoint de PyTorch según el evaluador del repositorio.
-- No incluye reconocimiento de dígitos: solo localiza, no lee el número.
-- No dispone de tool calling, capacidades de agente, modo de razonamiento ni procesamiento de audio o vídeo.
-- Demo ejecutable en el navegador mediante JavaScript (`demo/core.js`), con la misma lógica de decodificación que `detector.decode` del repositorio.
+- Detección de cajas delimitadoras alrededor de números de camiseta en imágenes de hockey sobre hielo.
+- Detección anchor-free con un máximo de cajas por imagen dictado por el postprocesado del heatmap (selección de picos y umbral).
+- Inferencia mediante ONNX Runtime, con salidas `heatmap`, `wh` y `offset`.
+- Ejecución en navegador (demo con JavaScript) y en Python (`onnxruntime` + `huggingface_hub`).
+- No reconoce ni transcribe los dígitos: solo localiza.
+- No soporta tool calling, agentes, ni capacidades multimodales de texto.
+- Verificación de paridad: las salidas coinciden con el checkpoint en PyTorch a 1e-5 frente a un forward en NumPy.
 
 ## Casos de uso
 
-- Análisis de retransmisiones de hockey: detectar las cajas de todos los números de camiseta visibles en un fotograma para, en una segunda etapa, aplicar un OCR de texto en escena y obtener la identidad de los jugadores.
-- Etiquetado asistido de datasets deportivos: preanotar cajas de números sobre nuevas imágenes para acelerar la revisión manual antes de entrenar un modelo mayor.
-- Seguimiento de jugadores en pipelines de visión: usar las cajas de número como anclas para asociar detecciones entre fotogramas junto a un tracker.
-- Estadística de visibilidad de dorsales: contar cuántos números aparecen por fotograma o por secuencia para métricas de cobertura de cámara en retransmisiones.
-- Investigación sobre preentrenamiento en detección: reproducir el ablation del paper (mosaic, GIoU, resolución de entrada) y comparar curvas frente a YOLOv8n entrenado desde cero.
-- Prototipado en navegador: integrar el ONNX en una aplicación web con la demo de JavaScript como referencia para validar el pipeline completo sin backend.
-- Filtrado previo en archivos de prensa deportiva: descartar o priorizar imágenes en las que no se localiza ningún número de camiseta antes de pasarlas a un reconocedor más costoso.
+- Etiquetado asistido en anotación deportiva: prellenar las cajas de números en frames de hockey antes de la revisión humana, reduciendo el coste de generar datasets de entrenamiento o de evaluación.
+- Primer eslabón de un pipeline de identificación de jugadores: acoplar un reconocedor de texto en escena sobre las cajas producidas para obtener el número y cruzarlo con una plantilla del equipo.
+- Analítica de retransmisiones: procesar lotes de fotogramas para contar detecciones de dorsales y generar estadísticas por plano o por tiempo de juego.
+- Segmentación de material de archivo para edición: localizar automáticamente los dorsales en fotos de prensa para recortar o etiquetar colecciones.
+- Investigación en detección sin preentrenamiento: usar el modelo y su receta como línea base reproducible (semillas, augmentación, pérdida) en experimentos sobre el impacto del preentrenamiento.
+- Despliegue en el navegador: la exportación ONNX con entrada fija de 384 px permite inferencia local en cliente para demos interactivas de análisis de imagen sin backend.
+- Filtrado de calidad de datasets: detectar automáticamente imágenes con números visibles de tamaño suficiente para separar ejemplos útiles de los que no lo son.
 
 ## Benchmarks y rendimiento
 
-Resultados en el split de test (147 imágenes, 234 cajas):
+Resultados sobre el split de test (147 imágenes, 234 cajas):
 
 | Modelo | AP50:95 | AP50 |
 |---|---|---|
@@ -57,43 +57,41 @@ Resultados en el split de test (147 imágenes, 234 cajas):
 | JerseyNet, misma receta, media ± sd sobre 3 semillas | 0,308 ± 0,005 | 0,597 ± 0,006 |
 | YOLOv8n desde cero, 384 px (3 semillas) | 0,366 ± 0,005 | 0,649 ± 0,003 |
 
-El modelo exportado obtiene el mismo AP que el checkpoint de PyTorch con el evaluador del repositorio. El paper atribuye aproximadamente dos tercios de la brecha frente a YOLOv8n a la aumentación de datos.
+La exportación ONNX obtiene el mismo AP que el checkpoint en PyTorch con el evaluador del repositorio y coincide con un forward en NumPy con un error máximo de 1e-5. El paper publicado en Zenodo atribuye aproximadamente dos tercios de la brecha con YOLOv8n a la augmentación. Para números pequeños (menos de 8 px a 128 px), el AP50:95 cae a alrededor de 0,10.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el modelo es una exportación ONNX de un detector pequeño con entrada fija de 384 × 384 px, pero no se publica el número de parámetros ni el tamaño del fichero.
-- GPU recomendadas: no disponible. Por el tamaño del repositorio (0,0 GB) y la resolución de entrada, es esperable que quepa en GPUs de consumo, aunque el autor no lo documenta.
-- Cabe en GPU de consumo: no confirmado explícitamente; no hay datos publicados.
-- Opciones de despliegue: ONNX Runtime (ejemplo oficial en Python con `onnxruntime` y `huggingface_hub`), ejecución en navegador mediante la demo en JavaScript del repositorio.
-- Latencia y throughput: no disponible.
+- Inferencia en CPU: viable por el tamaño reducido del repositorio (0,0 GB) y la entrada fija de 384×384 px; no se publica latencia medida.
+- VRAM estimada: no disponible de forma explícita; con entrada float32 de 1×3×384×384 el modelo cabe holgadamente en cualquier GPU consumer, incluso en las de gama de entrada.
+- GPU: no se especifican modelos recomendados; cualquier GPU con soporte de ONNX Runtime (por ejemplo, A100, H100, RTX 4090) ejecutaría la inferencia sin cuello de memoria.
+- Consumer GPU: sí, cabe en GPU consumer de cualquier gama por el tamaño reducido del artefacto.
+- Despliegue: ONNX Runtime (Python y navegador vía ONNX Runtime Web); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de visión.
+- Latencia y throughput: no disponible; no se publican mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | AP50:95 (test) | AP50 (test) | Preentrenamiento | Licencia |
+| Modelo | Parametros | Entrada | AP50:95 (test) | AP50 (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| JerseyNet ONNX (este modelo) | CenterNet anchor-free | 384 px | 0,314 | 0,593 | Ninguno (desde cero) | MIT |
-| YOLOv8n desde cero | YOLO anchor-free | 384 px | 0,366 ± 0,005 | 0,649 ± 0,003 | Ninguno (desde cero) | no disponible en la información |
-| YOLOv8n preentrenado en COCO | YOLO anchor-free | no disponible | no disponible | no disponible | COCO | no disponible en la información |
-
-La comparación directa que publica el autor es contra YOLOv8n entrenado desde cero con la misma resolución de entrada; no se reportan resultados de YOLOv8n con pesos preentrenados en el conjunto de test.
+| JerseyNet ONNX (este) | no disponible | 384×384 px | 0,314 | 0,593 | MIT (artefacto); uso declarado para investigación | Hugging Face, ONNX |
+| JerseyNet PyTorch (misma receta) | no disponible | 384×384 px | 0,308 ± 0,005 | 0,597 ± 0,006 | MIT en artefacto | Repositorio GitHub y Zenodo |
+| YOLOv8n desde cero, 384 px | no disponible en el material | 384×384 px | 0,366 ± 0,005 | 0,649 ± 0,003 | no disponible en el material | Entrenamiento propio del autor del paper |
 
 ## Limitaciones y advertencias
 
-- Entrenado solo con imágenes pequeñas (128 px) de hockey sobre hielo; otros deportes, ángulos de cámara o resoluciones no están probados.
-- Los números pequeños (menos de 8 px a 128 px) son difíciles: AP50:95 de aproximadamente 0,10.
-- Solo localiza; no lee los dígitos, por lo que requiere un reconocedor adicional para obtener el número.
-- El conjunto de datos original es una exportación de Roboflow listada como dominio público, pero las fotografías subyacentes pueden tener derechos propios; las imágenes no se redistribuyen y el modelo se ofrece para investigación.
-- La licencia del repositorio es MIT, pero la advertencia del autor sobre derechos de las imágenes de entrenamiento debe tenerse en cuenta antes de un uso comercial.
-- El conjunto de test es muy pequeño (147 imágenes, 234 cajas), por lo que las métricas tienen alta incertidumbre.
-- No hay información sobre sesgos, comportamiento fuera de dominio ni robustez frente a oclusiones o condiciones de iluminación adversas.
+- Entrenado solo con imágenes de hockey sobre hielo de baja resolución (128 px); otros deportes, ángulos de cámara o resoluciones no están probados.
+- Los números pequeños (menos de 8 px a 128 px) se detectan mal: AP50:95 en torno a 0,10.
+- Solo localiza; no lee los dígitos, por lo que no sirve como OCR directo.
+- La licencia MIT cubre el artefacto publicado, pero el autor declara el modelo para investigación: las fotografías de origen pueden tener derechos propios y no se redistribuyen.
+- No hay datos publicados de sesgos, paridad multilingüe ni robustez fuera del dominio de hockey; el dataset es pequeño (3.165 imágenes de entrenamiento, 147 de test).
+- Los resultados dependen de la semilla (sd de 0,005 en AP50:95), así que las comparativas con otros modelos deben hacerse con múltiples semillas.
+- En producción, no hay garantías de latencia ni throughput publicadas; el postprocesado del heatmap (selección de picos y umbral) hay que replicarlo exactamente para que las métricas se mantengan.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MHkhan50/jerseynet-onnx
+- Hugging Face: https://huggingface.co/MHkhan50/jerseynet-onnx
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.24040745
-- Software, notebooks y resultados (Zenodo): https://doi.org/10.5281/zenodo.24040615
+- Software y notebooks (Zenodo): https://doi.org/10.5281/zenodo.24040615
 - Repositorio GitHub: https://github.com/MHKhan50/jersey-number-detection
-- Demo en el navegador (Hugging Face Spaces): https://huggingface.co/spaces/MHkhan50/jersey-number-detection
-- Código de decodificación de la demo: https://github.com/MHKhan50/jersey-number-detection/blob/main/demo/core.js
+- Demo en el navegador: https://huggingface.co/spaces/MHkhan50/jersey-number-detection
 - ORCID del autor: https://orcid.org/0009-0001-2570-5686
 - Página del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html

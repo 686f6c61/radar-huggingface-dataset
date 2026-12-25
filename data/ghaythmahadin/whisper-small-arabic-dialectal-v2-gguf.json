@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "GhaythMahadin/whisper-small-arabic-dialectal-v2-gguf",
+  "slug": "ghaythmahadin-whisper-small-arabic-dialectal-v2-gguf",
+  "author": "GhaythMahadin",
+  "url": "https://huggingface.co/GhaythMahadin/whisper-small-arabic-dialectal-v2-gguf",
+  "created_at": "2026-12-24T20:29:53.000Z",
+  "updated_at": "2026-12-24T20:29:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transcribe.cpp",
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "transcribe.cpp",
+    "gguf",
+    "whisper",
+    "arabic",
+    "arabic-dialects",
+    "automatic-speech-recognition",
+    "ar",
+    "base_model:oddadmix/whisper-small-arabic-dialectal-v2",
+    "base_model:quantized:oddadmix/whisper-small-arabic-dialectal-v2",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241751392,
+  "parameters_human": "241.8M",
+  "storage_bytes": 1432415424,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "oddadmix/whisper-small-arabic-dialectal-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

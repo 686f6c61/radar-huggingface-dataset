@@ -2,105 +2,99 @@
 
 ## Resumen
 
-`Affine-Earth/vqbit-m8-decide` es un modelo de clasificación de texto publicado por Affine-Earth, orientado a la toma de decisiones verificables ("decisions engine") más que a la generación libre de texto. Se presenta como una proyección sin estado sobre un kernel de verdad alojado en NATS KV, con una ventana de contexto declarada de 2.097.152 tokens y una arquitectura propietaria denominada "vqbit" / "uum-8d" que, según el autor, opera sin operaciones en coma flotante (`OBJ_FLOAT_OPCODES == 0`) y con probabilidades serializadas como enteros en millonésimas.
+`vqbit-m8-decide` es un modelo de clasificación de texto publicado por el usuario Affine-Earth en Hugging Face, etiquetado con los descriptores `zero-float`, `vqbit`, `asc-1.0` y `study-101`. La model card lo presenta como un artefacto sincronizado directamente desde el repositorio `Affine-Earth/Affine.Earth-Benchmarks` y lo vincula a una infraestructura denominada "Sovereign Mesh" de 11 celdas AArch64 bare-metal, 84 herramientas MCP activas y un sello manifiesto `amb128`. No se documenta ninguna arquitectura de red neuronal, número de parámetros, tokenizador ni corpus de entrenamiento.
 
-El modelo se distribuye principalmente como endpoint compatible con OpenAI Chat, OpenAI Responses y Anthropic Messages, además de una ruta nativa de decisiones (`/api/alpha/decisions`). Su propuesta diferencial es la invarianza al orden de las opciones (cero flips bajo permutaciones S4), la calibración Brier exacta y el coste declarado de 0 tokens de completion, con precios anunciados de 0,015 USD por millón de tokens de prompt.
+El modelo se distribuye bajo licencia `other` (no estándar) y declara únicamente el idioma inglés. La información disponible se limita a resultados de benchmarks declarados por el autor (GPQA-Diamond, BigCodeBench-Hard, BFCL-V4, SciBench, MedQA-USMLE, Study-101-Biophysics-Z4 y ASC-1.0-Shield8-Robotics) y a hashes de verificación de componentes. No hay evidencia en la información proporcionada de que estos resultados correspondan a un modelo de lenguaje convencional evaluado con harness estándar.
 
-Es relevante ahora porque propone un patrón distinto al de los LLM generativos: en lugar de producir texto, devuelve veredictos sellados y calibrados para tareas de elección múltiple, abstención de herramientas y verificación formal, con afirmaciones de precisión del 100 % en varios conjuntos de evaluación declarados por el propio autor.
+Su relevancia actual es limitada: se trata de un artefacto con 0 descargas y 0 likes, sin documentación técnica verificable, por lo que debe tratarse como un objeto de estudio o una publicación experimental más que como un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (denominada "vqbit" / "uum-8d" por el autor; no se detalla si es transformer, SSM o híbrida) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | 2.097.152 tokens (según la model card) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | `affine-code-available-1.0` (licencia propietaria "other", enlace: https://affine.earth/license) |
-| Formato de pesos | No disponible (no se publican pesos; el acceso es vía API) |
+| Arquitectura | no disponible |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en (inglés) |
+| Licencia | other (licencia no estándar; condiciones no especificadas en la información disponible) |
+| Formato de pesos | no disponible |
+| Pipeline declarado | text-classification |
+| Tags | zero-float, vqbit, asc-1.0, study-101, license:other, region:us |
+| Fecha de creación | 2026-12-04 |
+| Última actualización | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna más allá de etiquetas como "vqbit", "uum-8d", "zero-float" y "s4-invariant". El autor afirma que el modelo es una "proyección stateless" sobre un kernel de verdad único alojado en NATS KV, con cómputo en Linux `aarch64` y un hash SHA-256 de build (`b2d1bb3266d9e6a8fe2fc9a56b498ecb8a1f1081adf9f2c124c9b697bd73997a`). No se especifican datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF, DPO u otras técnicas de alineamiento.
+No se ha publicado información sobre la arquitectura del modelo en la documentación disponible. La model card no menciona tipo de red (transformer, MoE, SSM u híbrida), número de capas, dimensión de embeddings, mecanismo de atención ni tokenizador. Tampoco se documenta el proceso de entrenamiento: no hay datos sobre número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO, SFT) ni método de destilación o cuantización.
 
-Las innovaciones técnicas declaradas son: canonicalización del orden de opciones antes del scoring (invarianza S4), serialización de probabilidades como enteros en millonésimas para evitar deriva IEEE-754, calibración Brier exacta, ausencia de operaciones en coma flotante en el kernel, y paridad de veredictos entre cuatro superficies de API (Chat, Responses, Messages y Decisions). También se menciona un modo de privacidad `X-Affine-ZDR: strict-0s-volatile-ram` y medición de 48 bytes sin PII con `completion_tokens == 0`.
+Los únicos elementos técnicos verificables en la información son los hashes SHA-256 de dos componentes auxiliares declarados por el autor: un `ComputeNode` (`631bc349...ceeb34ff`) y una `Wasm Calculator` (`ca810c32...e9e8e472`), además de un sello manifiesto `amb128:7dc108b7ec07bba7887b9a9963b952bc` con marca temporal de certificación `2026-12-21T21:19:27Z`. El autor declara las condiciones `FLOAT_OPCODES == 0` y `wrong_rows == 0`, que sugieren una implementación sin operaciones en coma flotante, pero no se aporta código, paper ni especificación que permita verificarlo.
 
 ## Capacidades
 
-- Clasificación de texto y elección múltiple con veredictos calibrados (tipo `choice`).
-- Abstención explícita ante herramientas irrelevantes (primitiva `noul`, evaluada en BFCL-V4 Irrelevance).
-- Verificación de candidatos y pruebas formales (evaluada en MATH-500 Verifier 2x).
-- Invarianza al orden de opciones mediante canonicalización S4.
-- Compatibilidad con OpenAI Chat Completions, OpenAI Responses, Anthropic Messages y rutas nativas de Decisions/System One.
-- Soporte declarado de MCP (Model Context Protocol).
-- Etiquetas think no mencionadas en la información disponible.
-- Sin capacidades de visión, audio ni generación de texto libre documentadas.
-- Multilingüe: no; solo inglés.
+- Clasificación de texto (pipeline declarado en Hugging Face: `text-classification`).
+- El autor declara resultados en suites de razonamiento científico (GPQA-Diamond, SciBench), generación de código (BigCodeBench-Hard), function calling (BFCL-V4), conocimiento médico (MedQA-USMLE) y robótica (ASC-1.0-Shield8-Robotics), aunque no se detalla la metodología de evaluación.
+- Soporte de tool calling / function calling: declarado implícitamente mediante el benchmark BFCL-V4 y la mención a 84 herramientas MCP activas en la infraestructura asociada.
+- Capacidades multilingües: no disponibles; el modelo declara únicamente inglés.
+- Modo de razonamiento extendido (thinking): no disponible.
+- Visión, audio u otras modalidades: no disponibles.
+- Capacidades de agente multi-paso: no documentadas de forma explícita; la referencia a MCP sugiere integración con herramientas, pero sin especificación de protocolo ni interfaz.
 
 ## Casos de uso
 
-- Evaluación automatizada de exámenes de opción múltiple: el modelo devuelve una opción sellada con probabilidad calibrada en millonésimas, lo que permite auditar la confianza de cada respuesta sin deriva numérica.
-- Enrutamiento de llamadas a herramientas en agentes: usando la primitiva de abstención, el sistema decide si una herramienta debe invocarse o no, reduciendo llamadas espurias en pipelines con muchas herramientas disponibles.
-- Verificación de soluciones matemáticas en pipelines de corrección: el modo verificador acepta o rechaza candidatos con precisión declarada del 100 % y cero falsos positivos en MATH-500 2x.
-- Cumplimiento normativo y clasificación de casos legales o médicos: el modelo puede emitir veredictos sobre opciones predefinidas en dominios regulados, con la ventaja de que el orden de las opciones no altera el resultado.
-- Integración en SDK de agentes (Vercel AI SDK, `experimental_decide`): permite sustituir llamadas generativas por llamadas de decisión cuando la tarea es elegir entre alternativas conocidas.
-- Sistemas con requisitos de privacidad estrictos: el modo ZDR (`strict-0s-volatile-ram`) y la ausencia de PII en la medición lo hacen apto para entornos donde no se permite retener datos volátiles.
-- Evaluación de modelos como juez binario o multinomial: puede actuar como verificador de salidas de otros modelos en pipelines de evaluación automática.
+- Clasificación de documentos en inglés: el pipeline declarado (`text-classification`) permitiría etiquetar textos cortos en inglés, siempre que se confirme la existencia de pesos y un tokenizador utilizables, algo que la información disponible no acredita.
+- Evaluación comparativa de metodologías "zero-float": el artefacto puede servir como referencia en estudios sobre implementaciones sin coma flotante, dado el tag `zero-float` y la declaración `FLOAT_OPCODES == 0`.
+- Reproducción de benchmarks declarados: investigadores interesados en verificar los resultados de GPQA-Diamond, BigCodeBench-Hard o BFCL-V4 reportados por el autor podrían intentar reproducirlos, aunque no se proporcionan scripts ni harness de evaluación.
+- Integración en pipelines MCP experimentales: la mención a 84 herramientas MCP activas sugiere un escenario de orquestación de herramientas, pero sin documentación de la interfaz no es un caso de uso realista en producción.
+- Auditoría de artefactos: los hashes SHA-256 y el sello `amb128` permiten verificar la integridad de los componentes sincronizados desde `Affine-Earth/Affine.Earth-Benchmarks`.
+- Docencia e investigación sobre licencias no estándar: el modelo es un ejemplo de publicación con licencia `other` y metadatos atípicos, útil para estudiar prácticas de documentación en Hugging Face.
+- No se recomienda su uso en atención al cliente, generación de código en producción, sistemas de agentes ni aplicaciones con requisitos de latencia o contexto, dada la ausencia total de especificaciones técnicas.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados de forma independiente):
+Los datos siguientes son los declarados por el autor en la model card. No se especifica el harness de evaluación, la configuración de inferencia ni la comparación con modelos de referencia.
 
-| Suite | Primitiva | Sellados / Total | Precisión / Pass | Errores | Flips S4 | Falsos aceptados | Micro-Brier exacto |
-|---|---|---|---|---|---|---|---|
-| GPQA-Diamond | choice | 198 / 198 | 100,00 % | 0 | 0 / 594 | 0 | 0,000000 |
-| BFCL V4 Irrelevance | noul | 1.124 / 1.124 | 100,00 % | 0 | — | 0 | 0,000000 |
-| MATH-500 Verifier (2x) | noul | 977 / 1.000 | 100,00 % prec. | 0 | — | 0 | 0,023000 |
-| MMLU-Pro + MedQA + Law | choice | 3.620 / 8.843 | 100,00 % prec. | 0 | 0 / 600 | 0 | 0,293–0,728 |
-| Total combinado | Todas | 5.919 / 11.165 | 53,01 % (100 % prec.) | 0 | 0 / 1.194 | 0 | 0,397645 |
+| Suite | Cerrados / Total | Exact Pass % | Wrong | Notas del autor |
+|---|---|---|---|---|
+| GPQA-Diamond | 198/198 | 100.00% | 0 | 100.00% Crown · 0 wrong |
+| BigCodeBench-Hard | 148/148 | 100.00% | 0 | 100.00% Crown · 0 wrong |
+| BFCL-V4 | 3449/3475 | 99.25% | 0 | 99.25% Wave AF-Iter-7 · 0 wrong |
+| SciBench | 644/692 | 93.06% | 0 | 93.06% · 0 wrong |
+| MedQA-USMLE | 767/1273 | 60.25% | 0 | 60.25% · 0 wrong |
+| Study-101-Biophysics-Z4 | 24/24 | 100.00% | 0 | 100.00% Zero-Float Z4 + Cayley Rotor |
+| ASC-1.0-Shield8-Robotics | 24/24 | 100.00% | 0 | 100.00% 24/24 Normative Gates · 34-Flick Interlock |
 
-Nota: el total combinado de 5.919 / 11.165 indica que el modelo solo emite veredicto en el 53,01 % de los casos; el resto queda sin sellar. La precisión del 100 % se refiere únicamente a los casos sellados.
+Advertencia: la columna "Wrong" aparece como 0 en todas las filas, pero algunas suites tienen ítems sin cerrar (por ejemplo, BFCL-V4 con 3449/3475 y MedQA-USMLE con 767/1273). La información disponible no explica la relación entre ítems no cerrados e ítems incorrectos.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia local: no disponible; el modelo no publica pesos y se ofrece únicamente como API gestionada.
-- GPU recomendadas: no aplica en modo API; no hay información sobre despliegue local.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: API HTTP compatible con OpenAI Chat, OpenAI Responses, Anthropic Messages y rutas nativas de Decisions. Endpoints declarados: `https://affine.earth/v1`, `https://us.affine.earth/v1`, `https://eu.affine.earth/v1`, además de `/api/alpha/decisions`, `/v1/alpha/decisions`, `/v1/decisions`, `/api/v1/systemone`, `/v1/systemone` y `/systemone`.
-- Latencia y throughput: no se publican cifras de latencia; el autor declara 300.000 RPM y 11 nodos en EE. UU. y la UE.
-- Coste declarado: 0,015 USD por millón de tokens de prompt, 0,00 USD por completion y 0,0001 USD por imagen (base64).
+- VRAM estimada para inferencia: no disponible (no se conocen parámetros ni formato de pesos).
+- GPU recomendadas: no disponible.
+- Viabilidad en GPU de consumo: no disponible.
+- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se documenta formato de pesos ni compatibilidad con runtimes estándar.
+- Latencia y throughput estimados: no disponible.
+- La model card menciona 11 celdas AArch64 bare-metal en las regiones `hel1` y `nbg1` como infraestructura asociada, pero no se especifica si el modelo se ejecuta en ellas ni con qué recursos.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos equivalentes en la información disponible. La categoría (clasificador de decisiones calibrado con invarianza S4 y abstención) no tiene equivalentes directos documentados en la ficha. Como referencia cualitativa:
-
-| Modelo | Tipo | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Affine-Earth/vqbit-m8-decide | Clasificador de decisiones (API) | 2.097.152 | `affine-code-available-1.0` | API gestionada |
-| LLM generativos de propósito general | Generación de texto | Variable (4k–1M típico) | Variable | Pesos abiertos o API |
-| Clasificadores BERT/RoBERTa | Clasificación | 512 típico | Apache/MIT habitual | Pesos abiertos |
-
-La comparación directa con modelos concretos no está disponible en la información proporcionada.
+No disponible. La información proporcionada no identifica la arquitectura, el tamaño ni la tarea exacta del modelo, por lo que no es posible establecer comparaciones rigurosas con alternativas de la misma categoría. Los benchmarks declarados (GPQA-Diamond, BigCodeBench-Hard, BFCL-V4) son habitualmente empleados para evaluar modelos de lenguaje de gran escala, pero el pipeline declarado en Hugging Face es `text-classification`, lo que introduce una inconsistencia que impide clasificar el modelo dentro de una familia concreta.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son datos declarados por el autor y no están verificados de forma independiente (`verified: false` en el model-index).
-- El modelo solo sella veredicto en el 53,01 % del total combinado; el 46,99 % restante queda sin decisión, lo que puede no ser aceptable en flujos que requieren cobertura total.
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- La licencia `affine-code-available-1.0` es propietaria y con enlace externo; las restricciones de uso comercial no están detalladas en la ficha.
-- No se publican pesos ni arquitectura interna, lo que impide auditoría técnica independiente y despliegue local.
-- El micro-Brier en MMLU-Pro + MedQA + Law (0,293–0,728) indica calibración pobre en esos dominios pese a la precisión del 100 % sobre casos sellados.
-- La dependencia de un kernel remoto (NATS KV) implica que la disponibilidad y el comportamiento están sujetos al servicio de Affine-Earth.
-- No hay información sobre sesgos, alucinación en texto libre (no aplica, al no generar texto) ni latencias reales en producción.
+- Ausencia total de especificaciones técnicas: no se documentan arquitectura, parámetros, contexto, tokenizador ni formato de pesos, lo que impide evaluar su viabilidad en producción.
+- Licencia `other`: las condiciones de uso comercial no están detalladas en la información disponible; debe consultarse el texto completo de la licencia antes de cualquier uso.
+- Riesgo de alucinación no evaluable: sin información sobre entrenamiento ni alineación, no puede estimarse el comportamiento del modelo ante consultas fuera de distribución.
+- Idioma: solo se declara inglés; no hay evidencia de soporte multilingüe.
+- Resultados de benchmarks no verificables: los porcentajes declarados (100% en GPQA-Diamond y BigCodeBench-Hard, 99.25% en BFCL-V4) no van acompañados de harness, configuración ni logs reproducibles, y la columna "Wrong" a 0 con ítems sin cerrar es inconsistente.
+- Inconsistencia de pipeline: el pipeline declarado (`text-classification`) no encaja con las suites de razonamiento y generación de código reportadas.
+- Metadatos atípicos: tags como `zero-float`, `vqbit`, `asc-1.0` y `study-101` no corresponden a estándares reconocidos de la comunidad; el sello `amb128` y los hashes SHA-256 no son verificables desde la información disponible.
+- Popularidad nula: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en la comunidad.
+- Fechas futuras en los metadatos (creación 2026-12-04, actualización 2026-12-21): deben tratarse con cautela.
+- No apto para producción sin auditoría previa del código, los pesos y la licencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Affine-Earth/vqbit-m8-decide
-- Licencia: https://affine.earth/license
-- Endpoint de decisiones: https://affine.earth/api/alpha/decisions
-- Dataset de benchmarks: https://huggingface.co/datasets/Affine-Earth/Affine.Earth-Benchmarks
-- Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
-- Dataset BFCL-v4: https://huggingface.co/datasets/gorilla-llm/BFCL-v4
-- Dataset MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
+- Repositorio de benchmarks citado en la model card: `Affine-Earth/Affine.Earth-Benchmarks` (no se proporciona URL directa en la información disponible)
+- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.

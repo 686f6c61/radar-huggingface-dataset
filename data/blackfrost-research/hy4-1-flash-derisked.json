@@ -5,7 +5,7 @@
   "author": "Blackfrost-Research",
   "url": "https://huggingface.co/Blackfrost-Research/Hy4.1-flash-DERISKED",
   "created_at": "2026-12-24T18:07:14.000Z",
-  "updated_at": "2026-12-24T18:13:31.000Z",
+  "updated_at": "2026-12-24T18:47:28.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -47,7 +47,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 3,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 220257630765,

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hf-index-slots/serial-plate-read-container-rba2de8d5",
+  "slug": "hf-index-slots-serial-plate-read-container-rba2de8d5",
+  "author": "hf-index-slots",
+  "url": "https://huggingface.co/hf-index-slots/serial-plate-read-container-rba2de8d5",
+  "created_at": "2026-12-24T22:24:00.000Z",
+  "updated_at": "2026-12-24T22:24:00.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Fluorure d'hydrogène — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Fluorure_d%27hydrog%C3%A8ne",
+      "snippet": "Le fluorure d'hydrogène est un gaz incolore de formule chimique HF (un atome d' hydrogène (H) et un atome de fluor (F)). Il a une …Read more"
+    },
+    {
+      "title": "Welcome - Hugging Face",
+      "url": "https://huggingface.co/welcome",
+      "snippet": "Explorer App Builder Engineer Researcher. HF Spaces. The community AI apps directory. Open source libraries. The ultimate open …Read more"
+    },
+    {
+      "title": "Que signifie HF? - Abbreviation Finder",
+      "url": "https://abbreviationfinder.org/fr/acronyms/hf.html",
+      "snippet": "En résumé, HF est une abréviation qui peut désigner différents termes selon le contexte, et son interprétation peut varier selon …Read more"
+    }
+  ]
+}

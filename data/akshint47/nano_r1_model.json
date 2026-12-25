@@ -5,7 +5,7 @@
   "author": "Akshint47",
   "url": "https://huggingface.co/Akshint47/Nano_R1_Model",
   "created_at": "2025-03-17T12:28:10.000Z",
-  "updated_at": "2026-12-12T08:06:46.000Z",
+  "updated_at": "2026-12-22T15:19:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -20,16 +20,25 @@
     "text-generation",
     "text-generation-inference",
     "unsloth",
+    "grpo",
+    "reinforcement-learning",
+    "lora",
+    "math",
+    "gsm8k",
+    "reasoning",
     "conversational",
     "en",
+    "dataset:openai/gsm8k",
+    "arxiv:2501.12948",
     "base_model:unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit",
-    "base_model:finetune:unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen2.5-3B-Instruct-unsloth-bnb-4bit",
     "license:apache-2.0",
+    "model-index",
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 36,
+  "likes": 1,
+  "downloads_30d": 50,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -48,6 +57,19 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Grade-school math word problems",
+      "dataset": "GSM8K (test, 1,319 questions)",
+      "metric": "Accuracy (strict)",
+      "value": 82.6
+    },
+    {
+      "task": "Grade-school math word problems",
+      "dataset": "GSM8K (test, 1,319 questions)",
+      "metric": "Accuracy (lenient)",
+      "value": 83.2
+    }
+  ],
   "sources": []
 }

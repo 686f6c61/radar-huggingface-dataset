@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "llm-jp/llm-jp-live-v1",
+  "slug": "llm-jp-llm-jp-live-v1",
+  "author": "llm-jp",
+  "url": "https://huggingface.co/llm-jp/llm-jp-live-v1",
+  "created_at": "2026-12-18T09:21:53.000Z",
+  "updated_at": "2026-12-24T19:28:50.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "llm-jp-live-v1",
+    "speech",
+    "spoken-dialogue",
+    "full-duplex",
+    "ja",
+    "dataset:reazon-research/reazonspeech",
+    "dataset:llm-jp/LLM-jp-Zoom1",
+    "arxiv:2410.00037",
+    "base_model:kyutai/moshiko-pytorch-bf16",
+    "base_model:finetune:kyutai/moshiko-pytorch-bf16",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 958494770,
+  "parameters_human": "958.5M",
+  "storage_bytes": 1917062458,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "llm-jp/llm-jp-4-8b-instruct, openai/whisper-large-v3, kyutai/moshiko-pytorch-bf16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

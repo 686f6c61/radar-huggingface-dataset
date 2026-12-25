@@ -20,6 +20,7 @@
     "lidar",
     "other",
     "dataset:GVCL-Lab/IIITB-Campus-MLS",
+    "doi:10.57967/hf/12769",
     "license:apache-2.0",
     "region:us"
   ],

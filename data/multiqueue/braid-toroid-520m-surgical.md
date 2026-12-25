@@ -1,12 +1,11 @@
 # Multiqueue/braid-toroid-520m-surgical
 
 ## Resumen
+Braid Toroid 520M Surgical es un checkpoint de continuacion de preentrenamiento de `Multiqueue/choir-toroid-520m`, desarrollado por Multiqueue. Se trata de un modelo de generacion de texto de 520.212.992 parametros basado en una arquitectura toroid-transformer con recurrent-depth (profundidad recurrente), que pertenece a la familia Choir y utiliza la tecnica Xenobrane de seleccion activa de datos.
 
-Braid Toroid-520M Surgical es un checkpoint de preentrenamiento continuado del modelo base Multiqueue/braid-toroid-520m (paso 80.000), desarrollado por Multiqueue. Se trata de un transformer recurrente en profundidad (recurrent-depth) con arquitectura "toroid-transformer" y 520.212.992 parámetros, entrenado sobre un presupuesto adicional de solo 22,94 millones de tokens (el 0,44 % del preentrenamiento original) seleccionados mediante una técnica propietaria denominada Platonic Residual Cartography.
+El modelo ha sido sometido a un ajuste quirurgico de solo 22,94 millones de tokens adicionales, el 0,44% del preentrenamiento original, seleccionados mediante Platonic Residual Cartography. Esta tecnica proyecta 250.000 documentos no vistos de FineWeb-Edu a traves de la capa intermedia del propio modelo para capturar documentos naturales que cubren tres huecos conceptuales identificados: Earth & Ecology, History & Geopolitics y Philosophy & Ethics. En el mismo repositorio se publica la rama de control uniforme para hacer reproducible la comparacion.
 
-El modelo aborda un problema concreto de eficiencia en el entrenamiento: cómo mejorar el rendimiento en dominios específicos con un coste computacional mínimo. Para ello proyecta 250.000 documentos no vistos de FineWeb-Edu a través de la capa intermedia del propio Braid-520M (sin inferencia de un modelo profesor ni generación sintética) y selecciona documentos naturales que caen en las tres brechas conceptuales más profundas identificadas por un sistema de diagnóstico de 7 familias llamado Xenobrane: Earth & Ecology, History & Geopolitics y Philosophy & Ethics.
-
-Su relevancia radica en que el repositorio publica ambos brazos del experimento (el quirúrgico y un control uniforme con idéntico presupuesto, optimizador y schedule) junto con las trayectorias completas de resultados, lo que permite reproducir directamente la comparación. Es un checkpoint base sin ajuste por instrucciones, orientado a investigación en selección activa de datos y extrapolación de profundidad en tiempo de inferencia.
+Su relevancia reside en la demostracion de que la seleccion activa de datos puede reducir la perplejidad en dominios especificos cinco veces mas que un control uniforme con el mismo presupuesto de tokens, sin olvido catastrófico en otras tareas.
 
 ## Especificaciones tecnicas
 
@@ -14,101 +13,90 @@ Su relevancia radica en que el repositorio publica ambos brazos del experimento 
 |---|---|
 | Arquitectura | Toroid-transformer con recurrent-depth (profundidad recurrente) |
 | Parametros totales | 520.212.992 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingle (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
-| Modelo base | Multiqueue/braid-toroid-520m |
-| Tamano del repositorio | 2,1 GB |
-| Pipeline | text-generation |
+| Formato de pesos | safetensors (tamano del repo: 2,1 GB) |
 
 ## Arquitectura y entrenamiento
+El modelo emplea una arquitectura toroid-transformer con profundidad recurrente, lo que permite extrapolar el numero de pasos de computo en inferencia: la evaluacion con `choir_cli` muestra capas efectivas de 10 (1 pasada), 16 (2), 22 (3), 28 (4), 40 (6) y 76 (12). La perplejidad en `val_general` mejora de 19,76 con 1 pasada a 18,13 con 4 pasadas, y se mantiene estable hasta 12 pasadas (18,14), lo que indica que el modelo se beneficia de mas computo en test-time sin degradarse.
 
-La arquitectura es un transformer con profundidad recurrente ("toroid-transformer"): el modelo puede aplicar un número variable de pasadas (passes) sobre sus bloques, de modo que la profundidad efectiva en tiempo de inferencia crece con el número de pasadas N. Según los datos del autor, con N=1 se ejecutan 10 capas, con N=4 se alcanzan 28 capas y con N=12 se llega a 76 capas, lo que permite extrapolar profundidad en test-time sin reentrenar.
-
-El entrenamiento de este checkpoint es un preentrenamiento continuado desde el paso 80.000 del modelo base, con 22,94 millones de tokens adicionales (0,44 % del preentrenamiento). La selección de datos usa Platonic Residual Cartography: se proyectan 250.000 documentos no vistos de FineWeb-Edu por la capa intermedia del propio modelo, sin corpus de profesor, sin generación sintética y sin tokenizador compartido, para cosechar documentos naturales que caen en las tres brechas conceptuales más profundas del diagnóstico Xenobrane de 7 familias. El brazo quirúrgico mezcla 50 % de documentos dirigidos por mapa y 50 % de replay balanceado; el brazo de control usa 50 % de FineWeb-Edu uniforme y 50 % del mismo replay, con optimizador (Moonlight Muon), schedule de learning rate y presupuesto de tokens idénticos. El repositorio incluye ambos brazos y los ficheros de trayectorias stage2b_results.json y stage2b_behavioral.json.
+El entrenamiento parte del checkpoint Step 80.000 de `Multiqueue/choir-toroid-520m` y anade 22,94 millones de tokens (0,44% del preentrenamiento) seleccionados con Platonic Residual Cartography: se proyectan 250.000 documentos de FineWeb-Edu a traves de la capa intermedia del modelo para localizar documentos que caen en los tres huecos conceptuales mas profundos detectados por el analisis Xenobrane de 7 familias. La mezcla de entrenamiento es 50% documentos naturales dirigidos por mapa y 50% replay balanceado. El repositorio incluye tambien la rama de control uniforme (`uniform_control/model.safetensors`) con 50% FineWeb-Edu uniforme y 50% replay identico, mismo optimizador (Moonlight Muon), mismo schedule de learning rate y mismo presupuesto de tokens. No se indica uso de RLHF ni DPO.
 
 ## Capacidades
-
-- Generación de texto autoregresiva en inglés, en modo modelo base (no instruido).
-- Razonamiento multi-paso evaluado con pruebas nativas de MultiHop (66,7 % con N=4 y N=8) y Analogía/World (90,0 % con N=4).
-- Razonamiento matemático evaluado con val_math (perplejidad 3,97; 0,763 BPB).
-- Extrapolación de profundidad en tiempo de inferencia: aumentar el número de pasadas N mejora la perplejidad hasta N=4-6 y se estabiliza en N=12.
-- Capacidad de diagnóstico interno mediante proyección de capa intermedia (Platonic Residual Cartography) para selección de datos.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo "thinking" con etiquetas think.
-- Capacidades multilingües: solo inglés declarado.
+- Generacion de texto autoregresiva en ingles.
+- Razonamiento multi-paso con escalado de computo en inferencia mediante pasadas recurrentes (de 1 a 12 pasadas).
+- Evaluaciones nativas de matemáticas (`val_math`, 0,763 BPB) y razonamiento (`val_reasoning`).
+- Capacidad de analogia y conocimiento del mundo (Analogy/World: 90,0% con N=4).
+- Razonamiento multi-salto (MultiHop: 66,7% con N=4 y N=8).
+- Es un checkpoint base preentrenado, no ajustado por instrucciones: no dispone de modo chat ni de etiquetas think.
+- No se documentan capacidades de tool calling, agentes, vision ni audio.
+- Cobertura reforzada en tres dominios: Earth & Ecology, History & Geopolitics y Philosophy & Ethics.
 
 ## Casos de uso
-
-- Investigación en selección activa de datos: el repositorio publica el brazo quirúrgico y el control uniforme con presupuesto idéntico, lo que permite reproducir y auditar el efecto de la selección dirigida por mapa conceptual frente a muestreo uniforme en un experimento controlado.
-- Estudio de extrapolación de profundidad en test-time: con la tabla de pasadas N=1 a N=12, se puede analizar cómo escala la perplejidad al aumentar la profundidad efectiva (de 10 a 76 capas) sin reentrenar, útil para investigar transformers recurrentes en profundidad.
-- Evaluación de olvido catastrófico: las métricas val_easy y val_reasoning se mantienen constantes (2,60 y 1,51) tras el entrenamiento continuado, por lo que el checkpoint sirve como caso de estudio de continuidad de capacidades con presupuesto mínimo de tokens.
-- Benchmarking de modelos pequeños en inglés: con 520M parámetros y métricas BPB nativas (0,900 BPB en val_general, 0,763 BPB en val_math, que según el autor supera a LFM3-1.7B en 0,767), es adecuado como referencia de modelos compactos en tareas de lenguaje y matemáticas.
-- Generación de texto de dominio en inglés: el checkpoint quirúrgico reduce la perplejidad en pasajes retenidos de Earth & Ecology, History & Geopolitics y Philosophy & Ethics (caídas de 0,20, 0,19 y 0,21 respectivamente), por lo que puede usarse como base para fine-tuning en esos dominios.
-- Reproducción de experimentos de preentrenamiento continuado: los ficheros stage2b_results.json y stage2b_behavioral.json permiten replicar paso a paso las trayectorias y las evaluaciones nativas con braid_cli (C++).
+- Generacion de texto en dominio cientifico y ecologico: el ajuste quirurgico reduce la perplejidad en Earth & Ecology de 13,74 a 13,54, por lo que es adecuado para completar o redactar pasajes tecnicos de ciencias ambientales en ingles.
+- Redaccion y continuacion de textos historicos y geopoliticos: la perplejidad en History & Geopolitics baja de 16,34 a 16,15, lo que lo hace util como base para tareas de continuacion de texto en ese dominio.
+- Experimentos de investigacion sobre seleccion activa de datos: el repositorio incluye la rama de control uniforme y las trayectorias en `stage2b_results.json`, lo que permite reproducir directamente la comparacion entre seleccion dirigida y uniforme.
+- Evaluacion de tecnicas de test-time compute: la tabla de extrapolacion de pasadas (N=1 a 12) permite medir el compromiso entre coste de inferencia y perplejidad en pipelines de investigacion.
+- Fine-tuning posterior para tareas de matematicas y razonamiento: el modelo mantiene 0,763 BPB en `val_math` y 1,51 en `val_reasoning` sin olvido tras el ajuste, por lo que sirve como punto de partida para ajuste especifico.
+- Banco de pruebas para analisis de representaciones internas: al depender de proyecciones de su capa intermedia, el checkpoint es util para estudios de interpretabilidad y cartografia conceptual.
+- Prototipado de inferencia en dispositivo con `choir_cli`: el binario nativo en C++ incluido por el autor facilita ejecutar evaluaciones locales con distinto numero de pasadas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor (Braid-520M, N=4 pasadas):
-
-| Benchmark | Baseline 80k | Control uniforme | Xenobrane Surgical | Diferencia |
+| Benchmark (Choir-520M, N=4) | Baseline 80k | Control uniforme | Surgical | Diferencia |
 |---|---:|---:|---:|---|
-| Held-Out Gap Passages PPL | 15,89 | 15,84 (-0,05) | 15,64 (-0,25) | Caída 5,0x mayor |
-| Earth & Ecology (PPL retenida) | 13,74 | 13,61 (-0,13) | 13,54 (-0,20) | Caída 1,6x mayor |
-| History & Geopolitics (PPL retenida) | 16,34 | 16,30 (-0,04) | 16,15 (-0,19) | Caída 4,8x mayor |
-| Philosophy & Ethics (PPL retenida) | 16,32 | 16,29 (-0,03) | 16,12 (-0,21) | Caída 6,0x mayor |
-| braid_cli val_general | 18,25 | 18,18 (-0,07) | 18,13 (-0,12) | Ganancia 1,7x (0,900 BPB) |
-| braid_cli val_math | 3,99 | 3,97 (-0,02) | 3,97 (-0,02) | 0,763 BPB (supera a LFM3-1.7B: 0,767) |
-| val_easy / val_reasoning | 2,61 / 1,51 | 2,60 / 1,51 | 2,60 / 1,51 | Sin olvido |
-| MultiHop (N=4 / N=8) | 65,0 % / 63,3 % | 66,7 % / 66,7 % | 66,7 % / 66,7 % | +1,7 / +3,4 pp |
-| Analogy/World (N=4) | 90,0 % (+3,45) | 90,0 % (+3,59) | 90,0 % (+3,57) | +15 pp sobre LFM3-1.7B |
-| Diag. 7-Fam Xeno: Top-3 Gaps | 62,13 % | 61,07 % | 61,60 % | +0,53 pp vs control (3/3) |
-| Diag. 7-Fam Xeno: External (100) | 70,04 % | 69,56 % | 70,28 % | +0,72 pp (+0,24 neto) |
-| Diag. 7-Fam Xeno: Emerald (20) | 78,40 % | 78,80 % | 80,00 % | +1,20 pp (+1,60 neto) |
+| Held-Out Gap Passages PPL | 15,89 | 15,84 (-0,05) | 15,64 (-0,25) | caida 5,0x mayor |
+| Earth & Ecology (held-out PPL) | 13,74 | 13,61 (-0,13) | 13,54 (-0,20) | 1,6x mayor |
+| History & Geopolitics (held-out PPL) | 16,34 | 16,30 (-0,04) | 16,15 (-0,19) | 4,8x mayor |
+| Philosophy & Ethics (held-out PPL) | 16,32 | 16,29 (-0,03) | 16,12 (-0,21) | 6,0x mayor |
+| `choir_cli` `val_general` | 18,25 | 18,18 (-0,07) | 18,13 (-0,12) | 1,7x (0,900 BPB) |
+| `choir_cli` `val_math` | 3,99 | 3,97 (-0,02) | 3,97 (-0,02) | 0,763 BPB |
+| `choir_cli` `val_easy` / `val_reasoning` | 2,61 / 1,51 | 2,60 / 1,51 | 2,60 / 1,51 | sin olvido |
+| MultiHop (N=4 / N=8) | 65,0% / 63,3% | 66,7% / 66,7% | 66,7% / 66,7% | +1,7 / +3,4 pp |
+| Analogy/World (N=4) | 90,0% (+3,45) | 90,0% (+3,59) | 90,0% (+3,57) | +15 pp vs LFM3-1,7B |
+| Diag. 7-Fam Xeno: Top-3 Gaps | 62,13% | 61,07% | 61,60% | +0,53 pp vs control |
+| Diag. 7-Fam Xeno: External (100) | 70,04% | 69,56% | 70,28% | +0,72 pp |
+| Diag. 7-Fam Xeno: Emerald (20) | 78,40% | 78,80% | 80,00% | +1,20 pp |
 
-Extrapolación de pasadas en test-time (checkpoint quirúrgico, braid_cli):
-
-| Pasada N | 1 (10L) | 2 (16L) | 3 (22L) | 4 (28L) | 6 (40L) | 12 (76L) |
+| Pasadas N | 1 (10L) | 2 (16L) | 3 (22L) | 4 (28L) | 6 (40L) | 12 (76L) |
 |---|---:|---:|---:|---:|---:|---:|
-| val_general | 19,76 | 18,42 | 18,20 | 18,13 | 18,13 | 18,14 |
-| val_math | 4,29 | 4,02 | 3,98 | 3,97 | 3,97 | 3,98 |
-| val_easy | 2,69 | 2,61 | 2,60 | 2,60 | 2,60 | 2,60 |
-| val_reasoning | 1,51 | 1,51 | 1,51 | 1,51 | 1,51 | 1,51 |
+| `val_general` | 19,76 | 18,42 | 18,20 | 18,13 | 18,13 | 18,14 |
+| `val_math` | 4,29 | 4,02 | 3,98 | 3,97 | 3,97 | 3,98 |
+| `val_easy` | 2,69 | 2,61 | 2,60 | 2,60 | 2,60 | 2,60 |
+| `val_reasoning` | 1,51 | 1,51 | 1,51 | 1,51 | 1,51 | 1,51 |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: con 520M parámetros en FP16/BF16, aproximadamente 1,0-1,1 GB solo de pesos, más overhead de activaciones y KV cache; el repositorio ocupa 2,1 GB (incluye los dos brazos y ficheros de resultados). No se documentan cuantizaciones oficiales.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cabe en GPUs de consumo con al menos 4-8 GB de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más (por ejemplo, RTX 3060, RTX 4060, RTX 4090), aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: no se documentan vLLM, llama.cpp, Ollama ni TGI; el autor referencia una CLI nativa en C++ llamada braid_cli para evaluación, y el formato de pesos es safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 2,1 GB de pesos (el repo ocupa 2,1 GB), mas la memoria de activaciones y del estado de atencion.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 0,7-0,9 GB de pesos; en 4 bits, aproximadamente 0,4-0,5 GB (estimacion por tamano, sin datos del autor).
+- Con 520M de parametros cabe en GPU de consumo como RTX 3090, RTX 4090, RTX 4070, RTX 3060 de 12 GB y tambien en GPUs integradas o Apple Silicon con memoria unificada.
+- GPU recomendadas para investigacion y mayor throughput: A100, H100 o L40S, aunque el modelo es pequeno y no las requiere.
+- Opciones de despliegue: el autor proporciona un binario nativo en C++ (`choir_cli`) para evaluacion; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La latencia escala con el numero de pasadas configuradas (N=1 a 12).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento citado | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Braid Toroid-520M Surgical | 520,2 M | No disponible | val_math 0,763 BPB; MultiHop 66,7 %; Analogy/World 90,0 % | Apache 2.0 | Hugging Face (Multiqueue) |
-| Braid Toroid-520M (base, paso 80k) | 520,2 M | No disponible | val_general 18,25; val_math 3,99 PPL; MultiHop 65,0 % | Apache 2.0 | Hugging Face (Multiqueue) |
-| LFM3-1.7B | 1.700 M (aprox.) | No disponible | val_math 0,767 BPB (según el autor); Analogy/World 15 pp por debajo | No disponible | Referenciado por el autor |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia |
+|---|---|---|---|---|
+| Braid Toroid 520M Surgical | 520,2M | no disponible | 0,763 BPB en `val_math`; 0,900 BPB en `val_general` | Apache 2.0 |
+| Choir Toroid 520M (base, Step 80k) | 520,2M | no disponible | 3,99 en `val_math`; 18,25 en `val_general` | Apache 2.0 |
+| LFM3-1,7B | 1,7B | no disponible | 0,767 BPB en `val_math`; Analogy/World 75,0% | no disponible |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (transformers recurrentes en profundidad de ~500M parámetros).
+Nota: las cifras de LFM3-1,7B provienen de referencias incluidas en la model card del autor (0,767 BPB superado por el 0,763 de este modelo y +15 pp en Analogy/World). No se dispone de comparativas adicionales con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
-
-- Es un checkpoint base de preentrenamiento, no ajustado por instrucciones: no debe usarse directamente como asistente conversacional sin fine-tuning o alineación posterior.
-- Solo soporta inglés; no se declaran capacidades multilingües.
-- La longitud de contexto no está documentada, lo que impide planificar usos que dependan de ventanas largas.
-- Riesgo de alucinación inherente a un modelo base pequeño (520M) sin RLHF ni DPO documentados.
-- Los benchmarks publicados son internos del autor (braid_cli, diagnóstico Xenobrane, pruebas MultiHop y Analogía/World) y no corresponden a suites estándar como MMLU, HumanEval o GSM8K; la comparación con LFM3-1.7B se basa en métricas BPB nativas del autor.
-- Las ganancias del brazo quirúrgico frente al control son pequeñas en términos absolutos (por ejemplo, -0,25 PPL en pasajes retenidos y +0,53 pp en Top-3 Gaps), por lo que la significancia estadística no está documentada.
-- El diagnóstico Xenobrane Top-3 Gaps empeora ligeramente respecto al baseline (61,60 % frente a 62,13 %), aunque mejora frente al control uniforme.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un modelo base sin alineación, el despliegue en producción exige evaluación y salvaguardas adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa de la comunidad.
+- Es un checkpoint base preentrenado, no ajustado por instrucciones: no es adecuado para uso conversacional directo sin fine-tuning.
+- Solo soporta ingles; la model card no documenta otros idiomas.
+- Riesgo de alucinacion propio de un modelo de 520M entrenado sobre corpus web, sin filtros RLHF.
+- La seleccion de datos se limita a tres dominios concretos; el rendimiento fuera de ellos depende del preentrenamiento base.
+- No se documenta la longitud de contexto maxima del modelo, lo que limita su uso en tareas de ventana amplia.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los terminos de los datos originales (FineWeb-Edu) en produccion.
+- El modelo es experimental y poco utilizado (50 descargas, 0 likes en el Hub), sin validacion comunitaria amplia.
+- El repositorio incluye dos ramas de pesos; es necesario elegir con cuidado `model.safetensors` (Surgical) frente a `uniform_control/model.safetensors` (control).
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Multiqueue/braid-toroid-520m-surgical
-- Modelo base: https://huggingface.co/Multiqueue/braid-toroid-520m
-- Writeup y visores 3D interactivos: https://azoa.online/writing/an-fmri-for-llms.html
+- Modelo en Hugging Face: https://huggingface.co/Multiqueue/braid-toroid-520m-surgical
+- Modelo base: https://huggingface.co/Multiqueue/choir-toroid-520m
+- Articulo del autor: https://azoa.online/writing/an-fmri-for-llms.html

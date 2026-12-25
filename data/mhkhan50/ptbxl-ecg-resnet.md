@@ -2,53 +2,46 @@
 
 ## Resumen
 
-ptbxl-ecg-resnet es una red residual unidimensional compacta (aproximadamente 0,19 millones de parámetros) desarrollada por MHkhan50 para clasificar electrocardiogramas (ECG) de 10 segundos y 12 derivaciones a 100 Hz en las cinco superclases diagnósticas de PTB-XL: NORM (ECG normal), MI (infarto de miocardio), STTC (cambios ST/T), CD (trastorno de conducción) e HYP (hipertrofia). El modelo resuelve un problema de clasificación multietiqueta sobre señal médica, con un mecanismo de predicción selectiva que permite abstenerse y derivar registros a revisión experta cuando la confianza es baja.
+PTB-XL ECG ResNet es una red residual unidimensional compacta (aproximadamente 0,19 millones de parametros) desarrollada por MHkhan50 que clasifica electrocardiogramas de 12 derivaciones, 10 segundos de duracion y muestreados a 100 Hz en las cinco superclases diagnosticas del dataset PTB-XL: NORM (ECG normal), MI (infarto de miocardio), STTC (cambios ST/T), CD (trastorno de conduccion) y HYP (hipertrofia). El modelo resuelve el problema de la clasificacion multi-etiqueta de senales ECG con un coste computacional minimo, lo que permite ejecutarlo incluso en navegador mediante ONNX Runtime Web.
 
-La relevancia del modelo radica en su extrema eficiencia: con menos de 200.000 parámetros alcanza un AUROC macro de 0,925 en el fold de test oficial de PTB-XL (2.158 registros), un resultado comparable al de redes mucho mayores. Es un ejemplo de ingeniería de modelos pequeños para dominios especializados, con evaluación rigurosa a cinco semillas, intervalos de confianza a nivel de paciente y exportación a ONNX que permite ejecución en navegador.
-
-El modelo se distribuye con licencia CC-BY-4.0 y está etiquetado explícitamente como "research only, not a medical device": sus salidas son puntuaciones frente a las etiquetas de PTB-XL, no diagnósticos clínicos, y no deben usarse para atención al paciente.
+La relevancia actual del modelo radica en su enfoque de prediccion selectiva: a un umbral de confianza de 0,8 etiqueta el 84,5% de los registros y aparta el resto para revision experta, lo que lo convierte en una referencia util para investigacion sobre modelos ligeros en senales medicas. El checkpoint publicado corresponde a la semilla 23, seleccionada por menor perdida de validacion (0,2662), y alcanza un AUROC macro de 0,925 en el fold de test oficial. Se distribuye con licencia CC-BY-4.0 y esta marcado explicitamente como de uso exclusivamente investigador y no como dispositivo medico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Red residual 1D (ECGResNet), canales (32, 64, 128), dropout 0.2 |
-| Parametros totales | Aproximadamente 0,19 M (190.000) |
+| Arquitectura | Red residual 1D (ECGResNet) con canales (32, 64, 128) y dropout 0,2 |
+| Parametros totales | Aproximadamente 0,19 M |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No aplica; entrada fija de 12 derivaciones x 1000 muestras (10 s a 100 Hz) |
-| Tipos de cuantizacion | No disponible (checkpoint PyTorch en float32 y exportación ONNX) |
-| Idiomas soportados | No aplica (modelo de señal, no de texto) |
-| Licencia | CC-BY-4.0 (con restricción de uso: solo investigación, no dispositivo médico) |
-| Formato de pesos | PyTorch (`.pt`, diccionario con `model_state_dict`, `model_name`, `config`, `labels`) y ONNX (opset 17) |
-| Entrada | Tensor 1 x 12 x 1000, normalizado por derivación (media y desviación típica de entrenamiento en mV) |
-| Salida | 5 logits (aplicar sigmoid para obtener probabilidades por superclase) |
-| Metrica principal | AUROC macro 0,925 en fold 10 (test oficial) |
-| Semilla publicada | 23 (menor pérdida de validación: 0,2662) |
+| Tipos de cuantizacion | No disponible (pesos en float32; exportacion ONNX opset 17) |
+| Idiomas soportados | No disponible (modelo de senal, no de texto) |
+| Licencia | CC-BY-4.0 (con restriccion de uso exclusivamente investigador) |
+| Formato de pesos | PyTorch (.pt con `model_state_dict`, `model_name`, `config` y `labels`) y ONNX (`resnet_s23.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una red residual unidimensional (1D ResNet) con tres bloques de canales crecientes (32, 64, 128) y dropout de 0,2, diseñada específicamente para señales ECG de 12 derivaciones muestreadas a 100 Hz durante 10 segundos (1000 puntos por derivación). La salida son cinco logits independientes con función de pérdida de entropía cruzada binaria, lo que permite clasificación multietiqueta (un registro puede tener varias superclases simultáneamente).
+El modelo es una red residual convolucional unidimensional con tres bloques de canales (32, 64, 128) y dropout de 0,2, disenada para procesar tensores de entrada de forma 1 x 12 x 1000 (12 derivaciones, 1000 muestras a 100 Hz). La salida son cinco logits, uno por superclase, sobre los que se aplica una sigmoide para obtener probabilidades independientes por etiqueta (clasificacion multi-etiqueta con perdida de entropia cruzada binaria). El orden de derivaciones, la normalizacion por derivacion (media y desviacion tipica en mV) y los umbrales por etiqueta estan definidos en `config.json`.
 
-El entrenamiento se realizó sobre PTB-XL 1.0.3 (Wagner et al., 2020, *Scientific Data* 7:154), usando los folds oficiales por paciente: folds 1-8 para entrenamiento (17.084 registros), fold 9 para validación (2.146) y fold 10 para test (2.158), sin pacientes compartidos entre particiones. Se entrenaron cinco semillas (17, 23, 31, 47, 59) con AdamW, tasa de aprendizaje 1e-3, weight decay 1e-4, batch 32 y parada temprana sobre pérdida de validación (paciencia 5, máximo 40 épocas; la semilla 23 se detuvo tras 14 épocas) en una GPU T4 de Kaggle. Los umbrales por etiqueta se seleccionaron en validación y se congelaron. La innovación destacable es la evaluación con predicción selectiva: a un umbral de confianza de 0,8 el modelo etiqueta el 84,5% de los registros y deja el resto para revisión experta.
+El entrenamiento se realizo sobre PTB-XL 1.0.3 (Wagner et al., 2020), con senales a 100 Hz y 21.388 registros con al menos una superclase diagnostica, usando los folds oficiales por paciente: folds 1-8 para entrenamiento (17.084 registros), fold 9 para validacion (2.146) y fold 10 para test (2.158), sin pacientes compartidos entre particiones. Se optimizo con AdamW (learning rate 1e-3, weight decay 1e-4, batch size 32), early stopping sobre perdida de validacion con paciencia 5 y un maximo de 40 epocas (esta semilla se detuvo en la epoca 14). Se entrenaron cinco semillas (17, 23, 31, 47, 59) y se publica la semilla 23 por tener la menor perdida de validacion, sin seleccion basada en resultados de test. Los umbrales por etiqueta se eligieron en el fold de validacion y se congelaron.
 
 ## Capacidades
 
-- Clasificación multietiqueta de ECG de 12 derivaciones en cinco superclases diagnósticas de PTB-XL (NORM, MI, STTC, CD, HYP).
-- Predicción selectiva con regla de abstención: calcula una confianza media a partir de las probabilidades y puede derivar registros a revisión experta.
-- Exportación a ONNX (opset 17) con diferencia máxima de aproximadamente 1e-6 frente a los logits de PyTorch, lo que permite inferencia en navegador con ONNX Runtime Web.
-- Ejecución en CPU y GPU sin requisitos de memoria significativos, dado el tamaño de 0,19 M de parámetros.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: es un modelo de señal, no un modelo de lenguaje.
-- No realiza análisis de ritmo ni declaraciones diagnósticas finas: solo las cinco superclases del dataset.
+- Clasificacion multi-etiqueta de ECG de 12 derivaciones en cinco superclases diagnosticas: NORM, MI, STTC, CD y HYP.
+- Prediccion selectiva: regla de absteccion basada en confianza media por registro; con umbral 0,8 etiqueta el 84,5% de los registros y aparta el resto para revision experta.
+- Salida con probabilidades calibradas por etiqueta (sigmoide sobre logits) y umbrales por clase definidos en `config.json`.
+- Exportacion a ONNX (opset 17) con diferencias respecto a los logits de PyTorch de aproximadamente 1e-6 en las entradas de test, lo que permite inferencia en navegador con ONNX Runtime Web.
+- No soporta generacion de texto, tool calling, agentes, capacidades multilingues ni vision: es un modelo especifico de senal.
 
 ## Casos de uso
 
-- Investigación en clasificación de ECG: el modelo sirve como línea base reproducible y ligera para comparar arquitecturas (1D ResNet frente a 1D CNN) con intervalos de confianza a nivel de paciente y evaluación a cinco semillas.
-- Docencia y prototipado en bioingeniería: al tener menos de 200.000 parámetros y exportación ONNX, permite demostrar el ciclo completo de entrenamiento, validación y despliegue en navegador sin infraestructura GPU.
-- Filtrado previo en estudios retrospectivos: integrado en pipelines de análisis de cohortes PTB-XL, puede priorizar registros con alta confianza para anotación automática y derivar los de baja confianza (15,5% a umbral 0,8) a revisión.
-- Evaluación de predicción selectiva: el mecanismo de abstención lo convierte en un caso de estudio para investigar el compromiso entre cobertura y precisión en clasificación médica.
-- Benchmark de eficiencia de modelos pequeños: útil para comparar el rendimiento de redes compactas frente a modelos mayores en tareas de señal, con métricas publicadas (AUROC macro 0,925, F1 macro 0,745).
-- Demostración interactiva en web: la Space asociada ejecuta el modelo en el navegador mediante ONNX Runtime Web, útil para divulgación técnica y validación visual de registros de ejemplo.
-- Análisis de sensibilidad temporal: el repositorio incluye herramientas para ocluir ventanas de 0,5 s en las doce derivaciones y observar la caída de puntuación, aplicable a estudios de interpretabilidad.
+- Investigacion academica sobre clasificacion de senales ECG: el modelo sirve como linea base reproducible (codigo, configuracion, semillas y folds documentados) para comparar arquitecturas convolutionales ligeras en PTB-XL.
+- Estudio de prediccion selectiva en ambito clinico: su regla de absteccion permite analizar el compromiso entre cobertura (84,5% a umbral 0,8) y fiabilidad, util para disenar sistemas de derivacion a revision humana.
+- Demostraciones educativas en navegador: la exportacion ONNX permite ejecutar la inferencia en cliente (Space de demostracion con ONNX Runtime Web) sin servidor, ideal para ensenar conceptos de ECG y clasificacion multi-etiqueta.
+- Preprocesado en pipelines de investigacion de senales: integrar el modelo en flujos que procesan registros PTB-XL o senales compatibles para obtener puntuaciones preliminares de las cinco superclases.
+- Analisis de robustez mediante oclusion temporal: el autor incluye ejemplos que miden cuanto cae la puntuacion al anular ventanas de 0,5 s en las doce derivaciones, util para estudiar que segmentos son determinantes en cada prediccion.
+- Despliegue en entornos con recursos muy limitados: con aproximadamente 0,19 M de parametros, es viable ejecutarlo en CPU o dispositivos embebidos para experimentos de clasificacion de ECG en tiempo casi real.
+- Generacion de conjuntos etiquetados asistidos en investigacion: usar los umbrales por etiqueta y la confianza para preetiquetar registros y priorizar la revision manual de los casos mas inciertos.
 
 ## Benchmarks y rendimiento
 
@@ -58,46 +51,42 @@ Resultados en el fold de test oficial (fold 10, 2.158 registros):
 |---|---|---|---|---|---|---|
 | AUROC | 0,941 | 0,927 | 0,931 | 0,920 | 0,904 | 0,925 |
 
-- F1 macro con umbrales elegidos en validación: 0,745.
-- A umbral de confianza 0,8, el modelo etiqueta el 84,5% de los registros y deja el resto sin etiquetar.
-- Comparativa del repositorio (ensembles de semillas con 1.000 remuestreos bootstrap a nivel de paciente): 1D ResNet 0,932 [0,924; 0,939] frente a 1D CNN 0,923 [0,915; 0,930]; diferencia +0,009 [+0,007; +0,011].
-- El AUROC macro de test de la semilla 23 (0,925) coincide con la media de las cinco semillas (0,925 ± 0,003).
-- HYP es la etiqueta más débil (0,904 de AUROC).
+Macro F1 con umbrales elegidos en validacion: 0,745. Con umbral de confianza 0,8 el modelo etiqueta el 84,5% de los registros y aparta el resto.
+
+Comparacion contextual del repositorio (ensembles por semilla con 1.000 remuestreos bootstrap a nivel de paciente): 1D ResNet 0,932 [0,924; 0,939] frente a 1D CNN 0,923 [0,915; 0,930]; diferencia +0,009 [+0,007; +0,011].
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 MB para los pesos en float32 (0,19 M de parámetros), más el coste del tensor de entrada (12 x 1000 en float32, aproximadamente 48 KB). Cabe holgadamente en cualquier GPU y en CPU.
-- GPU recomendadas: ninguna en particular; el entrenamiento se realizó en una T4 de Kaggle y la inferencia funciona en CPU, GPU de consumo o incluso en navegador vía ONNX Runtime Web.
-- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, etc.) y en CPU sin problemas.
-- Opciones de despliegue: PyTorch (`torch.load(..., weights_only=True)`), ONNX Runtime (incluido ONNX Runtime Web para navegador) y cualquier runtime compatible con ONNX opset 17.
-- Latencia y throughput: no disponibles de forma explícita; por el tamaño del modelo (0,19 M de parámetros) y la entrada fija de 12 x 1000, la inferencia es del orden de milisegundos en CPU moderna, aunque no se publican cifras medidas.
+- VRAM estimada: inferior a 1 GB en float32 por el tamano del modelo (aproximadamente 0,19 M de parametros) y la entrada fija de 12 x 1000.
+- GPU recomendadas: no requiere GPU; el autor entreno con una Kaggle T4, pero la inferencia es viable en CPU.
+- Cabe en cualquier GPU de consumo (RTX 4090, RTX 3060, GTX 1650, etc.) e incluso en CPUs de portatil.
+- Opciones de despliegue: PyTorch (`torch.load(..., weights_only=True)`), ONNX Runtime (incluido ONNX Runtime Web para navegador); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de senal.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | AUROC macro (PTB-XL fold 10) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | AUROC macro en PTB-XL (fold 10) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ptbxl-ecg-resnet (este) | ~0,19 M | 12 x 1000 (10 s, 100 Hz) | 0,925 (semilla 23); 0,932 ensemble [0,924; 0,939] | CC-BY-4.0 (solo investigación) | Hugging Face + ONNX + demo web |
-| 1D CNN del mismo repositorio | No disponible | 12 x 1000 | 0,923 [0,915; 0,930] | No disponible | Repositorio del autor |
-| Modelos mayores de ECG en PTB-XL | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparativa con datos publicados es frente a la 1D CNN del mismo estudio, con una diferencia de +0,009 de AUROC a favor de la ResNet. No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+| PTB-XL ECG ResNet (semilla 23) | Aproximadamente 0,19 M | ECG 12 x 1000 (10 s a 100 Hz) | 0,925 | CC-BY-4.0 (solo investigacion) | Hugging Face y GitHub |
+| 1D ResNet (ensembles del mismo repositorio) | No disponible | ECG 12 x 1000 | 0,932 [0,924; 0,939] | No disponible | Repositorio del autor |
+| 1D CNN (ensembles del mismo repositorio) | No disponible | ECG 12 x 1000 | 0,923 [0,915; 0,930] | No disponible | Repositorio del autor |
 
 ## Limitaciones y advertencias
 
-- Un solo dataset público de un único centro alemán (grabaciones de 1989-1996), sin validación externa; el rendimiento en otros dispositivos, poblaciones o condiciones de registro es desconocido.
-- Solo etiquetas de superclase: no hay ritmo ni declaraciones diagnósticas finas, y las etiquetas son las del dataset, no revisadas por cardiólogos para este trabajo.
-- Entrada restringida a 100 Hz, 10 segundos y 12 derivaciones; derivaciones ausentes o intercambiadas y unidades distintas cambian silenciosamente la salida.
-- HYP es la etiqueta más débil (AUROC 0,904).
-- Riesgo de falsos negativos en infarto: de los 550 registros del fold 10 con etiqueta MI, 107 caen por debajo del umbral de MI, 64 se clasifican como NORM y solo 16 de los 107 se derivan a revisión por la regla de confianza. Una puntuación baja no descarta un infarto.
-- Restricción de uso: solo investigación, no es un dispositivo médico; las salidas no son diagnósticos, triaje ni consejo de tratamiento y no deben usarse para atención al paciente.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero la etiqueta "research-only" del autor restringe el uso clínico o de producción sanitaria.
-- Sesgos conocidos: no disponibles de forma explícita; el entrenamiento en un único centro y período histórico implica riesgo de sesgo poblacional y de equipamiento.
+- Uso exclusivamente investigador: el modelo no es un dispositivo medico y sus salidas no constituyen diagnosticos, triaje ni recomendaciones de tratamiento; no debe usarse en atencion al paciente.
+- Un unico dataset publico de un solo centro aleman (grabaciones de 1989-1996) y sin validacion externa; el rendimiento en otros dispositivos y poblaciones es desconocido.
+- Riesgo de falsos negativos relevante en infarto: de los 550 registros del fold 10 con etiqueta MI, 107 caen por debajo del umbral de MI, 64 de ellos se clasifican como NORM y solo 16 de los 107 se apartan por la regla de confianza; una puntuacion baja no descarta infarto.
+- Alta confianza en errores: el ejemplo documentado de infarto no detectado recibe NORM 0,98 y MI 0,002, lo que evidencia que la confianza del modelo no garantiza correccion.
+- La semilla publicada se eligio por perdida de validacion, no por resultados de test, aunque su AUROC de test coincide con la media de las cinco semillas (0,925 frente a 0,925 +/- 0,003).
+- Las etiquetas de salida son puntuaciones frente a etiquetas de PTB-XL, no interpretaciones clinicas; los umbrales estan congelados a partir del fold de validacion.
+- Restricciones de licencia: CC-BY-4.0 exige atribucion; ademas, la model card impone la restriccion de uso exclusivamente investigador, que prevalece sobre el uso comercial.
+- La salida del archivo ONNX son logits: es necesario aplicar sigmoide antes de comparar con los umbrales.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/MHkhan50/ptbxl-ecg-resnet
-- Demo en navegador (Space): https://huggingface.co/spaces/MHkhan50/ecg-superclass-check
-- Repositorio de código, entrenamiento y evaluación: https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark
+- Hugging Face: https://huggingface.co/MHkhan50/ptbxl-ecg-resnet
+- Demo en navegador: https://huggingface.co/spaces/MHkhan50/ecg-superclass-check
+- Codigo y evaluacion: https://github.com/MHKhan50/ptbxl-ecg-superclass-benchmark
 - Paper (Zenodo): https://doi.org/10.5281/zenodo.24467013
-- Software y resultados (Zenodo): https://doi.org/10.5281/zenodo.24407647
-- Dataset PTB-XL (referencia): Wagner et al., 2020, *Scientific Data* 7:154
+- Software, notebooks y resultados (Zenodo): https://doi.org/10.5281/zenodo.24407647
+- Dataset PTB-XL: Wagner et al., 2020, Scientific Data 7:154 (100 Hz, PTB-XL 1.0.3)

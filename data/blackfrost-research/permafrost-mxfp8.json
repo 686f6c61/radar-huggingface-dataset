@@ -41,7 +41,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 5,
+  "likes": 10,
   "downloads_30d": 53,
   "trending_score": 0,
   "parameters": 1139373801216,
@@ -54,7 +54,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": true,
+  "gated": false,
   "disabled": false,
   "removed": false,
   "removed_at": null,

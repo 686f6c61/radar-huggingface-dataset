@@ -5,7 +5,7 @@
   "author": "ExclusiveMovies",
   "url": "https://huggingface.co/ExclusiveMovies/Mistral-7B-Instruct-v0.3",
   "created_at": "2026-12-13T23:01:15.000Z",
-  "updated_at": "2026-12-24T01:35:23.000Z",
+  "updated_at": "2026-12-25T02:13:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 99,
   "trending_score": 0,
   "parameters": 7248023552,
   "parameters_human": "7.25B",

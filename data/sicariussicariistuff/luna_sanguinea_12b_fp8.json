@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SicariusSicariiStuff/Luna_Sanguinea_12B_FP8",
+  "slug": "sicariussicariistuff-luna_sanguinea_12b_fp8",
+  "author": "SicariusSicariiStuff",
+  "url": "https://huggingface.co/SicariusSicariiStuff/Luna_Sanguinea_12B_FP8",
+  "created_at": "2026-12-08T21:56:42.000Z",
+  "updated_at": "2026-12-25T04:22:38.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:SicariusSicariiStuff/Luna_Sanguinea_12B",
+    "base_model:quantized:SicariusSicariiStuff/Luna_Sanguinea_12B",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 12247802880,
+  "parameters_human": "12.25B",
+  "storage_bytes": 13611175416,
+  "storage_human": "13.6 GB",
+  "context_length": null,
+  "base_model": "SicariusSicariiStuff/Luna_Sanguinea_12B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

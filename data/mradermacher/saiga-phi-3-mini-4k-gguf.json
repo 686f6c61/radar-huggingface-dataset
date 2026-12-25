@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/saiga-phi-3-mini-4k-GGUF",
+  "slug": "mradermacher-saiga-phi-3-mini-4k-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/saiga-phi-3-mini-4k-GGUF",
+  "created_at": "2025-01-18T08:04:55.000Z",
+  "updated_at": "2026-12-25T01:01:35.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:Slavator096/saiga-phi-3-mini-4k",
+    "base_model:quantized:Slavator096/saiga-phi-3-mini-4k",
+    "license:cc-by-4.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 69,
+  "trending_score": 0,
+  "parameters": 3821079552,
+  "parameters_human": "3.82B",
+  "storage_bytes": 34095770496,
+  "storage_human": "34.1 GB",
+  "context_length": 4096,
+  "base_model": "Slavator096/saiga-phi-3-mini-4k",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

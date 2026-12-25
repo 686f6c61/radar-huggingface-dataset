@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zenithoo/TransFurMurr-1.0",
+  "slug": "zenithoo-transfurmurr-1-0",
+  "author": "zenithoo",
+  "url": "https://huggingface.co/zenithoo/TransFurMurr-1.0",
+  "created_at": "2026-12-25T03:06:14.000Z",
+  "updated_at": "2026-12-25T03:06:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "furry",
+    "e621",
+    "not-for-all-audiences",
+    "image-classification",
+    "en",
+    "arxiv:2502.14786",
+    "base_model:google/siglip2-so400m-patch16-naflex",
+    "base_model:quantized:google/siglip2-so400m-patch16-naflex",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 432810001,
+  "parameters_human": "432.8M",
+  "storage_bytes": 2941998501,
+  "storage_human": "2.9 GB",
+  "context_length": null,
+  "base_model": "google/siglip2-so400m-patch16-naflex",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

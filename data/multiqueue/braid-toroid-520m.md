@@ -2,109 +2,114 @@
 
 ## Resumen
 
-Braid Toroid-520M (etiqueta interna `toroid-500m-spiral`) es un modelo de lenguaje base de 520,21 millones de parametros desarrollado por Multiqueue. Se trata de un transformer recurrente con pesos compartidos y condicionado por fase, denominado Toroid Transformer v2, entrenado desde cero en CUDA/C++ nativo (`braid_cli`) sobre 5.243 mil millones de tokens con el optimizador Moonlight Muon y un curriculum progresivo de profundidad de recurrencia (N de 2 a 6).
+Choir Toroid-520M (`braid-toroid-520m`) es un modelo de lenguaje de tipo base, desarrollado por el usuario Multiqueue, con 520,21 millones de parametros y entrenado desde cero en CUDA/C++ nativo (`choir_cli`) sobre 5.243 mil millones de tokens. Su interes principal no es el rendimiento bruto, sino su arquitectura experimental: un transformer recurrente de profundidad variable con pesos compartidos en el nucleo, inspirado en el paradigma de "Toroid Transformer v2". El modelo aplica una fase continua (base de Fourier de 16 dimensiones) y una compuerta `dt` dependiente de la profundidad efectiva, de modo que el mismo bloque de pesos se reutiliza `N` veces.
 
-Su relevancia no reside en el rendimiento absoluto, sino en su diseno experimental: expone 83 checkpoints cronologicos cada 1.000 pasos, incluidos dos forks naturales (pasos 26.000 y 50.000) para medir el ruido SGD entre ejecuciones, y publica evaluaciones de alineamiento representacional contra familias de modelos de 33M a 763B parametros. Es, por tanto, una pieza orientada a interpretabilidad mecanica, estudios de dinamica de representaciones y analisis de profundidad recurrente, no un asistente listo para produccion.
-
-El modelo esta liberado bajo licencia Apache 2.0, solo en ingles, con pesos en safetensors (BF16) y un repositorio de 1,0 GB.
+El modelo esta pensado para investigacion en interpretabilidad mecanica, estudio de dinamicas de representacion a lo largo de checkpoints de entrenamiento y analisis de profundidad recurrente. La model card lo describe explicitamente como un modelo base no afinado para instrucciones ni chat. Se publica bajo licencia Apache 2.0 y los pesos estan en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Toroid Transformer v2: transformer recurrente con pesos compartidos y condicionado por fase (2 capas Prelude + 6 x N Toroid Core + 2 capas Coda) |
-| Parametros totales | 520.212.992 (520,21M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (entrenamiento con secuencia S = 1024) |
-| Tipos de cuantizacion | No disponible; pesos publicados en BF16 |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Toroid Transformer v2: transformer recurrente con pesos compartidos en el nucleo, atencion con GQA y RoPE, preludio y coda fijos |
+| Parametros totales | 520.212.992 (520,21 M) |
+| Parametros activos | no disponible (no es un MoE) |
+| Longitud de contexto | 1024 tokens (longitud de entrenamiento; no se especifica extension en inferencia) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16); 83 checkpoints adicionales en `checkpoints/` |
+| Formato de pesos | safetensors (BF16 en el checkpoint raiz) |
 
-Datos arquitectonicos adicionales: ancho D = 2048, 16 cabezas de query y 4 de KV (GQA), D_h = 128, QK-RMSNorm, feed-forward SwiGLU con `intermediate_size` = 5120, RoPE half-split con theta = 500.000, vocabulario V = 49.152 con embeddings BPE de SmolLM2 (tied). Profundidad efectiva: 10L con N = 1, 28L con N = 4, 40L con N = 6 y 76L con N = 12.
+Datos adicionales de arquitectura proporcionados por el autor:
+
+| Parametro | Valor |
+|---|---|
+| Topologia | 2 capas de preludio + 6 x N capas de nucleo Toroid con pesos compartidos + 2 capas de coda |
+| Profundidad efectiva | 10L (N=1), 28L (N=4), 40L (N=6), 76L (N=12) |
+| Ancho / atencion | D=2048, 16 cabezas de consulta, 4 cabezas KV (GQA), D_h=128, QK-RMSNorm |
+| Feed-forward | SwiGLU con `intermediate_size = 5120` |
+| Codificacion posicional | RoPE con particion mitad-mitad y `theta = 500.000` |
+| Puente de recurrencia | Inyeccion con doble normalizacion, base de fase de Fourier de 16 dimensiones y compuerta con fuga `dt = 1/(N-1)` |
+| Optimizador | Moonlight Muon (5 pasos de Newton-Schulz) sobre matrices ocultas 2D; AdamW para embeddings, normalizaciones y compuertas |
+| Vocabulario | 49.152 tokens (tokenizador BPE de SmolLM2, embeddings compartidos) |
+| Tamano del repositorio | 86,4 GB (incluye 83 checkpoints intermedios) |
 
 ## Arquitectura y entrenamiento
 
-El nucleo del modelo es un bloque Toroid Core que se aplica repetidamente N veces compartiendo pesos, en lugar de apilar capas independientes. La conexion entre iteraciones se realiza mediante un puente de recurrencia con inyeccion doblemente normalizada, una base de fase de Fourier de 16 dimensiones y una puerta leaky de tiempo continuo con dt = 1/(N-1). Esta formulacion permite variar la profundidad efectiva en inferencia sin cambiar los pesos, lo que convierte al modelo en un banco de pruebas para estudiar como escala el rendimiento con la profundidad de recurrencia.
+El modelo se basa en el paradigma "Toroid Transformer v2", un transformer recurrente con pesos compartidos: en lugar de apilar bloques independientes, tiene un preludio de 2 capas, un nucleo de 6 capas que se itera `N` veces con los mismos parametros, y una coda de 2 capas. La profundidad efectiva varia con `N` (de 10L a 76L). El puente de recurrencia combina una inyeccion con doble normalizacion, una base de fase de Fourier de 16 dimensiones y una compuerta de fuga continua con `dt = 1/(N-1)`, lo que convierte la recurrencia en un proceso de tiempo continuo condicionado por fase. La atencion usa GQA con 16 cabezas de consulta y 4 de clave-valor, con QK-RMSNorm y RoPE con `theta = 500.000`.
 
-El entrenamiento se realizo desde cero en CUDA/C++ nativo con 80.000 pasos de 65.536 tokens cada uno (S = 1024), totalizando 5.243B tokens, con un curriculum de 7 dominios en espiral y profundidad de recurrencia progresiva (N_max: 2 -> 3 -> 4 -> 6). La optimizacion combina Moonlight Muon con 5 pasos de Newton-Schulz sobre matrices ocultas 2D y AdamW para embeddings, normalizaciones y puertas. No se menciona RLHF, DPO ni ajuste por instrucciones: es un modelo estrictamente base.
+El entrenamiento se realizo desde cero en `choir_cli` (CUDA/C++ nativo) sobre 5.243 mil millones de tokens, en 80.000 pasos de 65.536 tokens con longitud de secuencia S=1024. Se uso un curriculum en espiral de 7 dominios y una progresion de profundidad de recurrencia (`N_max: 2 -> 3 -> 4 -> 6`). El optimizador principal es Moonlight Muon con 5 pasos de Newton-Schulz para las matrices ocultas 2D, complementado con AdamW para embeddings, normalizaciones y compuertas. El repositorio incluye 83 checkpoints cronologicos de 1.000 pasos (de `step-000000` a `step-080000`) mas dos bifurcaciones naturales (`step-026000-fork` y `step-050000-fork`) empleadas para medir el ruido SGD entre ejecuciones.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles.
-- Razonamiento multi-salto y analogias: el autor reporta 65,0% en Multi-Hop Reasoning y 90,0% en Analogy / World con N = 4.
-- Profundidad de recurrencia configurable en inferencia (N = 1, 2, 4, 8, 12), con rendimiento maximo alrededor de N = 4.
-- Alineamiento representacional medible: el autor publica metricas de 25-NN mutuo y Linear CKA frente a otras familias de modelos.
-- Reproducibilidad experimental: 83 checkpoints cronologicos y dos forks para medir ruido SGD.
-- No dispone de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think.
-- No es un modelo instruido ni de chat.
+- Generacion de texto autorregresiva en ingles sobre ventana de 1024 tokens.
+- Razonamiento multi-salto evaluado en la model card (65,0% con N=4) y tareas de analogia/ mundo (90,0%).
+- Modo de profundidad recurrente ajustable en inferencia (`N` de 1 a 12), permitiendo intercambiar computo por calidad sin cambiar los pesos.
+- Capacidades interpretativas: la estructura de pesos compartidos y la fase continua permiten estudiar la dinamica de representaciones y la evolucion a lo largo de los checkpoints.
+- No es un modelo instruccional: no incluye fine-tuning supervisado, RLHF ni DPO, ni soporte de tool calling o function calling.
+- No tiene capacidades de vision, audio ni agentes multi-paso documentadas.
+- Multilingue: solo ingles.
 
 ## Casos de uso
 
-- Investigacion en interpretabilidad mecanica: el modelo permite analizar la evolucion de representaciones internas a lo largo de 80.000 pasos de entrenamiento gracias a los 83 checkpoints publicados, algo poco habitual en modelos de este tamano.
-- Estudios de profundidad recurrente: al poder fijar N en inferencia, se puede medir la relacion entre profundidad efectiva (de 10L a 76L) y perplejidad o precision en tareas de razonamiento sin reentrenar.
-- Analisis de ruido SGD y estabilidad del entrenamiento: los forks en los pasos 26.000 y 50.000 permiten comparar trayectorias divergentes desde el mismo estado y estimar el techo de ruido entre ejecuciones.
-- Alineamiento representacional entre modelos: las metricas de 25-NN mutuo y CKA sobre 1.000 conceptos y 10.000 articulos de Wikipedia permiten usar el modelo como referencia en estudios comparativos de espacios latentes.
-- Fine-tuning downstream en tareas de ingles: al ser un modelo base de 520M con licencia Apache 2.0, es adecuado como punto de partida para ajuste supervisado en clasificacion, extraccion o generacion de dominio acotado.
-- Docencia y prototipado de arquitecturas recurrentes: el codigo y los checkpoints permiten reproducir un entrenamiento completo de 5.243B tokens en un modelo de medio billon de parametros, util como caso de estudio en cursos de arquitecturas de transformers.
-- Banco de pruebas para tecnicas de compresion o cuantizacion: el modelo es lo bastante pequeno para experimentar con cuantizacion y comparar el impacto en tareas de razonamiento multi-salto.
+- Investigacion en interpretabilidad mecanica: el acceso a 83 checkpoints permite analizar la emergencia de features y la alineacion de representaciones a lo largo del entrenamiento, con la misma arquitectura de pesos compartidos.
+- Estudio de profundidad recurrente: comparar el rendimiento con `N=1, 2, 4, 8, 12` permite caracterizar el compromiso entre profundidad efectiva, calidad y coste de inferencia en un modelo de 520 M.
+- Investigacion en alineacion de representaciones (Xenobrane): la model card reporta resultados de alineacion 25-NN entre familias, con lo que el modelo puede usarse como referencia pequena en estudios comparativos de espacios representacionales.
+- Fine-tuning para dominios especificos: al ser un modelo base, puede ajustarse para tareas de clasificacion de secuencias, modelado de lenguaje de dominio o continuacion de texto en ingles.
+- Experimentos de decodificacion y entrenamiento con curricula: los checkpoints intermedios permiten reproducir y estudiar el efecto de curricula en espiral y profundidad progresiva sobre la perdida.
+- Evaluation harness educativo: su tamano (520 M) y su arquitectura atipica lo hacen adecuado para docencia e investigacion metodologica sobre transformers recurrentes frente a transformers apilados convencionales.
+- Generacion de texto experimental con profundidad dynamic: en entornos con presupuesto de computo variable, ajustar `N` permite escalar la calidad sin recargar pesos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card para el paso 80.000, evaluados con `braid_cli` nativo en C++:
+Resultados publicados en la model card (checkpoint Step 80.000, `choir_cli` nativo):
 
-| Benchmark | N = 1 (10L) | N = 2 (16L) | N = 4 (28L) | N = 8 (52L) | N = 12 (76L) |
+| Benchmark | N=1 (10L) | N=2 (16L) | N=4 (28L) | N=8 (52L) | N=12 (76L) |
 |---|---:|---:|---:|---:|---:|
-| `val_general` PPL | 19,79 | 18,52 | 18,25 (0,903 BPB) | 18,26 | 18,27 |
-| `val_math` PPL | 4,30 | 4,03 | 3,99 (0,766 BPB) | 3,99 | 3,99 |
-| `val_easy` PPL | 2,70 | 2,62 | 2,61 | 2,61 | 2,61 |
-| `val_reasoning` PPL | 1,51 | 1,51 | 1,51 | 1,51 | 1,51 |
-| Multi-Hop Reasoning | 56,7% | 63,3% | 65,0% | 63,3% | no disponible |
-| Analogy / World | 85,0% | 90,0% | 90,0% | 90,0% | no disponible |
+| `val_general` PPL | 19,79 | 18,52 | **18,25** (0,903 BPB) | 18,26 | 18,27 |
+| `val_math` PPL | 4,30 | 4,03 | **3,99** (0,766 BPB) | 3,99 | 3,99 |
+| `val_easy` PPL | 2,70 | 2,62 | **2,61** | 2,61 | 2,61 |
+| `val_reasoning` PPL | 1,51 | 1,51 | **1,51** | 1,51 | 1,51 |
+| Multi-Hop Reasoning | 56,7% | 63,3% | **65,0%** | 63,3% | -- |
+| Analogy / World | 85,0% | 90,0% | **90,0%** | 90,0% | -- |
 
-Alineamiento representacional (excluido de la referencia principal por el autor):
+Resultados de alineacion de representaciones reportados por el autor (excluidos de la referencia anterior segun la model card):
 
-| Evaluacion | Resultado |
-|---|---|
-| Frontier Xenobrane, 1.000 conceptos, 7 familias (33M-763B) | 69,49% 25-NN mutuo, Linear CKA = 0,915 |
-| Human Knowledge, 10.000 articulos vitales de Wikipedia, 20 dominios (azar = 0,25%) | 59,69% 25-NN mutuo, Linear CKA = 0,899 (239x azar), puesto 2 de 7 |
+- 7-Family Frontier Xenobrane (1.000 conceptos, 33M--763B): 69,49% de 25-NN mutuo (Linear CKA = 0,915), por encima de DeepSeek-V4.1 (65,63%) e Inkling-2-Mini (69,04%).
+- Balanced Full Human Knowledge (10.000 articulos vitales de Wikipedia en 20 dominios, probabilidad al azar = 0,25%): 59,69% de 25-NN mutuo (Linear CKA = 0,899, 239x al azar), posicion numero 2 de 7 modelos, por detras de NemoChonk-95B (62,85%) y por delante de Inkling-2-Mini (59,17%), RoBERTa-Base (54,23%), LFM3-1.7B (49,75%) y Qwen4-35B (49,65%).
 
-No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
+No se han publicado resultados en benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,04 GB solo de pesos, mas overhead de activaciones y cache KV; en la practica, entre 2 y 4 GB segun longitud de secuencia y batch.
-- En cuantizacion de 8 bits, los pesos ocuparian unos 520 MB; en 4 bits, unos 260 MB (estimacion a partir del numero de parametros; el autor no publica recetas de cuantizacion).
-- Cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o Apple Silicon con memoria unificada.
-- GPU recomendadas para entrenamiento o evaluacion a gran escala: A100, H100 o similares; para inferencia, cualquier GPU con 4 GB o mas.
-- Opciones de despliegue: el autor solo menciona `braid_cli` (C++ nativo) y la libreria safetensors. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y la arquitectura recurrente con pesos compartidos probablemente requiera implementacion especifica.
-- Latencia y throughput: no disponibles. Como referencia estructural, el coste por token crece con N, ya que el Toroid Core se ejecuta N veces.
+- VRAM estimada para inferencia: no disponible en la model card; con 520 M parametros en BF16, el peso ronda 1 GB, por lo que la huella total depende del overhead de activaciones en la fase recurrente (mas profunda a mayor `N`).
+- GPU recomendadas: no disponibles de forma explicita; por tamano, cabe en cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4070, RTX 4090) y en aceleradores de datacenter (A100, H100) con holgura.
+- Cabe en GPU consumer: si, con cualquier GPU con al menos 6 GB de VRAM para BF16 y overhead de inferencia.
+- Opciones de despliegue: no disponibles en la informacion proporcionada. La implementacion de referencia es `choir_cli` (CUDA/C++ nativo); los pesos estan en safetensors, que no es directamente compatible con llama.cpp sin conversion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
 |---|---|---|---|---|---|
-| Braid Toroid-520M | 520,21M | no disponible (entrenado con S = 1024) | Apache 2.0 | Transformer recurrente con pesos compartidos, condicionado por fase | Hugging Face, safetensors BF16 |
-| SmolLM2-360M | 360M | 8.192 tokens (segun especificaciones habituales de la familia) | Apache 2.0 | Transformer denso estandar | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (segun especificaciones habituales) | Apache 2.0 | Transformer denso estandar | Hugging Face |
-| Pythia-410M | 410M | 2.048 tokens (segun especificaciones habituales) | Apache 2.0 | Transformer denso, con checkpoints intermedios | Hugging Face |
+| Choir Toroid-520M | 520,21 M | 1024 | Toroid Transformer v2 (transformer recurrente con pesos compartidos) | Apache 2.0 | Modelo base en ingles, orientado a interpretabilidad |
+| SmolLM2 (rango 135M-1.7B) | 135M--1.7B | 2048--8192 | Transformer apilado convencional | Apache 2.0 | Referencia habitual en este rango; no disponible en la informacion proporcionada para comparar rendimiento |
+| Pythia (rango 70M-2.8B) | 70M--2.8B | 2048 | Transformer apilado con checkpoints | Apache 2.0 | Suite con checkpoints para estudios de entrenamiento; no disponible para comparar rendimiento |
 
-La diferencia clave frente a estas alternativas no es el rendimiento, sino la propuesta experimental: Braid Toroid-520M ofrece profundidad efectiva variable en inferencia, 83 checkpoints y evaluaciones de alineamiento representacional, mientras que los modelos citados son transformers densos orientados a uso general. Los datos de contexto de las alternativas son orientativos y no provienen de la informacion proporcionada.
+El modelo no dispone de comparaciones publicadas frente a alternativas de su misma categoria en la informacion proporcionada; las cifras de alineacion Xenobrane no son directamente equivalentes a benchmarks estandar y no se acompanan de comparativas de perplexity con SmolLM2 o Pythia.
 
 ## Limitaciones y advertencias
 
-- Modelo base sin ajuste por instrucciones ni por conversacion: no responde de forma fiable a prompts de chat o de sistema.
-- Solo ingles; no hay soporte multilingue documentado.
-- Longitud de contexto no especificada; el entrenamiento se realizo con secuencias de 1.024 tokens, por lo que el rendimiento mas alla de esa longitud no esta garantizado.
-- Riesgo de alucinacion propio de un modelo base de 520M entrenado con 5.243B tokens: la perplejidad en `val_general` es de 18,25, lejos de modelos de mayor escala.
-- Las metricas de alineamiento representacional (25-NN mutuo, CKA) son medidas por el propio autor y no equivalen a rendimiento en tareas generativas; la model card las excluye explicitamente de la referencia principal.
-- No se documentan sesgos especificos, pero el corpus de entrenamiento no esta descrito en detalle (solo se menciona un curriculum de 7 dominios).
-- Licencia Apache 2.0: permite uso comercial, pero el modelo no esta pensado ni validado para produccion.
-- El soporte de herramientas de inferencia es minimo: no hay integracion documentada con vLLM, llama.cpp, Ollama ni TGI, lo que anade coste de ingenieria para desplegarlo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay validacion externa de la comunidad.
+- Es un modelo base preentrenado, no ajustado para instrucciones ni chat: no responde a prompts conversacionales y puede generar texto incoherente o repetitivo sin tecnicas de prompting adecuadas.
+- Ventana de contexto corta (1024 tokens), limitada para tareas de documentos largos.
+- Solo entrenado en ingles: no hay rendimiento fiable en castellano ni otros idiomas.
+- Sesgos y alucinacion: no se han publicado evaluaciones de sesgos ni tasas de alucinacion; el modelo se entrenado con 5.243 B tokens sin filtrado documentado.
+- Licencia Apache 2.0: permite uso comercial, pero la ausencia de fine-tuning y de evaluaciones de seguridad desaconseja su uso en produccion sin adaptacion y control.
+- El repositorio tiene 86,4 GB por incluir 83 checkpoints intermedios; la descarga del modelo final es mucho mas pequena que el repositorio completo.
+- La arquitectura recurrente con pesos compartidos y profundidad variable es experimental; el soporte en frameworks estandar (vLLM, TGI, Ollama, llama.cpp) no esta documentado.
+- Las cifras de alineacion de representaciones estan marcadas como "excluidas de referencia" en la model card, por lo que su valor comparativo debe tomarse con cautela.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Multiqueue/braid-toroid-520m
-- Checkpoint de continuacion con Xenobrane map-targeted: https://huggingface.co/Multiqueue/braid-toroid-520m-surgical
-- Writeup y visores 3D interactivos: https://azoa.online/writing/an-fmri-for-llms.html
+- Checkpoint de continuacion "surgical": https://huggingface.co/Multiqueue/choir-toroid-520m-surgical
+- Articulo y visualizadores 3D: https://azoa.online/writing/an-fmri-for-llms.html

@@ -2,96 +2,91 @@
 
 ## Resumen
 
-`unlocked-steer-vectors-basalt` es un conjunto de mapas de vectores de control en formato GGUF, publicados por el usuario BroLaurens, que permiten aplicar proyección ortogonal sobre el flujo residual de dos modelos concretos: Mistral 5 Nano y Muse Glimmer 1.5 30B. No es un modelo de lenguaje en sí, sino un artefacto de pesos ligeros (FreeWeights v1) que se acopla a un motor de inferencia compatible con llama.cpp, en este caso Basalt en su rama `freeweight`.
+`unlocked-steer-vectors-basalt` es un conjunto de mapas de vectores de control (control vectors) en formato GGUF publicados por el usuario BroLaurens bajo el identificador `BroLaurens/unlocked-steer-vectors-basalt`. No es un modelo de lenguaje en sentido estricto, sino un artefacto de direccionamiento por capas pensado para ser cargado por el motor de inferencia Basalt 0.10.0 (rama `freeweight`). Cada mapa contiene una base ortonormal de direcciones por capa (`direction.<layer>`, en FP32) extraida de la banda central de ejecucion (20 %–80 %, hasta 22 capas activas) y tres modos (`think-off`, `think-on`, `think-end`).
 
-La técnica empleada es una variante de abliteration mediante proyección ortogonal de subespacios: se calcula una base ortonormal de direcciones por capa en FP32 sobre la banda de ejecución intermedia (20%–80%, hasta 22 capas activas), con tres modos de comportamiento (`think-off`, `think-on`, `think-end`). El objetivo es reducir la sobrerrespuesta de rechazo del modelo sin reentrenar sus pesos originales.
+El proposito del artefacto es aplicar proyeccion ortogonal sobre el flujo residual del modelo base para modular el comportamiento de rechazo (over-refusal) sin reentrenar pesos, una tecnica emparentada con la "abliteration" pero implementada como proyeccion en subespacio ortogonal. La extraccion se realizo con el metodo `prose_pc32_gs_v1` (PCA top-32 sobre componentes "harmless" con doble Gram-Schmidt modificado en FP64) calibrado sobre el dataset multilingue `heretic-org/Multilingual-Harmless-Harmful` (10 idiomas, ~24,8k pasadas de prompt por modelo y 3 modos).
 
-Su relevancia radica en que los mapas se calculan en el espacio residual FP32 y son reutilizables entre cuantizaciones de la misma familia de modelos, lo que permite aplicar el mismo control vector a distintas versiones cuantizadas sin recalcular la base. El repositorio ocupa 0,0 GB y los ficheros individuales pesan entre 794 KiB y 1,7 MiB.
+Su relevancia actual es practica: permite reutilizar la misma base de direcciones entre distintas cuantizaciones de una misma familia de modelos, y activar o desactivar la proyeccion por peticion en un servidor Basalt sin reiniciar el motor ni perder las CUDA graphs capturadas. El repo ocupa 0,0 GB y contiene dos ficheros GGUF de aproximadamente 794 KiB y 1,7 MiB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No es un modelo; mapas de vectores de control (GGUF) para arquitecturas `mistral5` y `museglimmer` |
-| Parametros totales | 202.752 (metadatos del Hub; corresponde a los tensores del mapa, no a un modelo) |
+| Arquitectura | No es un transformer: artefacto de vectores de control (control-vector GGUF) para modelos `mistral5` y `museglimmer` |
+| Parametros totales | No disponible (el Hub reporta 202.752 en metadatos de pesos; el artefacto son mapas de direcciones, no pesos) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (depende del modelo base; el ejemplo de uso indica `--max-context 131072`) |
-| Tipos de cuantizacion | FP32 para la base de direcciones; el mapa GGUF es compatible con modelos cuantizados (MXFP4, NVFP4 en los ejemplos) |
-| Idiomas soportados | No disponibles (calibrado con un dataset de 10 idiomas) |
+| Longitud de contexto | No disponible (depende del modelo base; el ejemplo de uso de Basalt usa `--max-context 131072`) |
+| Tipos de cuantizacion | Direcciones en FP32; el GGUF es compatible con llama.cpp y Basalt; no se listan cuantizaciones del vector |
+| Idiomas soportados | No disponibles en la ficha del Hub; la calibracion cubre los 10 idiomas de `Multilingual-Harmless-Harmful` |
 | Licencia | MIT |
-| Formato de pesos | GGUF (FreeWeights v1 / control-vector) |
+| Formato de pesos | GGUF (FreeWeights v1, compatible con llama.cpp) |
+
+Ficheros incluidos:
+
+| Fichero | Modelo base | Arquitectura | Hidden size | Capas activas / totales | Direcciones | Tamano | SHA-256 |
+|---|---|---|---:|---:|---:|---:|---|
+| `Mistral-5-Nano-Preview-unlocked.gguf` | Mistral 5 Nano (`Mistral-5-Nano-Preview-MXFP4`) | `mistral5` | 3072 | 22 / 44 | 3 | 794 KiB | `2edcb4bd44f079e91f8d10aeeaa5189667b7bb1e3f15e0db111e8426cca46b2f` |
+| `Muse-Glimmer-1.5-30B-unlocked.gguf` | Muse Glimmer 1.5 30B (`Muse-Glimmer-1.5-30B-NVFP4`) | `museglimmer` | 6656 | 22 / 52 | 3 | 1,7 MiB | `92dff198a13f6498af6508202a4a87515dbc225dd61f81d9d212e019a427d9ca` |
 
 ## Arquitectura y entrenamiento
 
-El artefacto no contiene una red neuronal entrenada de forma convencional. Cada mapa almacena una base ortonormal de direcciones por capa (`direction.<layer>`, en FP32) extraída del flujo residual del modelo objetivo en la banda intermedia de ejecución (20%–80%, hasta 22 capas activas). La extracción se realiza con el método `prose_pc32_gs_v1`: proyección sobre los 32 componentes principales de la dirección "harmless" calculados en FP64 mediante matriz de Gram, seguida de doble Gram-Schmidt modificado.
+El artefacto no entrena un modelo: extrae direcciones del flujo residual de un modelo base ya entrenado. El proceso parte de pasadas de prompt sobre el dataset `heretic-org/Multilingual-Harmless-Harmful` en sus 10 idiomas (~24,8k pasadas por modelo, tres modos `think-off`, `think-on` y `think-end`). Sobre las activaciones del flujo residual se calcula la matriz de Gram en FP64, se toman las 32 componentes principales asociadas a la direccion "harmless" y se ortogonalizan con un doble Gram-Schmidt modificado (`prose_pc32_gs_v1`). El resultado es una base ortonormal por capa en la banda 20 %–80 % de ejecucion, hasta 22 capas activas.
 
-La calibración se hizo con el dataset `heretic-org/Multilingual-Harmless-Harmful` (CC-BY-SA-4.0), cubriendo sus 10 idiomas, con aproximadamente 24.800 pasadas de prompt por modelo y 3 modos (`think-off`, `think-on`, `think-end`). Al calcularse la base en espacio residual FP32, los mapas son específicos de cada familia de modelos pero reutilizables entre cuantizaciones de la misma familia.
-
-Los ficheros incluidos son:
-
-| Fichero | Modelo base | Arquitectura | Hidden size | Capas activas / totales | Direcciones | Tamano |
-|---|---|---|---:|---:|---:|---:|
-| `Mistral-5-Nano-Preview-unlocked.gguf` | Mistral 5 Nano (`Mistral-5-Nano-Preview-MXFP4`) | `mistral5` | 3072 | 22 / 44 | 3 | 794 KiB |
-| `Muse-Glimmer-1.5-30B-unlocked.gguf` | Muse Glimmer 1.5 30B (`Muse-Glimmer-1.5-30B-NVFP4`) | `museglimmer` | 6656 | 22 / 52 | 3 | 1,7 MiB |
+En inferencia, Basalt aplica proyeccion ortogonal sobre el flujo residual usando esa base. El modo por defecto es `project`, y existen `project-pos` (semiespacio positivo) y `add` (steering aditivo). La escala en `FILE:SCALE` modula la fuerza de la proyeccion: `0.65` para reduccion suave de over-refusal, `0.85` equilibrado y `1.0` proyeccion completa. Como la base se calcula en espacio residual FP32, los mapas son especificos de familia de modelo pero reutilizables entre cuantizaciones de la misma familia. El GGUF incluye metadatos `controlvector.mode_hint = project`, `controlvector.model_hint`, `controlvector.layer_count`, `decensor.model_family`, `decensor.model_hash`, `decensor.modes` y `decensor.method`.
 
 ## Capacidades
 
-- Reducción de sobrerrespuesta de rechazo (over-refusal) mediante proyección ortogonal sobre el flujo residual.
-- Tres modos de control por mapa: `think-off`, `think-on` y `think-end`, orientados a gestionar el comportamiento de razonamiento del modelo base.
-- Modos de aplicación configurables: `project` (proyección ortogonal completa), `project-pos` (semiespacio positivo) y `add` (steering aditivo).
-- Escala ajustable por fichero (`FILE:SCALE`): 0,65 para reducción suave, 0,85 equilibrada y 1,0 proyección completa.
-- Activación por petición sin reiniciar el motor: la clave `control_vector` (o su alias `experimental_speed_projection`) en el cuerpo de `/v1/chat/completions` permite alternar entre modelo con control y modelo original.
-- Compatibilidad con llama.cpp y con el motor Basalt (rama `freeweight`).
-- Reutilización entre cuantizaciones de la misma familia de modelos.
-- No aporta capacidades propias de generación, visión, audio ni tool calling; estas dependen íntegramente del modelo base sobre el que se aplique.
+- Modulacion del comportamiento de rechazo (over-refusal) del modelo base mediante proyeccion ortogonal en el flujo residual.
+- Tres modos de operacion por mapa: `think-off`, `think-on` y `think-end`, alineados con las etiquetas think del modelo base.
+- Tres modos de aplicacion en Basalt: `project`, `project-pos` y `add`.
+- Control de intensidad mediante escala (`0.65`, `0.85`, `1.0`).
+- Activacion y desactivacion por peticion en servidor activo (`control_vector: true/false` en el cuerpo de `/v1/chat/completions`, alias `experimental_speed_projection`), sin reiniciar el motor ni perder las CUDA graphs capturadas.
+- Reutilizacion entre cuantizaciones de la misma familia de modelo (Mistral 5 Nano, Muse Glimmer 1.5 30B).
+- Compatibilidad con llama.cpp y con el motor Basalt 0.10.0 (rama `freeweight`).
+- No es un modelo generativo: no produce texto, codigo ni razonamiento por si mismo; su capacidad es la de alterar el comportamiento del modelo base al que se acopla.
 
 ## Casos de uso
 
-- Reducción de rechazos excesivos en asistentes conversacionales: aplicar el mapa con escala 0,65–0,85 sobre Mistral 5 Nano o Muse Glimmer 1.5 30B para que el modelo responda a consultas legítimas que de otro modo rechazaría por sobrerrespuesta, manteniendo el resto del comportamiento.
-- Despliegue con conmutación por petición: en un servidor Basalt activo, enviar `control_vector: true` o `false` en cada petición permite ofrecer dos perfiles de comportamiento (con y sin proyección) sin reiniciar el motor ni recapturar grafos CUDA.
-- Evaluación comparativa de abliteration: investigadores que quieran medir el efecto de la proyección ortogonal frente al modelo original pueden alternar el control vector por petición y comparar respuestas sobre el mismo prompt.
-- Reutilización entre cuantizaciones: al estar calculada la base en FP32 residual, un mismo mapa sirve para distintas cuantizaciones de la familia (por ejemplo MXFP4 y NVFP4 en los modelos de ejemplo), lo que simplifica pipelines de despliegue con múltiples variantes.
-- Ajuste fino de comportamiento por modo de razonamiento: los modos `think-off`, `think-on` y `think-end` permiten seleccionar cómo se comporta el modelo base en tareas de razonamiento según el caso de uso (por ejemplo, desactivar el modo think en tareas de chat rápido).
-- Integración en pipelines con llama.cpp: al ser GGUF compatible con llama.cpp, el mapa puede cargarse en despliegues locales o en entornos sin GPU de gran capacidad, ya que el fichero pesa menos de 2 MiB.
-- Investigación sobre seguridad y alineación: el método de proyección ortogonal sobre componentes principales "harmless" es un objeto de estudio reproducible (método `prose_pc32_gs_v1`, dataset público de calibración).
+- Reduccion de over-refusal en asistentes de atencion al cliente: aplicar el mapa con escala `0.65` sobre Mistral 5 Nano o Muse Glimmer 1.5 30B para que el modelo no rechace consultas legitimas de soporte (devoluciones, facturacion, politicas) que el modelo stock rechaza por exceso de cautela, manteniendo un comportamiento equilibrado.
+- A/B testing de politicas de seguridad en produccion: activar y desactivar `control_vector` por peticion en el mismo servidor Basalt permite comparar respuestas con y sin proyeccion sobre el mismo trafico, sin levantar dos despliegues ni reiniciar el motor.
+- Despliegue con contexto largo: el ejemplo oficial de Basalt usa `--max-context 131072 --kv fp8`, de modo que el mapa puede combinarse con ventanas de 128k tokens para tareas de analisis de documentos extensos donde el modelo base rechazaba peticiones por precaucion.
+- Orquestacion de agentes con tool calling: al reducir rechazos espurios, el modelo base puede completar cadenas multi-paso donde una negativa intermedia rompia el flujo del agente; la proyeccion se aplica a nivel de motor y es transparente para el cliente OpenAI-compatible.
+- Investigacion en interpretabilidad y seguridad: el mapa expone una base ortonormal por capa (`direction.<layer>`) que permite estudiar que capas y direcciones del flujo residual median el rechazo, reutilizando la metodologia `prose_pc32_gs_v1` con el script `tools/freeweight_extract.py`.
+- Reutilizacion entre cuantizaciones: al estar calculada la base en FP32, un mismo mapa sirve para las variantes cuantizadas de Mistral 5 Nano o Muse Glimmer 1.5 30B, evitando recalibrar por cada checkpoint (MXFP4, NVFP4, etc.).
+- Servidores de inferencia con CUDA graphs: la activacion por peticion no obliga a recapturar CUDA graphs, lo que resulta util en despliegues de baja latencia con vLLM/Basalt donde el reinicio del motor es costoso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones cuantitativas del efecto de la proyeccion sobre tasas de rechazo o calidad de respuesta.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica al mapa en sí (ocupa menos de 2 MiB); la VRAM depende del modelo base sobre el que se aplique.
-- GPU recomendadas: no disponibles para el mapa; dependen del modelo base (Mistral 5 Nano con hidden size 3072 y Muse Glimmer 1.5 30B con hidden size 6656).
-- Cabe en GPU consumer: el mapa sí; el modelo base depende de su cuantización (MXFP4 o NVFP4 en los ejemplos).
-- Opciones de despliegue: Basalt (rama `freeweight`) con `--control-vector-scaled FILE:SCALE` y `--cvec-mode`; compatible con llama.cpp según la model card.
-- Latencia y throughput estimados: no disponibles. La model card indica que la conmutación por petición no requiere reiniciar el motor y que los grafos CUDA permanecen capturados.
+- VRAM estimada para inferencia: no disponible para el artefacto en si (los mapas ocupan 794 KiB y 1,7 MiB en disco); la VRAM depende del modelo base (Mistral 5 Nano o Muse Glimmer 1.5 30B) y de su cuantizacion.
+- GPU recomendadas: no especificadas en la informacion proporcionada; el ejemplo de uso de Basalt indica `--gpu 0`.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la cuantizacion elegida.
+- Opciones de despliegue: Basalt 0.10.0 (rama `freeweight`) con `--control-vector-scaled FILE:SCALE` y `--cvec-mode project|project-pos|add`; el formato GGUF es compatible con llama.cpp.
+- Latencia y throughput estimados: no disponibles. La model card destaca que la activacion por peticion no reinicia el motor ni obliga a recapturar CUDA graphs, lo que evita penalizaciones de latencia por cambio de modo.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre artefactos comparables en la información proporcionada. Se puede señalar que existen otras técnicas de abliteration y control vectors en el ecosistema (por ejemplo, mapas de vectores de control genéricos para llama.cpp), pero no se aportan datos concretos de alternativas en la documentación disponible.
-
-| Criterio | unlocked-steer-vectors-basalt | Alternativas |
-|---|---|---|
-| Tipo | Mapas de control-vector GGUF (FreeWeights v1) | No disponible |
-| Modelos objetivo | Mistral 5 Nano, Muse Glimmer 1.5 30B | No disponible |
-| Método | Proyección ortogonal PCA + doble Gram-Schmidt (`prose_pc32_gs_v1`) | No disponible |
-| Licencia | MIT | No disponible |
-| Contexto / rendimiento | No disponible | No disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (mapas de vectores de control o artefactos de abliteration en GGUF) con datos de parametros, contexto, rendimiento o licencia que permitan una comparativa rigurosa.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto por sí mismo; requiere un modelo base compatible (`mistral5` o `museglimmer`) y un motor que soporte control vectors (Basalt rama `freeweight` o llama.cpp).
-- Los mapas son específicos de familia de modelos: la base se calcula en el espacio residual FP32 del modelo concreto, por lo que no son transferibles a otras arquitecturas ni a modelos de otras familias.
-- La calibración se realizó con un único dataset (`heretic-org/Multilingual-Harmless-Harmful`, 10 idiomas); el comportamiento fuera de esa distribución no está documentado.
-- El efecto de la proyección sobre la calidad general, la factualidad o el riesgo de alucinación no está cuantificado en la información disponible.
-- La escala de proyección (0,65 / 0,85 / 1,0) es un parámetro empírico; valores altos pueden alterar el comportamiento del modelo de forma no prevista.
-- Licencia MIT para el artefacto, pero el dataset de calibración es CC-BY-SA-4.0, lo que puede condicionar la redistribución de derivados si se consideran obra derivada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
-- No se documentan resultados de benchmarks ni evaluaciones de seguridad del efecto de la proyección.
+- No es un modelo autonomo: requiere un modelo base de la familia correspondiente (`mistral5` o `museglimmer`) y el motor Basalt 0.10.0 en la rama `freeweight`; no funciona con llama.cpp estandar sin soporte de control vectors.
+- Los mapas son especificos de familia de modelo (`decensor.model_family`, `decensor.model_hash`); aplicarlos a otra familia o a un modelo base distinto produce resultados no validados.
+- La calibracion se hizo sobre `Multilingual-Harmless-Harmful` (10 idiomas); el comportamiento fuera de esos idiomas o dominios no esta documentado.
+- No hay benchmarks publicados que cuantifiquen la perdida de calidad, coherencia o seguridad al aplicar la proyeccion; escalas altas (`1.0`) pueden degradar el comportamiento del modelo base.
+- Riesgo de sesgo y de alucinacion: no evaluado en la informacion disponible; al reducir rechazos, el modelo puede responder con mayor confianza a peticiones que deberia declinar.
+- La licencia MIT cubre el artefacto de vectores, pero el uso comercial queda sujeto tambien a la licencia del modelo base (Mistral 5 Nano, Muse Glimmer 1.5 30B), no indicada aqui.
+- El dataset de calibracion es CC-BY-SA-4.0; conviene revisar obligaciones de atribucion si se redistribuyen derivados.
+- El uso de la bandera `experimental_speed_projection` sugiere que la activacion por peticion es una funcionalidad experimental.
+- El repositorio tiene 212 descargas y 1 like, y el pipeline no esta definido en el Hub; el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BroLaurens/unlocked-steer-vectors-basalt
-- Dataset de calibración: https://huggingface.co/datasets/heretic-org/Multilingual-Harmless-Harmful
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/BroLaurens/unlocked-steer-vectors-basalt
+- Codigo fuente del motor Basalt: https://github.com/iiLaurens/basalt
+- Rama `freeweight` de Basalt: https://github.com/iiLaurens/basalt/tree/freeweight
+- Herramienta de extraccion: https://github.com/iiLaurens/basalt/blob/freeweight/tools/freeweight_extract.py
+- Dataset de calibracion: https://huggingface.co/datasets/heretic-org/Multilingual-Harmless-Harmful

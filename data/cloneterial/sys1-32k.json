@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "CloneTerial/sys1-32k",
+  "slug": "cloneterial-sys1-32k",
+  "author": "CloneTerial",
+  "url": "https://huggingface.co/CloneTerial/sys1-32k",
+  "created_at": "2026-12-25T04:20:21.000Z",
+  "updated_at": "2026-12-25T04:31:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gte",
+    "feature-extraction",
+    "tool-calling",
+    "semantic-routing",
+    "span-extraction",
+    "biaffine",
+    "conformal-prediction",
+    "evidential-deep-learning",
+    "matryoshka",
+    "indonesian",
+    "english",
+    "local-ai",
+    "pytorch",
+    "id",
+    "en",
+    "dataset:wikimedia/wikipedia",
+    "dataset:Salesforce/xlam-function-calling-60k",
+    "dataset:AmazonScience/massive-agents",
+    "dataset:PaDaS-Lab/webfaq-v2",
+    "dataset:unimelb-nlp/wikiann",
+    "base_model:Alibaba-NLP/gte-multilingual-base",
+    "base_model:finetune:Alibaba-NLP/gte-multilingual-base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 138497280,
+  "parameters_human": "138.5M",
+  "storage_bytes": 293187789,
+  "storage_human": "293 MB",
+  "context_length": null,
+  "base_model": "Alibaba-NLP/gte-multilingual-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "3-Way Semantic Tool Routing",
+      "dataset": "sys1-32k Multi-Task Dev Split",
+      "metric": "Routing Accuracy",
+      "value": 99.71
+    },
+    {
+      "task": "3-Way Semantic Tool Routing",
+      "dataset": "sys1-32k Multi-Task Dev Split",
+      "metric": "False LOCAL_EXEC Rate",
+      "value": 0
+    },
+    {
+      "task": "Zero-Shot Biaffine Span Extraction",
+      "dataset": "sys1-32k Expanded Spans (Seen + Unseen)",
+      "metric": "Span F1 (All)",
+      "value": 93.07
+    },
+    {
+      "task": "Zero-Shot Biaffine Span Extraction",
+      "dataset": "sys1-32k Expanded Spans (Seen + Unseen)",
+      "metric": "Span F1 (Unseen Zero-Shot Tools)",
+      "value": 91.69
+    },
+    {
+      "task": "Isolated 48-Seed Golden Set (Gated)",
+      "dataset": "sys1-32k Golden Set (ID/ID-EN)",
+      "metric": "Gated Routing Accuracy",
+      "value": 91.67
+    }
+  ],
+  "sources": []
+}

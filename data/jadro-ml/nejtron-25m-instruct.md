@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Nejtron-25M-Instruct es un modelo de lenguaje conversacional de muy pequeno tamano (24.648.192 parametros) desarrollado por Jadro ML en diciembre de 2026. Se trata de un ajuste fino del modelo base Nejtron-25M-Base, que fue entrenado desde cero sobre TinyStories (relatos infantiles simples en ingles), y posteriormente afinado sobre aproximadamente 20.000 conversaciones sencillas en ingles para dotarlo de comportamiento de chat. Su proposito no es competir con modelos de gran escala, sino servir como experimento reproducible de extremo a extremo: tokenizer propio, entrenamiento desde cero y ajuste conversacional, todo ejecutable en hardware de consumo.
+Nejtron-25M-Instruct es un modelo de lenguaje conversacional de 24,6 millones de parámetros desarrollado por Jadro ML. Se trata de un ajuste fino (fine-tuning) de Nejtron-1-25M-Base, un modelo entrenado desde cero sobre historias infantiles sencillas, al que se le ha aplicado un entrenamiento adicional sobre aproximadamente 20.000 conversaciones simples en inglés. El resultado es un modelo capaz de mantener intercambios breves, responder preguntas básicas, dar consejos sencillos, contar historias cortas y reconocer cuándo una petición excede sus capacidades.
 
-Arquitectura Llama (`LlamaForCausalLM`) con 6 capas, 512 de dimension oculta, 8 cabezas de atencion, 1536 de feed-forward, RMSNorm, RoPE, SwiGLU y embeddings de entrada/salida atados. La longitud de contexto es de 512 tokens para la conversacion completa (todos los turnos juntos), y utiliza un tokenizer SentencePiece BPE propio de 8.192 tokens entrenado sobre TinyStories.
-
-Es relevante ahora como referencia de "small language model" (SLM) para investigacion en eficiencia, destilacion de datos sinteticos (las conversaciones se generaron con Qwen3.5-9B) y estudio de los limites de capacidad en modelos por debajo de 50M de parametros. Su licencia Apache 2.0 y su tamano (99 MB en fp32) lo hacen trivial de desplegar y auditar.
+El modelo emplea una arquitectura Llama (`LlamaForCausalLM`) con 6 capas y dimensión oculta de 512, y se distribuye bajo licencia Apache 2.0 en formato safetensors y GGUF. Su relevancia radica en que demuestra que es posible entrenar desde cero modelos conversacionales funcionales con presupuestos mínimos de cómputo, y en que puede ejecutarse en CPU a velocidades muy altas (aproximadamente 2.900 tokens por segundo con cuantización Q4_K_M en un procesador de escritorio), lo que lo hace útil para experimentación educativa, prototipado de pipelines conversacionales y despliegue en entornos sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama (`LlamaForCausalLM`): transformer decoder-only, 6 capas, 512 hidden size, 8 cabezas de atencion, 1536 feed-forward, RMSNorm, RoPE, SwiGLU, embeddings atados |
+| Arquitectura | Llama (`LlamaForCausalLM`), transformer decoder-only |
 | Parametros totales | 24.648.192 (24,6M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (conversacion completa, todos los turnos) |
-| Tipos de cuantizacion | no disponible de forma explicita; se distribuyen pesos fp32 y existen ficheros GGUF (con chat template incluida) |
-| Idiomas soportados | ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (Q4_K_M mencionado en la model card); safetensors en precisión completa |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (fp32, 99 MB), GGUF |
+| Formato de pesos | Safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con layout Llama clasico, adaptado a un presupuesto de computo minimo: 6 capas, dimension 512, 8 cabezas de atencion, 1536 de feed-forward y embeddings de entrada/salida compartidos (tied), lo que reduce el recuento de parametros. Usa RMSNorm, RoPE para posiciones y activacion SwiGLU. El tokenizer es un SentencePiece BPE propio de 8.192 tokens entrenado sobre TinyStories, con tokens especiales dedicados: `<|user|>` (id 5), `<|assistant|>` (id 6) y `<|end|>` (id 7); no hay token `<s>` inicial ni system prompt.
+Nejtron-25M-Instruct es un transformer decoder-only con la arquitectura Llama, compuesto por 6 capas y una dimensión oculta de 512. El modelo base, Nejtron-1-25M-Base, se entrenó desde cero con inicialización aleatoria sobre historias infantiles sencillas, mediante el objetivo estándar de predicción del siguiente token. Según la model card, los modelos base de la familia Nejtron escriben historias simples de calidad comparable a otros modelos entrenados específicamente sobre historias, y superiores a GPT-2 en esa tarea.
 
-El ajuste instructivo se realizo sobre 19.983 conversaciones (2,0M tokens): 18.655 generadas sinteticamente por Qwen3.5-9B (Q4_K_M, ejecutado localmente en llama.cpp) y 332 escritas a mano. El proceso de generacion asignaba a cada peticion un tipo de chat (pregunta, small talk, historia, consejo, "no lo se", saludo), un tema, dos palabras comunes de TinyStories y un numero de turnos; despues se filtraron duplicados y conversaciones defectuosas (de 21.386 a 19.915). Las conversaciones escritas a mano cubren identidad del modelo, autor, tamano, favoritos, limites, respuestas educadas a peticiones rudas o daninas y preguntas trampa (el emoji de caballito de mar, las erres de "strawberry"). Se reservaron 876 conversaciones sobre buhos, cometas, biblioteca y cepillarse los dientes como conjunto de test. La perdida se calcula solo sobre las respuestas del asistente (y su `<|end|>`), no sobre los turnos del usuario.
-
-El entrenamiento uso 835 pasos (3 pasadas sobre los datos, batch 16 x 512 tokens con conversaciones empaquetadas), optimizador AdamW con weight decay 0.1, learning rate 1e-4 con 30 pasos de warm-up y decaimiento coseno hasta 1e-5, gradient clipping 1.0 y precision mixta fp16. Se ejecuto en una unica AMD Radeon RX 6800 (ROCm) en 2,5 minutos. La perdida de validacion final fue 1.695 sobre 387 conversaciones no vistas (solo tokens de respuesta), y seguia bajando lentamente en el ultimo paso.
+El ajuste fino para la versión Instruct se realizó sobre aproximadamente 20.000 conversaciones simples en inglés. El formato de chat utiliza tokens especiales: `<|user|>` (id 5) para el turno del usuario, `<|assistant|>` (id 6) para el turno del asistente y `<|end|>` (id 7) para cerrar cada turno. No existe prompt de sistema ni token `<s>` al inicio. La plantilla de chat está incluida en `tokenizer_config.json` y en los archivos GGUF. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación adicionales.
 
 ## Capacidades
 
-- Generacion de texto conversacional breve: saludos, small talk, respuestas a preguntas simples.
-- Consejos sencillos y respuestas de cortesia.
-- Narracion de historias cortas (se muestra un ejemplo sobre buhos, tema reservado en test).
-- Reconocimiento de limites: declara cuando una tarea es demasiado dificil para su tamano (por ejemplo, multiplicaciones grandes).
-- Respuestas educadas ante peticiones rudas o daninas (cubierto en el dataset escrito a mano).
-- Identidad y autoconocimiento basicos: quien es, quien lo hizo, su tamano.
-- Soporte de conversacion multi-turno dentro de la ventana de 512 tokens.
-- No dispone de tool calling ni function calling.
-- No dispone de modo de razonamiento explicito ni etiquetas think.
-- No tiene capacidades de vision, audio ni multimodalidad.
-- Multilingue limitado al ingles; no se documenta soporte de otros idiomas.
+- Generación de texto conversacional en inglés para intercambios cortos y simples.
+- Saludos, presentación propia y respuestas a preguntas básicas sobre su identidad.
+- Consejos sencillos y explicaciones rudimentarias (con precisión limitada, como reconoce la propia model card).
+- Narración de historias cortas e infantiles, incluyendo historias sobre temas no vistos durante el entrenamiento (por ejemplo, búhos, que fueron excluidos deliberadamente de las conversaciones de entrenamiento).
+- Reconocimiento de sus propias limitaciones: el modelo puede indicar cuándo una tarea es demasiado compleja para él (por ejemplo, operaciones aritméticas grandes).
+- No soporta tool calling ni function calling (no disponible en la información).
+- No soporta razonamiento multi-paso ni uso como agente (no disponible en la información).
+- Capacidad multilingüe limitada al inglés.
+- No dispone de modo de razonamiento (thinking), visión ni audio.
 
 ## Casos de uso
 
-- Demo educativa de un LLM entrenado desde cero: permite mostrar el ciclo completo (tokenizer, preentrenamiento en TinyStories, ajuste instructivo) en una unica GPU de consumo, con tiempos de entrenamiento de minutos.
-- Chatbot de juguete para prototipos de interfaz: sirve para validar pipelines de UI, formateo de turnos y streaming sin coste de inferencia apreciable, dado su tamano de 99 MB.
-- Generacion de micro-relatos para pruebas de sistemas: produce historias cortas coherentes en ingles adecuadas como datos sinteticos de baja calidad para tests de pipelines de NLP.
-- Estudio de alineacion y filtrado de datos sinteticos: el dataset generado con Qwen3.5-9B y su proceso de filtrado (de 21.386 a 19.915) son un caso reproducible para investigar la calidad de datos destilados en modelos pequenos.
-- Benchmark de infraestructura de inferencia: al caber en CPU y en cualquier GPU, sirve para medir latencia y throughput de vLLM, llama.cpp, TGI u Ollama en entornos de CI antes de desplegar modelos mayores.
-- Investigacion sobre limites de capacidad: util para estudiar a partir de que escala un modelo empieza a razonar correctamente (el propio autor documenta que la explicacion del cielo azul es confusa y que el modelo se muestra seguro de si mismo pese a equivocarse).
-- Evaluacion de tokenizers pequenos: su BPE de 8.192 tokens entrenado en TinyStories permite comparar eficiencia de tokenizacion frente a vocabularios mayores en corpus infantiles.
+- Educación y experimentación con modelos de lenguaje: el modelo permite a estudiantes e investigadores estudiar el ciclo completo de entrenamiento (preentrenamiento sobre historias, fine-tuning conversacional) con un modelo de 24,6M de parámetros que cabe en cualquier equipo, incluyendo CPU.
+- Despliegue en entornos sin GPU: gracias a su tamaño reducido y a la cuantización Q4_K_M, el modelo puede ejecutarse en un procesador de escritorio a aproximadamente 2.900 tokens por segundo, lo que lo hace adecuado para aplicaciones de demostración en hardware muy limitado.
+- Prototipado de chatbots conversacionales: sirve como banco de pruebas para validar pipelines de chat (formato de tokens, plantillas, gestión de turnos) antes de migrar a modelos mayores, gracias a su formato de chat bien definido con tokens `<|user|>`, `<|assistant|>` y `<|end|>`.
+- Generación de cuentos infantiles cortos: el modelo base fue entrenado sobre historias infantiles y el ajuste Instruct conserva esa capacidad, permitiendo generar narraciones breves y sencillas para aplicaciones educativas o de entretenimiento.
+- Investigación sobre escalado y calidad: la familia Nejtron (25M, 50M y 100M) permite estudiar cómo influye el tamaño del modelo en la calidad de las historias y las respuestas conversacionales, con métricas de pérdida de validación publicadas (1,192 en historias y 1,695 en chats para el modelo de 25M).
+- Evaluación de técnicas de cuantización: al estar disponible en safetensors y GGUF, el modelo es útil para comparar calidad y velocidad entre formatos de cuantización en un contexto controlado y de bajo coste.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor solo reporta perdidas de validacion:
+La model card no proporciona resultados numéricos de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) para la versión Instruct. Sí incluye métricas de pérdida de validación y comparativas cualitativas:
 
-| Modelo | Parametros | Val loss base (historias) | Val loss instruct (chats) |
-|---|---|---|---|
-| Nejtron-25M-Instruct | 24,6M | 1.192 | 1.695 |
-| Nejtron-50M-Instruct | 51,9M | 1.068 | 1.540 |
-| Nejtron-100M-Instruct | 105,4M | 1.004 | 1.483 |
+| Metrica | Valor |
+|---|---|
+| Perdida de validacion del modelo base (historias) | 1,192 |
+| Perdida de validacion del modelo Instruct (chats) | 1,695 |
+| Velocidad de generacion con Q4_K_M (CPU i5-12600K) | ~2.900 tokens/s |
+| Rendimiento en benchmarks estandar del modelo base | Cercano a adivinar en la mayoria (HellaSwag, ARC-Easy, PIQA, BLiMP, LAMBADA) |
 
-El autor advierte que ambas perdidas miden cosas distintas (historias frente a respuestas de chat) y solo deben compararse dentro de la misma columna.
+La model card indica que el modelo base puntúa cerca de adivinar en la mayoría de benchmarks estándar, lo que refleja su conocimiento limitado del mundo real. En una evaluación ciega de 30 preguntas por modelo Instruct, las tres tallas de Nejtron 1 (25M, 50M, 100M) quedaron aproximadamente al mismo nivel, con un margen de 12 a 16 puntos a favor de los modelos comparados (SmolLM2-135M y TinyLlama-1.1B). No se han publicado resultados numéricos de benchmarks estándar para este modelo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (99 MB de pesos mas cache KV para 512 tokens); en la practica cabe en cualquier GPU o CPU.
-- GPU recomendadas: cualquier GPU consumer (RTX 3060, RTX 4090, RX 6800) e incluso iGPU; el entrenamiento se realizo en una AMD Radeon RX 6800 con ROCm.
-- Cabe en GPU consumer: si, en todas las gamas actuales; tambien en Raspberry Pi y dispositivos embebidos.
-- Opciones de despliegue: transformers (con sentencepiece), llama.cpp (hay ficheros GGUF con chat template), Ollama, text-generation-inference (el repo esta etiquetado como endpoints_compatible y text-generation-inference).
-- Latencia y throughput estimados: no disponibles de forma numerica; por el tamano, la inferencia es del orden de milisegundos por token en GPU y decenas de milisegundos en CPU.
+- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (24,6M de parámetros en fp32 equivalen a unos 98 MB de pesos); con cuantización Q4_K_M, el archivo ocupa del orden de decenas de MB.
+- GPU recomendadas: no requiere GPU; puede ejecutarse íntegramente en CPU. En GPU, cualquier tarjeta consumer moderna (por ejemplo, RX 6800, según las pruebas de la model card) lo ejecuta con holgura.
+- Cabe en cualquier GPU consumer, incluida la gama integrada, y en CPU de escritorio.
+- Opciones de despliegue: transformers (librería principal), GGUF (compatible con llama.cpp y Ollama), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible` en el Hub).
+- Latencia y throughput: aproximadamente 2.900 tokens por segundo con Q4_K_M en un i5-12600K; la model card incluye gráficas de velocidad en RX 6800 e i5-12600K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Rendimiento en chat | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nejtron-25M-Instruct | 24,6M | 512 | Apache 2.0 | Hugging Face | Entrenado desde cero en TinyStories, chat en ingles |
-| Nejtron-50M-Instruct | 51,9M | no disponible | Apache 2.0 (presumible, mismo autor) | Hugging Face | Misma familia, val loss instruct 1.540 |
-| Nejtron-100M-Instruct | 105,4M | no disponible | Apache 2.0 (presumible, mismo autor) | Hugging Face | Misma familia, val loss instruct 1.483 |
-| TinyLlama-1.1B | 1.100M | 2.048 | Apache 2.0 | Hugging Face | Modelo mayor entrenado en TinyStories y corpus general; comparacion solo orientativa |
-
-No se dispone de datos de benchmarks comparativos publicados para estos modelos en la informacion proporcionada.
+| Nejtron-1-25M-Instruct | 24,6M | No disponible | Inferior a SmolLM2-135M y TinyLlama-1.1B en evaluacion ciega (margen de 12-16 puntos) | Apache 2.0 | Hugging Face, demo web en chat.jadroml.com |
+| Nejtron-1-50M-Instruct | 51,9M | No disponible | Aproximadamente al mismo nivel que el de 25M | Apache 2.0 | Hugging Face |
+| Nejtron-1-100M-Instruct | 105,4M | No disponible | Aproximadamente al mismo nivel que el de 25M | Apache 2.0 | Hugging Face |
+| SmolLM2-135M | 135M | No disponible | Superior a Nejtron 1 en la evaluacion ciega de chat | No disponible en la informacion | Hugging Face |
+| TinyLlama-1.1B | 1,1B | No disponible | Superior a Nejtron 1 en la evaluacion ciega de chat | No disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Capacidad muy limitada: con 24,6M de parametros no resuelve aritmetica de varios digitos ni instrucciones largas o complejas; el propio autor lo reconoce.
-- Alucinacion y falsa confianza: el ejemplo del cielo azul muestra una explicacion incorrecta expresada con seguridad.
-- Ventana de contexto de solo 512 tokens para toda la conversacion, lo que limita el multi-turno y descarta documentos largos.
-- Solo ingles; no se documenta soporte de castellano ni de otros idiomas.
-- Sin system prompt ni control de rol del sistema; el formato de chat es fijo (`<|user|>`, `<|assistant|>`, `<|end|>`).
-- Dataset de ajuste mayoritariamente sintetico generado por Qwen3.5-9B, con posible herencia de sesgos y errores del generador.
-- Entrenamiento de solo 2,5 minutos y 835 pasos; la perdida de validacion seguia descendiendo, lo que sugiere infraentrenamiento.
-- Licencia Apache 2.0 permite uso comercial, pero la calidad del modelo hace inviable su uso en produccion real mas alla de demos o tests.
-- No apto para tareas de seguridad, atencion al cliente real ni generacion de contenido critico sin supervision humana.
+- El modelo tiene un conocimiento del mundo real muy limitado: en benchmarks estándar puntúa cerca de adivinar, según la propia model card.
+- Riesgo alto de alucinación: la model card reconoce que el modelo suena seguro de sí mismo pero da explicaciones confusas (por ejemplo, sobre por qué el cielo es azul).
+- Solo maneja peticiones cortas y simples; no está diseñado para instrucciones largas o complicadas.
+- Capacidad aritmética muy limitada: el propio modelo admite que no puede hacer sumas grandes.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Longitud de contexto no documentada, lo que dificulta planificar su uso en producción.
+- No soporta tool calling, agentes ni razonamiento multi-paso.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo no está alineado con técnicas modernas de seguridad (no se menciona RLHF ni filtros de contenido).
+- En conversación rinde por debajo de modelos comparables como SmolLM2-135M y TinyLlama-1.1B, según la evaluación ciega de la model card.
+- Las pérdidas de validación de historias y chats miden cosas distintas y solo deben compararse dentro de la misma columna.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jadro-ML/Nejtron-25M-Instruct
-- Modelo base: https://huggingface.co/Jadro-ML/Nejtron-25M-Base
-- Nejtron-50M-Instruct: https://huggingface.co/Jadro-ML/Nejtron-50M-Instruct
-- Nejtron-100M-Instruct: https://huggingface.co/Jadro-ML/Nejtron-100M-Instruct
-- Generador de datos sinteticos: https://huggingface.co/Qwen/Qwen3.5-9B
-- Paper TinyStories (arxiv:2305.07759): https://arxiv.org/abs/2305.07759
-- Paper Llama (arxiv:2302.13971): https://arxiv.org/abs/2302.13971
+- Modelo base: https://huggingface.co/Jadro-ML/Nejtron-1-25M-Base
+- Modelo hermano (50M): https://huggingface.co/Jadro-ML/Nejtron-1-50M-Instruct
+- Modelo hermano (100M): https://huggingface.co/Jadro-ML/Nejtron-1-100M-Instruct
+- Demo web: https://chat.jadroml.com
+- Pagina de la familia Nejtron: https://jadroml.com/nejtron
+- Paper TinyStories (arXiv:2305.07759): https://arxiv.org/abs/2305.07759
+- Paper LLaMA (arXiv:2302.13971): https://arxiv.org/abs/2302.13971

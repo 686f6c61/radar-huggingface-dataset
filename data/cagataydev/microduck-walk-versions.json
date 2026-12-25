@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "cagataydev/microduck-walk-versions",
+  "slug": "cagataydev-microduck-walk-versions",
+  "author": "cagataydev",
+  "url": "https://huggingface.co/cagataydev/microduck-walk-versions",
+  "created_at": "2026-12-25T03:05:20.000Z",
+  "updated_at": "2026-12-25T03:16:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "microduck",
+    "onnx",
+    "robotics",
+    "reinforcement-learning",
+    "locomotion",
+    "mujoco",
+    "sim-to-real",
+    "en",
+    "base_model:pollen-robotics/microduck-training",
+    "base_model:finetune:pollen-robotics/microduck-training",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2424145,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": "pollen-robotics/microduck-training",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "objones25/llm-from-scratch-479m-v2-sft",
+  "slug": "objones25-llm-from-scratch-479m-v2-sft",
+  "author": "objones25",
+  "url": "https://huggingface.co/objones25/llm-from-scratch-479m-v2-sft",
+  "created_at": "2026-12-24T21:38:20.000Z",
+  "updated_at": "2026-12-24T21:44:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smoltalk",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 478553760,
+  "parameters_human": "478.6M",
+  "storage_bytes": 1914233384,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

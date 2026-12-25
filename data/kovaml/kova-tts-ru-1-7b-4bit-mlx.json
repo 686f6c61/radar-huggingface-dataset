@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GerdaML/Kova-TTS-RU-1.7B-4bit-MLX",
+  "renamed_at": "2026-12-25T04:17:13.575Z",
   "benchmarks": [],
   "sources": []
 }

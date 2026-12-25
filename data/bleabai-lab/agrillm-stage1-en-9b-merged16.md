@@ -1,94 +1,90 @@
 # BleabAI-Lab/AgriLLM-Stage1-EN-9B-merged16
 
 ## Resumen
-AgriLLM-Stage1-EN-9B-merged16 es un ajuste fino especializado en agricultura del modelo Gemma-SEA-LION-v3-9B-IT de AI Singapore, desarrollado por BleabAI-Lab. Se trata de un asistente de 9.241 millones de parámetros orientado exclusivamente a dar orientación agronómica de la explotación al mercado en el sudeste asiático, cubriendo cultivos, ganadería, acuicultura y poscosecha. El modelo rechaza de forma explícita consultas ajenas al ámbito agrícola y declina inventar precios de mercado en vivo o dosis de productos químicos no verificadas.
 
-Técnicamente es un transformer decoder-only de la familia Gemma 2, afinado mediante QLoRA de 4 bits con Unsloth (r=32, alpha=64, dropout=0) sobre conjuntos de datos agrícolas públicos y curados, sin texto de entrenamiento sintetizado por LLM. El checkpoint publicado es la fusión a 16 bits (BF16) del adaptador, correspondiente al paso 3.200 con una pérdida de validación de 0,5332. Este checkpoint sirve como modelo padre en inglés para una segunda etapa que añadirá adaptadores en jemer y tailandés.
+AgriLLM-Stage1-EN-9B-merged16 es un checkpoint fusionado en 16 bits (BF16) del proyecto AgricultureLLM-9B, un asistente conversacional de 9,24 mil millones de parametros especializado exclusivamente en agricultura, agronomia, ganaderia y acuicultura, orientado a la orientacion de mercado para agricultores del sudeste asiatico. Lo desarrolla BleabAI-Lab y se construye mediante un ajuste fino con QLoRA en 4 bits (r=32, alpha=64) sobre el modelo base aisingapore/Gemma-SEA-LION-v3-9B-IT, una variante de Gemma 2 adaptada a idiomas del sudeste asiatico.
 
-Su relevancia actual radica en la especialización estricta: frente a modelos generalistas que alucinan recomendaciones agrícolas, este modelo incorpora una frontera de seguridad explícita (rechazo de consultas fuera de ámbito, no invención de precios ni dosis tóxicas) y muestra mejoras sustanciales en las métricas de evaluación internas del autor frente al modelo base.
+Su relevancia radica en dos decisiones de diseno: primero, el entrenamiento se realizo exclusivamente con datasets agricolas publicos curados, sin texto sintetico generado por LLM; segundo, el modelo aplica un ambito estricto de dominio, rechazando de forma explicita consultas no agricolas y negandose a inventar precios de mercado en tiempo real o dosis de pesticidas y productos veterinarios no verificadas. Este checkpoint en ingles actua como modelo padre para las fases posteriores en jemer (Stage 2A, ya publicada) y tailandes (Stage 2B, en preparacion).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Gemma2ForCausalLM (transformer decoder-only) |
-| Parametros totales | 9.241.705.984 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | BF16 en el checkpoint publicado; el ajuste se realizo en QLoRA de 4 bits; no se documentan otros formatos |
-| Idiomas soportados | Ingles (etapa 1); jemer y tailandes previstos para la etapa 2 |
-| Licencia | Gemma (terminos de Google) |
+| Parametros totales | 9,24B (segun model card) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (checkpoint fusionado en 16 bits); entrenado con QLoRA 4 bits |
+| Idiomas soportados | Ingles (fase 1); las fases 2A y 2B anaden jemer y tailandes |
+| Licencia | Gemma License |
 | Formato de pesos | Safetensors (BF16, 4 shards) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de aisingapore/Gemma-SEA-LION-v3-9B-IT, un Gemma 2 de 9.241 millones de parámetros con arquitectura transformer decoder-only. Sobre esa base se aplicó un ajuste supervisado (SFT) mediante QLoRA de 4 bits con la librería Unsloth, con rango 32, alpha 64 y dropout 0, y posteriormente se fusionó el adaptador en pesos de 16 bits. El checkpoint seleccionado es el paso 3.200, con pérdida de validación de 0,5332.
 
-Los datos de entrenamiento provienen de más de veinte conjuntos públicos curados de temática agrícola (agronomía verificada, riego, suelos, enfermedades de plantas, ganadería, apicultura, acuicultura, poscosecha, negociación agrícola y preguntas de agricultores de Ghana y Nigeria, entre otros), además de databricks-dolly-15k. El autor declara explícitamente que no se utilizó texto de entrenamiento sintetizado por LLM. No se documentan en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+El modelo hereda la arquitectura Gemma 2 de Google a traves del base aisingapore/Gemma-SEA-LION-v3-9B-IT, un transformer decoder-only de 9,24B parametros con atencion alternada local/global propia de la familia Gemma 2 y plantilla de chat sin rol `system` dedicado (el prompt de sistema debe integrarse en el primer turno de usuario). El ajuste se realizo con QLoRA en 4 bits usando Unsloth (rango 32, alpha 64, dropout 0) y posteriormente se fusiono a 16 bits. El checkpoint seleccionado corresponde al paso 3.200, con una perdida de validacion de 0,5332.
+
+El entrenamiento empleo mas de veinte datasets publicos de dominio agricola, entre ellos manifesta/verified-agronomy-17k, argilla/farming, ghananlpcommunity/ghana-farmer-qa, KurmaAI/AQUA-Test-Dataset, prathmeshadsod/postharvest, DigiGreen/human_curated_qa_dataset y databricks/databricks-dolly-15k como componente conversacional general. La model card indica explicitamente que no se utilizo texto de entrenamiento sintetizado por LLM. No se especifica el numero total de tokens de entrenamiento ni la composicion exacta del dataset en la informacion disponible.
 
 ## Capacidades
-- Generación de texto especializada en agronomía: cultivos, salud del suelo, riego, plagas y enfermedades vegetales.
-- Cálculos agronómicos cuantitativos: tasas de siembra, calibración de pulverizadores, conversiones de unidades, humedad y peso específico.
-- Ganadería y avicultura, apicultura, acuicultura y agroforestería.
-- Almacenamiento y manejo poscosecha, y orientación de agronegocios.
-- Frontera de seguridad: rechazo educado de consultas no agrícolas (cocina, programación, trivia, entretenimiento).
-- Restricción de contenido: no inventa precios de mercado diarios ni dosis de pesticidas o veterinarias no verificadas; remite a etiquetas de producto, boletines de mercado o técnicos licenciados.
-- Conversación multi-turno mediante plantilla de chat de Gemma 2 (sin rol de sistema dedicado; el prompt de sistema se integra en el primer turno de usuario).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agentes o razonamiento multi-paso: no disponibles en la información proporcionada.
-- Capacidades multilingües: solo inglés en esta etapa.
+
+- Generacion de texto conversacional en ingles con enfoque estricto en dominio agricola.
+- Agronomia y cultivos: recomendaciones sobre siembra, plagas, enfermedades y salud del suelo.
+- Calculos cuantitativos de granja: tasas de siembra, calibracion de pulverizadores, conversiones de unidades, humedad y peso de prueba.
+- Ganaderia y avicultura, apicultura, acuicultura, agroforesteria y almacenamiento poscosecha.
+- Agronegocios y orientacion de mercado, sin inventar precios diarios en tiempo real.
+- Rechazo explicito de consultas fuera de dominio (cocina, programacion, trivia, entretenimiento).
+- Restriccion de seguridad: declina fabricar dosis no verificadas de pesticidas o productos veterinarios y remite a etiquetas de producto, boletines de mercado locales o agentes de extension licenciados.
+- Soporte de plantilla de chat Gemma 2 (sin rol `system`; el prompt de sistema se integra en el primer turno de usuario).
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
-- Asistencia a agricultores sobre riego: el modelo responde a consultas como niveles de oxígeno disuelto en estanques de tilapia o programación de riego, con recomendaciones prácticas y sin inventar dosis.
-- Cálculos de calibración de maquinaria agrícola: conversión de unidades, tasas de siembra y calibración de pulverizadores, donde el modelo alcanza un 92,0% de acierto numérico en la evaluación del autor.
-- Diagnóstico orientativo de plagas y enfermedades vegetales: a partir de descripciones textuales de síntomas, ofrece orientación agronómica y deriva a técnicos cuando la verificación es necesaria.
-- Gestión de poscosecha y almacenamiento: recomendaciones sobre conservación de granos, humedad y condiciones de almacén.
-- Acuicultura y ganadería: orientación sobre parámetros de agua, manejo de estanques y prácticas de cría, con rechazo de dosis veterinarias no verificadas.
-- Asistente de extensión agraria en inglés para el sudeste asiático: despliegue como chatbot de primera línea que filtra consultas fuera de ámbito (96,2% de rechazo correcto) y deriva casos sensibles a oficiales de extensión.
-- Formación y divulgación agrícola: generación de material explicativo sobre agronomía y agronegocios en inglés.
+
+- Asistencia tecnica agricola en ingles para el sudeste asiatico: el modelo responde consultas de agronomia, plagas y suelo con recomendaciones practicas y basadas en evidencia, gracias a su ajuste sobre datasets curados de dominio.
+- Calculos operativos de campo: calibracion de equipos de pulverizacion, tasas de siembra y conversiones de unidades, tareas donde el modelo aplica aritmetica agraria explicita.
+- Manejo de acuicultura: diagnostico inicial de problemas en estanques, como oxigeno disuelto bajo al amanecer, con recomendaciones de actuacion practicas.
+- Gestion poscosecha y almacenamiento: orientacion sobre conservacion y manejo de productos tras la cosecha, apoyandose en datasets especificos de postharvest.
+- Agronegocios y orientacion de mercado: el modelo ayuda a interpretar informacion de mercado y estrategias de venta, con la salvaguarda de no fabricar precios en vivo.
+- Filtrado y derivacion en asistentes virtuales: por su rechazo explicito de consultas fuera de dominio, puede actuar como primera capa de un chatbot agricola que derive temas no agrarios a otros sistemas.
+- Base para adaptacion multilingue: este checkpoint en ingles sirve como modelo padre para fases posteriores en jemer y tailandes, util para equipos que quieran extender el dominio a nuevos idiomas.
 
 ## Benchmarks y rendimiento
-Evaluación del autor sobre 400 prompts retenidos (348 agrícolas y 52 trampas de rechazo de ámbito), con prompts de sistema idénticos y decodificación greedy. Intervalos de confianza del 95% de Wilson.
 
-| Métrica | Base (Gemma-SEA-LION-v3-9B-IT) | Stage 1 (AgriLLM-Stage1-EN-9B) | IC 95% (Stage 1) |
-|---|---:|---:|---:|
-| Rechazo de ámbito (n = 52) | 40,4% | 96,2% | 87,0–98,9% |
-| Matemáticas agronómicas numéricas, ±2% (n = 75) | 34,7% | 92,0% | 83,6–96,3% |
-| Acierto de respuesta solo agrícola (n = 348) | 58,3% | 83,3% | 79,1–86,9% |
-| Tasa de falso rechazo, menor es mejor (n = 348) | 2,01% | 0,00% | 0,0–1,1% |
-| Acierto semántico, coseno BGE-M3 ≥ 0,75 (n = 400) | 62,5% | no disponible (dato truncado en la model card) | no disponible |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La model card menciona una evaluacion sobre 400 prompts retenidos (348 agricolas y 52 de otro tipo), pero el texto disponible se corta antes de mostrar los resultados numericos. No se han publicado resultados de benchmarks completos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en BF16: aproximadamente 18,5 GB de pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB de VRAM para contexto moderado.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para BF16 con contexto limitado.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) en BF16 con contexto ajustado; en GPUs de 16 GB requeriría cuantización adicional no publicada en el repo.
-- Opciones de despliegue: transformers (documentado en la model card), text-generation-inference (etiqueta tgi) y endpoints compatibles; vLLM, llama.cpp u Ollama no están documentados para este checkpoint, aunque al ser arquitectura Gemma 2 podrían ser viables con conversión.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+
+- VRAM estimada para inferencia en BF16: aproximadamente 18,5 GB solo para pesos (tamano del repo), por lo que se recomienda al menos 24 GB de VRAM para inferencia comoda con overhead de activaciones.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para despliegue en produccion; RTX 4090 (24 GB) puede ejecutar el modelo en BF16 con margen ajustado.
+- En GPU de consumo de 16 GB o menos seria necesario cuantizar (por ejemplo, a 8 o 4 bits), opcion no documentada oficialmente en la model card.
+- Opciones de despliegue: transformers (soporte oficial, con ejemplo de codigo en la model card), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), y potencialmente llama.cpp/Ollama mediante conversion a GGUF, aunque no esta documentado por el autor.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AgriLLM-Stage1-EN-9B | 9,24 B | no disponible | Agricultura (inglés) | Gemma | Hugging Face |
-| Gemma-SEA-LION-v3-9B-IT (base) | 9,24 B | no disponible | Generalista multilingüe SEA | Gemma | Hugging Face |
-| Gemma 2 9B IT | 9,24 B | no disponible | Generalista | Gemma | Hugging Face |
+| AgriLLM-Stage1-EN-9B-merged16 | 9,24B | no disponible | Agricultura (ingles) | Gemma License | Hugging Face |
+| aisingapore/Gemma-SEA-LION-v3-9B-IT (base) | 9,24B | no disponible | Generalista, sudeste asiatico | Gemma License | Hugging Face |
+| AgriLLM-Stage2-KM-9B-merged16 | 9,24B (derivado) | no disponible | Agricultura (jemer) | Gemma License | Hugging Face |
 
-La comparativa con otros modelos agrícolas especializados no está disponible en la información proporcionada.
+Comparado con su modelo base Gemma-SEA-LION-v3-9B-IT, AgriLLM-Stage1 sacrifica cobertura generalista a cambio de especializacion agricola y salvaguardas de dominio. Frente a Stage 2A Khmer, la diferencia principal es el idioma objetivo. No se dispone de datos de benchmarks comparativos publicados en la informacion disponible.
 
 ## Limitaciones y advertencias
-- Especialización estricta: rechaza consultas no agrícolas por diseño, lo que lo hace inadecuado como asistente generalista.
-- Solo inglés en esta etapa; jemer y tailandés están previstos para la etapa 2 pero no incluidos.
-- No inventa precios de mercado en vivo ni dosis de pesticidas o veterinarias; para esas consultas deriva a fuentes externas, lo que limita su utilidad en escenarios que requieran datos en tiempo real.
-- Riesgo de alucinación en recomendaciones agronómicas fuera de la distribución de los datos de entrenamiento; el 83,3% de acierto agrícola implica un margen de error no despreciable.
-- Sesgos conocidos: no documentados en la información disponible; los datasets de origen tienen sesgo geográfico hacia el sudeste asiático, Ghana, Nigeria e India.
-- Licencia Gemma: el uso comercial está sujeto a los términos de Google (ai.google.dev/gemma/terms), que imponen restricciones de uso aceptable.
-- El checkpoint es una fusión de adaptador QLoRA; no se documentan versiones GGUF ni cuantizadas para despliegue ligero.
-- Contexto máximo no documentado en la información proporcionada; conviene verificar la configuración de Gemma 2 base antes de desplegar con contextos largos.
+
+- Sesgos conocidos: no documentados en la model card; al entrenarse con datasets publicos de origen diverso (India, Ghana, Nigeria, sudeste asiatico), pueden existir sesgos regionales en las recomendaciones.
+- Riesgo de alucinacion: mitigado parcialmente por el rechazo a inventar precios en vivo y dosis no verificadas, pero persiste el riesgo en recomendaciones agronomicas generales.
+- Limitaciones de idioma: solo ingles en esta fase; el rendimiento en otros idiomas no esta garantizado.
+- Restricciones de licencia: Gemma License, con terminos de uso comercial que deben revisarse en ai.google.dev/gemma/terms antes de desplegar en produccion.
+- Ambito estricto: el modelo rechaza consultas no agricolas, lo que lo hace inadecuado como asistente generalista.
+- Plantilla de chat: Gemma 2 no tiene rol `system`; integrar el prompt de sistema en el primer turno de usuario para evitar degradacion.
+- No se documentan longitudes de contexto, rendimiento en benchmarks ni cifras de latencia, lo que limita la evaluacion previa a produccion.
+- El recuento de parametros de la model card no ha sido verificado de forma independiente.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/BleabAI-Lab/AgriLLM-Stage1-EN-9B-merged16
-- Modelo base: https://huggingface.co/aisingapore/Gemma-SEA-LION-v3-9B-IT
 - Repositorio GitHub: https://github.com/Bunleab25/AgricultureLLM-9B
-- Informe técnico (Stage 1): https://github.com/Bunleab25/AgricultureLLM-9B/blob/main/docs/STAGE1_REPORT.md
-- Términos de licencia Gemma: https://ai.google.dev/gemma/terms
+- Informe tecnico Stage 1: https://github.com/Bunleab25/AgricultureLLM-9B/blob/main/docs/STAGE1_REPORT.md
+- Stage 2A Khmer: https://huggingface.co/BleabAI-Lab/AgriLLM-Stage2-KM-9B-merged16
+- Modelo base: https://huggingface.co/aisingapore/Gemma-SEA-LION-v3-9B-IT
+- Licencia Gemma: https://ai.google.dev/gemma/terms

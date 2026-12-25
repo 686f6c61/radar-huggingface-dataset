@@ -2,121 +2,129 @@
 
 ## Resumen
 
-Qwen3.8-27B EXL3-V2 es una familia de cuantizaciones mixtas del modelo base Qwen/Qwen3.8-27B, publicada por el usuario Hero422. No se trata de un modelo entrenado desde cero, sino de un conjunto de contenedores en formato `.rad` para el motor de inferencia radiance, donde cada tensor recibe su propio ancho de bits (desde 1 hasta 8 bits por peso) mediante códigos trellis EXL3. El objetivo es ofrecer, para un mismo presupuesto de bytes, una divergencia KL menor que la escalera EXL3 de referencia de turboderp y competitiva frente a los cuantizados IQR-V3.
+Qwen3.8-27B EXL3-V2 es una familia de cuantizaciones mixtas de precisión del modelo Qwen3.8-27B, publicada por el usuario Hero422 en Hugging Face. No es un modelo nuevo, sino un conjunto de 16 contenedores en formato `.rad` (motor de inferencia radiance) que cubren desde 1,50 hasta 9,00 bits por peso (bpw), cada uno con una asignación distinta de anchuras de bit por tensor. El modelo base tiene 26.895.998.464 parámetros (unos 27B) y la cuantización se hizo con códigos trellis EXL3 y calibración sobre los Hessianos publicados del reto de cuantización `StillDeadcode/qwen3.8-27b-quant-challenge`.
 
-La relevancia de esta publicacion es practica: permite ejecutar un modelo de aproximadamente 27.000 millones de parametros en hardware muy limitado, desde 4,68 GiB (1,50 bpw) hasta 28,18 GiB (9,00 bpw), con una calidad medible y documentada en cada punto de la escalera. El autor reporta entre un 5 % y un 30 % menos de KLD que la escalera EXL3 de turboderp al mismo tamano, con la mayor parte de la mejora concentrada en el rango de 2 a 4 bpw.
+La relevancia de esta publicación es metodológica: en lugar de aplicar una única precisión uniforme, se usa un modelo de sensibilidad por grupo y profundidad junto con un solver exacto de programación dinámica sobre "buckets" de bytes para elegir, tensor a tensor, la anchura de bits que minimiza la divergencia KL a un tamaño de fichero objetivo. Según el autor, esto produce entre un 10% y un 31% menos de KLD que la escalera EXL3 de turboderp al mismo tamaño, y entre un 11% y un 37% menos por encima de 5,5 bpw, con resultados a la par de IQR-V3 entre 2,5 y 4,5 bpw.
 
-La informacion disponible no incluye detalles sobre la arquitectura interna del modelo base (tipo de transformer, atencion, contexto, datos de entrenamiento), por lo que esta ficha se centra en lo que si esta documentado: el proceso de cuantizacion, los resultados de fidelidad y los requisitos de despliegue.
+El repo ocupa 258,9 GB en total porque contiene todas las variantes en un solo lugar; el usuario descarga solo el fichero de su tamaño objetivo. Es texto puro: no incluye torre de visión ni drafter especulativo (DFlash2), ambos previstos para una futura EXL3-V3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; los contenedores usan la arquitectura `qwen35_exl3` del motor radiance) |
-| Parametros totales | 26.895.998.464 (cifra de referencia usada por el autor para calcular bpw reales) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 trellis de 1 a 8 bits por peso, con mezcla por tensor; 15 variantes desde 1,50 hasta 9,00 bpw; embedding con codebook Lloyd bajo rotacion Hadamard de 128 puntos; head en K2-K8; algunos tensores en bf16 en la variante de 9,00 bpw |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (arquitectura `qwen35_exl3` en radiance); cuantización mixta EXL3 con códigos trellis |
+| Parametros totales | 26.895.998.464 (~27B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | EXL3 trellis de 1 a 8 bits por peso, con mezcla por tensor; 16 puntos: 1,50 / 1,75 / 2,00 / 2,50 / 3,00 / 3,50 / 4,00 / 4,50 / 5,00 / 5,50 / 6,00 / 6,50 / 7,00 / 7,50 / 8,00 / 9,00 bpw |
+| Idiomas soportados | No disponibles |
 | Licencia | apache-2.0 |
-| Formato de pesos | `.rad` (contenedores radiance); no hay safetensors ni GGUF |
+| Formato de pesos | Contenedores `.rad` del motor radiance (librería `radiance`, no safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Esta publicacion no entrena ningun modelo: cuantiza el modelo base Qwen/Qwen3.8-27B. El proceso parte de cuantizaciones EXL3 propias de cada capa lineal para K = 1…8 bits por peso, usando el cuantizador de exllamav3 (LDLQ sobre el trellis, codebook `mul1`) y las matrices de calibracion publicadas por el reto de cuantizacion de radiance. A partir de 5 bits, el autor incorpora tambien tensores publicados por turboderp cuando miden mejor. El embedding usa un codebook Lloyd bajo una rotacion Hadamard de 128 puntos, y se mantiene en bf16 en las variantes de 8,00 y 9,00 bpw.
+El modelo base es Qwen3.8-27B, un transformer denso de ~27B parámetros. Esta publicación no entrena el modelo: lo cuantiza. Para cada tensor lineal se generaron cuantizaciones EXL3 propias en K = 1…8 bits por peso usando el cuantizador de exllamav3 (LDLQ sobre el trellis, codebook `mul1`) y los Hessianos de calibración publicados por el reto. A partir de 5 bits se incorporaron también tensores publicados por turboderp cuando medían mejor: 6 de 337 tensores en 3,50 bpw, 104 en 5,50 bpw, 52 en 6,00 bpw, 11 en 6,50 bpw, 4 en 7,00 bpw, 42 en 8,00 bpw y 2 en 9,00 bpw (este último además conserva 33 tensores en bf16).
 
-La innovacion central es la seleccion por tensor. El autor ajusta un modelo de sensibilidad basado en el error proxy de Hessiana por tensor (tr(ΔW H ΔWᵀ)), escalado por grupo y profundidad, con propagacion del error a lo largo de las capas. Sobre ese modelo aplica un solver exacto de programacion dinamica sobre cubos de bytes que minimiza la KLD predicha para un tamano objetivo exacto. El proceso de busqueda es en streaming: cada pocas evaluaciones se reajusta el modelo y se rellena la cola, con aproximadamente 1.450 evaluaciones totales (mas de 800 de mezclas completas) y seleccion final sobre datos reservados.
+La asignación de bits por tensor se resuelve con un modelo de sensibilidad que aproxima el error por tensor como tr(ΔW H ΔWᵀ), escalado por una sensibilidad ajustada por grupo y profundidad con compuestos de error a lo largo de la red. El solver es una programación dinámica exacta sobre buckets de bytes que minimiza el KLD predicho al tamaño objetivo. Las mezclas candidatas se midieron, reajustaron y buscaron en unas 1.450 evaluaciones (más de 800 de ellas mezclas completas), y la elección final por tamaño se hizo sobre datos reservados. El embedding usa un codebook de Lloyd bajo una rotación de Hadamard de 128 puntos (bf16 en 8,00 y 9,00 bpw); la cabeza de salida usa K2–K8 propio, salvo el head de 5 bits de turboderp en 3,50 bpw.
 
 ## Capacidades
 
-- Generacion de texto: hereda las capacidades del modelo base Qwen3.8-27B, aunque la informacion disponible no detalla cuales son.
-- Sin torre de vision: los contenedores son exclusivamente de texto; el autor indica que la vision y el drafter especulativo (DFlash2) se planifican para EXL3-V3.
-- Sin decodificacion especulativa: no incluye drafter, por lo que no se beneficia de aceleracion especulativa en esta version.
-- Tool calling y agentes: no confirmado en la informacion disponible; depende de las capacidades del modelo base, no documentadas aqui.
-- Multilingue: no disponible.
-- Modo thinking: no disponible.
+- Generación de texto y razonamiento heredados del modelo base Qwen3.8-27B; no se documentan capacidades específicas adicionales en la model card.
+- Modelo solo de texto: no incluye torre de visión ni drafter especulativo DFlash2 (planificados para EXL3-V3).
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada (depende del modelo base, no se detalla aquí).
+- Capacidades multilingües: no disponibles (el campo de idiomas del repo está vacío).
+- No se mencionan modos de pensamiento ni etiquetas think en la documentación.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo con VRAM limitada: la variante de 2,50 bpw ocupa 7,81 GiB y la de 3,00 bpw 9,39 GiB, lo que permite ejecutar un modelo de ~27B en tarjetas de 12-16 GB con el motor radiance.
-- Servicio de texto en produccion con presupuesto de memoria ajustado: la variante de 4,00 bpw (12,52 GiB) ofrece una KLD estimada de 0,0081, adecuada para tareas generativas generales donde no se requiere fidelidad casi exacta al bf16.
-- Evaluacion comparativa de tecnicas de cuantizacion: la escalera completa de 15 tamanos con KLD medido en datos reservados sirve como referencia para investigar mezclas por tensor y modelos de sensibilidad.
-- Sustitucion de cuantizaciones GGUF en entornos radiance: si el pipeline ya usa el motor radiance con los plugins `qc-exl3-ladder`, estos contenedores evitan reconvertir el modelo y ofrecen una alternativa con KLD documentada.
-- Archivado de alta fidelidad: la variante de 8,00 bpw (25,05 GiB, KLD 0,00026) o la de 9,00 bpw (28,18 GiB, KLD 0,00021) sirven para conservar una copia casi indistinguible del bf16 con un ahorro moderado de espacio.
-- Investigacion sobre errores de cuantizacion por capa: el desglose de que tamanos usan tensores propios y cuales de turboderp (por ejemplo, 104 tensores en 5,50 bpw) permite analizar el impacto de cada eleccion.
+- Despliegue en GPU de consumo: las variantes de 2,50 a 4,50 bpw (entre 7,81 y 14,09 GiB) permiten ejecutar un modelo de ~27B en tarjetas de 12–24 GB con pérdida de calidad controlada; la de 3,00 bpw (9,39 GiB) es un punto de equilibrio razonable para una RTX 4090.
+- Evaluación de métodos de cuantización: el repo sirve como referencia reproducible para comparar mezclas por tensor frente a escaleras uniformes, con KLD y top-1 publicados para cada tamaño.
+- Servidores de inferencia con presupuesto de memoria fijo: se elige el fichero cuyo bpw encaje en la VRAM disponible y se obtiene la mínima KLD alcanzable a ese tamaño según el solver del autor.
+- Investigación sobre asignación de precisión: los datos de sensibilidad por grupo y profundidad y el solver de programación dinámica son directamente reutilizables para estudiar cuantización mixta en otros modelos densos.
+- Benchmarking de motores: útil para comparar el rendimiento de radiance con plugins `qc-exl3-ladder` frente a otros motores (los kernels f16 de activación son los mismos que en EXL3-V1; IQR-V3 usa GEMMs int8 más rápidos).
+- Producción con requisitos de licencia permisiva: al ser apache-2.0, puede integrarse en pipelines comerciales sin restricciones de licencia, siempre que se acepte la dependencia de radiance 1.13.0.
+- Puntos de investigación: las variantes de 1,50 y 1,75 bpw (4,68 y 5,44 GiB) son útiles para estudiar el límite de compresión, aunque el propio autor advierte de que el modelo no es utilizable en la práctica a esos tamaños.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados son de fidelidad (KLD frente al modelo bf16) y de precision top-1, no de tareas estandar como MMLU o HumanEval.
+Los datos publicados son de la leaderboard privada del reto (595 documentos, 1,05M posiciones puntuadas, KV en bf16), con fecha de puntuación 2026-11-01.
 
-| Variante | GiB | bpw real | KLD (calib. reservada) | KLD estimada leaderboard | Top-1 |
+| Tamaño (bpw) | Fichero (GiB) | bpw real | KLD | Top-1 |
+|---|---|---|---|---|
+| 1,50 | 4,68 | 1,494 | 0,51233 | 73,4% |
+| 1,75 | 5,44 | 1,738 | 0,29688 | 79,4% |
+| 2,00 | 6,22 | 1,988 | 0,16439 | 84,9% |
+| 2,50 | 7,81 | 2,494 | 0,06660 | 90,2% |
+| 3,00 | 9,39 | 2,999 | 0,03063 | 93,6% |
+| 3,50 | 10,95 | 3,498 | 0,01712 | 95,4% |
+| 4,00 | 12,52 | 3,998 | 0,00828 | 96,7% |
+| 4,50 | 14,09 | 4,500 | 0,00480 | 97,6% |
+| 5,00 | 15,65 | 5,000 | 0,00256 | 98,2% |
+| 5,50 | 17,20 | 5,492 | 0,00153 | 98,6% |
+| 6,00 | 18,73 | 5,981 | 0,000914 | 99,0% |
+| 6,50 | 20,34 | 6,495 | 0,000602 | 99,2% |
+| 7,00 | 21,92 | 7,001 | 0,000450 | 99,3% |
+| 7,50 | 22,91 | 7,316 | 0,000393 | 99,3% |
+| 8,00 | 25,05 | 8,001 | 0,000341 | 99,4% |
+| 9,00 | 28,18 | 9,001 | 0,000283 | 99,4% |
+
+Comparación al mismo tamaño con IQR-V3 y EXL3-V1 (turboderp):
+
+| Tamaño | EXL3-V2 | IQR-V3 | V2 vs IQR-V3 | EXL3-V1 | V2 vs V1 |
 |---|---|---|---|---|---|
-| 1,50 bpw | 4,68 | 1,494 | 0,49221 | ~0,49 | 72,7 % |
-| 1,75 bpw | 5,44 | 1,738 | 0,28036 | ~0,29 | 79,0 % |
-| 2,00 bpw | 6,22 | 1,988 | 0,15471 | ~0,16 | 84,8 % |
-| 2,50 bpw | 7,81 | 2,494 | 0,06250 | ~0,067 | 90,0 % |
-| 3,00 bpw | 9,39 | 2,999 | 0,02726 | ~0,030 | 93,5 % |
-| 3,50 bpw | 10,95 | 3,498 | 0,01517 | ~0,018 | 95,3 % |
-| 4,00 bpw | 12,52 | 3,998 | 0,00712 | ~0,0081 | 96,6 % |
-| 4,50 bpw | 14,09 | 4,500 | 0,00374 | ~0,0043 | 97,6 % |
-| 5,00 bpw | 15,65 | 5,000 | 0,00215 | ~0,0025 | 98,2 % |
-| 5,50 bpw | 17,20 | 5,492 | 0,00122 | ~0,0015 | 98,6 % |
-| 6,00 bpw | 18,73 | 5,981 | 0,00076 | ~0,00093 | 98,9 % |
-| 6,50 bpw | 20,34 | 6,495 | 0,00047 | ~0,00058 | 99,1 % |
-| 7,00 bpw | 21,92 | 7,001 | 0,00035 | ~0,00043 | 99,3 % |
-| 7,50 bpw | 22,91 | 7,316 | 0,00031 | ~0,00038 | 99,3 % |
-| 8,00 bpw | 25,05 | 8,001 | 0,00026 | ~0,00032 | 99,4 % |
-| 9,00 bpw | 28,18 | 9,001 | 0,00021 | ~0,00026 | 99,4 % |
+| 1,75 | 0,297 | — | — | 0,41 | -28% |
+| 2,00 | 0,164 | — | — | 0,226 | -27% |
+| 2,50 | 0,0666 | 0,0656 | +2% | 0,0902 | -26% |
+| 3,00 | 0,0306 | 0,0318 | -4% | 0,0444 | -31% |
+| 3,50 | 0,0171 | 0,0163 | +5% | 0,0247 | -31% |
+| 4,00 | 0,00828 | 0,00896 | -8% | 0,0109 | -24% |
+| 4,50 | 0,0048 | 0,00488 | -2% | 0,00549 | -13% |
+| 5,00 | 0,00256 | 0,00269 | -5% | 0,00286 | -10% |
+| 5,50 | 0,00153 | 0,00172 | -11% | 0,00173 | -11% |
+| 6,00 | 0,000914 | 0,00113 | -19% | 0,00108 | -15% |
+| 6,50 | 0,000602 | 0,000842 | -28% | — | — |
+| 7,00 | 0,00045 | 0,0007 | -36% | — | — |
+| 7,50 | 0,000393 | 0,000621 | -37% | — | — |
+| 8,00 | 0,000341 | 0,000479 | -29% | — | — |
 
-Comparacion estimada con IQR-V3 y EXL3-V1 al mismo tamano:
-
-| Tamano | EXL3-V2 (est.) | IQR-V3 mas cercano | EXL3-V1 (turboderp) |
-|---|---|---|---|
-| 2,0 | 0,16 | no disponible | 0,154 a 2,12 bpw |
-| 2,5 | 0,067 | IQ2R-V3 0,068 a 2,46 | 0,078 a 2,71 |
-| 3,0 | 0,030 | IQ3R-S-V3 0,026 a 3,15 | 0,035 a 3,12 |
-| 3,5 | 0,018 | IQ3R-V3 0,017 a 3,46 | 0,020 a 3,66 |
-| 4,0 | 0,0081 | IQ4R-S-V3 0,0076 a 4,13 | 0,0095 a 4,07 |
-| 4,5 | 0,0043 | IQ4R-V3 0,0051 a 4,46 | no disponible |
-| 5,0 | 0,0025 | IQ5R-S-V3 0,0025 a 5,06 | 0,0026 a 5,07 |
-| 6,0 | 0,00093 | IQ6R-S-V3 0,0011 a 6,05 | 0,0011 a 6,02 |
-| 7,0 | 0,00043 | IQ6R-L-V3 0,00072 a 6,94 | no disponible |
-| 8,0 | 0,00032 | IQ8R-V3 0,00047 a 8,04 | no disponible |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Los competidores están interpolados a los tamaños de EXL3-V2 (KLD lineal en log respecto a bpw). El autor considera empate cualquier diferencia inferior al 5%. No hay resultados de MMLU, HumanEval o GSM8K en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 4,68 GiB (1,50 bpw) y 28,18 GiB (9,00 bpw) solo para los pesos; hay que sumar la cache KV en bf16 y el overhead del motor radiance.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: si, desde la variante de 2,50 bpw (7,81 GiB) en adelante en tarjetas de 12 GB; la de 3,00 bpw (9,39 GiB) en 12-16 GB; la de 4,00 bpw (12,52 GiB) en 16 GB con margen ajustado; la de 5,00 bpw (15,65 GiB) en 24 GB.
-- Opciones de despliegue: exclusivamente el motor radiance 1.13.0 con los plugins `qc-exl3-ladder` (arquitectura `qwen35_exl3`, kernels `exl3_dense` / `exl3r4d`, gather `embed_tq`). No hay soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. El autor senala que los GEMM de IQR-V3 son mas rapidos por usar computo int8, y que EXL3-V2 emplea los mismos kernels de activacion f16 que EXL3-V1; la velocidad se abordara en EXL3-V3.
+- VRAM estimada para inferencia: aproximadamente el tamaño del fichero más la memoria de activaciones y caché KV. Desde 4,68 GiB (1,50 bpw) hasta 28,18 GiB (9,00 bpw).
+- GPU recomendadas: no documentadas por el autor. Por tamaño, las variantes de 2,50–3,50 bpw (7,81–10,95 GiB) caben en GPUs consumer de 12–16 GB; las de 4,00–5,00 bpw (12,52–15,65 GiB) encajan en 16–24 GB; a partir de 6,00 bpw (18,73 GiB) se necesitan 24 GB o más, y las de 8,00–9,00 bpw (25,05–28,18 GiB) superan los 24 GB.
+- Cabe en GPU consumer: sí, hasta aproximadamente 6,00 bpw en tarjetas de 24 GB, y hasta 3,50–4,00 bpw en tarjetas de 12–16 GB.
+- Opciones de despliegue: exclusivamente el motor radiance 1.13.0 con los plugins `qc-exl3-ladder` (arquitectura `qwen35_exl3`, kernels `exl3_dense` / `exl3r4d`, gather `embed_tq`). No hay soporte publicado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `.rad` no es GGUF ni safetensors.
+- Latencia y throughput: no disponibles. El autor indica que los kernels usan activaciones f16 (los mismos que EXL3-V1) y que la velocidad es el foco de EXL3-V3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | KLD (3,00 bpw) | Licencia | Formato / motor |
 |---|---|---|---|---|---|
-| Qwen3.8-27B EXL3-V2 (este) | 26,90 B | no disponible | `.rad` (radiance) | apache-2.0 | Escalera de 15 tamanos con KLD medido; sin vision ni drafter |
-| Qwen3.8-27B EXL3-V1 (turboderp) | 26,90 B | no disponible | `.rad` (radiance) | no disponible | Referencia de la comparacion; KLD ligeramente peor en la mayoria de tamanos |
-| Qwen3.8-27B IQR-V3 | 26,90 B | no disponible | no disponible | no disponible | Mejor KLD en 3,0-4,0 bpw; GEMM int8 mas rapidos |
-| Qwen3.8-27B bf16 (base) | 26,90 B | no disponible | safetensors (presumiblemente) | apache-2.0 | Referencia de fidelidad; KLD 0 por definicion |
+| Qwen3.8-27B EXL3-V2 (este) | ~27B | No disponible | 0,0306 | apache-2.0 | `.rad` / radiance |
+| Qwen3.8-27B EXL3-V1 (turboderp) | ~27B | No disponible | 0,0444 | apache-2.0 | `.rad` / radiance |
+| Qwen3.8-27B IQR-V3 | ~27B | No disponible | 0,0318 | No disponible | No disponible |
+| Qwen3.8-27B (bf16 base) | ~27B | No disponible | Referencia | apache-2.0 | safetensors |
+
+EXL3-V2 gana a EXL3-V1 en todos los tamaños comparados (entre un 10% y un 31% menos de KLD) y a IQR-V3 entre 4,00 y 8,00 bpw (hasta un 37%), con empate entre 2,50 y 3,50 bpw. IQR-V3 tiene la ventaja de usar GEMMs int8 más rápidos, mientras que EXL3-V2 mantiene los kernels f16 de EXL3-V1.
 
 ## Limitaciones y advertencias
 
-- Solo texto: no incluye torre de vision ni drafter especulativo; las capacidades multimodales del modelo base no estan disponibles en estos contenedores.
-- Dependencia estricta de software: requiere radiance 1.13.0 y los plugins `qc-exl3-ladder`, incluyendo una pull request concreta; no funciona en otros motores.
-- Las variantes de 1,50 y 1,75 bpw son puntos de investigacion y, segun el propio autor, el modelo no es practicamente usable a esos tamanos.
-- La KLD de la leaderboard es una estimacion basada en el escalado de los contenedores de turboderp, no una medicion directa; los valores llevan ademas un sesgo de seleccion optimista, aunque el autor lo situa por debajo del ruido de medicion (±1,5 %).
-- El modelo de sensibilidad y el solver son heuristicas ajustadas sobre datos de calibracion; el comportamiento en dominios alejados del corpus de calibracion no esta documentado.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base; deben evaluarse sobre el modelo original.
-- La licencia apache-2.0 se hereda del modelo base, pero conviene verificar las condiciones del modelo Qwen3.8-27B original antes de un uso comercial.
-- El repositorio ocupa 258,9 GB porque contiene todas las variantes; descargar solo el archivo `.rad` necesario.
+- Sesgos conocidos: no disponibles; no hay evaluación de sesgos en la información proporcionada.
+- Riesgo de alucinación: no cuantificado en la model card; el KLD y el top-1 de la leaderboard son las únicas métricas de fidelidad frente al bf16.
+- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no están documentados en el repo.
+- Restricciones de licencia: apache-2.0, permisiva para uso comercial, pero las licencias del modelo base y de los tensores de terceros (turboderp) deberían verificarse por separado.
+- Dependencia fuerte de un motor concreto: requiere radiance 1.13.0 y plugins `qc-exl3-ladder`; no hay ruta de despliegue estándar (GGUF, safetensors, vLLM).
+- Las variantes de 1,50 y 1,75 bpw son puntos de investigación y el autor las declara no utilizables en la práctica.
+- El repositorio completo pesa 258,9 GB; hay que descargar solo el fichero del tamaño deseado.
+- Sin visión ni drafter especulativo: no apto para tareas multimodales ni para decodificación especulativa con DFlash2.
+- Los resultados de la leaderboard provienen de un corpus privado del reto, no de benchmarks públicos estándar, y la elección final de mezclas se hizo sobre una partición reservada del corpus de calibración.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Hero422/qwen3.8-27b-exl3-v2-rad
+- Repositorio en Hugging Face: https://huggingface.co/Hero422/qwen3.8-27b-exl3-v2-rad
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Motor radiance: https://codeberg.org/StillDeadcode/radiance
 - Plugins `qc-exl3-ladder`: https://codeberg.org/StillDeadcode/radiance/pulls/292
-- Version EXL3-V1 del mismo autor: https://huggingface.co/Hero422/qwen3.8-27b-exl3-turboderp-ladder
+- EXL3-V1 (escalera de turboderp): https://huggingface.co/Hero422/qwen3.8-27b-exl3-turboderp-ladder
+- Dataset del reto de cuantización: https://huggingface.co/datasets/StillDeadcode/qwen3.8-27b-quant-challenge

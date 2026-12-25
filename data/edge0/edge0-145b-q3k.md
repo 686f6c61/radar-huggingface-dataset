@@ -2,51 +2,49 @@
 
 ## Resumen
 
-Edge0-145B-q3k es una cuantización GGUF de 4 bits del modelo Edge0, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) "latent" desarrollado por el colectivo Edge0 y derivado del modelo base Qwen/Qwen3.8-Flash-Next. Está orientado explícitamente a inferencia en el borde (edge inference), agentes autónomos y generación de código, y se distribuye mediante la librería propia `edge0` con compatibilidad con endpoints.
+Edge0-145B-q3k es una cuantización en 4 bits (GGUF q3k) de un modelo de tipo Mixture-of-Experts (MoE) con arquitectura "latent MoE", publicada por el usuario Edge0 y derivada del modelo base Qwen/Qwen3.8-Flash-Next. El modelo está etiquetado para inferencia en el borde (edge inference), con soporte para agentes y generación de código, y se distribuye bajo la licencia comunitaria propia edge0-community-model-1.0.
 
-El modelo se presenta como una variante optimizada para despliegue con recursos limitados: el repositorio ocupa 106,3 GB y los pesos en safetensors registran 4.947.698.560 parámetros reales, un dato que entra en contradicción con el nombre comercial "145B" y que conviene tratar con cautela. La nomenclatura `q3k` sugiere una cuantización de 3-4 bits con algún esquema de empaquetado propietario.
+El repositorio ocupa 106,3 GB y acumula más de 70.000 descargas y 112 likes en el Hub de Hugging Face, lo que indica una adopción notable pese a ser una build derivada. El identificador del modelo sugiere 145.000 millones de parámetros en su versión completa, aunque los metadatos del Hub solo reportan 4.947.698.560 parámetros de pesos completos, una discrepancia que conviene tener en cuenta al planificar el despliegue.
 
-Su relevancia actual radica en la combinación de tres factores: una arquitectura MoE con atención latente pensada para reducir coste de cómputo, un enfoque declarado hacia tool calling y flujos multi-paso, y una licencia comunitaria propia (`edge0-community-model-1.0`) que no es de código abierto estándar y debe revisarse antes de cualquier uso comercial.
+La relevancia actual del modelo radica en su enfoque de cuantización agresiva (4 bits, formato q3k) combinada con una arquitectura MoE latente orientada a reducir el coste de inferencia en hardware limitado, un patrón cada vez más habitual para llevar modelos de gran escala a entornos de producción con presupuesto de VRAM restringido.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) latente, transformer; detalles no disponibles |
-| Parámetros totales | 4.947.698.560 según safetensors (el nombre comercial indica "145B"; discrepancia no resuelta) |
+| Arquitectura | MoE latente (latent MoE), transformer disperso |
+| Parámetros totales | 145B (según el identificador del modelo); los metadatos del Hub reportan 4.947.698.560 parámetros de pesos completos |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF 4-bit (variante `q3k`); otros formatos no disponibles |
+| Tipos de cuantización | 4 bits, formato q3k (GGUF) |
 | Idiomas soportados | no disponible |
-| Licencia | edge0-community-model-1.0 (licencia "other", no OSI) |
-| Formato de pesos | GGUF (repo de 106,3 GB); safetensors reportado para el recuento de parámetros |
+| Licencia | edge0-community-model-1.0 (etiqueta `license: other`) |
+| Formato de pesos | GGUF (cuantización q3k de 4 bits) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible describe el modelo como un MoE "latente" (latent-moe), una variante en la que el enrutamiento entre expertos se realiza en un espacio latente comprimido en lugar de sobre el espacio de tokens completo. El modelo base es Qwen/Qwen3.8-Flash-Next, sobre el que Edge0 habría aplicado un proceso de destilación o adaptación propio no documentado en la información proporcionada.
+El modelo emplea una arquitectura Mixture-of-Experts con una variante denominada "latent MoE" en las etiquetas del autor, lo que sugiere que el enrutamiento o la representación de los expertos se realiza en un espacio latente comprimido en lugar de sobre las activaciones completas. Esta aproximación busca reducir el coste computacional y de memoria del enrutamiento de expertos, algo coherente con la orientación a inferencia en el borde declarada en las etiquetas.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF, DPO o supervisión con preferencias. Tampoco se detallan innovaciones técnicas como decodificación especulativa, atención lineal o mecanismos de compresión de KV cache. La cuantización `q3k` se distribuye en formato GGUF y está etiquetada como compatible con CUDA y con endpoints, lo que sugiere soporte para servidores de inferencia tipo API.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. El modelo es una cuantización derivada de Qwen/Qwen3.8-Flash-Next, por lo que hereda las características del modelo base, pero la model card no detalla el proceso de cuantización ni los posibles ajustes posteriores. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `text-generation`, tag `conversational`).
-- Generación y asistencia de código (tag `coding`).
-- Soporte declarado para agentes y flujos multi-paso (tag `agent`).
-- Inferencia en el borde (tag `edge-inference`), orientada a hardware con recursos limitados.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su exposición como API.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento explícito (thinking mode): no disponible.
-- Visión o audio: no disponibles.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Orientación explícita a tareas de agente (`agent`) y razonamiento multi-paso.
+- Generación y asistencia de código (`coding`).
+- Soporte de inferencia en el borde (`edge-inference`) mediante CUDA.
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su integración en servicios de inferencia.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de código en IDE local: el modelo puede integrarse en extensiones de editor que ejecuten inferencia en la propia máquina del desarrollador, aprovechando la cuantización 4-bit para reducir el consumo de VRAM y la etiqueta `coding` para autocompletado y generación de funciones.
-- Agentes autónomos de automatización de tareas: gracias a la orientación `agent` y a la compatibilidad con endpoints, puede desplegarse detrás de un orquestador que gestione tool calling y cadenas de razonamiento multi-paso en flujos de trabajo internos.
-- Despliegue en el borde para asistentes embebidos: la etiqueta `edge-inference` y el formato GGUF permiten ejecutar el modelo en estaciones de trabajo o dispositivos con GPU de gama media sin depender de la nube.
-- Generación de documentación técnica: el modelo puede redactar y mantener documentación de APIs y repositorios a partir del código fuente, integrándose en pipelines de CI que generen artefactos de documentación.
-- Prototipado rápido de chatbots conversacionales: la naturaleza conversacional y la compatibilidad con endpoints facilitan montar un servicio de chat interno con contexto multi-turno para pruebas de producto.
-- Revisión de código automatizada en pre-merge: el modelo puede analizar diffs y sugerir correcciones antes de fusionar una rama, ejecutándose en el runner de CI si este dispone de GPU o mediante un endpoint dedicado.
-- Enrutamiento y clasificación de tickets: la arquitectura MoE y el bajo coste por token de la cuantización permiten clasificar y resumir tickets de soporte en lotes dentro de un pipeline de back-office.
+- Asistencia de código en entornos locales: el modelo puede integrarse en IDE o editores mediante CUDA y el formato GGUF, ofreciendo autocompletado y generación de funciones sin depender de APIs externas, gracias a su orientación a `coding` y su compatibilidad con endpoints.
+- Agentes autónomos de múltiples pasos: las etiquetas `agent` y `conversational` lo hacen adecuado para orquestar cadenas de herramientas y razonamiento secuencial en flujos de automatización, siempre que se valide el soporte real de tool calling en la práctica.
+- Despliegue en el borde con VRAM limitada: la cuantización q3k de 4 bits reduce el footprint de memoria, permitiendo ejecutar el modelo en GPUs de consumo o estaciones de trabajo con presupuesto de VRAM restringido.
+- Prototipado de pipelines de CI/CD: su compatibilidad con endpoints permite conectarlo a servicios de generación de tests o revisión de código en integración continua, aunque requiere validación previa de latencia y estabilidad.
+- Investigación en arquitecturas MoE latentes: el modelo sirve como caso de estudio para evaluar el compromiso entre calidad y eficiencia de cuantizaciones agresivas sobre arquitecturas dispersas.
+- Servicios de chat conversacional autoalojados: la etiqueta `conversational` y el formato GGUF facilitan su despliegue en infraestructura propia con herramientas tipo llama.cpp u Ollama, aunque la licencia comunitaria debe revisarse antes de uso comercial.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +52,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El repositorio GGUF ocupa 106,3 GB, lo que implica que la inferencia requiere al menos ~110 GB de memoria combinada (VRAM + RAM) si se carga completo en una sola máquina.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño del artefacto, un despliegue completo encajaría en configuraciones de clase A100 80 GB en par, H100 80 GB o configuraciones multi-GPU.
-- GPU de consumo (RTX 4090, 24 GB): no es posible cargar el modelo completo en una sola tarjeta; requeriría offloading a RAM del sistema o sharding entre varias GPU.
-- Opciones de despliegue: el modelo se distribuye con la librería `edge0` y está etiquetado como compatible con endpoints; no se confirma soporte para vLLM, llama.cpp, Ollama o TGI en la información proporcionada, aunque el formato GGUF sugiere compatibilidad con runtimes de cuantización GGUF.
+- VRAM estimada: no disponible de forma explícita; el repositorio ocupa 106,3 GB, lo que sugiere que la inferencia completa requiere hardware de gama alta o bien una carga parcial con offloading.
+- GPU recomendadas: no disponible; el modelo está etiquetado con `cuda`, por lo que se espera soporte en GPUs NVIDIA.
+- Cabe en GPU de consumo: no confirmado; la cuantización de 4 bits sugiere que podría ejecutarse en GPUs de consumo de gama alta (por ejemplo, RTX 4090) solo si el tamaño efectivo de pesos tras la cuantización lo permite, dato no disponible.
+- Opciones de despliegue: formato GGUF, compatible con llama.cpp y Ollama; también con endpoints compatibles con la librería `edge0`.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Edge0-145B-q3k | 4.947.698.560 (safetensors) / "145B" nominal | no disponible | edge0-community-model-1.0 | GGUF 4-bit | Derivado de Qwen3.8-Flash-Next; orientado a edge y agentes |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva Edge0 |
-| Alternativas MoE de código abierto comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+| Edge0-145B-q3k | 145B (según nombre); 4,95B en metadatos | no disponible | no disponible | edge0-community-model-1.0 | Hugging Face (GGUF) |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas MoE de 4 bits | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas de la misma categoría.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Discrepancia crítica entre el nombre comercial ("145B") y el recuento real de parámetros en safetensors (4,95 mil millones): debe verificarse antes de dimensionar infraestructura.
-- Licencia `edge0-community-model-1.0` no es una licencia de código abierto reconocida; es imprescindible revisar el archivo LICENSE del repositorio antes de cualquier uso comercial o redistribución.
-- No se documentan los idiomas soportados, lo que impide garantizar calidad en castellano u otras lenguas distintas del inglés.
-- No se publican datos de entrenamiento, alineación ni evaluaciones de sesgo; el riesgo de alucinación y de sesgos heredados del modelo base no está cuantificado.
-- Longitud de contexto desconocida: no es posible planificar casos de uso que dependan de ventanas largas.
-- La cuantización 4-bit puede degradar la calidad frente al modelo base en tareas de razonamiento matemático y generación de código complejo.
-- El ecosistema de la librería `edge0` es propietario y poco extendido, lo que puede limitar el soporte comunitario y las integraciones con herramientas estándar.
-- No se confirma compatibilidad con runtimes de inferencia ampliamente adoptados (vLLM, TGI, llama.cpp), lo que añade riesgo operativo en producción.
+- Discrepancia entre el nombre del modelo (145B) y los parámetros reportados en los metadatos del Hub (4,95B), lo que puede indicar que se trata de un subconjunto, una cuantización parcial o un error de etiquetado; conviene verificarlo antes de planificar el despliegue.
+- La licencia edge0-community-model-1.0 es una licencia comunitaria propia; es imprescindible revisar sus términos antes de cualquier uso comercial.
+- No se documentan idiomas soportados, por lo que el rendimiento multilingüe es incierto.
+- No se dispone de benchmarks públicos, lo que impide evaluar su calidad frente a alternativas.
+- Al ser una cuantización agresiva de 4 bits, es esperable cierta degradación de calidad respecto al modelo base, aunque no se cuantifica en la información disponible.
+- Riesgo de alucinación no evaluado; se recomienda validación en producción.
+- La longitud de contexto no está especificada, lo que limita la planificación de aplicaciones con ventanas largas.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/Edge0/Edge0-145B-q3k)
-- [Modelo base Qwen/Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)
-- Repositorio de código, paper, blog o demo: no disponibles en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/Edge0/Edge0-145B-q3k
+- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next

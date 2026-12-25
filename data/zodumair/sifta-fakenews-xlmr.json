@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "zodumair/sifta-fakenews-xlmr",
+  "slug": "zodumair-sifta-fakenews-xlmr",
+  "author": "zodumair",
+  "url": "https://huggingface.co/zodumair/sifta-fakenews-xlmr",
+  "created_at": "2026-07-06T02:06:34.000Z",
+  "updated_at": "2026-12-25T03:44:08.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en",
+    "ur"
+  ],
+  "tags": [
+    "safetensors",
+    "xlm-roberta",
+    "text-classification",
+    "fake-news-detection",
+    "misinformation",
+    "urdu",
+    "english",
+    "multilingual",
+    "en",
+    "ur",
+    "dataset:liar",
+    "dataset:GonzaloA/fake_news",
+    "dataset:UrduFakeNews-AxToGrind",
+    "license:mit",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 278045186,
+  "parameters_human": "278.0M",
+  "storage_bytes": 6690614137,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Fake News Detection",
+      "dataset": null,
+      "metric": null,
+      "value": 0.9696
+    },
+    {
+      "task": "Fake News Detection",
+      "dataset": null,
+      "metric": "Macro F1",
+      "value": 0.9695
+    }
+  ],
+  "sources": []
+}

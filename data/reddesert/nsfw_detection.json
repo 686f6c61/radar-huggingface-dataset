@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "reddesert/nsfw_detection",
+  "slug": "reddesert-nsfw_detection",
+  "author": "reddesert",
+  "url": "https://huggingface.co/reddesert/nsfw_detection",
+  "created_at": "2026-04-27T01:08:42.000Z",
+  "updated_at": "2026-12-24T22:59:15.000Z",
+  "license": "openmdw-1.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "fastai",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "fastai",
+    "onnx",
+    "safetensors",
+    "pytorch",
+    "image-classification",
+    "resnet",
+    "en",
+    "base_model:microsoft/resnet-34",
+    "base_model:quantized:microsoft/resnet-34",
+    "license:openmdw-1.0",
+    "region:us",
+    "not-for-all-audiences"
+  ],
+  "likes": 3,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 520040718,
+  "storage_human": "520 MB",
+  "context_length": null,
+  "base_model": "microsoft/resnet-34",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

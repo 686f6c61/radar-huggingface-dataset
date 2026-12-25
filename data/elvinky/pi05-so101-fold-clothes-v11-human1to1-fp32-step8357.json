@@ -21,12 +21,10 @@
     "robotics",
     "dataset:MINT-SJTU/RW-RL-Dataset",
     "dataset:Elvinky/so101-fold-clothes-dagger-20260909",
-    "base_model:Travor278/pi05-so101-fold-clothes-jax-v11",
-    "base_model:finetune:Travor278/pi05-so101-fold-clothes-jax-v11",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 53,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 4143404816,
   "parameters_human": "4.14B",

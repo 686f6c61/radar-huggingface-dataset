@@ -5,7 +5,7 @@
   "author": "JacobsFarmextra",
   "url": "https://huggingface.co/JacobsFarmextra/farm_birds",
   "created_at": "2026-12-11T21:23:33.000Z",
-  "updated_at": "2026-12-11T21:52:06.000Z",
+  "updated_at": "2026-12-24T09:15:46.000Z",
   "license": "agpl-3.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -17,6 +17,7 @@
     "yolo26",
     "object-detection",
     "birds",
+    "rats",
     "agriculture",
     "farm",
     "dataset:JacobsFarmextra/farm_birds",
@@ -31,8 +32,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 44003801,
-  "storage_human": "44 MB",
+  "storage_bytes": 132029195,
+  "storage_human": "132 MB",
   "context_length": null,
   "base_model": "Ultralytics/YOLO26",
   "formats": [],
@@ -49,25 +50,25 @@
       "task": null,
       "dataset": "JacobsFarmextra/farm_birds (validation split)",
       "metric": "mAP@0.5",
-      "value": 0.561
+      "value": 0.695
     },
     {
       "task": null,
       "dataset": "JacobsFarmextra/farm_birds (validation split)",
       "metric": "mAP@0.5:0.95",
-      "value": 0.326
+      "value": 0.492
     },
     {
       "task": null,
       "dataset": "JacobsFarmextra/farm_birds (validation split)",
       "metric": "Precision",
-      "value": 0.642
+      "value": 0.817
     },
     {
       "task": null,
       "dataset": "JacobsFarmextra/farm_birds (validation split)",
       "metric": "Recall",
-      "value": 0.286
+      "value": 0.624
     }
   ],
   "sources": []

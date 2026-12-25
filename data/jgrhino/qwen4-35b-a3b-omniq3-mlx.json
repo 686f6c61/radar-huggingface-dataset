@@ -46,7 +46,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-24T03:55:57.953Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

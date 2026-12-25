@@ -2,108 +2,86 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF es una compilación GGUF cuantizada y "abliterated" (sin censura) del modelo ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF, publicada por el usuario Abiray en Hugging Face. Se trata de un modelo de lenguaje de gran escala (196.613.849.600 parámetros según los safetensors del modelo base) distribuido en formato GGUF con cuantización mixta IQ2_XXS, IQ1_M e IQ4_NL, pensado para ejecutarse con llama.cpp (build b11870 o superior) y con el runtime Strata.
+DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF es una cuantizacion GGUF en formato IQ2_XXS de un modelo de la familia DeepSeek V4.1 (variante Flash, revision 1017) distribuida por el usuario Abiray. El modelo parte del checkpoint cuantizado GSQ-RCO publicado por ISTA-DASLab y aplica sobre el una modificacion de tipo "abliterated" (eliminacion de la direccion de rechazo en los pesos residuales) para obtener un modelo sin censura, con los tensores de abliteracion integrados directamente en los pesos cuantizados, sin necesidad de cargar LoRA en tiempo de ejecucion.
 
-La particularidad de esta versión es que incorpora directamente en los pesos cuantizados las modificaciones de "abliteration" (eliminación del comportamiento de rechazo), sin necesidad de cargar adaptadores LoRA en tiempo de ejecución. El autor documenta que los 86 tensores residuales modificados se han horneado en los pesos, mientras que las 28 capas de expertos enrutados con cuantización de 1 bit IQ1_M y la tabla de búsqueda Engram de 110,6 GB permanecen intactas byte a byte respecto al modelo original.
-
-El modelo es relevante porque permite desplegar una variante sin censura de un modelo de ~196.000 millones de parámetros en hardware relativamente modesto gracias a la cuantización extrema (2 bits aproximados), manteniendo según el autor una correlación de perplejidad del 99,84 % respecto al original. La licencia es MIT y el pipeline declarado es text-generation, con soporte de visión mediante el proyector mmproj incluido.
+El repositorio se distribuye como un backbone de cinco shards GGUF (00001 a 00005) mas un proyector de vision BF16 y requiere enlazar como sexto shard una tabla de lookup "Engram" de 110,6 GB en IQ4_NL alojada en el repositorio base de ISTA-DASLab. El tamano total del repo es de 139,6 GB, lo que da una idea de la escala del modelo, aunque la model card no publica el numero de parametros. Es relevante porque muestra un caso extremo de cuantizacion agresiva (1 bit y 2 bits por peso en capas de expertos) combinada con una tecnica de abliteracion que preserva el rendimiento del modelo base segun las metricas de divergencia KL reportadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y capas Engram; arquitectura DeepSeek-V4.1 (familia deepseek41) |
-| Parametros totales | 196.613.849.600 |
+| Arquitectura | Transformer con capas de expertos enrutados (MoE) y modulos adicionales tipo Engram; no se detalla la arquitectura exacta en la informacion disponible |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS (cuerpo principal), IQ1_M (28 capas de expertos enrutados), IQ4_NL (tabla Engram), Q6_K (tensores abliterated), BF16 (proyector de visión mmproj) |
+| Tipos de cuantizacion | IQ2_XXS (cuerpo principal), IQ1_M (28 capas de expertos enrutados GSQ), IQ4_NL (tabla Engram), Q6_K (tensores de abliteracion), BF16 (proyector de vision mmproj) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (6 shards: 5 de backbone + 1 de Engram), safetensors para el modelo base |
+| Formato de pesos | GGUF (6 shards: 5 backbone + 1 Engram enlazado), mmproj BF16 para vision |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia DeepSeek-V4.1, con 40 capas de backbone identificadas en la documentación (blk.0 a blk.39). La arquitectura incluye componentes específicos: tensores attn_output_b, ffn_down_shexp (expertos compartidos) y ffn_down_exps (expertos enrutados), además de una tabla de búsqueda Engram de 110,6 GB en cuantización IQ4_NL que actúa como shard 6. El modelo incorpora metadatos deepseek41.attention.kv_source_layers y una plantilla de chat Jinja embebida. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+La informacion disponible indica que el modelo base pertenece a la familia DeepSeek V4.1 en su variante Flash, con una arquitectura de mezcla de expertos (MoE) en la que 28 capas de expertos enrutados estan cuantizadas a 1 bit mediante IQ1_M con calibracion GSQ, y un modulo adicional denominado Engram que actua como tabla de lookup de 110,6 GB en IQ4_NL. El backbone consta de 40 capas (blk.0 a blk.39). No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La modificación principal de esta compilación es el "abliteration": se han modificado 86 tensores de escritura residual (80 densos más 6 capas de expertos exactas de 2 bits) para eliminar el comportamiento de rechazo, horneándolos directamente en los pesos cuantizados en lugar de aplicar un LoRA en tiempo de ejecución. Los 28 tensores de expertos enrutados en IQ1_M y la tabla Engram permanecen sin tocar byte a byte. El autor documenta una auditoría con llama-perplexity --kl-divergence (build b12017) sobre las 40 capas y los 129.280 logits del vocabulario: correlación de perplejidad logarítmica del 99,84 %, acuerdo Top-1 del 98,425 % ± 1,109 %, KL-divergencia mediana de 0,000421 nats y similitud coseno media del subespacio no-refusal de 0,999609.
+La innovacion tecnica principal de esta publicacion es el proceso de abliteracion "baked" en pesos: se modifican 86 tensores residuales de escritura (80 densos en `attn_output_b.weight` y `ffn_down_shexp.weight`, mas 6 capas de expertos de 2 bits) y se cuantizan a Q6_K, mientras se preservan intactas las 28 capas de expertos enrutados de 1 bit. El autor reporta una correlacion de log-perplejidad del 99,84% frente al modelo base, un acuerdo Top-1 del 98,425% sobre un vocabulario de 129.280 tokens y una divergencia KL mediana de 0,000421 nats, lo que sugiere que la modificacion no degrada de forma apreciable la distribucion de salida del modelo original.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline text-generation, conversational).
-- Razonamiento explícito: soporta modo reasoning con control de esfuerzo mediante los parámetros --reasoning on y --reasoning-effort.
-- Capacidades de visión: incluye proyector mmproj-DeepSeek-V4.1-Flash-1017-BF16.gguf para entrada de imágenes en llama-server.
-- Comportamiento sin censura ("uncensored"/"abliterated"): se han eliminado los mecanismos de rechazo en los tensores residuales.
-- Ejecución nativa en llama.cpp (llama-cli y llama-server) y en el runtime Strata.
-- Soporte de plantilla de chat Jinja embebida (--jinja).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto conversacional con plantilla de chat Jinja embebida.
+- Razonamiento explicito con modo de pensamiento controlable (`--reasoning on` y `--reasoning-effort` como parametros de inferencia en llama.cpp).
+- Capacidades de vision mediante el proyector `mmproj-DeepSeek-V4.1-Flash-1017-BF16.gguf` y el servidor `llama-server`.
+- Comportamiento "uncensored": el modelo no aplica el filtro de rechazo del modelo base, segun la descripcion del autor.
+- Soporte de inferencia en `llama.cpp` (build b11870+ / b12017+) y en el runtime `strata-dsv41`.
+- No se documentan en la informacion disponible capacidades de tool calling, agentes, audio ni multilingueses especificas.
 
 ## Casos de uso
 
-- Investigación sobre alineación y censura: el modelo permite estudiar el efecto del abliteration sobre el comportamiento de rechazo con una métrica cuantificada (KL-divergencia mediana de 0,000421 nats, similitud coseno de 0,999609), útil para trabajos académicos sobre seguridad en LLM.
-- Despliegue en hardware de gama media: la cuantización IQ2_XXS permite ejecutar un modelo de ~196.000 millones de parámetros en configuraciones con GPU de 12 GB o más mediante Strata, algo inviable con pesos en BF16.
-- Generación de texto sin restricciones temáticas: para aplicaciones creativas o de investigación que requieran respuestas sin filtros de rechazo, como generación de ficción o análisis de contenido sensible.
-- Procesamiento de imágenes con visión: el proyector mmproj BF16 permite servir el modelo con entrada multimodal vía llama-server en el puerto 8080.
-- Inferencia local con llama.cpp: integración en pipelines existentes de llama-cli o llama-server para tareas de generación de texto y razonamiento con control de esfuerzo.
-- Evaluación comparativa de cuantizaciones extremas: el repositorio documenta métricas de perplejidad y KL-divergencia que permiten auditar la degradación de cuantizaciones de 1-2 bits frente al modelo original.
-- Experimentación con arquitecturas MoE y Engram: la separación en 6 shards (5 de backbone más 1 de Engram) facilita el estudio de los componentes de memoria externa del modelo.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el efecto de la abliteracion en modelos de gran escala comparando directamente las metricas de divergencia KL y el acuerdo Top-1 frente al modelo base, sin necesidad de gestionar adaptadores LoRA.
+- Evaluacion de cuantizacion extrema en produccion: util para medir el impacto real de cuantizaciones IQ1_M e IQ2_XXS en tareas de razonamiento y generacion, dado que el autor proporciona un protocolo de auditoria reproducible con `llama-perplexity --kl-divergence`.
+- Despliegue local en entornos con recursos limitados: al ser un GGUF compatible con llama.cpp, puede servirse con `llama-server` en configuraciones de memoria muy ajustadas, aunque el backbone completo y la tabla Engram siguen requiriendo un volumen de almacenamiento considerable.
+- Generacion de texto sin restricciones de contenido: orientado a casos donde el filtro de rechazo del modelo base interfiere con la tarea (por ejemplo, analisis de contenido sensible en investigacion academica), siempre bajo responsabilidad del operador.
+- Experimentos de multimodalidad con vision: el proyector BF16 permite usar el modelo como asistente visual en pipelines de descripcion de imagenes o analisis de documentos, aunque no se detallan capacidades concretas.
+- Reproduccion de benchmarks de calibracion GSQ: las 28 capas IQ1_M preservadas permiten reproducir los resultados de calibracion AIME25 y GPQA-D reportados por ISTA-DASLab.
 
 ## Benchmarks y rendimiento
 
-El autor publica una auditoría de fidelidad de la cuantización frente al modelo base, no benchmarks de tareas estándar (MMLU, HumanEval, GSM8K):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor si publica metricas de fidelidad frente al modelo base:
 
 | Metrica | Resultado |
 |---|---|
+| Correlacion de log-perplejidad | 99,84% |
+| Perplejidad del modelo cuantizado | 2,4857 ± 0,5017 |
+| Perplejidad del modelo base | 2,3538 ± 0,4522 |
+| Acuerdo Top-1 sobre vocabulario de 129.280 tokens | 98,425% ± 1,109% |
+| Divergencia KL mediana | 0,000421 nats |
+| Divergencia KL media | 0,009546 ± 0,001921 nats |
+| Similitud coseno del subespacio no-rechazo | 0,999609 |
 | Tensores verificados | 1.043 / 1.043 |
-| Tensores residuales abliterated | 86 (80 densos + 6 expertos de 2 bits) |
-| Capas IQ1_M GSQ preservadas | 28 / 28 (100 %) |
-| Correlación log-perplejidad | 99,84 % |
-| Acuerdo Top-1 de vocabulario (129.280) | 98,425 % ± 1,109 % |
-| KL-divergencia mediana | 0,000421 nats |
-| KL-divergencia media | 0,009546 ± 0,001921 nats |
-| Desplazamiento mediano de probabilidad | -0,003 % |
-| Similitud coseno del subespacio no-refusal | 0,999609 |
-| Perplejidad cuantizada | 2,4857 ± 0,5017 |
-| Perplejidad base | 2,3538 ± 0,4522 |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 250,1 GB en total; el backbone cuantizado pesa 138,58 GB y la tabla Engram 110,6 GB. Con Strata se indica un requisito mínimo de 1 GPU NVIDIA de 12 GB o más.
-- GPU recomendadas: no disponible de forma explícita; Strata menciona 1x 12 GB+ NVIDIA GPU como mínimo. Para llama.cpp con -ngl 99 se requiere descargar todas las capas a GPU, lo que implica VRAM agregada muy superior.
-- ¿Cabe en consumer GPU? Sí, según el autor, mediante Strata con una GPU de 12 GB o más; en llama.cpp dependerá de la distribución de shards y del offloading.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server, build b11870 o superior / v0.8.0+), Strata (versión 0.2.8, build 0.1.54, con --family deepseek41 --model ist-das-2.00bpw), y conexión de Strata a llama-server como cliente.
-- Latencia y throughput: no disponible.
-- Nota de despliegue: es necesario enlazar simbólicamente (Linux/macOS) o con hardlink (Windows) el archivo DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf como shard 6 (00006-of-00006.gguf). Strata 0.1.54 puede fallar en su comprobación de tamaño de archivo (138,58 GB frente a 138,24 GB del stock) y reportar "this is not a model size Strata knows".
+- VRAM estimada: no disponible de forma explicita; el repositorio ocupa 139,6 GB y la tabla Engram enlazada anade 110,6 GB, por lo que el despliegue completo exige al menos ~250 GB de almacenamiento y una cantidad de VRAM o memoria de sistema proporcional al offload configurado.
+- GPU recomendadas: no se especifican en la informacion disponible; por el volumen de pesos, el modelo no cabe en GPUs de consumo (RTX 4090 de 24 GB) ni en una unica GPU profesional de 80 GB sin offload a CPU o memoria de sistema.
+- Cabe en consumer GPU: no, con los datos disponibles.
+- Opciones de despliegue: `llama.cpp` (build b11870+ / b12017+), `llama-cli`, `llama-server` y el runtime `strata-dsv41`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF | 196.613.849.600 | no disponible | IQ2_XXS / IQ1_M / IQ4_NL / Q6_K | MIT | Abliterated, sin LoRA en runtime |
-| ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF | no disponible | no disponible | IQ2_XXS (stock) | no disponible | Modelo base, con censura |
-| DeepSeek-V4.1-Flash (original) | no disponible | no disponible | BF16 (presumible) | no disponible | Modelo sin cuantizar |
-
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas de la misma categoría.
+No se dispone en la informacion proporcionada de datos de modelos comparables de la misma categoria (mismo tamano o misma tarea) para construir una comparativa fiable. Los unicos datos de referencia son los del modelo base `ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF`, frente al cual se reportan las metricas de fidelidad de la seccion anterior.
 
 ## Limitaciones y advertencias
 
-- La modificación "abliterated" elimina los mecanismos de rechazo, lo que puede producir contenido inapropiado, ofensivo o dañino sin filtro; no es apto para aplicaciones de cara al público sin moderación adicional.
-- La cuantización extrema (IQ2_XXS en el cuerpo, IQ1_M en 28 capas de expertos) implica una degradación de calidad respecto al modelo en BF16, aunque el autor documenta una correlación de perplejidad del 99,84 %.
-- El proceso de abliteration puede degradar capacidades de razonamiento o seguridad; la auditoría del autor mide fidelidad frente al modelo base, no calidad absoluta en tareas.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe adecuado.
-- Longitud de contexto: no disponible.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, pero el modelo base ISTA-DASLab no declara licencia en la información proporcionada; conviene verificar los términos del modelo original.
-- El despliegue requiere pasos manuales (enlace del shard 6) y versiones concretas de llama.cpp (b11870+) o Strata (0.2.8), con posibles fallos de compatibilidad en Strata 0.1.54.
-- El repositorio es de 250,1 GB, lo que exige espacio de almacenamiento considerable y descarga completa antes de la inferencia.
+- La abliteracion elimina el filtro de rechazo del modelo base; el operador asume la responsabilidad sobre el contenido generado y debe evaluar su adecuacion a politicas de uso y marcos regulatorios aplicables.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad del modelo modificado en la informacion disponible.
+- El riesgo de alucinacion no esta cuantificado; las cuantizaciones IQ1_M e IQ2_XXS pueden degradar tareas de razonamiento de forma no uniforme pese a las metricas de perplejidad reportadas.
+- La longitud de contexto y los idiomas soportados no estan documentados, lo que impide garantizar su comportamiento en contextos largos o en idiomas distintos del ingles.
+- El despliegue requiere enlazar manualmente un shard externo (la tabla Engram de ISTA-DASLab) mediante symlink o hardlink; un error en este paso impide la carga del modelo.
+- La licencia MIT se aplica al repositorio publicado, pero no se aclaran las condiciones del modelo base de DeepSeek ni las implicaciones de la abliteracion sobre los terminos de uso originales.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano del modelo a partir de los tags.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Abiray/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-IQ2_XXS-GGUF
 - Modelo base: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF
-- llama.cpp: no disponible en la información proporcionada
-- Strata: no disponible en la información proporcionada
-- Paper o blog del modelo: no disponible en la información proporcionada
+- Tabla Engram IQ4_NL: https://huggingface.co/ISTA-DASLab/DeepSeek-V4.1-Flash-1017-GSQ-RCO-GGUF/blob/main/DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf

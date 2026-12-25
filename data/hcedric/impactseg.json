@@ -5,7 +5,7 @@
   "author": "HCedric",
   "url": "https://huggingface.co/HCedric/IMPACTSeg",
   "created_at": "2026-10-22T15:36:14.000Z",
-  "updated_at": "2026-12-23T20:56:56.000Z",
+  "updated_at": "2026-12-24T16:34:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-segmentation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 1131,
+  "downloads_30d": 1174,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -5,7 +5,7 @@
   "author": "AmanoShizukikun",
   "url": "https://huggingface.co/AmanoShizukikun/NSLM-2-90M-1206-GGUF",
   "created_at": "2026-12-06T13:09:44.000Z",
-  "updated_at": "2026-12-08T07:43:57.000Z",
+  "updated_at": "2026-12-24T09:40:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

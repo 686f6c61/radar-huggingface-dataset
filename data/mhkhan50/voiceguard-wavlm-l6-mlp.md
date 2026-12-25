@@ -2,50 +2,50 @@
 
 ## Resumen
 
-VoiceGuard es un clasificador de audio que calcula la verosimilitud de que un fragmento corto de voz haya sido generado por IA en lugar de ser una grabacion real. Lo desarrolla Muzammal Hussain (Glasgow, Reino Unido) y se publica como un unico grafo ONNX que integra el extractor de caracteristicas WavLM Base+ congelado hasta la capa 6, un pooling de media sobre los primeros 4 segundos, un MLP clasificador y una calibracion ajustada sobre el conjunto de desarrollo de ASVspoof 2019 LA. La salida es un log-likelihood ratio (LLR) positivo para audio generado por IA, que puede convertirse en probabilidad mediante una sigmoide.
+VoiceGuard es un detector de voz sintetica (audio deepfake) desarrollado por Muzammal Hussain que emite un log-likelihood ratio (LLR) indicando si un fragmento corto de habla es generado por IA o real. Emplea caracteristicas congeladas de WavLM Base+ extraidas de la capa 6, aplica mean pooling sobre los primeros 4 segundos del audio y pasa el vector resultante por un MLP pequeno entrenado sobre ASVspoof 2019 LA, con una calibracion ajustada sobre el conjunto de desarrollo. Todo el pipeline (encoder WavLM hasta la capa 6, pooling, MLP y calibracion) esta empaquetado en un unico grafo ONNX de aproximadamente 0,2 GB, lo que facilita el despliegue en inferencia ligera.
 
-El modelo resuelve una tarea concreta de anti-spoofing en el contexto de sistemas de verificacion de hablante (ASV): distinguir locuciones sinteticas o convertidas de locuciones genuinas. Su relevancia actual radica en que ofrece un detector ligero y desplegable en navegador (el autor publica una demo en Hugging Face Spaces) con calibracion explicita, y en que el articulo asociado analiza de forma sistematica la eleccion de capa en WavLM congelado, la transferencia de calibracion entre dominios y un problema de padding en el entrenamiento. El repositorio ocupa 0,2 GB y esta etiquetado como `research-only`, pese a la licencia MIT.
+El modelo es relevante porque demuestra que una representacion intermedia congelada de un encoder de habla auto-supervisado, combinada con una cabeza clasificadora minima, alcanza tasas de error competitivas en deteccion de deepfakes (EER del 1,7 % en ASVspoof 2019 LA en condiciones limpias) con un coste computacional muy bajo. El autor lo publica con fines de investigacion, acompanado de un paper en Zenodo sobre seleccion de capa, transferencia de calibracion y un pitfall de padding, y de una demo en navegador que ejecuta el modelo en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | WavLM Base+ congelado hasta la capa 6 + mean pooling sobre los primeros 4 s + MLP + calibracion, exportado como grafo ONNX |
-| Parametros totales | No disponible (el repositorio pesa 0,2 GB; no se detalla el numero de parametros) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica; ventana de audio fija de 4 segundos (entrada de 1 a 4 s, sin padding) |
-| Tipos de cuantizacion | No disponible (se distribuye un unico grafo ONNX en float32) |
-| Idiomas soportados | No disponible; el corpus de entrenamiento es un unico corpus en ingles de estudio (ASVspoof 2019 LA) |
-| Licencia | MIT (con etiqueta `research-only` en la model card) |
-| Formato de pesos | ONNX (`voiceguard.onnx`); ficheros auxiliares `model_card.json` y `parity.json` |
+| Arquitectura | WavLM Base+ congelado (hasta capa 6) + mean pooling + MLP + calibracion, exportado a ONNX |
+| Parametros totales | no disponible (repo de 0,2 GB; el MLP es de tamano reducido) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica; ventana fija de 4 segundos de audio a 16 kHz (el modelo solo mira los primeros 4 s) |
+| Tipos de cuantizacion | no disponible (solo se distribuye el grafo ONNX en float32) |
+| Idiomas soportados | no disponible (entrenado sobre un corpus en ingles de estudio, ASVspoof 2019 LA) |
+| Licencia | MIT |
+| Formato de pesos | ONNX (`voiceguard.onnx`), con ficheros auxiliares `model_card.json` y `parity.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea WavLM Base+ congelado como extractor de caracteristicas y toma las representaciones de la capa 6, aplicando un mean pooling sobre los primeros 4 segundos del clip. Sobre ese vector se entrena un MLP pequeno que produce un log-likelihood ratio. Toda la cadena (extractor, pooling, MLP y calibracion) se exporta a un unico grafo ONNX con entrada `waveform` de tipo float32 y forma `[1, n]`, mono a 16 kHz, y salida `llr`. El fichero `parity.json` documenta la comprobacion de que el grafo ONNX reproduce la pipeline experimental.
+El modelo utiliza WavLM Base+ como extractor de caracteristicas congelado, truncado en la capa 6. Sobre las activaciones de esa capa se aplica un mean pooling a lo largo de los primeros 4 segundos de audio (entrada float32 mono a 16 kHz, sin padding). El vector resultante alimenta un MLP pequeno que produce un log-likelihood ratio (positivo indica audio generado por IA). La calibracion del LLR se ajusto sobre una muestra del conjunto de desarrollo. Todo el pipeline se ha fusionado en un unico grafo ONNX con input `waveform` de forma `[1, n]` y output `llr`.
 
-El entrenamiento usa las 25.380 clips de entrenamiento de ASVspoof 2019 LA (ataques A01–A06), con calibracion ajustada sobre una muestra del conjunto de desarrollo. El audio de entrenamiento es exclusivamente de estudio y limpio; las condiciones de linea telefonica y Opus que aparecen en los resultados se simulan en tiempo de test. El articulo asociado estudia la eleccion de capa en WavLM congelado, la transferencia de calibracion entre dominios y un problema de padding, lo que sugiere que estos tres factores se identificaron como criticos para el rendimiento.
+El entrenamiento se realizo con los 25.380 clips de entrenamiento de ASVspoof 2019 LA (ataques A01-A06), audio de estudio limpio. No se aplico RLHF ni DPO; el ajuste se limita a la cabeza MLP sobre caracteristicas congeladas. El paper asociado analiza la eleccion de capa (por que la capa 6), la transferencia de la calibracion entre dominios y un pitfall relacionado con el padding del audio.
 
 ## Capacidades
 
-- Deteccion de voz generada por IA frente a voz real mediante un unico score (LLR) por clip.
-- Salida calibrada: el LLR puede convertirse en probabilidad con una sigmoide bajo un prior uniforme.
-- Funcionamiento con clips cortos: entrada de 1 a 4 segundos, sin necesidad de padding.
-- Inferencia en un unico grafo ONNX, ejecutable con `onnxruntime` en CPU y en navegador (demo publicada en Spaces).
-- Clasificacion binaria con umbrales configurables: el ejemplo de la model card propone `p_ai >= 0.95` como "likely AI-generated", `p_ai <= 0.05` como "likely real" y el resto como "uncertain".
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues declaradas.
+- Clasificacion binaria de audio como generado por IA o real mediante un log-likelihood ratio continuo.
+- Deteccion de speech deepfakes y ataques de spoofing en el marco de ASVspoof.
+- Salida calibrada como probabilidad mediante sigmoide del LLR (bajo un prior equilibrado).
+- Entrada de audio de 1 a 4 segundos a 16 kHz mono, sin padding.
+- Inferencia en ONNX Runtime, ejecutable en CPU o en navegador (demo en Hugging Face Spaces).
+- No soporta tool calling, agentes, vision, audio generativo ni capacidades multilingues declaradas.
 
 ## Casos de uso
 
-- Investigacion en anti-spoofing y verificacion de hablante: el modelo sirve como linea base reproducible para comparar estrategias de eleccion de capa, calibracion y pooling en detectores basados en WavLM congelado.
-- Filtrado previo en pipelines de datos de voz: para descartar clips sinteticos antes de entrenar modelos de reconocimiento de habla o de hablante, usando el LLR como criterio de cribado y revisando manualmente la banda de incertidumbre.
-- Demostracion interactiva en navegador: el grafo ONNX se ejecuta en cliente, de modo que el audio no sale del dispositivo; es adecuado para talleres, formacion y validacion cualitativa del detector.
-- Evaluacion de robustez frente a canales: el modelo permite medir como cambia el EER al simular linea telefonica, ruido a 15 dB u Opus a 16 kbps, util para estudiar la transferencia de calibracion.
-- Analisis de sesgos y falsos positivos en audio real: dado que el 15,7 % de los clips reales de In-the-Wild se marcan como "likely AI-generated" con la regla de la demo, el modelo es util precisamente para cuantificar ese tipo de error antes de considerar cualquier despliegue.
-- Componente auxiliar en sistemas de moderacion o verificacion: puede aportar una senal adicional al revisor humano, siempre que no se use de forma autonoma para tomar decisiones sobre la autenticidad de una grabacion.
+- Investigacion en deteccion de deepfakes de voz: uso como linea base reproducible con caracteristicas congeladas de WavLM y calibracion documentada, util para comparar seleccion de capa y estrategias de pooling.
+- Filtrado previo en pipelines de datos de audio: descartar clips sospechosos de ser sinteticos antes de entrenar modelos de reconocimiento de voz o de identificacion de hablante, gracias a su bajo coste en ONNX.
+- Demo interactiva en navegador: la Space asociada ejecuta el grafo ONNX en el cliente sin enviar audio al servidor, adecuada para validacion cualitativa y divulgacion.
+- Analisis de ataques en condiciones de canal: el paper reporta EER en escenarios simulados de linea telefonica, ruido a 15 dB y Opus a 16 kbps, lo que permite evaluar robustez frente a degradaciones reales de telefonia o mensajeria.
+- Educacion y formacion en seguridad de audio: ilustra como un encoder auto-supervisado congelado mas una cabeza minima puede detectar voz sintetica, con codigo y notebooks publicos.
+- Benchmark academico de transferencia de calibracion: util para estudiar como las probabilidades calibradas en audio limpio se degradan en dominios fuera de distribucion (In-the-Wild, telefonos, notas de voz).
 
 ## Benchmarks y rendimiento
 
-Resultados en la muestra de evaluacion de ASVspoof 2019 LA (9.800 clips; ataques A07–A19, en su mayoria generadores no vistos en entrenamiento). Se reporta el equal error rate (EER, menor es mejor), media (desviacion tipica) sobre tres semillas del clasificador:
+Resultados en la muestra de evaluacion de ASVspoof 2019 LA (9.800 clips, ataques A07-A19, la mayoria generadores no vistos en entrenamiento). Metrica: equal error rate (EER, menor es mejor), media (desviacion tipica) sobre tres semillas del clasificador.
 
 | Condicion | EER |
 |---|---|
@@ -54,36 +54,46 @@ Resultados en la muestra de evaluacion de ASVspoof 2019 LA (9.800 clips; ataques
 | Linea telefonica + ruido 15 dB | 8,1 % (1,4) |
 | Opus 16 kbps | 2,1 % (0,3) |
 
-Fuera de dominio, sobre los 31.779 clips de In-the-Wild (sin ajuste alguno sobre ese conjunto): EER 18,0 % (sd 1,5) y AUC 0,888. El habla real es la principal fuente de error: con la regla de la demo, el 15,7 % de los clips reales de In-the-Wild se muestran como "Likely AI-generated" y el 34,6 % como inciertos, mientras que se detecta el 83,2 % de los clips falsos.
+Fuera de dominio, sobre los 31.779 clips completos de In-the-Wild (sin ajuste alguno): EER 18,0 % (sd 1,5), AUC 0,888. Con la regla de decision de la demo, el 15,7 % de los clips reales de In-the-Wild se clasifican como "probablemente generados por IA" y el 34,6 % como inciertos, mientras que se detecta el 83,2 % de los clips falsos. El habla real es la principal fuente de error.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 0,2 GB, por lo que el grafo ONNX cabe holgadamente en memoria de CPU y en cualquier GPU consumer.
-- GPU recomendadas: no se especifican; al ser un grafo ONNX pequeno, cualquier GPU consumer (por ejemplo, RTX 3060 o superior) es suficiente, y la ejecucion en CPU es viable.
-- Cabe en GPU consumer: si, sin restricciones practicas conocidas.
-- Opciones de despliegue: `onnxruntime` (Python), ejecucion en navegador via ONNX Runtime Web (la demo oficial funciona en cliente), y cualquier runtime compatible con ONNX.
+- VRAM estimada para inferencia: el repo ocupa 0,2 GB y el grafo ONNX se distribuye en float32; la huella en memoria es del orden de cientos de MB, apta para CPU.
+- GPU recomendadas: no se requieren GPU dedicadas; funciona en CPU con ONNX Runtime. Cualquier GPU consumer (por ejemplo, RTX 3060 o superior) aceleraria la inferencia, pero no se publican datos especificos.
+- Cabe en GPU consumer y en portatiles sin GPU discreta.
+- Opciones de despliegue: ONNX Runtime (Python, navegador via WebAssembly/WebGPU), integracion en pipelines personalizados; no se proporcionan artefactos para vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador de audio).
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con otros detectores en la informacion disponible. Como referencia interna, el propio modelo reporta EER de 1,7 % en ASVspoof 2019 LA limpio y 18,0 % en In-the-Wild, pero no se ofrecen cifras de sistemas alternativos (por ejemplo, AASIST o RawNet2) en la documentacion proporcionada.
+| Modelo | Tipo | Enfoque | EER reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| VoiceGuard (WavLM L6 + MLP) | Clasificador de audio en ONNX | WavLM congelado capa 6 + MLP calibrado | 1,7 % ASVspoof 2019 LA limpio; 18,0 % In-the-Wild | MIT | Hugging Face, repo 0,2 GB |
+| WavLM Base+ (Chen et al., 2022) | Encoder de habla auto-supervisado | Preentrenamiento auto-supervisado | No aplica como detector sin cabeza | MIT (segun publicacion original) | Hugging Face, Microsoft |
+| AASIST (Jung et al., 2022) | Detector anti-spoofing end-to-end | Grafos atencionales sobre espectrogramas | Linea base habitual en ASVspoof 2019 LA; valor exacto no disponible en esta ficha | No disponible | GitHub, Hugging Face |
+| Modelos anti-spoofing de la competicion ASVspoof 2019 | Sistemas participantes | Diversas arquitecturas | Variable; EER frecuentemente por debajo del 3 % en LA | Segun participante | No disponible |
+
+Los datos de los modelos comparables no estan presentes en la informacion proporcionada mas alla de referencias generales; cualquier cifra adicional deberia consultarse en las fuentes originales.
 
 ## Limitaciones y advertencias
 
-- Uso exclusivamente de investigacion: la model card indica explicitamente que no es una herramienta forense, que no debe usarse por si sola para decidir si una grabacion es genuina y que no sustituye a comprobaciones bancarias, de plataforma o policiales.
-- Entrenado con un unico corpus en ingles de grabaciones de estudio; las notas de voz reales de aplicaciones de mensajeria o reproducidas por un altavoz pueden marcarse como generadas por IA (se detectaron falsos positivos en una nota de voz de WhatsApp).
-- La calibracion ajustada sobre audio limpio no transfiere a lineas telefonicas ruidosas ni a In-the-Wild: las probabilidades son demasiado confiadas en esos dominios, aunque el ordenamiento (ranking) se mantiene.
-- Solo analiza los primeros 4 segundos del clip; los clips mas cortos o con la parte relevante fuera de esa ventana pueden degradar el resultado.
-- En In-the-Wild, el 15,7 % de los clips reales se clasifican como "Likely AI-generated" y el 34,6 % como inciertos con la regla de la demo, lo que implica una tasa de falsos positivos alta en audio real.
-- La licencia es MIT pero la model card anade la etiqueta `research-only`; conviene aclarar el alcance de uso comercial antes de integrarlo en produccion.
-- No se declaran idiomas soportados ni datos de sesgo mas alla del corpus de entrenamiento.
+- Uso solo para investigacion segun el autor; no es una herramienta forense y no debe emplearse por si sola para decidir si una grabacion es autentica.
+- Entrenado con un unico corpus en ingles de grabaciones de estudio (ASVspoof 2019 LA); el comportamiento fuera de ese dominio es incierto.
+- Las notas de voz reales de aplicaciones de mensajeria o reproducidas por un altavoz pueden clasificarse erroneamente como generadas por IA (el autor reporta falsos positivos en notas de voz de WhatsApp).
+- La calibracion ajustada en audio limpio no transfiere bien a lineas telefonicas ruidosas ni a In-the-Wild: las probabilidades son demasiado confiadas en esos dominios, aunque el ranking relativo se mantiene.
+- Solo procesa los primeros 4 segundos del audio; clips mas largos requieren troceado y agregacion externos.
+- En In-the-Wild el 15,7 % de clips reales se etiquetan como "probablemente generados por IA" y el 34,6 % como inciertos con la regla de la demo, lo que implica una tasa elevada de falsos positivos.
+- No sustituye comprobaciones bancarias, de plataforma o policiales; no debe decidir acciones sobre personas.
+- Aunque la licencia es MIT, las etiquetas y la model card indican explicitamente "research-only", lo que introduce una ambiguedad en cuanto a uso comercial que conviene aclarar con el autor antes de desplegar en produccion.
+- No se especifican sesgos demograficos, de acento ni de genero en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/MHkhan50/voiceguard-wavlm-l6-mlp
-- Demo en Hugging Face Spaces: https://huggingface.co/spaces/MHkhan50/voiceguard-fake-voice-check
-- Articulo (Zenodo): https://doi.org/10.5281/zenodo.24141726
-- Software, notebooks y resultados (Zenodo): https://doi.org/10.5281/zenodo.24139946
+- Paper (Zenodo): https://doi.org/10.5281/zenodo.24141726
+- Software y resultados (Zenodo): https://doi.org/10.5281/zenodo.24139946
 - Repositorio GitHub: https://github.com/MHKhan50/voiceguard-crosslingual-audio-deepfake-detection
-- ORCID del autor: https://orcid.org/0009-0001-2570-5686
-- Pagina del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
+- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/MHkhan50/voiceguard-fake-voice-check
+- Perfil del autor: https://masmatixinnovations.co.uk/muzammal-hussain.html
+- WavLM (Chen et al., 2022): https://arxiv.org/abs/2110.13900
+- ASVspoof 2019 (Wang et al., 2020): https://arxiv.org/abs/1911.01601

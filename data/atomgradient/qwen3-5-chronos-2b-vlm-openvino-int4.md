@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-2B-VLM-OpenVINO-INT4 es un paquete de inferencia para CPU x86_64 publicado por AtomGradient que adapta el modelo base Qwen/Qwen3.5-2B (un vision-language model de 2B parametros) a grafos intermedios de OpenVINO en cuantizacion INT4, acompanados de dos puentes de manifold firmados (`chronos_coupling.v9rk` y `chronos_coupling_vision.v9rk`) para el runtime nativo en C++ de Chronos v0.6.17.
+Qwen3.5-Chronos-2B-VLM-OpenVINO-INT4 es un paquete de modelo `llm_vlm` (lenguaje y vision) publicado por AtomGradient, derivado de la familia Qwen3.5 en su variante de 2B parametros y empaquetado en formato OpenVINO con cuantizacion INT4 para inferencia en dispositivo. El paquete se presenta como parte del ecosistema Chronos v0.7.0, que anade un puente continuo de "role-manifold" de 256 dimensiones y enrutado automatico entre backend (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencia declarada inferior a 2 ms, junto con arbitraje Tier-2 sin texto (`VSP1`) y relay Path B.
 
-El objetivo del paquete es habilitar preguntas y respuestas visuales (visual Q&A) y memoria espacial persistente ("zero-token Z_256 spatial memory") directamente sobre CPU Intel/AMD x86_64, sin requerir GPU ni acceso a la nube. Se distribuye con licencia Apache-2.0 y un tamano de repositorio de 2,4 GB, coherente con un modelo de 2B parametros cuantizado a INT4 junto con los artefactos de vision y los puentes Chronos.
+El modelo esta orientado a despliegue on-device y a aprendizaje continuo (continual learning), no a servir como modelo generalista de frontera. Su relevancia actual reside en la combinacion de cuantizacion INT4 con OpenVINO y enrutado multi-backend para ejecucion local en hardware heterogeneo, algo poco habitual en paquetes derivados de modelos Qwen.
 
-Su relevancia radica en el enfoque on-device y continual-learning: en lugar de un simple checkpoint de pesos, el repositorio empaqueta subgrafos OpenVINO (`openvino_vision_embeddings_*`, `openvino_text_embeddings_model`, `openvino_language_model`) y una capa de memoria espacial gestionada por el runtime Chronos, pensada para escenarios de robotica, vision industrial o agentes locales con presupuesto de computo limitado.
+La informacion publicada en la model card es escasa: no se detallan datos de entrenamiento, benchmarks ni especificaciones completas de contexto o idiomas, por lo que varias filas de la ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language model basado en Qwen3.5-2B, exportado a subgrafos OpenVINO IR (vision embeddings, text embeddings, language model) |
-| Parametros totales | 2B (segun el nombre del modelo y el modelo base Qwen/Qwen3.5-2B) |
-| Parametros activos | no disponible |
+| Arquitectura | No disponible (derivado de Qwen3.5, familia transformer; multimodal VLM) |
+| Parametros totales | 2B (segun el nombre del paquete) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (unica cuantizacion publicada en este repositorio) |
+| Tipos de cuantizacion | INT4 (formato OpenVINO) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | OpenVINO IR (subgrafos `openvino_vision_embeddings_*`, `openvino_text_embeddings_model`, `openvino_language_model`) + puentes Chronos `.v9rk` |
+| Formato de pesos | OpenVINO (INT4); tamano del repo 2,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El paquete no entrena un modelo nuevo: adapta Qwen/Qwen3.5-2B a grafos intermedios de OpenVINO en precision INT4 para ejecucion en CPU x86_64. La arquitectura subyacente es la de un vision-language model de tipo transformer con un codificador de vision que produce embeddings visuales y un modelo de lenguaje que consume texto y embeddings de imagen. El repositorio descompone el modelo en tres subgrafos OpenVINO (`openvino_vision_embeddings_*`, `openvino_text_embeddings_model` y `openvino_language_model`) para permitir su carga modular por parte del runtime.
+La model card no describe la arquitectura interna del modelo base Qwen3.5-Chronos-2B-VLM ni detalla el proceso de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Por el nombre y las etiquetas (`qwen3_5`, `llm_vlm`, `chronos`) se infiere que es un modelo de lenguaje y vision derivado de Qwen3.5 de 2B parametros, adaptado y empaquetado dentro del ecosistema Chronos.
 
-Sobre esa base se anaden dos puentes de manifold firmados, `chronos_coupling.v9rk` (identificador `0x1c9 VSP1`) y `chronos_coupling_vision.v9rk` (`0x59`), que conectan el modelo con el runtime Chronos v0.6.17. Segun la model card, estos puentes habilitan "zero-token Z_256 spatial memory", es decir, una memoria espacial indexada por loci que el runtime puede consultar sin consumir tokens de contexto del modelo. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo fases de RLHF o DPO.
+La innovacion tecnica destacable que si aparece documentada es el componente Chronos v0.7.0: un puente continuo de manifold de roles de 256 dimensiones con firma, enrutado automatico entre backends (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`) con latencia declarada `< 2 ms`, arbitraje Tier-2 sin texto (`VSP1`) y relay Path B. Se trata de infraestructura de inferencia y orquestacion, no de una innovacion en la arquitectura del transformer en si.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas visuales (visual Q&A) mediante la API `vlm.describe(prompt, image_path)`.
-- Descripcion de imagenes y escenas a partir de una ruta de fichero local.
-- Memoria espacial persistente por loci (`brain.vlm_observe_and_remember(image_path, spatial_locus)` y `brain.ask(pregunta)`), gestionada por el runtime Chronos.
-- Ejecucion on-device en CPU x86_64 Intel/AMD mediante OpenVINO, sin GPU.
-- Flujo "lockless" segun la model card, orientado a entornos de baja latencia y sin bloqueos.
-- Capacidad de continual-learning implicita en el diseno Chronos (etiqueta `continual-learning`), aunque no se detalla el mecanismo en la informacion disponible.
-- Soporte de tool calling, function calling, agentes multi-paso, modo thinking, audio u otras modalidades: no disponible en la informacion proporcionada.
+- Generacion de texto y procesamiento multimodal (etiqueta `llm_vlm`), con soporte de vision por la designacion VLM.
+- Inferencia on-device mediante OpenVINO con cuantizacion INT4.
+- Enrutado automatico entre multiples backends de aceleracion (Metal, CUDA, OpenVINO, Vulkan, CPU SIMD) con latencia declarada inferior a 2 ms.
+- Aprendizaje continuo (etiqueta `continual-learning`).
+- Arbitraje Tier-2 sin texto (`VSP1`) y relay Path B como mecanismos de orquestacion.
+- Soporte de tool calling, agentes, razonamiento multi-paso o modo de pensamiento: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inspeccion visual en linea de produccion: el modelo puede describir una imagen capturada por una camara industrial (`vlm.describe`) en CPU x86_64, lo que permite desplegarlo en un PC industrial o un mini-PC sin GPU junto a la linea de montaje.
-- Robotica movil con memoria espacial: usando `brain.vlm_observe_and_remember` con un `spatial_locus` (por ejemplo, `bay_north`), el sistema registra que objeto se observo en cada zona y responde despues con `brain.ask`, lo que resulta adecuado para robots de almacen o AMR que necesitan recordar el estado de su entorno sin consumir contexto del LLM.
-- Asistencia a operarios en mantenimiento: un tecnico fotografia un componente y el modelo responde preguntas sobre la escena en local, evitando enviar imagenes a servicios en la nube por requisitos de confidencialidad.
-- Vigilancia y monitorizacion de recintos: el modelo procesa fotogramas periodicos (`frame_north.png` en el ejemplo de la model card) y alimenta una memoria espacial consultable, util para sistemas de seguridad on-premise.
-- Prototipado de agentes multimodales en entornos sin GPU: al ejecutarse en OpenVINO CPU con INT4, permite desarrollar y validar flujos de VLM en portatiles o servidores sin acelerador dedicado.
-- Documentacion visual automatizada: generacion de descripciones concisas de imagenes para catalogos, inventarios o archivos, ejecutada localmente sobre CPU.
-- Integracion en pipelines C++ nativos: el runtime `v9_openvino_vlm` de Chronos v0.6.17 permite incrustar el modelo en aplicaciones C++ existentes sin depender de Python en produccion (Python se usa solo para la descarga y las pruebas).
+- Inferencia local en portatiles y equipos de escritorio sin GPU dedicada: el paquete INT4 para OpenVINO permite ejecutar un VLM de 2B en CPU con aceleracion SIMD, adecuado para prototipos y aplicaciones de escritorio.
+- Aplicaciones de vision en dispositivo: al ser un VLM, puede emplearse para descripcion de imagenes o extraccion de informacion visual en escenarios donde no se quiere enviar datos a la nube.
+- Sistemas con hardware heterogeneo: el enrutado automatico de Chronos entre Metal, CUDA, OpenVINO, Vulkan y CPU simplifica el despliegue en flotas con GPUs y CPUs mezcladas.
+- Experimentacion en aprendizaje continuo: la etiqueta `continual-learning` y el ecosistema Chronos apuntan a escenarios de investigacion sobre actualizacion incremental del modelo en dispositivo.
+- Orquestacion de agentes con arbitraje sin texto: el mecanismo VSP1 Tier-2 y el relay Path B pueden usarse en pipelines donde se necesita enrutar peticiones entre modelos o roles sin pasar por texto intermedio.
+- Entornos con requisitos de privacidad: la ejecucion local con OpenVINO evita el envio de datos a servicios externos, util en aplicaciones sensibles.
+- Evaluacion comparativa de cuantizacion: util como referencia para medir el impacto de INT4 en un VLM de 2B frente a versiones en precision completa.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el modo principal, ya que el paquete esta disenado para CPU x86_64 con OpenVINO. El repositorio ocupa 2,4 GB, lo que da una cota superior del espacio en disco necesario; el consumo en RAM durante la inferencia no se detalla.
-- GPU recomendadas: no disponible; el paquete se presenta explicitamente como ejecucion en CPU Intel/AMD x86_64.
-- Compatibilidad con GPU de consumo: no disponible para este paquete concreto (INT4 OpenVINO CPU). El modelo base Qwen3.5-2B podria ejecutarse en GPU de consumo en otras distribuciones, pero no se documenta en este repositorio.
-- Opciones de despliegue: runtime Chronos v0.6.17 (`v9_openvino_vlm`) en C++ nativo; paquetes Python `chronos-learn` y `chronos-infer` (`ChronosBrain`, `VLMSession`); descarga via `hf download`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el repo ocupa 2,5 GB en INT4; la inferencia requiere aproximadamente esa huella mas overhead de runtime OpenVINO, aunque no se especifica oficialmente.
+- GPU recomendadas: no disponible; el paquete declara soporte de multiples backends (`APPLE_METAL`, `CUDA`, `OPENVINO`, `VULKAN`, `CPU_SIMD`).
+- Cabe en GPU de consumo: si, por el tamano de 2B en INT4 (2,5 GB), es compatible con GPUs de consumo tipicas, aunque no se confirma oficialmente.
+- Opciones de despliegue: OpenVINO como runtime principal; el ecosistema Chronos v0.7.0 (`chronos-learn`, `chronos-infer`) como capa de orquestacion. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el enrutado `AUTO` declara `< 2 ms`; no se publican cifras de latencia de generacion ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / despliegue | Licencia | Notas |
-|---|---|---|---|---|---|
-| Qwen3.5-Chronos-2B-VLM-OpenVINO-INT4 | 2B | no disponible | OpenVINO INT4 + Chronos `.v9rk`, CPU x86_64 | Apache-2.0 | Memoria espacial Chronos, on-device |
-| Qwen/Qwen3.5-2B | 2B | no disponible | Pesos originales (no especificado) | no disponible en la informacion | Modelo base del que deriva el paquete |
-| Otros VLM de ~2B (p. ej. familia Qwen2-VL 2B) | ~2B | no disponible | safetensors / GGUF / etc. | no disponible | Alternativas de la misma categoria; datos no verificados en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Qwen3.5-Chronos-2B-VLM-OpenVINO-INT4 | 2B | no disponible | Apache-2.0 | OpenVINO INT4 |
+| Qwen2.5-VL-3B (referencia de la familia) | 3B | no disponible en esta ficha | Apache-2.0 | safetensors |
+| Gemma 3 4B (referencia multimodal) | 4B | no disponible en esta ficha | Licencia Gemma | safetensors |
 
-La comparativa se limita al modelo base citado en la model card (Qwen/Qwen3.5-2B) y a la categoria generica de VLM de ~2B; no se dispone de datos verificados de benchmarks ni de especificaciones de contexto para establecer una comparacion cuantitativa.
+La comparativa se ofrece solo a nivel de categoria (VLM pequenos de 2-4B); no se dispone de datos de rendimiento del modelo evaluado para comparar numericamente.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-17: es un paquete muy reciente y sin validacion comunitaria visible.
-- Depende de un runtime propietario o especifico (Chronos v0.6.17, `chronos-learn`, `chronos-infer`) y de puentes `.v9rk` firmados; no es un checkpoint estandar cargable con transformers, vLLM o llama.cpp.
-- La cuantizacion INT4 puede degradar la precision del modelo respecto al Qwen3.5-2B original; no se publican evaluaciones que cuantifiquen esa perdida.
-- No se especifican los idiomas soportados ni la longitud de contexto, lo que impide garantizar un comportamiento multilingue o conversaciones largas.
-- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base adaptado.
-- La licencia Apache-2.0 permite uso comercial, pero deben respetarse las atribuciones indicadas en `NOTICE.md` y `LICENSE-weights.txt`.
-- La memoria espacial "zero-token Z_256" es una funcionalidad del runtime Chronos, no del modelo en si; su comportamiento y persistencia dependen de la version del runtime y de los puentes firmados.
-- No se documenta el soporte de tool calling, agentes ni modo thinking; no debe asumirse su disponibilidad en produccion.
+- La model card es muy escasa: no se documentan datos de entrenamiento, benchmarks, contexto ni idiomas, lo que dificulta evaluar su calidad.
+- El paquete depende del ecosistema propietario Chronos (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`); sin esas librerias no es directamente utilizable como modelo estandar.
+- La cuantizacion INT4 puede degradar la calidad respecto a la version en precision completa, especialmente en tareas de vision y razonamiento; no se publican metricas de esa degradacion.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible.
+- El numero de descargas (40) y likes (0) sugiere un modelo poco validado por la comunidad.
+- Licencia Apache-2.0 declarada, pero la model card remite a `NOTICE.md` y `LICENSE-weights.txt` para atribucion y licencia de pesos upstream; conviene revisarlos antes de uso comercial.
+- No se especifica si el modelo soporta tool calling ni agentes, por lo que no debe asumirse en produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-2B-VLM-OpenVINO-INT4
-- Modelo base citado: https://huggingface.co/Qwen/Qwen3.5-2B
+- `NOTICE.md` y `LICENSE-weights.txt`: referenciados en la model card dentro del repositorio de Hugging Face.
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.

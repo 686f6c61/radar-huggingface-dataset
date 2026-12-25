@@ -1,90 +1,97 @@
 # Hooshaai/llava-qwen-0.5b-granite-hybrid-scienceqa
 
 ## Resumen
-llava-qwen-0.5b-granite-hybrid-scienceqa es un checkpoint experimental publicado por el usuario Hooshaai dentro del ecosistema NeuralOps, una librería de "cirugía de atención" que sustituye bloques de atención estándar por operadores híbridos en modelos preentrenados. El modelo parte de llava-hf/llava-interleave-qwen-0.5b-hf, un VLM de 0,5 mil millones de parámetros con torre visual SigLIP congelada, proyector MLP de dos capas y decodificador Qwen2 de 24 capas (D=1024, 16 cabezas, head_dim=64), y aplica el operador `granite_hybrid` sobre 18 de las 24 capas del decodificador.
 
-El problema que aborda es la experimentación con arquitecturas híbridas (atención + Mamba-2 + MoE con LoRA) mediante destilación de conocimiento, manteniendo anclas cuadráticas en capas concretas [3, 7, 11, 15, 19, 23] y congelando la torre visual, el proyector, los MLP y los embeddings. El resultado se evalúa sobre el subconjunto con imagen de ScienceQA (validación), un benchmark de razonamiento visual STEM.
+`llava-qwen-0.5b-granite-hybrid-scienceqa` es un checkpoint multimodal de tipo vision-language model publicado por el usuario Hooshaai dentro del ecosistema NeuralOps. Parte del modelo base `llava-hf/llava-interleave-qwen-0.5b-hf` (torre visual SigLIP congelada, proyector MLP de dos capas y decodificador Qwen2 de 24 capas con dimension 1024) y aplica una "cirugia de atencion" sobre 18 de las 24 capas del decodificador, sustituyendo la atencion cuadratica por un bloque hibrido denominado `GraniteHybridBlock` que combina atencion, Mamba-2 y un FFN MoE con LoRA mediante una puerta de fusion.
 
-Es relevante ahora como artefacto de investigación reproducible: documenta telemetría de entrenamiento completa, un manifiesto quirúrgico y una reducción del 53,1 % del peso en disco frente al modelo base en FP16. No obstante, el propio autor reporta una caída de precisión frente al profesor (63,75 % → 33,12 %), por lo que debe tratarse como un experimento de arquitectura, no como un modelo listo para producción.
+El modelo se ha afinado por destilacion de conocimiento sobre el subconjunto con imagenes de ScienceQA (STEM visual), y se distribuye como un delta quirurgico en `attention_weights.safetensors` de 798,22 MB, un 53,1 % mas pequeno que el base en FP16 (1,66 GB). Su relevancia es fundamentalmente experimental: sirve como banco de pruebas reproducible para evaluar tecnicas de atencion hibrida y cirugia de capas en modelos multimodales pequenos, no como un modelo listo para produccion.
+
+Con 0,5B de parametros en el decodificador, contexto e idiomas limitados al ingles y una precision declarada de 33,12 % en ScienceQA, el checkpoint esta orientado a investigacion sobre eficiencia arquitectonica y destilacion, mas que a despliegues reales de usuario final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: atención + Mamba-2 + MoE con LoRA (`GraniteHybridBlock`), sobre decodificador Qwen2 con torre visual SigLIP |
-| Parametros totales | 0,5 mil millones (modelo base LLaVA-Qwen-0.5B); no se especifica el recuento exacto tras la cirugía |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en FP16 safetensors) |
-| Idiomas soportados | en |
+| Arquitectura | LLaVA interleaved (SigLIP vision tower + MLP projector + decodificador Qwen2 de 24 capas, D=1024, H=16, head_dim=64) con `GraniteHybridBlock` en 18/24 capas: atencion + Mamba-2 + fusion con puerta sigmoide + FFN MoE con LoRA |
+| Parametros totales | No disponible de forma explicita; el modelo base es de ~0,5B en el decodificador. El artefacto distribuido pesa 798,22 MB en FP16 (delta quirurgico) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en FP16 safetensors; no se documentan variantes GGUF/AWQ/GPTQ) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (`attention_weights.safetensors`, deltas quirúrgicos modulares) |
+| Formato de pesos | safetensors (`attention_weights.safetensors`) + `surgical_manifest.json`, `config.json`, tokenizer BPE |
 
 ## Arquitectura y entrenamiento
-El bloque `GraniteHybridBlock` sigue el flujo x_in → [Attention; Mamba-2] → fusión con puerta → MoE FFN → x_out. La puerta de fusión `sigmoid(lora_alpha)` se inicializa con `lora_alpha = +6.0`, de modo que sigmoid ≈ 0,9975 y la rama de atención domina al inicio del entrenamiento, igualando al profesor preentrenado. La cirugía afecta a 18 de las 24 capas del decodificador (`hybrid_3_1`), modificando `self_attn` y los layernorms entrenados; se congelan la torre SigLIP (27 capas), el proyector multimodal, los MLP del decodificador, los embeddings y seis capas ancla cuadráticas en los índices [3, 7, 11, 15, 19, 23].
 
-El entrenamiento se realizó mediante destilación de conocimiento con la arquitectura de caché offline de representaciones de NeuralOps (§21.1), sobre una única NVIDIA GeForce RTX 3090 (24 GB) con 0 MB de VRAM del profesor en GPU. Se ejecutaron 134 pasos de optimización (42 en etapa 1, 92 en etapa 2) en 120,7 segundos, con un pico de VRAM de 21.868 MB. El dataset de evaluación es derek-thomas/ScienceQA; no se detalla la composición exacta del conjunto de entrenamiento ni si hubo RLHF o DPO.
+El modelo hereda la arquitectura LLaVA interleaved de `llava-hf/llava-interleave-qwen-0.5b-hf`: una torre visual SigLIP congelada de 27 capas, un proyector MLP de dos capas que mapea embeddings visuales al espacio del decodificador, y un decodificador Qwen2 de 24 capas con dimension oculta 1024, 16 cabezas y head_dim 64. Sobre esa base, la cirugia NeuralOps reemplaza la atencion en 18 de las 24 capas por un `GraniteHybridBlock` con ruta dual `[Attention; Mamba-2]` seguida de fusion con puerta sigmoide (`sigmoid(lora_alpha)`) y un FFN MoE con LoRA. Se conservan 6 capas de atencion cuadratica como anclas en los indices `[3, 7, 11, 15, 19, 23]`. La inicializacion de `lora_alpha` a +6,0 hace que `sigmoid` valga ~0,9975, de modo que en el paso 0 la rama Mamba contribuye practicamente cero y el modelo arranca como atencion pura, igualando al profesor preentrenado.
+
+El entrenamiento es una destilacion offline mediante la arquitectura de cache de representaciones de NeuralOps, ejecutada en una NVIDIA GeForce RTX 3090 de 24 GB con 0 MB de VRAM del profesor en GPU. Se realizaron 134 pasos de optimizacion (42 en la etapa 1 y 92 en la etapa 2) en 120,7 segundos, con un pico de VRAM de 21.868 MB. Los componentes congelados son la torre visual SigLIP, el proyector multimodal, las 6 capas de atencion ancla, los MLP del decodificador y los embeddings. Solo se modifican y guardan las `self_attn` de las 18 capas hibridas y los layernorms entrenados del decodificador.
 
 ## Capacidades
-- Generación de texto e imagen-texto conversacional (pipeline `image-text-to-text`).
-- Respuesta a preguntas visuales sobre contenido STEM con imágenes (ScienceQA).
-- Razonamiento multimodal básico sobre diagramas y figuras científicas.
-- Soporte de plantilla de chat (`chat_template.json` incluido).
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas al inglés según la model card.
-- No se documentan modos de pensamiento, audio ni vídeo.
+
+- Generacion de texto condicionada por imagen (image-text-to-text) en tareas de razonamiento visual STEM.
+- Respuesta a preguntas visuales de opcion multiple sobre ScienceQA (ciencias naturales, diagramas y figuras).
+- Conversacion multimodal basica con plantilla de chat (`chat_template.json`).
+- Capacidad multilingue limitada: solo ingles.
+- No se documenta soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se documenta modo de pensamiento (thinking mode), audio ni video.
+- La rama Mamba-2 y el FFN MoE con LoRA son la innovacion tecnica principal, orientada a reducir coste computacional de la atencion en capas profundas.
 
 ## Casos de uso
-- Investigación en arquitecturas híbridas: sirve como referencia reproducible para estudiar el efecto de sustituir atención por bloques atención + Mamba-2 + MoE en un VLM pequeño, con manifiesto quirúrgico y telemetría incluidos.
-- Experimentos de destilación de conocimiento: el checkpoint documenta el pipeline de caché offline de representaciones y permite replicar la metodología en una sola GPU de 24 GB.
-- Evaluación comparativa de operadores de atención: al publicar métricas pre-KD y post-KD sobre ScienceQA, facilita comparaciones entre operadores del "attention zoo" de NeuralOps.
-- Docencia y divulgación técnica: un VLM de 0,5 B con artefacto de 798 MB es manejable para demostrar cirugía de modelos y análisis de deltas de pesos.
-- Análisis de compresión de artefactos: la reducción del 53,1 % frente al FP16 base permite estudiar técnicas de serialización selectiva de pesos.
-- Pruebas de integración con la librería `neuralops.hub`: útil para validar la API `load_surgeried_model` y flujos de carga de deltas quirúrgicos.
-- No se recomienda para atención al cliente, generación de código en producción ni tareas de razonamiento visual de alta precisión, dado el bajo rendimiento reportado.
+
+- Investigacion en arquitecturas hibridas atencion-Mamba: el checkpoint permite reproducir el efecto de sustituir atencion cuadratica por `GraniteHybridBlock` en modelos multimodales pequenos, comparando contra el profesor original en ScienceQA.
+- Destilacion de conocimiento multimodal en hardware de consumo: el flujo NeuralOps con cache offline de representaciones demuestra que se puede destilar un VLM de 0,5B en una RTX 3090 con 0 MB de VRAM del profesor, util como receta reproducible.
+- Benchmarking de cirugia de atencion: sirve para medir el impacto de mantener 6 capas de atencion ancla frente a hibridar todas las capas, dado que el autor reporta el delta exacto de precision y perplejidad.
+- Prototipado de asistentes educativos en ciencias: con 33,12 % de precision en ScienceQA, es adecuado para demos internas y validacion de pipelines educativos, no para tutoria real de estudiantes.
+- Evaluacion de artefactos comprimidos: el delta safetensors de 798 MB (53,1 % menor que el base FP16) permite estudiar tecnicas de serializacion selectiva de pesos en entornos con almacenamiento limitado.
+- Base para experimentos de eficiencia en inferencia: la combinacion de Mamba-2 y MoE con LoRA abre lineas de trabajo sobre latencia y memoria en GPUs consumer, aunque el autor no publica curvas de rendimiento comparativas.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Teacher baseline | Pre-KD / zero-shot | Post-KD / final | Delta |
-|---|---:|---:|---:|---:|
-| Accuracy (%) en ScienceQA (Image-Bearing STEM Subset, validation) | 63,75 | 46,25 | 33,12 | -13,13 |
-| Perplexity en ScienceQA (Image-Bearing STEM Subset, validation) | 2,45 | 1.245.460,23 | 6,92 | -1.245.453,31 |
+Resultados declarados por el autor en el `model-index` de la model card (no verificados):
 
-Los valores proceden del model-index del autor y están marcados como no verificados (`verified: false`). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | Teacher baseline | Pre-KD / Zero-shot | Post-KD / Final | Delta |
+|---|---:|---:|---:|---:|
+| Accuracy (%) | 63,75 | 46,25 | 33,12 | -13,13 |
+| Perplexity (PPL) | 2,45 | 1.245.460,23 | 6,92 | -1.245.453,31 |
+
+Tarea: visual question answering sobre ScienceQA (Image-Bearing STEM Subset, split validation), dataset `derek-thomas/ScienceQA`. Observacion relevante: el modelo final obtiene menos precision que el estado zero-shot previo a la destilacion (33,12 % frente a 46,25 %), aunque la perplejidad se reduce drasticamente desde valores degenerados. El autor no publica comparaciones con otros modelos en la model card.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el artefacto de pesos ocupa 798,22 MB en FP16; con overhead de activaciones y torre visual, se estima un consumo moderado, aunque no se publica una cifra oficial de VRAM de inferencia.
-- GPU de entrenamiento documentada: NVIDIA GeForce RTX 3090 (24 GB), con pico de 21.868 MB.
-- Cabe en GPU de consumo: sí, por tamaño del artefacto (menos de 1 GB de pesos) es compatible con GPUs consumer de gama media-alta; no se especifican modelos concretos.
-- Opciones de despliegue: la carga se realiza mediante `neuralops.hub.load_surgeried_model`; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles. El tiempo de entrenamiento reportado es de 120,7 s para 134 pasos, pero no se aportan métricas de inferencia.
+
+- VRAM estimada para inferencia: no disponible de forma explicita. El artefacto de pesos pesa 798,22 MB en FP16, por lo que la inferencia completa (pesos + activaciones + cache KV + torre visual) deberia caber comodamente en GPUs de 8-12 GB, aunque el autor no publica mediciones de inferencia.
+- GPU recomendadas: el entrenamiento se realizo en una RTX 3090 (24 GB) con pico de 21.868 MB, lo que indica que el proceso de destilacion necesita ~22 GB. La inferencia, al ser sobre un modelo de 0,5B, deberia ser viable en RTX 3060/4060 (8-12 GB) y superiores.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU consumer con 8 GB o mas, dado el tamano del checkpoint.
+- Opciones de despliegue: la model card solo documenta carga via `neuralops.hub.load_surgeried_model`. No se documenta soporte en vLLM, llama.cpp, Ollama, TGI ni transformers estandar, y el formato de delta quirurgico con `surgical_manifest.json` sugiere que requiere el runtime NeuralOps para reconstruir el modelo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ScienceQA (val, subconjunto con imagen) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| llava-qwen-0.5b-granite-hybrid-scienceqa | 0,5 B (base) | no disponible | 33,12 % accuracy / 6,92 PPL | MIT | Hugging Face (37 descargas) |
-| llava-hf/llava-interleave-qwen-0.5b-hf (profesor) | 0,5 B | no disponible | 63,75 % accuracy / 2,45 PPL | no disponible en esta ficha | Hugging Face |
-| Otros VLM pequeños comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | ScienceQA acc. | Licencia | Disponibilidad |
+|---|---|---:|---:|---|---|
+| `llava-qwen-0.5b-granite-hybrid-scienceqa` | ~0,5B (decodificador) | No disponible | 33,12 % (autor, no verificado) | MIT | HF + runtime NeuralOps |
+| `llava-hf/llava-interleave-qwen-0.5b-hf` (base/teacher) | ~0,5B | No disponible | 63,75 % (declarado como baseline) | No disponible en la informacion | HF |
+| Otros VLM de ~0,5B (p. ej. variantes LLaVA-Qwen pequenas) | ~0,5B | No disponible | No disponible | No disponible | No disponible |
 
-La comparativa se limita al modelo base, ya que la información proporcionada no incluye datos de otros VLM pequeños de la misma categoría.
+La unica comparacion solida disponible en la informacion es frente al propio modelo base: el checkpoint quirurgico reduce el artefacto en 903,13 MB (-53,1 %) pero pierde 30,63 puntos de precision en ScienceQA respecto al teacher (63,75 % a 33,12 %).
 
 ## Limitaciones y advertencias
-- Caída de precisión significativa frente al profesor: 33,12 % frente a 63,75 % en ScienceQA, con un delta de -13,13 puntos respecto al estado pre-KD (46,25 %).
-- Métricas no verificadas: el model-index marca los resultados como `verified: false`; conviene reproducirlos antes de citarlos.
-- Solo inglés: la model card declara únicamente `en`, sin soporte multilingüe documentado.
-- Riesgo de alucinación elevado en tareas STEM: la perplexity final de 6,92, aunque muy inferior a la pre-KD, sigue siendo alta frente al profesor (2,45).
-- Contexto no documentado: se desconoce la longitud máxima de secuencia soportada, lo que limita su uso en conversaciones largas o documentos extensos.
-- Restricciones de licencia: MIT permite uso comercial, pero el autor enlaza el LICENSE al repositorio NeuralOps; conviene revisar los términos del modelo base LLaVA-Qwen-0.5B.
-- Naturaleza experimental: es un artefacto de investigación con 37 descargas y 0 likes; no hay evidencia de validación en producción.
-- Dependencia de la librería `neuralops`: la carga requiere la API específica del ecosistema, lo que puede dificultar la integración con stacks estándar (Transformers, vLLM).
-- Sesgos: no se documentan análisis de sesgo; al derivar de un modelo base entrenado con datos web, hereda los sesgos de este.
+
+- Precision baja: 33,12 % en ScienceQA, inferior al baseline zero-shot del propio autor (46,25 %) y muy por debajo del teacher (63,75 %). No es apto para uso educativo real sin validacion adicional.
+- Solo ingles: no hay soporte multilingue documentado.
+- Runtime propietario: el checkpoint es un delta quirurgico que depende de NeuralOps (`load_surgeried_model`) y de `surgical_manifest.json`; no se garantiza compatibilidad con transformers, vLLM u otras herramientas estandar.
+- Resultados no verificados: las metricas del `model-index` tienen `verified: false` y provienen del propio autor.
+- Riesgo de alucinacion: como todo VLM de 0,5B, la generacion de respuestas factuales sobre imagenes cientificas puede ser incorrecta con alta frecuencia, especialmente fuera del dominio ScienceQA.
+- Sesgos conocidos: no documentados por el autor; hereda los sesgos del modelo base y del dataset ScienceQA.
+- Licencia MIT: permite uso comercial, pero el modelo base y los componentes derivados pueden tener condiciones adicionales no detalladas en la model card.
+- Longitud de contexto no documentada: no se puede asumir una ventana concreta para conversaciones multi-turno largas.
+- Uso en produccion: no recomendado en su estado actual; el autor no documenta pruebas de robustez, latencia ni seguridad.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-granite-hybrid-scienceqa
+
+- Hugging Face: https://huggingface.co/Hooshaai/llava-qwen-0.5b-granite-hybrid-scienceqa
 - Modelo base: https://huggingface.co/llava-hf/llava-interleave-qwen-0.5b-hf
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
-- Implementación del operador `granite_hybrid`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/granite_hybrid.py
-- Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Implementacion `GraniteHybridBlock`: https://github.com/tahamajs/NeuralOps/blob/main/neuralops/layers/hybrid/granite_hybrid.py
+- Licencia MIT (NeuralOps): https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
 - Dataset ScienceQA: https://huggingface.co/datasets/derek-thomas/ScienceQA

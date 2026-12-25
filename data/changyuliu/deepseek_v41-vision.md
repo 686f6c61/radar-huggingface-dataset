@@ -2,54 +2,49 @@
 
 ## Resumen
 
-DeepSeek-V4.1 Vision (1214) es un codificador de imágenes independiente en BF16 extraído del modelo multimodal DeepSeek-V4.1-Flash-1214, publicado por el usuario ChangyuLiu en Hugging Face. No es un modelo generativo completo, sino el componente de visión del modelo base, empaquetado como modelo de extracción de características de imagen (`image-feature-extraction`) para su uso con la librería Transformers.
+DeepSeek-V4.1 Vision (1214) es un codificador de imágenes independiente en BF16 empaquetado a partir del modelo DeepSeek-V4.1-Flash-1214, publicado por el usuario ChangyuLiu en Hugging Face. No es un modelo generativo de texto, sino un componente de visión: un encoder ViT de 32 capas que procesa parches de 14 × 14 píxeles y devuelve características de 1024 dimensiones por parche, con un proyector opcional de 5120 dimensiones.
 
-El codificador consta de 32 capas que procesan parches de 14 × 14 píxeles y devuelven características de 1024 dimensiones por parche. Un downsampling espacial 3 × 3 y un MLP de dos capas proyectan esas características a 5120 dimensiones, con los pesos del proyector disponibles en el archivo `projector.safetensors`. El repositorio ocupa 1,0 GB y se distribuye bajo licencia MIT.
+Su relevancia radica en que permite reutilizar el encoder visual del modelo base de forma aislada para tareas de extracción de características de imagen, sin cargar el modelo completo. El repositorio incluye las clases de Transformers necesarias para esta arquitectura mediante código personalizado (`trust_remote_code=True`) y los pesos del proyector en `projector.safetensors`.
 
-Su relevancia es práctica: permite reutilizar el encoder de visión de DeepSeek-V4.1-Flash-1214 de forma aislada, sin cargar el modelo de lenguaje completo, lo que facilita tareas de extracción de características, indexación multimodal o integración en pipelines propios.
+El modelo está licenciado bajo MIT y su pipeline declarado es `image-feature-extraction`. El tamaño del repositorio es de 1,0 GB.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | Vision Transformer (ViT) de 32 capas con parches de 14 × 14 y proyector MLP de dos capas |
-| Parametros totales | No disponible (el recuento de parámetros no está verificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión; no se especifica resolución máxima) |
-| Tipos de cuantizacion | No disponible (pesos en BF16) |
-| Idiomas soportados | No disponible (modelo de visión) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (BF16), más `projector.safetensors` |
-| Pipeline | image-feature-extraction |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
-| Librería | transformers (con `trust_remote_code=True`) |
-| Tamaño del repositorio | 1,0 GB |
+| Formato de pesos | safetensors (incluye `projector.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder de visión de 32 capas que divide la imagen en parches de 14 × 14 píxeles y produce características de 1024 dimensiones por parche, con forma `(num_patches, 1024)` para una imagen. El pipeline original aplica un downsampling espacial 3 × 3 seguido de un MLP de dos capas que proyecta las características a 5120 dimensiones; los pesos de ese proyector se incluyen en `projector.safetensors` y se cargan mediante la clase `DeepSeekViTProjector` del módulo dinámico `modeling_deepseek_vit`.
+El modelo es un encoder visual de 32 capas que opera sobre parches de 14 × 14 píxeles y produce características de 1024 dimensiones por parche (`last_hidden_state` con forma `(num_patches, 1024)`). Opcionalmente, un downsampling espacial 3 × 3 seguido de un MLP de dos capas proyecta esas características a 5120 dimensiones, coincidiendo con la representación esperada por el modelo base DeepSeek-V4.1-Flash-1214.
 
-El encoder y el procesador de imágenes siguen la implementación de referencia de la revisión `1589ebaad349c28fa53ee02584ff0b48c1728522` del modelo base DeepSeek-V4.1-Flash-1214. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de ajuste (RLHF/DPO) en esta extracción; el modelo se presenta como un empaquetado del componente de visión ya entrenado, no como un entrenamiento nuevo.
+Los pesos se han extraído del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1214` en una revisión concreta, y tanto el encoder como el procesador de imágenes siguen la implementación de referencia de esa revisión. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre si hubo etapas de ajuste (RLHF/DPO) específicas para el encoder. El repositorio incluye código personalizado (`modeling_deepseek_vit`) que define las clases del encoder y del proyector (`DeepSeekViTProjector`).
 
 ## Capacidades
 
-- Extracción de características de imagen: devuelve un tensor `last_hidden_state` con forma `(num_patches, 1024)` por imagen.
-- Proyección opcional a 5120 dimensiones mediante el proyector incluido (`projector.safetensors`).
-- Procesamiento de imágenes RGB con el `AutoImageProcessor` del repositorio.
-- Integración con Transformers mediante `trust_remote_code=True` y clases dinámicas.
-- Soporte de `image_grid_thw` para reconstruir la rejilla espacial de parches.
-- No es un modelo generativo: no produce texto, no tiene tool calling ni capacidades de agente.
-- Capacidades multilingües: no aplica (modelo de visión).
+- Extracción de características de imagen: devuelve representaciones por parche de 1024 dimensiones.
+- Proyección opcional a 5120 dimensiones mediante el proyector incluido en `projector.safetensors`.
+- Procesamiento de imágenes RGB mediante `AutoImageProcessor` con `trust_remote_code=True`.
+- Integración con la librería Transformers (`AutoModel`, `AutoImageProcessor`).
+- No es un modelo de generación de texto ni de razonamiento.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingües.
+- No se documentan modos especiales (thinking, audio, etc.).
 
 ## Casos de uso
 
-- Indexación y búsqueda multimodal: extraer características de 1024 dimensiones por parche para construir índices vectoriales y recuperar imágenes similares o regiones concretas mediante búsqueda por similitud coseno.
-- Clasificación y detección con cabezas propias: usar las características del encoder como entrada congelada para entrenar clasificadores lineales o cabezas de detección sobre dominios específicos, aprovechando que el encoder ya está preentrenado.
-- Integración en pipelines de visión-lenguaje: sustituir el encoder de visión de un VLM propio cargando este modelo aislado y aplicando el proyector a 5120 dimensiones para alimentar un decodificador de lenguaje.
-- Extracción de características para recuperación documento-imagen: procesar páginas escaneadas y almacenar embeddings por parche para búsqueda de fragmentos concretos dentro de documentos.
-- Preprocesamiento para modelos de segmentación: reutilizar las características espaciales (con `image_grid_thw`) como backbone congelado en arquitecturas de segmentación semántica o de instancias.
-- Evaluación y depuración de modelos multimodales: aislar el encoder para analizar la calidad de las representaciones visuales sin la carga computacional del modelo de lenguaje completo.
-- Prototipado de sistemas de recomendación visual: generar embeddings de producto a partir de imágenes de catálogo y alimentar un motor de recomendación basado en vecinos más cercanos.
+- Búsqueda visual y recuperación de imágenes: usar las características de 1024 dimensiones por parche como embeddings para indexar y recuperar imágenes similares en un motor vectorial.
+- Clasificación de imágenes con cabezas ligeras: congelar el encoder y entrenar un clasificador lineal o MLP sobre las características extraídas para tareas específicas de dominio.
+- Segmentación y detección como backbone: las características por parche con rejilla espacial permiten alimentar cabezas de segmentación o detección.
+- Sistemas multimodal de investigación: reutilizar el encoder visual del modelo base en pipelines propios sin cargar el modelo completo de 1214.
+- Extracción de características para clustering y análisis de datasets de imágenes a gran escala.
+- Preprocesado para modelos de visión-lenguaje: generar las características proyectadas a 5120 dimensiones que espera el modelo base DeepSeek-V4.1-Flash-1214 en su rama visual.
 
 ## Benchmarks y rendimiento
 
@@ -57,35 +52,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 1,0 GB en BF16; el encoder de 32 capas y el proyector caben holgadamente en GPU de consumo, aunque el requisito exacto depende de la resolución de entrada y del número de parches procesados.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM para inferencia en BF16; A100, H100 o RTX 4090 para lotes grandes y mayor resolución.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4070, RTX 4090 y similares, dado el tamaño del repositorio (1,0 GB).
-- Opciones de despliegue: Transformers con `trust_remote_code=True` (vía documentada); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de lenguaje.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 1,0 GB, lo que sugiere pesos en BF16 de un encoder de tamaño moderado; no se dispone del número exacto de parámetros.
+- VRAM estimada para inferencia: no disponible con precisión, pero el tamaño del repositorio indica que cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM; se desconoce el mínimo exacto.
+- Cabe en GPU de consumo (por ejemplo, RTX 3060 o superiores) con alta probabilidad, dado el tamaño del repositorio.
+- Opciones de despliegue: Transformers con `trust_remote_code=True`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1 Vision (1214) | Encoder ViT de 32 capas, 1024-dim por parche | No disponible | No aplica | MIT | Hugging Face (ChangyuLiu) |
-| DeepSeek-V4.1-Flash-1214 (base) | Modelo multimodal completo | No disponible | No disponible | No disponible | Hugging Face (deepseek-ai) |
-| Encoders ViT genéricos (p. ej. CLIP/SigLIP) | Encoder de visión | No disponible en esta ficha | No aplica | Variable | Hugging Face |
+No se dispone de datos suficientes para comparar este modelo con alternativas concretas, ya que no se han publicado parámetros totales, benchmarks ni detalles de entrenamiento. Como referencia cualitativa, se trata de un encoder ViT extraído de DeepSeek-V4.1-Flash-1214, por lo que su comportamiento debería ser equivalente al de la rama visual de ese modelo base.
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la comparación se limita a tipo de componente y licencia.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ChangyuLiu/deepseek_v41-vision | no disponible | no aplica | MIT | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | Hugging Face (modelo base) |
+| Alternativas ViT comparables | no disponible | no aplica | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto ni respuestas; solo devuelve características.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar `modeling_deepseek_vit` antes de usarlo en producción.
-- El recuento de parámetros no está verificado; no debe inferirse el tamaño del modelo a partir de él.
-- No se especifica la resolución máxima de imagen ni el comportamiento con imágenes de relación de aspecto extrema.
-- No hay información sobre sesgos del encoder ni sobre el dataset de entrenamiento del modelo base.
-- La licencia MIT permite uso comercial, pero el modelo base DeepSeek-V4.1-Flash-1214 puede tener sus propias condiciones; conviene revisarlas antes de desplegar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria del empaquetado.
-- Riesgo de alucinación: no aplica directamente al ser un encoder, pero las características pueden no ser adecuadas para tareas fuera de la distribución de entrenamiento del modelo base.
+- No es un modelo generativo: solo produce características de imagen, no texto.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene revisar `modeling_deepseek_vit` antes de usarlo en producción.
+- No se documentan sesgos conocidos ni evaluación de robustez.
+- Riesgo de alucinación no aplica directamente, pero las características extraídas pueden heredar sesgos del modelo base.
+- No se especifican idiomas ni capacidades multilingües.
+- La licencia MIT permite uso comercial, pero el modelo base del que se extrajo puede tener condiciones adicionales que no se detallan en la información disponible.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- El número de descargas (43) y likes (0) indica un uso muy limitado y poca validación comunitaria.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ChangyuLiu/deepseek_v41-vision
+- Modelo en Hugging Face: https://huggingface.co/ChangyuLiu/deepseek_v41-vision
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Revisión de referencia del modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214/tree/1589ebaad349c28fa53ee02584ff0b48c1728522

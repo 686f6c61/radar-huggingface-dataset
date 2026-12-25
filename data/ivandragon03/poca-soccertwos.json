@@ -5,7 +5,7 @@
   "author": "Ivandragon03",
   "url": "https://huggingface.co/Ivandragon03/poca-SoccerTwos",
   "created_at": "2026-12-24T18:57:18.000Z",
-  "updated_at": "2026-12-24T18:57:22.000Z",
+  "updated_at": "2026-12-25T00:15:06.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "reinforcement-learning",
@@ -18,6 +18,7 @@
     "deep-reinforcement-learning",
     "reinforcement-learning",
     "ML-Agents-SoccerTwos",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
@@ -25,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1768747,
-  "storage_human": "2 MB",
+  "storage_bytes": 5306241,
+  "storage_human": "5 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

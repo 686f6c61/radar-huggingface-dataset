@@ -5,7 +5,7 @@
   "author": "ExclusiveMoviesOfficial",
   "url": "https://huggingface.co/ExclusiveMoviesOfficial/phi-2-GGUF",
   "created_at": "2026-12-09T00:29:14.000Z",
-  "updated_at": "2026-12-24T01:35:15.000Z",
+  "updated_at": "2026-12-25T02:11:56.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2958,
+  "downloads_30d": 4912,
   "trending_score": 0,
   "parameters": 2779683840,
   "parameters_human": "2.78B",

@@ -57,7 +57,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 41,
+  "downloads_30d": 44,
   "trending_score": 0,
   "parameters": 455985527,
   "parameters_human": "456.0M",
@@ -75,8 +75,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GerdaML/Cohere-Transcribe-2-Nano-4bit-MLX",
+  "renamed_at": "2026-12-25T04:17:12.033Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,50 +2,55 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-4B-VLM-4bit es un paquete de pesos cuantizados en 4 bits del modelo Qwen/Qwen3.5-4B, adaptado por el usuario AtomGradient para su uso como modelo de vision-lenguaje (VLM) mediante el SDK Chronos. El paquete incluye los pesos en formato safetensors junto con ficheros puente `.v9rk` que habilitan funcionalidades opcionales de memoria del runtime Chronos.
+Qwen3.5-Chronos-4B-VLM-4bit es un paquete de modelo `llm_vlm` lockless publicado por AtomGradient, construido sobre una base Qwen3.5 de 4B con capacidades de vision-lenguaje (VLM) y cuantizado en 4 bits. Se distribuye como puente de manifold de roles continuo `256d` firmado para Chronos v0.7.0, un runtime de inferencia que soporta multiples backends: Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
 
-El modelo resuelve la necesidad de ejecutar un VLM de 4.000 millones de parametros en dispositivos Apple con Metal, permitiendo tareas de descripcion de imagenes y respuesta a preguntas visuales en local sin depender de la nube. Su relevancia radica en ofrecer una via de despliegue on-device con cuantizacion de 4 bits, orientada a desarrolladores que necesitan inferencia multimodal en hardware de consumo Apple.
+El modelo esta orientado a despliegue on-device y aprendizaje continuo, con enrutamiento `AUTO` declarado por debajo de 2 ms, arbitraje Tier-2 sin texto (`VSP1`) y relay Path B. El repositorio ocupa 3,1 GB y se publica bajo licencia Apache 2.0 con pesos en formato safetensors.
 
-La informacion publica es escasa: el repositorio ocupa 3,1 GB, no declara licencia ni idiomas, y la model card se limita a instrucciones de ejecucion con el SDK Chronos 0.6.16. No se proporcionan datos de arquitectura, entrenamiento ni benchmarks.
+Su relevancia radica en combinar un VLM de 4B cuantizado en 4 bits con un runtime multi-backend y mecanismos de enrutamiento de baja latencia, lo que lo hace candidato para escenarios de borde y dispositivos con recursos limitados. No obstante, la informacion publica disponible es muy escasa: no se detallan parametros exactos, contexto, idiomas ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (adaptacion de Qwen/Qwen3.5-4B; la model card no detalla la arquitectura) |
-| Parametros totales | no disponible (el nombre sugiere 4B, dato no verificado) |
+| Arquitectura | Qwen3.5 (transformer) con extension VLM; detalles no disponibles |
+| Parametros totales | no disponible (el nombre sugiere ~4B, sin verificar) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (safetensors 4-bit) |
+| Tipos de cuantizacion | 4-bit |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (con ficheros puente `.v9rk` para el SDK Chronos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 3,1 GB |
+| Backends de inferencia | Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD |
+| Runtime asociado | Chronos v0.7.0 (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo. La model card indica unicamente que el paquete adapta los pesos de Qwen/Qwen3.5-4B para el backend Apple Metal del SDK Chronos 0.6.16, y que emplea safetensors en 4 bits junto con capacidades de vision. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion como RLHF o DPO.
+La model card no proporciona detalles sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo se presenta como un paquete `llm_vlm` lockless basado en Qwen3.5, con capacidades de vision-lenguaje y cuantizacion en 4 bits.
 
-La innovacion tecnica destacable es la integracion con el runtime Chronos, que expone una clase `VLMSession` para abrir el modelo en Apple Metal y ejecutar metodos como `describe` sobre imagenes. Los ficheros `.v9rk` acompanan al modelo para habilitar funcionalidades opcionales de memoria del SDK. El manifiesto del repositorio lista los ficheros requeridos con sus tamanos y checksums SHA-256.
+La innovacion tecnica destacable, segun la informacion disponible, es la integracion con el runtime Chronos v0.7.0, que incluye un puente de manifold de roles continuo `256d` firmado, enrutamiento `AUTO` declarado por debajo de 2 ms entre los distintos backends, arbitraje Tier-2 sin texto (`VSP1`) y un mecanismo de relay Path B. Tambien se menciona soporte para aprendizaje continuo (`continual-learning`) y despliegue on-device. No se especifican detalles sobre decodificacion especulativa, atencion lineal ni otras optimizaciones de arquitectura.
 
 ## Capacidades
 
-- Generacion de texto y respuesta a preguntas sobre imagenes (VLM), segun el ejemplo `describe("What is printed on this sign?", image_path="sign.png")`.
-- Descripcion de imagenes y lectura de texto presente en imagenes (el ejemplo de la model card consulta el texto impreso en un cartel).
-- Ejecucion on-device en Apple Metal mediante el SDK Chronos.
-- Soporte de funcionalidades opcionales de memoria a traves de los ficheros puente `.v9rk`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto y capacidades de vision-lenguaje (VLM) segun la etiqueta `llm_vlm`.
+- Enrutamiento automatico multi-backend (`AUTO`) con latencia declarada inferior a 2 ms.
+- Arbitraje Tier-2 sin texto mediante `VSP1`.
+- Relay Path B para coordinacion entre componentes del runtime.
+- Soporte de aprendizaje continuo (`continual-learning`).
+- Orientado a despliegue on-device en Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
 - Modo thinking, audio u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Lectura de carteles y senalizacion en movilidad: el modelo puede procesar una imagen de un cartel y devolver el texto impreso, util para aplicaciones de accesibilidad o traduccion visual en dispositivos Apple.
-- Asistencia a personas con discapacidad visual: integrado en una app nativa de macOS o iOS via Chronos, el modelo describe imagenes capturadas por la camara en tiempo real sin enviar datos a la nube.
-- Clasificacion y etiquetado de imagenes en local: procesamiento por lotes de imagenes en un Mac para generar descripciones o metadatos antes de indexarlas en un catalogo.
-- Prototipado rapido de funcionalidades VLM: el paquete permite a desarrolladores probar un VLM cuantizado en 4 bits en Apple Metal con pocas lineas de codigo, ideal para validar casos de uso antes de invertir en infraestructura.
-- Automatizacion de flujos documentales con imagenes: extraccion de texto de capturas, recibos o formularios fotografiados en un pipeline local que preserve la privacidad de los datos.
-- Evaluacion comparativa de cuantizaciones: al ser un paquete 4-bit de un modelo Qwen3.5-4B, sirve para medir el impacto de la cuantizacion en calidad de respuesta visual frente a los pesos originales.
+- Inferencia en dispositivos de borde: el modelo cuantizado en 4 bits y el runtime Chronos con backends Apple Metal, OpenVINO y Vulkan permiten ejecutar un VLM de ~4B en portatiles, mini-PCs y dispositivos embebidos sin GPU dedicada de datacenter.
+- Asistentes visuales locales: al ser un VLM, puede procesar imagenes junto con texto para tareas como descripcion de capturas, extraccion de informacion de documentos escaneados o asistencia en movilidad, manteniendo los datos en el dispositivo.
+- Pipelines de aprendizaje continuo: la etiqueta `continual-learning` y el runtime Chronos sugieren su uso en escenarios donde el modelo se actualiza incrementalmente con datos locales sin reentrenamiento completo.
+- Enrutamiento multi-backend en produccion: el enrutamiento `AUTO` por debajo de 2 ms permite desplegar el mismo paquete en flotas heterogeneas (Mac con Metal, servidores con CUDA, CPUs con SIMD) sin recompilar ni mantener variantes distintas.
+- Prototipado rapido de aplicaciones VLM: la instalacion via `pip install chronos-learn==0.7.0 chronos-infer==0.7.0` y la descarga con `hf download` simplifican la puesta en marcha para experimentacion.
+- Arbitraje de tareas sin texto: el mecanismo `VSP1` de Tier-2 sin texto puede emplearse para decidir rutas de ejecucion o seleccionar herramientas en agentes sin consumir tokens de contexto.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +58,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 3,1 GB, lo que da una cota inferior del espacio en disco necesario para los pesos en 4 bits; el consumo real en memoria durante la inferencia no se detalla.
-- GPU recomendadas: el backend declarado es Apple Metal, por lo que se orienta a hardware Apple (Mac con chip de la serie M). No se mencionan GPU NVIDIA.
-- Cabe en GPU de consumo: si, en equipos Apple con Metal; no se especifican modelos concretos ni requisitos minimos de memoria unificada.
-- Opciones de despliegue: SDK Chronos (`chronos-infer==0.6.16`), con `VLMSession.open_apple(...)`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio ocupa 3,1 GB y los pesos estan cuantizados en 4 bits, pero el recuento de parametros no esta verificado y no se debe inferir VRAM a partir del tamano del repo.
+- GPU recomendadas: no disponible. El runtime declara soporte para Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+- Compatibilidad con GPU de consumo: no confirmada; el soporte de Metal, Vulkan y CPU SIMD sugiere viabilidad en hardware de consumo, pero no hay datos verificados.
+- Opciones de despliegue: runtime Chronos v0.7.0 (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se declara enrutamiento `AUTO` por debajo de 2 ms; no hay cifras de generacion (tokens/s) ni latencia de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3.5-Chronos-4B-VLM-4bit | no disponible (nombre sugiere 4B) | no disponible | no disponible | Hugging Face, 6 descargas |
-| Qwen/Qwen3.5-4B (modelo base) | no disponible en la informacion | no disponible | no disponible | Hugging Face (referenciado en la model card) |
+No se dispone de datos verificados de benchmarks ni de especificaciones completas (parametros, contexto, idiomas) que permitan una comparativa rigurosa con alternativas como Qwen2.5-VL-3B, SmolVLM o PaliGemma. La comparativa se limita a los datos publicados:
 
-No se dispone de informacion suficiente para comparar con otras alternativas VLM de 4 bits en Apple Metal. Los unicos datos comparables son el modelo base Qwen/Qwen3.5-4B, del que este paquete adapta los pesos, y el propio paquete cuantizado; no se detallan diferencias de rendimiento entre ambos.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.5-Chronos-4B-VLM-4bit | no disponible (~4B por nombre) | no disponible | Apache 2.0 | safetensors 4-bit | Runtime Chronos, multi-backend, on-device |
+| Alternativas VLM de ~3-4B | no disponible | no disponible | variable | variable | Sin datos comparables en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- La model card no declara licencia, lo que impide confirmar si el uso comercial esta permitido; conviene consultar la licencia del modelo base Qwen/Qwen3.5-4B y el fichero NOTICE.md de atribucion.
-- No se declaran idiomas soportados; el comportamiento multilingue no esta garantizado.
-- El paquete esta acoplado al SDK Chronos 0.6.16 y al backend Apple Metal; no es portable a otros runtimes sin adaptacion.
-- Los ficheros `.v9rk` son necesarios para las funcionalidades opcionales de memoria; su omision puede degradar o deshabilitar esas funciones.
-- La model card exige descargar la carpeta completa y preservar su estructura, ademas de colocar la imagen de entrada (`sign.png` en el ejemplo) en el directorio de trabajo.
-- El recuento de parametros no esta verificado; el tamano de 4B procede del nombre y no debe usarse para estimar VRAM sin comprobacion.
-- Existe riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- El repositorio tiene 6 descargas y 0 likes, sin evidencia publica de validacion por la comunidad.
+- La model card es extremadamente escasa: no detalla dataset de entrenamiento, idiomas, contexto ni evaluaciones, lo que dificulta validar su calidad en produccion.
+- El recuento de parametros no esta verificado; no se debe asumir el tamano de 4B solo por el nombre del repositorio.
+- Riesgo de alucinacion: no evaluado ni documentado por el autor.
+- Sesgos conocidos: no documentados.
+- Limitaciones de contexto e idioma: no disponibles.
+- La licencia Apache 2.0 permite uso comercial, pero se remite a `NOTICE.md` y `LICENSE-weights.txt` para atribuciones y condiciones de los pesos upstream; es necesario revisarlos antes de desplegar.
+- Dependencia de un runtime propietario/especifico (Chronos v0.7.0): el modelo esta empaquetado como `llm_vlm` lockless y puede no ser directamente compatible con stacks estandar como transformers, vLLM o llama.cpp.
+- El modelo tiene muy poca traccion publica (38 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que carece de validacion comunitaria.
+- El termino "lockless" y el "manifold de roles continuo 256d firmado" no tienen documentacion tecnica publica en la informacion disponible; su comportamiento real no puede verificarse.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit
-- Modelo base Qwen/Qwen3.5-4B: https://huggingface.co/Qwen/Qwen3.5-4B
-- Aviso de atribucion de pesos: NOTICE.md (referenciado en la model card, dentro del repositorio)
+- Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit
+- NOTICE.md (referenciado en la model card, ruta relativa al repo): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit/blob/main/NOTICE.md
+- LICENSE-weights.txt (referenciado en la model card, ruta relativa al repo): https://huggingface.co/AtomGradient/Qwen3.5-Chronos-4B-VLM-4bit/blob/main/LICENSE-weights.txt
+- Paper, blog, repositorio de codigo o demo: no disponible en la informacion proporcionada.

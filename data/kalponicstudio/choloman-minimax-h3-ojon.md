@@ -2,53 +2,52 @@
 
 ## Resumen
 
-Choloman-MiniMax-H3-Ojon es un modelo de generacion de video a partir de texto (text-to-video) con capacidad de generar audio sincronizado, publicado por el usuario KalponicStudio en Hugging Face. Se trata de un fine-tune del modelo OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, que a su vez deriva de la familia MiniMax-H3. El modelo esta empaquetado para su uso en ComfyUI y emplea cuantizaciones de tipo w4a8 y w6a8 en formato safetensors.
+Choloman-MiniMax-H3-Ojon es un ajuste fino (finetune) del modelo Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion de OliviaRossi, publicado por KalponicStudio el 10 de diciembre de 2026. Se distribuye en Hugging Face como repositorio de 25,3 GB en formato safetensors y esta pensado para su uso dentro de ComfyUI como pipeline de generacion de video a partir de texto (text-to-video) con generacion conjunta de audio (audio-video-generation).
 
-El repositorio tiene un tamano de 12,5 GB y esta sujeto a la licencia "minimax-h3-community-license-agreement", con acceso restringido que requiere aceptar las condiciones en la plataforma. No se dispone de informacion publica sobre arquitectura interna, numero de parametros, longitud de contexto ni datos de entrenamiento mas alla de lo que indican las etiquetas del repositorio.
+El modelo pertenece a la familia MiniMax H3, un modelo multimodal de video y audio, y esta etiquetado con esquemas de cuantizacion w4a8 y w6a8, lo que indica que el repositorio incluye pesos cuantizados de 4 y 6 bits con activaciones de 8 bits para reducir el consumo de memoria durante la inferencia. La ficha tecnica publicada no incluye informacion sobre arquitectura, numero de parametros ni longitud de contexto.
 
-La relevancia de este modelo radica en su enfoque practico: integracion directa en flujos de ComfyUI, cuantizacion agresiva para reducir requisitos de VRAM y generacion conjunta de video y audio. No obstante, la ausencia de documentacion tecnica detallada y de benchmarks publicados limita su evaluacion rigurosa.
+Su relevancia actual es limitada pero especifica: es un ejemplo de ajuste comunitario sobre un modelo base de generacion de video con audio, orientado a flujos de trabajo de ComfyUI, con licencia comunitaria propia (minimax-h3-community-license-agreement) y acceso restringido que exige aceptar condiciones en Hugging Face. En el momento de la consulta acumula 0 descargas y 3 likes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia MiniMax-H3, presumiblemente difusion para video; sin confirmar) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | w4a8, w6a8 |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors (cuantizado) |
-| Tamano del repositorio | 12,5 GB |
-| Pipeline | text-to-video (con generacion de audio) |
-| Libreria / runtime | ComfyUI |
-| Acceso | restringido (gated) |
+| Arquitectura | No disponible (modelo de generacion de video y audio de la familia MiniMax H3) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | w4a8, w6a8 (segun etiquetas del repositorio) |
+| Idiomas soportados | No disponibles |
+| Licencia | minimax-h3-community-license-agreement (licencia comunitaria) |
+| Formato de pesos | safetensors |
+
+Datos adicionales del repositorio: tamano de 25,3 GB, libreria comfyui, acceso restringido (gated), modelo base OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo en la informacion disponible. Por la denominacion de la familia (MiniMax-H3) y las etiquetas del repositorio ("text-to-video", "audio-video-generation"), se trata de un modelo de generacion de video condicionado por texto con salida de audio asociada, pero no se confirma si emplea difusion latente, transformers de video o un esquema hibrido.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la informacion disponible. Las etiquetas del repositorio indican que se trata de un modelo de generacion de video a partir de texto con generacion de audio asociada (text-to-video, audio-video-generation), integrado en el ecosistema ComfyUI y derivado por ajuste fino del modelo OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, que a su vez pertenece a la familia MiniMax H3.
 
-El modelo es un fine-tune sobre OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion, que a su vez parece ser una fusion o refinamiento de la familia MiniMax-H3. No se dispone de datos sobre volumen de tokens o frames de entrenamiento, composicion del dataset, uso de RLHF/DPO ni innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). Las cuantizaciones w4a8 y w6a8 indican pesos de 4 y 6 bits con activaciones de 8 bits, orientadas a reducir huella de memoria en inferencia.
+El repositorio incluye variantes cuantizadas w4a8 y w6a8, lo que sugiere que el ajuste se ha orientado a la ejecucion en entornos con memoria limitada, probablemente GPUs de consumo o estaciones de trabajo con ComfyUI. No hay datos disponibles sobre el numero de tokens o clips de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas de alineacion como RLHF o DPO en el ajuste.
 
 ## Capacidades
 
-- Generacion de video a partir de descripciones textuales (text-to-video).
-- Generacion conjunta de audio sincronizado con el video (audio-video-generation).
-- Integracion nativa con ComfyUI mediante nodos y flujos de trabajo.
-- Ejecucion con pesos cuantizados (w4a8, w6a8) para reducir requisitos de VRAM.
-- No se ha documentado soporte de tool calling, function calling, agentes, modo thinking ni otras capacidades de razonamiento.
-- Capacidades multilingues: no disponibles.
+- Generacion de video a partir de texto (text-to-video) como tarea principal del pipeline declarado.
+- Generacion conjunta de audio y video (audio-video-generation), segun las etiquetas del repositorio.
+- Integracion nativa con ComfyUI, lo que permite encadenar el modelo en grafos de nodos junto con otros componentes de difusion.
+- Ejecucion con pesos cuantizados w4a8 y w6a8 para reducir huella de memoria.
+- Soporte de tool calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles (no se declaran idiomas soportados).
+- Modo de razonamiento explicito (etiquetas think): no disponible.
 
 ## Casos de uso
 
-- Prototipado rapido de clips publicitarios: el modelo permite generar videos cortos con audio a partir de un prompt, integrable en un grafo de ComfyUI para iterar sobre variaciones de estilo y duracion.
-- Creacion de contenido para redes sociales: generacion de clips verticales con audio sincronizado sin necesidad de pipelines separados de video y audio.
-- Previsualizacion de storyboards: conversion de guiones textuales en bocetos animados para validar direccion artistica antes de produccion final.
-- Generacion de material de fondo para videojuegos o entornos virtuales: clips de ambiente con audio asociado para prototipos de escenas.
-- Investigacion en generacion multimodal video-audio: base para experimentar con cuantizaciones w4a8/w6a8 y medir degradacion de calidad frente a pesos completos.
-- Automatizacion de contenido educativo: generacion de explicaciones animadas breves con locucion sintetica a partir de texto estructurado.
-- Pruebas de concepto en estudios pequenos: al caber en 12,5 GB cuantizado, permite experimentar en estaciones de trabajo con GPU de gama alta consumer sin infraestructura dedicada.
+- Prototipado de clips cortos en ComfyUI: el modelo se carga como nodo dentro de un grafo de ComfyUI para generar clips de video con audio a partir de una descripcion textual, aprovechando las variantes cuantizadas w4a8 y w6a8 para reducir el consumo de VRAM en equipos de gama alta de consumo.
+- Generacion de material de previsualizacion para produccion audiovisual: permite crear animaticos o clips de prueba con audio sincronizado antes de pasar a renderizado final, al integrarse en el mismo entorno de nodos que el resto del pipeline de postproduccion.
+- Ajuste fino posterior sobre el modelo base: al estar publicado como safetensors con el modelo base declarado, sirve como punto de partida para nuevos finetunes comunitarios sobre la familia MiniMax H3.
+- Experimentacion en investigacion sobre generacion conjunta de audio y video: el repositorio ofrece un punto de comparacion cuantizado (w4a8/w6a8) frente al modelo base sin cuantizar para medir el impacto de la cuantizacion en la calidad audiovisual.
+- Despliegue en estaciones de trabajo con VRAM limitada: las variantes de 4 y 6 bits permiten cargar el modelo en GPUs donde la version en precision completa no cabria, aunque no se dispone de cifras concretas de VRAM.
+- Evaluacion comparativa de finetunes de la familia MiniMax H3: al declarar explicitamente el modelo base, facilita la comparacion controlada de ajustes comunitarios sobre la misma arquitectura.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +55,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 12,5 GB en cuantizacion w4a8/w6a8; la VRAM en inferencia depende del pipeline de difusion y del resolvedor de video, pero como referencia minima se necesitan al menos 16 GB para cargar los pesos cuantizados con margen para activaciones.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB), A100 (40/80 GB) o H100 para lotes mayores y resoluciones altas.
-- Cabe en GPU consumer de gama alta (RTX 4090, 3090, posiblemente 4080 con cuantizacion w4a8 y resoluciones bajas); no se garantiza en GPUs de 8-12 GB.
-- Despliegue: ComfyUI es el runtime indicado por el autor; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de video).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio es de 25,3 GB e incluye variantes cuantizadas w4a8 y w6a8; una cota inferior orientativa seria el tamano de los pesos de la variante elegida mas el overhead de activaciones y del pipeline de ComfyUI, pero no se han publicado cifras oficiales.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; la existencia de variantes w4a8 y w6a8 sugiere que el modelo esta pensado para ejecutarse en GPUs por debajo del umbral de memoria de las versiones sin cuantizar, sin datos concretos de modelos de GPU.
+- Opciones de despliegue: ComfyUI (libreria declarada en el repositorio). No se ha documentado soporte para vLLM, llama.cpp, Ollama ni TGI, que ademas no son los runners habituales para modelos de difusion de video.
+- Latencia y throughput estimados: no disponible.
+- Acceso: el repositorio es gated, por lo que es necesario aceptar las condiciones de la licencia en Hugging Face antes de descargar los pesos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Choloman-MiniMax-H3-Ojon | no disponible | no disponible | texto a video + audio | minimax-h3-community-license-agreement | gated |
-| OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion (modelo base) | no disponible | no disponible | texto a video | no disponible | no disponible |
-| Otros modelos de la familia MiniMax-H3 | no disponible | no disponible | video | licencia comunitaria | variable |
+| Choloman-MiniMax-H3-Ojon | No disponible | No disponible | Sin benchmarks publicados | minimax-h3-community-license-agreement | Gated en Hugging Face, 0 descargas |
+| OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion (modelo base) | No disponible | No disponible | No disponible | No disponible | Publicado en Hugging Face (modelo base declarado) |
+| Otros finetunes de la familia MiniMax H3 | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+No se dispone de informacion sobre modelos alternativos de la misma categoria (generacion de video con audio en ComfyUI) en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se publican parametros, arquitectura, datos de entrenamiento ni evaluaciones, lo que impide validar su calidad de forma objetiva.
-- Riesgo de alucinacion visual y de audio: como todo modelo generativo, puede producir artefactos, incoherencias temporales o audio desincronizado.
-- Licencia "minimax-h3-community-license-agreement": es necesario revisar sus terminos para uso comercial, redistribucion y fine-tunes derivados; no equivale a una licencia open source permisiva.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion para despliegues automatizados.
-- Idiomas soportados no documentados: se desconoce si los prompts funcionan igual de bien en castellano que en ingles.
-- Cuantizacion agresiva (w4a8/w6a8): puede degradar la calidad frente a pesos completos, especialmente en texturas finas y sincronizacion de audio.
-- Sin likes ni descargas en el momento de la ficha: no hay senales de validacion por parte de la comunidad.
-- Modelo base con nombre que sugiere fusiones multiples: el linaje es dificil de auditar, lo que complica conocer la procedencia exacta de los pesos y posibles sesgos heredados.
+- Sesgos conocidos: no disponible; el autor no documenta analisis de sesgos.
+- Riesgo de alucinacion: no disponible; en modelos de generacion de video el riesgo se manifiesta como artefactos visuales o incoherencias temporales, pero no hay evaluaciones publicadas para este finetune.
+- Limitaciones de contexto o idioma: no se declaran idiomas soportados ni longitud de contexto; la ficha no permite evaluar el soporte multilingue de los prompts.
+- Restricciones de licencia: la licencia minimax-h3-community-license-agreement es una licencia comunitaria propia, no una licencia de codigo abierto estandar; es necesario revisar sus terminos antes de cualquier uso comercial. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+- Caveats para produccion: el modelo tiene 0 descargas y 3 likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica detallada; no se recomienda su uso en produccion sin una evaluacion propia de calidad y de los terminos de la licencia.
+- Ausencia de datos tecnicos: no se publican parametros, arquitectura, contexto ni composicion del dataset de entrenamiento, lo que dificulta la reproducibilidad y la comparacion con otros modelos.
+- Dependencia de ComfyUI: al estar orientado a la libreria comfyui, el despliegue fuera de ese ecosistema no esta documentado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KalponicStudio/Choloman-MiniMax-H3-Ojon
-- Modelo base: https://huggingface.co/OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion
-- ComfyUI (runtime recomendado): https://github.com/comfyanonymous/ComfyUI
+- Repositorio en Hugging Face: https://huggingface.co/KalponicStudio/Choloman-MiniMax-H3-Ojon
+- Modelo base declarado: OliviaRossi/Minimax-H3-Sulphur3-10Erosmax-SingularityV2-TriPrism-TurboFusion (referenciado en los metadatos del repositorio; no se proporciona URL directa en la informacion disponible)
+- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.

@@ -1,76 +1,76 @@
 # EvaryxTechnologies/Evaryx-Cyber-X-GGUF
 
 ## Resumen
-Evaryx-Cyber-X-GGUF es la version cuantizada en formato GGUF de un modelo de lenguaje de la familia Qwen2, publicada por EvaryxTechnologies. El repositorio contiene un unico archivo de pesos en cuantizacion Q4_K_M, generado con Unsloth a partir de un ajuste fino (finetune) del modelo base. Con aproximadamente 7.610 millones de parametros, se posiciona en la categoria de modelos de ~7B, adecuados para inferencia local en GPU de consumo o en CPU mediante llama.cpp.
+Evaryx-Cyber-X-GGUF es la version cuantizada en formato GGUF del modelo Evaryx-Cyber-X, un modelo afinado por EvaryxTechnologies y orientado al ambito de la ciberseguridad. Se deriva de la arquitectura Qwen2, segun las etiquetas del repositorio, y cuenta con 7.615.616.512 parametros en sus pesos completos, lo que lo situa en la categoria de modelos de aproximadamente 7.600 millones de parametros.
 
-La relevancia practica del modelo radica en su formato de despliegue: al estar en GGUF y ser compatible con llama.cpp, puede ejecutarse en estaciones de trabajo sin GPU dedicada de gama alta, lo que facilita prototipado y experimentacion. La model card es minima y no documenta el dataset de entrenamiento, la licencia ni los idiomas soportados, por lo que la evaluacion debe considerar estas carencias.
+El modelo se distribuye como un unico archivo GGUF con cuantizacion Q4_K_M, pensado para ejecutarse con llama.cpp y llama-cpp, lo que facilita su despliegue en entornos locales y con recursos limitados. El proceso de ajuste fino y conversion a GGUF se realizo con Unsloth, una herramienta que acelera el entrenamiento y la cuantizacion de modelos.
 
-El modelo se presenta como conversacional y con soporte de plantillas Jinja, lo que permite integrarlo en pipelines de chat mediante `llama-cli --jinja`. No obstante, la ausencia de benchmarks y de detalles de entrenamiento limita la confianza para uso en produccion sin una evaluacion propia previa.
+Su relevancia actual radica en que ofrece una alternativa especializada en ciberseguridad ejecutable en hardware de consumo, aunque la informacion publicada sobre el modelo es muy escasa: no se detallan datos de entrenamiento, licencia, idiomas ni resultados de benchmarks. El repositorio acumula 146 descargas y 1 like en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen2 (inferida de los tags del Hub) |
-| Parametros totales | 7.615.616.512 (~7,6B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Qwen2 (transformer, segun etiquetas del repositorio) |
+| Parametros totales | 7.615.616.512 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (unico archivo publicado) |
+| Tipos de cuantizacion | Q4_K_M (GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
-Los metadatos del Hub etiquetan el modelo como `qwen2`, lo que indica que se basa en la arquitectura transformer decoder-only de Qwen2, con atencion por grupos (GQA) y normalizacion RMSNorm, habitual en esta familia. El numero de parametros (~7,6B) coincide con el tamano tipico de Qwen2-7B, aunque no se confirma explicitamente el modelo base exacto.
+El modelo se basa en la arquitectura Qwen2, una familia de transformers densos de tipo decoder-only. La informacion disponible no detalla el numero de capas, dimensiones de atencion ni la longitud de contexto nativa, por lo que no es posible confirmar estos parametros.
 
-El proceso de entrenamiento documentado se limita a un ajuste fino (finetune) seguido de conversion a GGUF mediante Unsloth, que el autor declara como "2x faster". No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. La model card menciona el uso de `llama-mtmd-cli` para modelos multimodales, pero no confirma que este modelo tenga capacidades de vision.
+Segun la model card, el modelo fue afinado y convertido a GGUF con Unsloth, lo que indica un proceso de fine-tuning sobre el modelo base EvaryxTechnologies/Evaryx-Cyber-X. No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT. La etiqueta "cybersecurity" sugiere que el ajuste fino se oriento a tareas de seguridad informatica, pero no hay documentacion que lo detalle.
 
 ## Capacidades
-- Generacion de texto conversacional en formato chat, con soporte de plantillas Jinja mediante la bandera `--jinja` de llama.cpp.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen2, aunque no verificadas con benchmarks en la informacion disponible.
-- Soporte de tool calling / function calling: no documentado en la model card; depende de la plantilla Jinja incluida.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: no disponibles; los idiomas no estan listados en los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no documentadas. La model card incluye una referencia generica a `llama-mtmd-cli` para modelos multimodales, pero no confirma que este modelo lo sea.
+- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
+- Especializacion declarada en ciberseguridad, segun la etiqueta "cybersecurity".
+- Compatible con llama.cpp y llama-cpp, con soporte de plantilla via el flag `--jinja`.
+- Compatible con endpoints (etiqueta "endpoints_compatible").
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
+- Capacidades multilingues no disponibles.
 
 ## Casos de uso
-- Prototipado local de asistentes conversacionales: el formato GGUF Q4_K_M permite ejecutar el modelo con `llama-cli -hf EvaryxTechnologies/Evaryx-Cyber-X-GGUF --jinja` en una estacion de trabajo, sin necesidad de infraestructura cloud, para validar flujos de chat antes de escalar.
-- Inferencia en CPU o GPU de gama media: al ocupar aproximadamente 4,7 GB en disco, el modelo cabe en GPUs de consumo con 8 GB de VRAM o menos, lo que lo hace util para entornos de desarrollo con recursos limitados.
-- Integracion en pipelines de llama.cpp: al ser compatible con llama-cpp y con el tag `endpoints_compatible`, puede exponerse mediante servidores compatibles con la API de endpoints para pruebas internas.
-- Generacion de texto y resumen en aplicaciones de escritorio: la cuantizacion Q4_K_M reduce el footprint de memoria, permitiendo incrustar el modelo en herramientas de escritorio o notebooks para tareas de resumen y redaccion.
-- Experimentacion con plantillas Jinja: el soporte de `--jinja` facilita probar plantillas de chat personalizadas y evaluar el comportamiento conversacional del finetune.
-- Evaluacion comparativa de finetunes: al ser un finetune de Qwen2 en GGUF, sirve como punto de partida para comparar el efecto del ajuste fino frente al modelo base en tareas concretas, siempre que se realice una evaluacion propia dado que no hay benchmarks publicados.
+- Asistente de analisis de seguridad: el modelo puede emplearse para responder consultas tecnicas sobre vulnerabilidades, configuracion de sistemas o interpretacion de alertas, aprovechando su ajuste fino orientado a ciberseguridad.
+- Generacion de documentacion de seguridad: redaccion de informes, politicas y procedimientos en un entorno local con llama.cpp, sin depender de servicios en la nube.
+- Formacion y concienciacion: simulacion de conversaciones sobre buenas practicas de seguridad para equipos internos, ejecutando el modelo en hardware de consumo.
+- Apoyo en tareas de triaje: clasificacion y resumen de descripciones de incidentes o tickets de seguridad, siempre con supervision humana dada la ausencia de benchmarks publicados.
+- Prototipado de herramientas locales: integracion en scripts o pipelines mediante llama-cpp para experimentar con asistentes especializados sin coste de API.
+- Evaluacion comparativa interna: uso como base para probar tecnicas de cuantizacion o fine-tuning adicional en el ambito de seguridad, dado su formato GGUF y su tamano manejable.
 
 ## Benchmarks y rendimiento
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 4,5-5,5 GB con la cuantizacion Q4_K_M publicada (tamano del repo: 4,7 GB), mas overhead de contexto.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; GPUs de datacenter como A100 o H100 son sobredimensionadas para este tamano.
-- Cabe en GPU de consumo: si, en GPUs con 8 GB de VRAM o mas; con 6 GB puede requerir reducir la longitud de contexto o usar offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (mediante importacion del GGUF), y servidores compatibles con endpoints; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles; dependen del hardware y de la longitud de contexto, no documentada.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa aproximadamente 4,7 GB (tamano del repositorio), por lo que se necesita del orden de 5 a 6 GB de VRAM para cargar el modelo completo con margen para el contexto.
+- GPU recomendadas: no hay recomendaciones oficiales; por tamano, cabe en GPUs consumer como RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4070 y superiores.
+- Cabe en GPU consumer: si, en modelos con al menos 8 GB de VRAM para la cuantizacion Q4_K_M, y en CPU con RAM suficiente.
+- Opciones de despliegue: llama.cpp y llama-cpp (segun la model card), con `llama-cli -hf EvaryxTechnologies/Evaryx-Cyber-X-GGUF --jinja`. No se documentan otras opciones como vLLM, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Evaryx-Cyber-X-GGUF | ~7,6B | no disponible | sin benchmarks publicados | no disponible | GGUF en Hugging Face |
-| Qwen2-7B-Instruct | ~7,6B | 131.072 tokens (segun documentacion oficial de Qwen2) | benchmarks publicados por el autor original | Apache 2.0 (segun documentacion oficial) | safetensors y GGUF en Hugging Face |
-| Llama 3.1 8B Instruct | ~8B | 131.072 tokens | benchmarks publicados por Meta | Llama 3.1 Community License | safetensors y GGUF |
-| Mistral 7B Instruct | ~7,3B | 32.768 tokens | benchmarks publicados por Mistral | Apache 2.0 | safetensors y GGUF |
+| Evaryx-Cyber-X-GGUF | 7.615.616.512 | no disponible | no disponible | GGUF (Q4_K_M) | Especializado en ciberseguridad, ajustado con Unsloth |
+| Qwen2-7B | ~7.600 millones | no disponible en esta ficha | no disponible | safetensors, GGUF | Modelo base de la misma familia arquitectonica |
+| Evaryx-Cyber-X | no disponible | no disponible | no disponible | no disponible | Modelo base sin cuantizar del que deriva esta version |
 
-Nota: los datos de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; se incluyen como referencia de categoria. El rendimiento real de Evaryx-Cyber-X no puede compararse sin benchmarks propios.
+No se dispone de datos de rendimiento comparativos publicados para realizar una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no documentados; al ser un finetune de Qwen2 sin dataset publicado, no es posible evaluar sesgos introducidos por el ajuste.
-- Riesgo de alucinacion: no evaluado; la ausencia de benchmarks impide estimar la fiabilidad en tareas factuales.
-- Limitaciones de contexto o idioma: la longitud de contexto y los idiomas soportados no estan documentados, lo que impide garantizar su comportamiento en contextos largos o en castellano.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible en los metadatos ni en la model card; no debe asumirse uso comercial permitido sin consultar al autor.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, y fue creado y actualizado en el mismo dia, lo que sugiere un modelo sin validacion comunitaria. La model card no documenta el modelo base exacto, el dataset ni el proceso de evaluacion. Se recomienda realizar una evaluacion propia antes de cualquier uso en produccion.
-- Unico archivo publicado: solo existe Q4_K_M, por lo que no hay opciones de mayor precision (Q8, FP16) en este repositorio.
+- La licencia no esta disponible, por lo que no se puede confirmar si se permite el uso comercial; es imprescindible verificar los terminos antes de desplegarlo en produccion.
+- No hay benchmarks publicados, por lo que el rendimiento real en tareas de ciberseguridad no esta verificado.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; en un dominio sensible como la seguridad, cualquier recomendacion debe validarse con fuentes y profesionales.
+- No se documentan sesgos conocidos ni la composicion del dataset de entrenamiento.
+- No se especifica la longitud de contexto ni los idiomas soportados.
+- El modelo tiene un numero reducido de descargas y likes, lo que indica poca validacion por parte de la comunidad.
+- Solo se ofrece una cuantizacion (Q4_K_M), lo que limita el equilibrio entre calidad y recursos segun el hardware disponible.
 
 ## Enlaces
-- Repositorio Hugging Face: https://huggingface.co/EvaryxTechnologies/Evaryx-Cyber-X-GGUF
-- Unsloth (herramienta de finetune y conversion): https://github.com/unslothai/unsloth
-- llama.cpp (motor de inferencia GGUF): https://github.com/ggml-org/llama.cpp
+- Hugging Face: https://huggingface.co/EvaryxTechnologies/Evaryx-Cyber-X-GGUF
+- Modelo base: https://huggingface.co/EvaryxTechnologies/Evaryx-Cyber-X
+- Unsloth (herramienta de ajuste fino y conversion): https://github.com/unslothai/unsloth

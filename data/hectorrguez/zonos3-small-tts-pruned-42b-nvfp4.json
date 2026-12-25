@@ -5,11 +5,11 @@
   "author": "HectorRguez",
   "url": "https://huggingface.co/HectorRguez/ZONOS3-Small-TTS-Pruned-42B-NVFP4",
   "created_at": "2026-12-24T17:25:18.000Z",
-  "updated_at": "2026-12-24T17:26:02.000Z",
+  "updated_at": "2026-12-24T23:49:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
-  "library": null,
+  "library": "zonos3",
   "languages": [
     "en",
     "es",
@@ -23,13 +23,13 @@
     "ru"
   ],
   "tags": [
+    "zonos3",
     "audio",
     "text-to-speech",
     "tts",
     "mixture-of-experts",
     "pruning",
     "nvfp4",
-    "zonos3",
     "safetensors",
     "en",
     "es",

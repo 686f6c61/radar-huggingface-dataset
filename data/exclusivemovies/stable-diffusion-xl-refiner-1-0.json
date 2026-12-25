@@ -5,7 +5,7 @@
   "author": "ExclusiveMovies",
   "url": "https://huggingface.co/ExclusiveMovies/stable-diffusion-xl-refiner-1.0",
   "created_at": "2026-12-13T23:09:30.000Z",
-  "updated_at": "2026-12-17T03:24:30.000Z",
+  "updated_at": "2026-12-25T02:14:46.000Z",
   "license": "openrail++",
   "license_family": "oss",
   "pipeline_tag": "image-to-image",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 120,
   "trending_score": 0,
   "parameters": 2259526660,
   "parameters_human": "2.26B",

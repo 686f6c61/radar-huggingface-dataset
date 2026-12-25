@@ -2,91 +2,86 @@
 
 ## Resumen
 
-RetinaFace es un detector de caras de una sola etapa (*single-stage*) que combina una red troncal convolucional con aprendizaje multitarea para predecir simultáneamente ubicaciones de caras, puntos clave faciales (*landmarks*) y características contextuales. El modelo original se describe en el artículo *RetinaFace: Single-Shot Multi-Level Face Localisation in the Wild* (arXiv:1905.00641) y esta ficha corresponde a la variante con *backbone* ResNet-50 publicada por Ambarella en Hugging Face.
+RetinaFace es un detector de caras de una sola etapa (single-stage) que combina un backbone convolucional con aprendizaje multitarea para predecir simultáneamente cajas delimitadoras de caras, puntos clave faciales (landmarks) y características contextuales. El modelo original se publicó en el artículo "RetinaFace: Single-Shot Multi-Level Face Localisation in the Wild" (arXiv:1905.00641), y esta ficha corresponde a una conversión distribuida por Ambarella con backbone ResNet-50.
 
-Esta publicación concreta no es el modelo de investigación original, sino una versión empaquetada y optimizada por Ambarella para su despliegue en hardware de visión embebida (SoCs de las familias N1-655, X7, CV7, CV72 y CV75) mediante su cadena de herramientas Cooper SDK y Cooper Foundry. El repositorio incluye artefactos binarios específicos por dispositivo, tanto en variante *Amba_optimized* como con activaciones en FP16.
+La versión publicada por Ambarella está orientada a la inferencia en los aceleradores de visión de la compañía (SoCs N1-655, X7, CV7, CV72 y CV75) mediante su SDK Cooper 3.0.0 y Cooper Foundry 3.0. El repositorio incluye pesos binarios optimizados para cada dispositivo, además de la configuración de referencia (entrada 3x640x640, entrenamiento sobre WIDER FACE).
 
-El modelo resuelve el problema de detección y localización facial en imágenes en condiciones no controladas, con un equilibrio entre precisión y eficiencia computacional que lo hace adecuado para autenticación, videovigilancia e interacción persona-ordenador. Es relevante para desarrolladores que trabajan con hardware Ambarella y necesitan un detector facial listo para producción, aunque su utilidad fuera de ese ecosistema es limitada.
+Su relevancia práctica radica en que RetinaFace-ResNet50 ofrece un equilibrio entre precisión de detección y coste computacional, lo que lo hace adecuado para autenticación, videovigilancia e interacción persona-máquina en dispositivos con recursos limitados. No obstante, la información disponible sobre esta conversión concreta es escasa: no se publican parámetros totales, licencia ni resultados de benchmarks propios.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | CNN single-stage (RetinaFace) con backbone ResNet-50 y aprendizaje multitarea |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; resolución de entrada 3x640x640) |
-| Tipos de cuantizacion | Amba_optimized y Activation_fp16 (según nomenclatura del autor) |
-| Idiomas soportados | no disponible (modelo de visión, no lingüístico) |
+| Arquitectura | CNN single-stage (RetinaFace) con backbone ResNet-50 y cabezas multitarea (detección, landmarks, contexto) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de visión, no de lenguaje) |
+| Tipos de cuantización | Amba_optimized y Activation_fp16 (formatos binarios propietarios por dispositivo) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | no disponible |
-| Formato de pesos | binarios específicos por dispositivo (.bin); pesos PyTorch de referencia vía repositorio oficial |
+| Formato de pesos | binarios propietarios (.bin) para N1-655, X7, CV7, CV72 y CV75; librería pytorch declarada en el repo |
 
 ## Arquitectura y entrenamiento
 
-RetinaFace es un detector de caras de una sola etapa construido sobre una red troncal ResNet-50. La arquitectura emplea un *feature pyramid* multinivel y cabezas multitarea que predicen, para cada ancla, la puntuación de confianza de la cara, la regresión de la *bounding box*, cinco puntos clave faciales y una señal de localización densa (*dense face localisation*) que aporta supervisión adicional a nivel de píxel. Esta combinación de supervisión débil (cajas) y fuerte (landmarks y máscaras) es la innovación principal del artículo original.
+RetinaFace es un detector de caras de una sola etapa que emplea un backbone convolucional (en esta versión, ResNet-50) y cabezas de predicción multinivel con Feature Pyramid Network. Sobre cada nivel de la pirámide predice tres tipos de salida de forma conjunta: clasificación de cara/no cara, regresión de cajas delimitadoras y regresión de cinco puntos clave faciales (landmarks). El entrenamiento multitarea con supervisión adicional de landmarks y de información contextual (partes de la cara) es una de las innovaciones del artículo original, y permite mejorar la localización en escenarios no controlados ("in the wild").
 
-Según la model card, el modelo se entrena sobre el conjunto de datos WIDER FACE. No se proporcionan en la información disponible detalles sobre el número de tokens (no aplica), composición exacta del dataset, ni si se emplearon técnicas de *fine-tuning* adicionales o aumentos de datos específicos más allá de lo descrito en el artículo original. La publicación de Ambarella se centra en el empaquetado y la optimización para sus aceleradores, no en un reentrenamiento documentado. Tampoco se detalla el proceso de conversión a los formatos binarios por dispositivo más allá de la referencia a Cooper SDK y Cooper Foundry.
+El modelo se entrena sobre el conjunto de datos WIDER FACE, según indica la model card, con resolución de entrada 3x640x640. No se especifican en la información disponible el número de tokens o imágenes de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste fino adicionales como RLHF o DPO (no aplicables a un detector de visión). Tampoco se detallan innovaciones específicas de la conversión de Ambarella más allá de la optimización para sus aceleradores (Amba_optimized) y la variante con activaciones en fp16.
 
 ## Capacidades
 
-- Detección de caras en imágenes en condiciones no controladas (*in the wild*).
-- Localización de cinco puntos clave faciales (ojos, nariz y comisuras de la boca).
-- Predicción de *bounding boxes* con puntuaciones de confianza por ancla.
-- Localización densa de caras a nivel de píxel como señal auxiliar de entrenamiento.
-- Procesamiento de imágenes a resolución de entrada 3x640x640.
-- Despliegue optimizado en hardware Ambarella (N1-655, X7, CV7, CV72, CV75) mediante Cooper SDK.
-- No dispone de capacidades de generación de texto, razonamiento, código ni *tool calling*: es un modelo puramente de visión por computador.
-- No dispone de soporte multilingüe ni de agentes; no aplica.
-- No se documentan modos especiales como *thinking mode*, visión generativa o audio.
+- Detección de caras en imágenes: localización de cajas delimitadoras con puntuación de confianza.
+- Localización de landmarks faciales: predicción de cinco puntos clave por cara.
+- Predicción de características contextuales de la cara (partes faciales) como salida auxiliar del modelo multitarea.
+- Procesamiento de imágenes a resolución 3x640x640.
+- Inferencia optimizada en aceleradores de visión de Ambarella (N1-655, X7, CV7, CV72, CV75) mediante Cooper SDK.
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni soporte multilingüe, al no ser un modelo de lenguaje.
+- No se documentan capacidades de visión más allá de la detección y localización facial (no hay descripción de imágenes, OCR ni segmentación).
 
 ## Casos de uso
 
-- **Autenticación biométrica facial**: el modelo detecta y localiza la cara y sus puntos clave, lo que permite alinear el rostro antes de pasarlo a un módulo de reconocimiento. Su naturaleza *single-stage* reduce la latencia en el *pipeline* de acceso.
-- **Videovigilancia en dispositivos embebidos**: al estar optimizado para SoCs Ambarella de bajo consumo, puede ejecutarse en cámaras IP o *edge devices* para detectar y contar personas en tiempo real sin enviar vídeo a la nube.
-- **Interacción persona-ordenador**: la detección de *landmarks* faciales permite estimar la orientación de la cabeza y la mirada, útil en interfaces que reaccionan a la atención del usuario.
-- **Preprocesado en *pipelines* de reconocimiento facial**: las cajas y puntos clave sirven como etapa de alineación previa a modelos de *embedding* facial, mejorando la precisión del reconocimiento aguas abajo.
-- **Análisis de aforo y analítica de vídeo**: combinado con un *tracker*, el detector permite contar transeúntes y generar estadísticas de ocupación en comercios o espacios públicos.
-- **Control de calidad en captura de imagen**: en aplicaciones de fotografía o videoconferencia, el modelo puede verificar que hay una cara bien encuadrada y con landmarks visibles antes de capturar.
-- **Sistemas de seguridad y alertas**: detección de presencia de personas en zonas restringidas mediante cámaras conectadas a hardware Ambarella, con procesamiento local para preservar la privacidad.
+- Autenticación biométrica en dispositivos: el modelo detecta la cara y localiza los cinco landmarks, lo que permite alinear el rostro antes de compararlo con una plantilla almacenada; su coste computacional moderado con ResNet-50 lo hace viable en dispositivos embebidos con acelerador de visión.
+- Videovigilancia y análisis de aforo: al ser un detector single-stage, procesa fotogramas de vídeo con baja latencia y puede contar y localizar personas en escenas con múltiples caras, integrándose en pipelines de cámaras conectadas a SoCs Ambarella.
+- Interacción persona-máquina: la localización de landmarks permite estimar la orientación de la cabeza o el parpadeo para interfaces gestuales o de seguimiento de mirada en quioscos y terminales.
+- Preprocesado para reconocimiento facial: las cajas y landmarks generados sirven como etapa de detección y alineación previa a un modelo de reconocimiento (embedding) en un pipeline de verificación de identidad.
+- Control de acceso en entornos industriales o de oficina: detección en tiempo real sobre flujos de cámara para registrar entradas y salidas, con despliegue en los dispositivos N1-655 o CV7/CV72/CV75 soportados por el SDK Cooper.
+- Anonimización de vídeo: detección de todas las caras presentes en un fotograma para aplicar desenfoque o pixelado antes de almacenar o publicar el material, reduciendo el riesgo de exposición de datos personales.
+- Análisis de imágenes en movilidad: integración en cámaras inteligentes o sistemas de automoción con SoC Ambarella para detectar ocupantes o peatones en el campo de visión.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas como *mAP* en WIDER FACE ni comparaciones cuantitativas con otros detectores.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de precisión (AP, mAP) sobre WIDER FACE ni comparativas cuantitativas con otras variantes de RetinaFace o detectores alternativos.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: no disponible. Al tratarse de un detector CNN con *backbone* ResNet-50 y entrada 640x640, la huella de memoria es moderada, pero no se proporcionan cifras concretas.
-- **GPU recomendadas**: el modelo está pensado para los aceleradores integrados de Ambarella (N1-655, X7, CV7, CV72, CV75). Para ejecución en GPU de propósito general se puede usar la implementación de referencia en PyTorch, pero no se documentan requisitos.
-- **Compatibilidad con GPU de consumo**: no confirmada en la información disponible. La implementación de referencia en PyTorch podría ejecutarse en GPUs de consumo, pero no se aportan datos de rendimiento.
-- **Opciones de despliegue**: Cooper SDK 2.5.4 y Cooper Foundry 2.3 para hardware Ambarella; PyTorch para la implementación de referencia (repositorio oficial de biubug6).
-- **Latencia y throughput**: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,1 GB, lo que sugiere un modelo pequeño (del orden de decenas de MB por variante binaria), pero no se confirma el tamaño exacto de los pesos.
+- GPU recomendadas: el modelo está optimizado para los aceleradores de visión de Ambarella (N1-655, X7, CV7, CV72, CV75). Para ejecución en GPU convencional se dispone de la implementación de referencia en PyTorch (biubug6/Pytorch_Retinaface), que puede correr en GPUs NVIDIA de gama media como RTX 3060 o superiores; no se especifican requisitos mínimos.
+- Cabe en GPU de consumo: sí, previsiblemente, dado el tamaño del repositorio (0,1 GB) y el backbone ResNet-50, aunque no se documenta VRAM exacta.
+- Opciones de despliegue: Cooper SDK 3.0.0 y Cooper Foundry 3.0 para los SoCs Ambarella; PyTorch para la implementación de referencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un detector de visión).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| RetinaFace-ResNet50 (esta ficha) | CNN single-stage, ResNet-50 | 3x640x640 | no disponible | Hugging Face (Ambarella) |
-| RetinaFace (original, biubug6) | CNN single-stage, ResNet-50 / MobileNet | variable | licencia del repositorio original (no verificada aquí) | GitHub + pesos en Google Drive |
-| MTCNN | CNN en cascada de tres etapas | variable | no disponible en esta ficha | Implementaciones múltiples en GitHub |
-| SCRFD | CNN single-stage | variable | no disponible en esta ficha | Implementaciones en repositorios de investigación |
+| Modelo | Backbone | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| RetinaFace-ResNet50 (Ambarella) | ResNet-50 | Detección de caras + landmarks | 3x640x640 | no disponible | Hugging Face (Ambarella/RetinaFace) |
+| RetinaFace (implementación original, biubug6) | ResNet-50 / MobileNet | Detección de caras + landmarks | 3x640x640 | no disponible en la información | GitHub (biubug6/Pytorch_Retinaface) |
+| MTCNN | CNN ligera | Detección + landmarks | variable | no disponible en la información | Ampliamente disponible en librerías (p. ej. facenet-pytorch) |
+| YOLOv5-face | CSPDarknet | Detección de caras + landmarks | variable | GPL-3.0 (según versión) | GitHub (deepcam-cn/yolov5-face) |
 
-No se dispone de datos comparativos de rendimiento (mAP, latencia) en la información proporcionada, por lo que la comparación se limita a aspectos estructurales y de disponibilidad.
+La comparativa se basa en conocimiento general de la categoría; no se dispone de datos de rendimiento comparativo en la información proporcionada para esta ficha.
 
 ## Limitaciones y advertencias
 
-- **Licencia no especificada**: la model card no declara licencia, lo que impide confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor o consultar el repositorio original antes de usarlo en producción.
-- **Dependencia de hardware Ambarella**: los artefactos `.bin` están compilados para SoCs concretos (N1-655, X7, CV7, CV72, CV75) y no son portables a otras plataformas.
-- **Riesgo de sesgo**: como todo detector entrenado en WIDER FACE, puede presentar sesgos de rendimiento según etnia, edad, iluminación y oclusión; la model card no documenta análisis de equidad.
-- **Alucinación**: no aplica en el sentido generativo, pero sí existe riesgo de falsos positivos y falsos negativos en detección, especialmente en caras pequeñas u ocluidas.
-- **Limitaciones de resolución**: la entrada fija a 640x640 puede degradar la detección de caras muy pequeñas en imágenes de alta resolución si no se aplica un escalado adecuado.
-- **Sin información sobre el dataset de evaluación**: no se aportan métricas ni particiones de validación, lo que dificulta estimar el rendimiento real en dominios distintos a WIDER FACE.
-- **Escasa documentación**: el repositorio tiene 10 descargas y 0 *likes*, y la model card es breve; no hay guía de integración más allá de la referencia a Cooper SDK.
+- Sesgos conocidos: no se documentan en la información disponible; como detector entrenado sobre WIDER FACE, es previsible que el rendimiento varíe según condiciones de iluminación, oclusión, pose y diversidad demográfica, pero no hay datos que lo confirmen.
+- Riesgo de alucinación: no aplica en el sentido de modelos generativos; sí existe riesgo de falsos positivos y falsos negativos en la detección, sin métricas publicadas para cuantificarlo.
+- Limitaciones de contexto o idioma: no aplica (modelo de visión); no se especifica el rango de resoluciones soportadas más allá de la entrada 3x640x640.
+- Restricciones de licencia para uso comercial: la licencia no está disponible en la información proporcionada; debe verificarse antes de cualquier uso comercial, especialmente por la dependencia de los binarios propietarios de Ambarella y del SDK Cooper.
+- Caveats para producción: los pesos publicados son binarios optimizados para SoCs Ambarella concretos, por lo que no son directamente utilizables en GPU convencional sin recurrir a la implementación de referencia en PyTorch. No se documentan métricas de precisión ni latencia, lo que impide validar el rendimiento en producción sin pruebas propias. El modelo está orientado exclusivamente a detección y localización facial, no a reconocimiento de identidad ni a descripción de imágenes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Ambarella/RetinaFace
-- Artículo original: https://arxiv.org/abs/1905.00641
-- Implementación de referencia: https://github.com/biubug6/Pytorch_Retinaface
-- Pesos originales: https://drive.google.com/file/d/14KX6VqF69MdSPk3Tr9PlDYbq7ArpdNUW/view?usp=drive_link
+- Artículo original (arXiv): https://arxiv.org/abs/1905.00641
+- Implementación de referencia (GitHub): https://github.com/biubug6/Pytorch_Retinaface
+- Pesos originales (Google Drive): https://drive.google.com/file/d/14KX6VqF69MdSPk3Tr9PlDYbq7ArpdNUW/view?usp=drive_link
 - Dataset WIDER FACE: http://shuoyang1213.me/WIDERFACE/
-- Artefactos binarios por dispositivo: disponibles en la sección de archivos del repositorio de Hugging Face (n1-655, x7, cv7, cv72, cv75, en variantes amba_optimized y act16)

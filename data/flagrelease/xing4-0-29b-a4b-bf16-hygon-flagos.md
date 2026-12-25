@@ -2,96 +2,91 @@
 
 ## Resumen
 
-Xing4.0-29B-A4B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology Co., Ltd., presentado como la nueva generación de la familia Xingchen (sucesora de TeleChat1-3). El modelo está disenado especificamente para escenarios de agentes de IA: tareas de horizonte largo, planificacion multi-paso, invocacion de herramientas y cadenas de razonamiento complejas. Su propuesta de valor central es ofrecer capacidades de agente con un coste computacional reducido, ya que activa solo 4B parametros de un total de 29B.
+Xing4.0-29B-A4B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por China Telecom Artificial Intelligence Technology Co., Ltd. como nueva generación de la familia Xingchen, construido sobre la serie TeleChat1-3. Cuenta con 29.000 millones de parámetros totales y solo 4.000 millones activos por token, con una arquitectura mHC+MLA+MTP y una ventana de contexto nativa de 256K tokens, extensible hasta 512K.
 
-La version publicada en este repositorio, `Xing4.0-29B-A4B-BF16-hygon-FlagOS`, es una adaptacion multi-chip producida por la comunidad FlagOS (FlagRelease) para hardware Hygon, empleando su stack de software unificado (FlagScale, FlagGems, FlagCX, FlagTree y vllm-plugin-fl). El modelo original fue entrenado integramente con potencia de computo y frameworks domesticos chinos, y se ha adaptado a nueve plataformas de aceleradores distintas.
+El modelo está disenado especificamente para escenarios de agentes de IA: tareas de largo horizonte, planificacion multi-paso, invocacion de herramientas y cadenas de razonamiento complejas. Segun la model card, es el primer modelo de decenas de miles de millones de parametros entrenado integramente en computo y frameworks domesticos chinos.
 
-Tecnicamente emplea una arquitectura mHC+MLA+MTP (Multi-head Latent Attention y Multi-Token Prediction), con soporte nativo de contexto de 256K tokens extensible a 512K, y licencia Apache 2.0. El repositorio ocupa 62,4 GB en safetensors con 31.215.031.088 parametros almacenados.
+La ficha corresponde a la variante FlagOS-Hygon publicada por la comunidad FlagOS, que adapta los pesos BF16 del modelo original al hardware Hygon (DCU BW1000) mediante el stack FlagOS (FlagTree, FlagGems y plugin-FL sobre vLLM). Esta variante permite desplegar el modelo en aceleradores Hygon con precision BF16 y resultados de evaluacion alineados con la linea base de NVIDIA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con mHC + MLA + MTP (Multi-head Latent Attention, Multi-Token Prediction) |
-| Parametros totales | 29B (31.215.031.088 segun safetensors) |
+| Arquitectura | Transformer MoE con mHC+MLA+MTP (Multi-head Latent Attention y Multi-Token Prediction) |
+| Parametros totales | 29B |
 | Parametros activos | 4B |
 | Longitud de contexto | 256K nativo, extensible a 512K |
-| Tipos de cuantizacion | BF16 (esta version); W4A8 disponible para plataforma ARM |
+| Tipos de cuantizacion | BF16 (esta variante); W4A8 disponible en la variante ARM del proyecto |
 | Idiomas soportados | Chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code, requiere `trust_remote_code`) |
+| Formato de pesos | safetensors (custom_code, requiere trust_remote_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos (MoE) con 29B parametros totales y 4B activos por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano. Incorpora atencion de tipo MLA (Multi-head Latent Attention), orientada a comprimir el estado KV y hacer viable el contexto largo, y una cabeza de Multi-Token Prediction (MTP), que permite predecir varios tokens por paso y suele aprovecharse para decodificacion especulativa. El prefijo mHC no se detalla en la informacion disponible.
+Xing4.0-29B-A4B emplea una arquitectura MoE con atencion de tipo MLA (Multi-head Latent Attention) y prediccion multi-token (MTP), lo que reduce el coste de atencion en contextos largos y acelera la decodificacion. El modelo deriva de la serie TeleChat1-3 y se presenta como un salto generacional de la familia Xingchen. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Segun la model card, se trata del primer modelo de decenas de miles de millones de parametros entrenado integramente con potencia de computo y frameworks domesticos chinos, construido sobre la serie TeleChat1-3. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron etapas de RLHF o DPO. La adaptacion de este repositorio se realizo con el stack FlagOS, que incluye el compilador unificado FlagTree, la libreria de operadores FlagGems en Triton y la libreria de comunicacion FlagCX, con validacion de precision frente al stack nativo de NVIDIA.
+El entrenamiento se realizo, segun la model card, integramente sobre computo y frameworks domesticos chinos. La adaptacion multi-chip se completo en nueve plataformas (T-Head, NVIDIA, Moore Threads, Huawei Ascend, MetaX, Hygon, Iluvatar CoreX, Tsingmicro y ARM) mediante el stack FlagOS, con siete plataformas operando en BF16 y ARM en W4A8. Esta variante concreta (FlagOS-Hygon) incluye kernels optimizados de FlagGems para operaciones como MoE agrupado, RMSNorm, rotary embedding y cuantizacion dinamica int8 por token.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento complejo en chino e ingles.
-- Razonamiento matematico y cientifico de nivel avanzado (evaluado en Math-500 y GPQA Diamond).
-- Capacidades de agente: planificacion multi-paso, ejecucion de cadenas de razonamiento largas y tareas de horizonte largo.
-- Invocacion de herramientas (tool calling / function calling) como capacidad de diseno principal.
-- Manejo de contexto muy largo gracias a la ventana nativa de 256K tokens, extensible a 512K.
-- Prediccion multi-token (MTP), aprovechable para acelerar la decodificacion.
-- No se documentan capacidades de vision, audio ni modo de pensamiento explicito en la informacion disponible.
+- Generacion de texto en chino e ingles con ventana de contexto de hasta 256K tokens (512K extendido).
+- Razonamiento multi-paso y cadenas de razonamiento complejas, con soporte de modo de razonamiento (reasoning parser `xing4_0`).
+- Planificacion de largo horizonte orientada a agentes.
+- Invocacion de herramientas y function calling, pensado para flujos agenticos.
+- Ejecucion de tareas de ingenieria complejas (el modelo se presenta como optimizado para este tipo de tareas).
+- Decodificacion acelerada mediante Multi-Token Prediction (MTP).
+- No se documentan capacidades de vision, audio ni multimodalidad en la informacion disponible.
 
 ## Casos de uso
 
-- Agentes autonomos de ingenieria: el modelo esta optimizado para tareas de ingenieria complejas y puede encadenar planificacion, invocacion de herramientas y verificacion de resultados en flujos de trabajo de varios pasos, aprovechando sus 4B parametros activos para mantener el coste por paso bajo.
-- Automatizacion de atencion al cliente multi-turno: la ventana de 256K tokens permite mantener historiales de conversacion extensos y documentacion de soporte en el mismo contexto sin truncar.
-- Analisis de repositorios y documentacion tecnica: con contexto largo puede procesar ficheros y manuales completos, y responder en chino e ingles, lo que encaja en equipos con documentacion bilingue.
-- Pipelines de agentes con herramientas externas: su soporte de function calling permite integrarlo como planificador que decide que API, base de datos o script invocar en cada paso.
-- Razonamiento matematico y verificación: util para asistentes de analisis cuantitativo o tutoria tecnica, dado su rendimiento declarado en Math-500 (84,80 en el stack NVIDIA original).
-- Despliegue sobre hardware no NVIDIA: esta variante concreta esta pensada para aceleradores Hygon mediante el stack FlagOS y vLLM, lo que permite servir el modelo en infraestructura domestica china sin depender de CUDA.
-- Investigacion en eficiencia MoE: su relacion 29B/4B y su soporte MTP lo hacen util como objeto de estudio para tecnicas de decodificacion especulativa y serving de bajo coste.
+- Orquestacion de agentes autonomos: el modelo puede mantener planes multi-paso con estado persistente gracias a su contexto de 256K tokens y su soporte de tool calling, adecuado para agentes que ejecutan tareas largas con multiples llamadas a APIs.
+- Automatizacion de tareas de ingenieria de software: con 4B parametros activos y soporte de function calling, puede integrarse en pipelines que invocan compiladores, linters o ejecutores de tests dentro de un bucle agentico.
+- Asistentes conversacionales en chino e ingles: la ventana de 256K permite gestionar conversaciones multi-turno con documentos extensos o historiales largos sin truncado agresivo.
+- Analisis de documentos largos y codebases: el contexto extendido a 512K permite procesar repositorios completos o informes extensos en una sola pasada.
+- Despliegue en infraestructura Hygon: la variante FlagOS-Hygon incluye imagen Docker y scripts de arranque para vLLM, lo que permite poner el modelo en produccion sobre DCU BW1000 en minutos.
+- Evaluacion y benchmarking en entornos domesticos chinos: util para equipos que necesitan validar modelos de razonamiento (Math_500, MMLU, GPQA) sobre hardware no NVIDIA con resultados alineados con la linea base.
+- Razonamiento matematico y cientifico: los resultados reportados en Math_500 (97,2) y GPQA_Diamond (67,17) lo hacen adecuado para tareas de resolucion de problemas cuantitativos.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la model card corresponden al modelo original sobre stack NVIDIA; la variante Hygon-FlagOS figura como "Evaluating" en ambos casos.
+| Metrica | Xing4.0-29B-A4B-Nvidia-Origin | Xing4.0-29B-A4B-Hygon-FlagOS |
+|---|---:|---:|
+| Math_500 | 97,4 | 97,2 |
+| MMLU | 85,72 | 85,96 |
+| GPQA_Diamond | no disponible | 67,17 |
 
-| Metrica | Xing4.0-29B-A4B (NVIDIA original) | Xing4.0-29B-A4B (Hygon-FlagOS) |
-|---|---|---|
-| GPQA Diamond | 62,23 | En evaluacion |
-| Math-500 | 84,80 | En evaluacion |
-
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni de benchmarks de agente en la informacion disponible.
+La linea base NVIDIA procede de FlagEval (https://flageval.baai.ac.cn/#/eval/detail?id=3890). No se han publicado mas resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Pesos en BF16: el repositorio ocupa 62,4 GB, por lo que la inferencia en BF16 requiere al menos esa cantidad de memoria de acelerador, mas overhead de KV cache y activaciones.
-- La receta oficial de despliegue usa `--tensor-parallel-size 4` sobre 4 aceleradores Hygon, con `--gpu-memory-utilization 0.9` y `--max-model-len 80000`, lo que sugiere un minimo practico de 4 dispositivos para esta configuracion.
-- No cabe en GPUs de consumo individuales en BF16; seria necesario cuantizar (no se documentan GGUF ni AWQ para esta variante) o repartir entre varias GPU.
-- Despliegue soportado: vLLM 0.24.0 con plugin `vllm-plugin-fl`, backend de atencion `TRITON_MLA`, imagen Docker `flagtree-hcu-py310-torch2.10.0-dtk26.04-ubuntu22.04:202608-3.6-vllm0.24.0-xingcgen4`, sobre Ubuntu 22.04 y Docker 27.3.1.
-- Variables de entorno requeridas: `GEMS_VENDOR=hygon`, `VLLM_PLUGINS=fl`, `VLLM_FL_FLAGOS_BLACKLIST=cat,slice`, con timeouts de iteracion y ejecucion de 7200 s.
-- No se proporcionan datos de latencia ni throughput.
+- VRAM estimada para inferencia: el repo pesa 124,9 GB en BF16, por lo que la inferencia en BF16 requiere al menos ~130 GB de memoria agregada. La configuracion de referencia usa 4 aceleradores Hygon DCU BW1000 con tensor-parallel-size 4 y gpu-memory-utilization 0.8.
+- GPU recomendadas: Hygon DCU BW1000 (configuracion validada); el proyecto FlagOS tambien publica variantes para NVIDIA, Huawei Ascend, Moore Threads, MetaX, Iluvatar CoreX, Tsingmicro, T-Head y ARM.
+- Cabe en GPU de consumo: no disponible en la informacion proporcionada; el tamano en BF16 (124,9 GB) lo descarta para GPUs consumer individuales sin cuantizacion adicional.
+- Opciones de despliegue: vLLM 0.32.0 con plugin-FL y FlagGems (configuracion oficial de esta variante); imagen Docker `harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:xing4.0-29b-a4b-hygon-20261221`; descarga de pesos via ModelScope.
+- Latencia y throughput: no disponibles. La configuracion de referencia usa `--max-num-seqs 32`, `--max-num-batched-tokens 8192` y `--max-model-len 262144` con CUDA graphs en modo PIECEWISE.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Xing4.0-29B-A4B | 29B / 4B | 256K (ext. 512K) | Apache 2.0 | MoE con MLA y MTP, entrenado en computo domestico chino |
-| Qwen3-30B-A3B | 30B / 3B | 128K nativo | Apache 2.0 | MoE comparable en escala; datos de benchmark no disponibles en esta ficha |
-| DeepSeek-V2-Lite | 16B / 2,4B | 32K | DeepSeek License | MoE con MLA, referencia arquitectonica directa |
-| TeleChat1-3 (predecesor) | no disponible | no disponible | no disponible | Base sobre la que se construye Xing4.0 |
+| Xing4.0-29B-A4B (esta variante) | 29B / 4B | 256K (512K extendido) | Apache 2.0 | Hugging Face y ModelScope |
+| Xing4.0-29B-A4B-Nvidia-Origin | 29B / 4B | 256K (512K extendido) | Apache 2.0 | FlagEval / variantes FlagOS |
+| Variantes FlagOS para otras plataformas (Ascend, MetaX, etc.) | 29B / 4B | 256K (512K extendido) | Apache 2.0 | ModelScope y Hugging Face |
 
-Los datos de los modelos alternativos no proceden de la informacion proporcionada y deben verificarse en sus respectivas fichas.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; la unica comparativa documentada es frente a la linea base NVIDIA del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran idiomas chino e ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- No se han publicado resultados de la variante Hygon-FlagOS: la paridad de precision con el stack NVIDIA esta pendiente de validacion publica.
-- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad.
-- El modelo requiere `trust_remote_code` y `custom_code`, lo que implica ejecutar codigo del repositorio; conviene auditar antes de desplegar en produccion.
-- La receta de serving desactiva chunked prefill, prefix caching y usa `--enforce-eager`, lo que reduce el rendimiento frente a configuraciones optimizadas.
-- La licencia Apache 2.0 permite uso comercial, pero no se ofrece garantia alguna ni se detallan restricciones adicionales sobre datos de entrenamiento.
-- El despliegue esta fuertemente acoplado al stack FlagOS y a hardware Hygon; portarlo a otras plataformas exige las variantes correspondientes publicadas por FlagRelease.
+- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado principalmente con datos en chino e ingles, es previsible un sesgo linguistico y cultural hacia esos dos idiomas.
+- Riesgo de alucinacion: no cuantificado en la model card; como todo LLM sin datos de calibracion publicados, debe validarse en dominios sensibles.
+- Limitaciones de contexto o idioma: solo se declaran chino e ingles; no hay soporte documentado para otras lenguas. El contexto maximo verificado en la configuracion de referencia es 262144 tokens.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo requiere `trust_remote_code` y codigo personalizado (`custom_code`), lo que implica revisar el codigo remoto antes de ejecutarlo en produccion.
+- Caveats de produccion: la variante FlagOS-Hygon depende de componentes FlagOS (FlagTree 0.7.0+hcu3.6, FlagGems 5.5.0.dev0, plugin-FL 0.5.0-dev+hygon-patches) en versiones de desarrollo; el despliegue esta validado sobre 4x DCU BW1000 con vLLM 0.32.0. El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el. El modelo se publica con 44 descargas y 3 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/Xing4.0-29B-A4B-BF16-hygon-FlagOS
-- FlagOS (stack de software): no disponible en la informacion proporcionada
-- FlagGems (libreria de operadores en Triton): https://github.com/openai/triton (referencia citada en la model card)
-- AnythingLLM (integracion de cliente): https://anythingllm.com/
-- Paper, blog o demo oficiales: no disponible
+- FlagEval (linea base NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=3890
+- AnythingLLM (integracion cliente): https://anythingllm.com/
+- Imagen Docker FlagOS-Hygon: harbor.baai.ac.cn/flagrelease-public/vllm-plugin-fl:xing4.0-29b-a4b-hygon-20261221
+- ModelScope (descarga de pesos): `modelscope download --model FlagRelease/Xing4.0-29B-A4B-BF16-hygon-FlagOS`

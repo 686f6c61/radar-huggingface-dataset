@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "strata-engine/Hy4.1-Flash-Strata",
+  "slug": "strata-engine-hy4-1-flash-strata",
+  "author": "strata-engine",
+  "url": "https://huggingface.co/strata-engine/Hy4.1-Flash-Strata",
+  "created_at": "2026-12-24T21:26:54.000Z",
+  "updated_at": "2026-12-24T21:31:53.000Z",
+  "license": "tencent-hy-license",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "strata",
+    "hy4.1-flash",
+    "hy4-flash",
+    "speculative-decoding",
+    "dfly2.1",
+    "vision",
+    "mmproj",
+    "image-text-to-text",
+    "base_model:tencent/Hy4.1-flash",
+    "base_model:quantized:tencent/Hy4.1-flash",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 852115240,
+  "parameters_human": "852.1M",
+  "storage_bytes": 1879636288,
+  "storage_human": "1.9 GB",
+  "context_length": 1048576,
+  "base_model": "tencent/Hy4.1-flash",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - Niko1221/Strata: Big AI models on any consumer hardware: …",
+      "url": "https://github.com/Niko1221/Strata",
+      "snippet": "Sponsors of Strata Support Strata Help keep local AI open to everyone. A GitHub sponsorship or a coffee helps fund development …Read more"
+    },
+    {
+      "title": "Local 125B AI · Strata",
+      "url": "https://www.stratat.com/en",
+      "snippet": "Install Strata, download models, and connect Cursor or Claude Code to http://127.0.0.1:8080/v1."
+    },
+    {
+      "title": "Strata LLM – Run 125B+ MoE Models on Consumer GPUs (Windows, …",
+      "url": "https://stratallm.org/",
+      "snippet": "Strata uses a predictive MoE sparse router cache that keeps only frequently activated experts in VRAM while streaming dormant …Read more"
+    },
+    {
+      "title": "Strata —3D Modeling Software",
+      "url": "https://www.strata.com/",
+      "snippet": "Strata is a 3D/VR/AR Developer and Studio that creates powerful 3D modeling software and solutions. Start a free trial and bring …Read more"
+    },
+    {
+      "title": "STRATA",
+      "url": "https://strata.fr/",
+      "snippet": "STRATA est une revue non périodique pour les Sciences de la vie et de la Terre consacrée à la géologie sédimentaire, la …Read more"
+    }
+  ]
+}

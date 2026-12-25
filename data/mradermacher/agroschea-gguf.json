@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/agroschea-GGUF",
+  "slug": "mradermacher-agroschea-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/agroschea-GGUF",
+  "created_at": "2025-10-07T04:54:09.000Z",
+  "updated_at": "2026-12-24T21:36:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:jiajunzhu/AgroSchema-NF4",
+    "base_model:quantized:jiajunzhu/AgroSchema-NF4",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 110,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 16251426304,
+  "storage_human": "16.3 GB",
+  "context_length": 32768,
+  "base_model": "jiajunzhu/AgroSchema-NF4",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

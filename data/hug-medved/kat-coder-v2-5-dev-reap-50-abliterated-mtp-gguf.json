@@ -5,7 +5,7 @@
   "author": "Hug-medved",
   "url": "https://huggingface.co/Hug-medved/KAT-Coder-V2.5-Dev-REAP-50-abliterated-MTP-GGUF",
   "created_at": "2026-12-23T15:46:06.000Z",
-  "updated_at": "2026-12-23T16:15:44.000Z",
+  "updated_at": "2026-12-24T22:28:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 424,
   "trending_score": 0,
   "parameters": 18985723008,
   "parameters_human": "18.99B",

@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "RockTheBoat/poziomka-instruct-2026-12-24-experimental-OPRD-Link-50",
+  "slug": "rocktheboat-poziomka-instruct-2026-12-24-experimental-oprd-link-50",
+  "author": "RockTheBoat",
+  "url": "https://huggingface.co/RockTheBoat/poziomka-instruct-2026-12-24-experimental-OPRD-Link-50",
+  "created_at": "2026-12-24T20:36:16.000Z",
+  "updated_at": "2026-12-24T20:38:11.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "bailing_moe",
+    "moe",
+    "knowledge-distillation",
+    "oprd-link",
+    "experimental",
+    "custom_code",
+    "pl",
+    "base_model:cpral/poziomka_instruct_eksperyment_bieg15_5214",
+    "base_model:finetune:cpral/poziomka_instruct_eksperyment_bieg15_5214",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4119797632,
+  "parameters_human": "4.12B",
+  "storage_bytes": 8248196616,
+  "storage_human": "8.2 GB",
+  "context_length": null,
+  "base_model": "cpral/poziomka_instruct_eksperyment_bieg15_5214",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Digital Detox: What It Is, Benefits and How to Do One",
+      "url": "https://detox.so/blog/digital-detox",
+      "snippet": "Nov 20, 2026 · A digital detox is a deliberate break from your phone and social media. What it does for sleep and focus, what …Read more"
+    }
+  ]
+}

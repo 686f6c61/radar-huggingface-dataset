@@ -18,7 +18,7 @@
     "base_model:finetune:meta-models/Muse-Glimmer-1.5-30B",
     "region:us"
   ],
-  "likes": 106,
+  "likes": 130,
   "downloads_30d": 528,
   "trending_score": 74,
   "parameters": 29776626688,

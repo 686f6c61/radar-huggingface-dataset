@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "privilege00/GLM-5",
+  "slug": "privilege00-glm-5",
+  "author": "privilege00",
+  "url": "https://huggingface.co/privilege00/GLM-5",
+  "created_at": "2026-12-25T03:49:04.000Z",
+  "updated_at": "2026-12-25T03:49:04.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "glm_moe_dsa",
+    "text-generation",
+    "conversational",
+    "en",
+    "zh",
+    "arxiv:2602.15763",
+    "license:mit",
+    "eval-results",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 753864139008,
+  "parameters_human": "753.86B",
+  "storage_bytes": 1507756036618,
+  "storage_human": "1507.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/llama2-7b-dpo-full-wo-kqa_golden-ep3-GGUF",
+  "slug": "mradermacher-llama2-7b-dpo-full-wo-kqa_golden-ep3-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/llama2-7b-dpo-full-wo-kqa_golden-ep3-GGUF",
+  "created_at": "2025-01-04T11:14:44.000Z",
+  "updated_at": "2026-12-25T02:08:34.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "alignment-handbook",
+    "trl",
+    "dpo",
+    "generated_from_trainer",
+    "en",
+    "dataset:HuggingFaceH4/ultrafeedback_binarized",
+    "base_model:Minbyul/llama2-7b-dpo-full-wo-kqa_golden-ep3",
+    "base_model:quantized:Minbyul/llama2-7b-dpo-full-wo-kqa_golden-ep3",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 210,
+  "trending_score": 0,
+  "parameters": 6738415616,
+  "parameters_human": "6.74B",
+  "storage_bytes": 59564801408,
+  "storage_human": "59.6 GB",
+  "context_length": 4096,
+  "base_model": "Minbyul/llama2-7b-dpo-full-wo-kqa_golden-ep3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

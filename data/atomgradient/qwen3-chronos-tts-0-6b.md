@@ -2,88 +2,76 @@
 
 ## Resumen
 
-Qwen3-Chronos-TTS-0.6B es un paquete de pesos para síntesis de voz (text-to-speech) publicado por el usuario AtomGradient en Hugging Face, adaptado específicamente para el SDK Chronos 0.6.16 sobre el backend Apple Metal / Accelerate. Se trata de una conversión de los pesos de Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice a formato safetensors de 6 bits, pensada para ejecución on-device en hardware Apple.
+Qwen3-Chronos-TTS-0.6B es un paquete de modelo de texto a voz (TTS) publicado por AtomGradient bajo el marco Chronos v0.7.0. El repositorio se presenta como un "model package" sin bloqueo (lockless) con un puente continuo de manifold de roles de 256 dimensiones firmado, orientado a la integracion de capacidades TTS en el runtime Chronos. El nombre sugiere una base derivada de la familia Qwen3, pero la model card no documenta explicitamente la arquitectura, los datos de entrenamiento ni las capacidades del modelo mas alla de la etiqueta `tts`.
 
-El modelo resuelve la necesidad de disponer de un TTS de 0,6B de parámetros ejecutable localmente en dispositivos Apple sin depender de servicios en la nube, manteniendo el formato de pesos y la estructura de ficheros que espera el SDK Chronos. Es relevante ahora como ejemplo de empaquetado orientado a inferencia local con cuantización agresiva (6 bits) y un manifiesto con checksums SHA-256 para verificación de integridad.
+El modelo se distribuye en formato safetensors con una licencia Apache 2.0 y esta etiquetado como `on-device`, `continual-learning` y con cuantizacion de 6 bits. El repositorio ocupa 1,8 GB y las etiquetas mencionan soporte para multiples backends de ejecucion (Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD) con enrutamiento automatico en menos de 2 ms. La informacion publicada es muy limitada: no se detallan parametros verificados, idiomas soportados, benchmarks ni casos de uso concretos.
 
-El repositorio ocupa 1,8 GB y no incluye información sobre licencia, idiomas soportados ni benchmarks en la información disponible. La model card es mínima y se centra en instrucciones de ejecución.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica Qwen3-TTS, sin detalles en la model card) |
-| Parámetros totales | 0,6B (según el nombre del modelo; recuento sin verificar) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (etiquetas: `qwen3_tts`, `chronos`, `qwen3_5`) |
+| Parametros totales | no disponible (el nombre del repo indica 0.6B, no verificado) |
+| Parametros activos | no aplica / no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | 6 bits (safetensors 6-bit) |
-| Idiomas soportados | no disponible (el ejemplo de la model card usa `language="english"`) |
-| Licencia | no disponible |
-| Formato de pesos | safetensors (6-bit), con manifiesto de ficheros y checksums SHA-256 |
+| Tipos de cuantizacion | 6-bit (segun etiquetas) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, los datos de entrenamiento, el número de tokens utilizados ni si hubo fases de RLHF o DPO. La model card únicamente indica que el paquete adapta los pesos de Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice para el backend Apple Metal / Accelerate mediante safetensors de 6 bits.
+La model card no describe la arquitectura interna del modelo. Las etiquetas `qwen3_tts` y `qwen3_5` apuntan a una base de la familia Qwen3 adaptada a tareas de sintesis de voz, mientras que `chronos` hace referencia al marco de ejecucion Chronos v0.7.0, que incluye enrutamiento automatico entre backends (Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD) y un mecanismo de arbitraje Tier-2 denominado VSP1 y un relay Path B. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-La innovación técnica destacable es el propio empaquetado: conversión a 6 bits compatible con Metal/Accelerate, un manifiesto que lista los ficheros requeridos por el SDK con tamaños y checksums SHA-256, y una interfaz de sesión (`TTSSession.open_apple`) que expone síntesis con selección de voz (`voice_id`) e idioma (`language`). El sufijo "12Hz" del modelo original sugiere una tasa de frameo de 12 Hz, aunque no se detalla en la información disponible.
+El componente destacado en la documentacion es el "signed 256d continuous role-manifold bridge", un puente de 256 dimensiones para representaciones de rol, junto con la etiqueta `continual-learning`, que sugiere soporte para aprendizaje continuo. No hay informacion tecnica adicional sobre innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) a partir de texto en inglés, según el ejemplo de la model card.
-- Selección de voz mediante el parámetro `voice_id` (el ejemplo usa `"serena"`).
-- Selección de idioma mediante el parámetro `language` (el ejemplo usa `"english"`).
-- Ejecución on-device en Apple Metal / Accelerate.
-- Salida de audio con PCM y tasa de muestreo accesibles desde el objeto de audio devuelto.
+- Sintesis de texto a voz (TTS) como capacidad principal segun las etiquetas y el nombre del modelo.
+- Ejecucion on-device con enrutamiento automatico entre backends (Apple Metal, CUDA, OpenVINO, Vulkan, CPU SIMD).
+- Soporte de aprendizaje continuo (`continual-learning`).
+- Cuantizacion de 6 bits para reducir huella de memoria.
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (solo se documenta inglés en el ejemplo).
-- Modo thinking, visión o audio de entrada: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo thinking, vision o audio adicional: no disponible.
 
 ## Casos de uso
 
-- **Síntesis de voz local en macOS/iOS**: integrar el modelo en una aplicación de escritorio o móvil Apple para leer notificaciones o mensajes en voz alta sin enviar texto a servidores externos, aprovechando el backend Metal/Accelerate y el formato de 6 bits para reducir huella de memoria.
-- **Asistentes de accesibilidad**: convertir texto de pantalla en audio para usuarios con discapacidad visual en dispositivos Apple, con latencia baja al ejecutarse on-device y sin dependencia de red.
-- **Lectura de contenidos en aplicaciones**: narrar artículos, correos o resúmenes dentro de una app nativa usando `TTSSession.open_apple` y eligiendo la voz con `voice_id`.
-- **Prototipado de interfaces conversacionales**: generar respuestas habladas en demos de asistentes o chatbots ejecutadas íntegramente en un Mac, evitando costes de API de TTS en la nube.
-- **Sistemas de aviso en entornos industriales o de laboratorio**: emitir avisos verbales locales en equipos Apple conectados a sensores, donde no se permite salida a Internet.
-- **Generación de audio para pruebas automatizadas**: producir clips de voz sintética en pipelines de test de aplicaciones de audio, verificando integridad de ficheros mediante los checksums SHA-256 del manifiesto.
-- **Integración en herramientas de línea de comandos**: usar el SDK Chronos desde scripts para convertir lotes de frases a audio con una voz fija, útil para generar prompts de audio o material de entrenamiento.
+- Sintesis de voz en dispositivos locales: el modelo esta etiquetado como `on-device` y soporta multiples backends de ejecucion, lo que lo hace adecuado para aplicaciones de lectura de texto en movil o escritorio sin depender de la nube.
+- Asistentes de voz embebidos: la cuantizacion de 6 bits y el enrutamiento automatico entre Metal, CUDA, OpenVINO, Vulkan y CPU SIMD permiten integrar el modelo en asistentes que deben funcionar en hardware heterogeneo.
+- Sistemas de lectura de accesibilidad: la generacion de voz local puede emplearse para leer contenido en pantalla en aplicaciones de accesibilidad con baja latencia.
+- Prototipado de pipelines TTS en investigacion: el paquete Chronos v0.7.0 ofrece un runtime unificado que facilita experimentar con el modelo en distintos backends sin reescribir el codigo de inferencia.
+- Aprendizaje continuo en produccion: la etiqueta `continual-learning` sugiere que el modelo puede actualizarse con nuevos datos de voz sin reentrenar desde cero, util en entornos con dominios de voz cambiantes.
+- Integracion en agentes conversacionales: aunque no se documenta soporte de tool calling, el modelo puede actuar como capa de salida de voz en pipelines de agentes que generan texto y delegan la sintesis en este paquete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no disponible de forma oficial. El repositorio ocupa 1,8 GB en disco con pesos safetensors de 6 bits; el consumo en memoria durante la inferencia no se detalla.
-- **GPU recomendadas**: hardware Apple con soporte Metal / Accelerate (Apple Silicon). No se documentan GPU NVIDIA ni AMD.
-- **Compatibilidad con GPU de consumo**: el backend objetivo es Apple Metal, por lo que se orienta a Mac con chip Apple Silicon; no hay datos sobre RTX 4090 u otras GPU de consumo.
-- **Opciones de despliegue**: SDK `chronos-infer==0.6.16` con `TTSSession.open_apple`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,8 GB y las etiquetas indican cuantizacion de 6 bits, pero el tamaño real de los pesos no se ha verificado.
+- GPU recomendadas: no disponible; las etiquetas mencionan soporte para Apple Metal, CUDA, OpenVINO y Vulkan, lo que sugiere compatibilidad con GPUs de NVIDIA, Apple Silicon e Intel.
+- Compatibilidad con consumer GPU: probable segun el tamaño del repositorio (1,8 GB) y la cuantizacion de 6 bits, pero no confirmada por el autor.
+- Opciones de despliegue: paquetes `chronos-learn==0.7.0` y `chronos-infer==0.7.0`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor afirma un enrutamiento `AUTO` en menos de 2 ms, pero no se proporcionan cifras de latencia de sintesis ni de throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3-Chronos-TTS-0.6B | 0,6B (sin verificar) | no disponible | no disponible | no disponible | Hugging Face, safetensors 6-bit para Apple Metal |
-| Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice | 0,6B (según nombre) | no disponible | no disponible | no disponible | Hugging Face (modelo original del que deriva) |
-| Alternativas TTS on-device de 0,6B | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-El único comparable identificable en la información proporcionada es el modelo original Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice, del que este paquete adapta los pesos. No se dispone de datos de rendimiento ni de licencia de ninguno de los dos.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; antes de uso comercial es necesario consultar el fichero NOTICE.md y la licencia del modelo original Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice.
-- El recuento de parámetros (0,6B) proviene del nombre del modelo y no está verificado; no debe inferirse VRAM a partir de él.
-- Solo se documenta inglés en el ejemplo; el soporte multilingüe real es desconocido.
-- El backend está limitado a Apple Metal / Accelerate; no hay soporte documentado para CUDA, ROCm ni CPU genérica.
-- El paquete depende de una versión concreta del SDK (`chronos-infer==0.6.16`); cambios de versión pueden romper la compatibilidad.
-- Es necesario descargar la carpeta completa y preservar su estructura, ya que el manifiesto referencia ficheros con tamaños y checksums SHA-256.
-- No hay datos sobre sesgos, riesgo de alucinación (en TTS, artefactos o pronunciación incorrecta) ni latencia en producción.
-- El repositorio tiene muy poca tracción (40 descargas, 0 likes) y fue creado en diciembre de 2026; conviene tratarlo como un artefacto experimental.
+- La documentacion es muy escasa: no se especifican arquitectura, datos de entrenamiento, idiomas ni benchmarks.
+- El recuento de parametros del nombre (0.6B) no esta verificado por el autor.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingues.
+- La licencia Apache 2.0 permite uso comercial, pero el autor remite a `NOTICE.md` y `LICENSE-weights.txt` para detalles de atribucion y licencias upstream que no se han incluido en la informacion disponible.
+- El modelo depende del runtime Chronos v0.7.0 (`chronos-learn` y `chronos-infer`), lo que introduce una dependencia externa para su despliegue.
+- Riesgo de alucinacion y sesgos: no disponible.
+- Advertencia de produccion: al no haber benchmarks ni documentacion de calidad de sintesis, se recomienda evaluar el modelo en el dominio objetivo antes de desplegarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AtomGradient/Qwen3-Chronos-TTS-0.6B
-- Modelo original: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice
-- Aviso de atribución de pesos: NOTICE.md (referenciado en la model card, sin URL directa en la información disponible)
+- `NOTICE.md` y `LICENSE-weights.txt`: referenciados en la model card dentro del repositorio de Hugging Face (no se proporcionan URLs directas).

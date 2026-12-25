@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Hint-GRPO-Qwen2.5-VL-3B-GGUF",
+  "slug": "mradermacher-hint-grpo-qwen2-5-vl-3b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Hint-GRPO-Qwen2.5-VL-3B-GGUF",
+  "created_at": "2025-04-11T15:54:31.000Z",
+  "updated_at": "2026-12-24T21:37:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:hqhQAQ/Hint-GRPO-Qwen2.5-VL-3B",
+    "base_model:quantized:hqhQAQ/Hint-GRPO-Qwen2.5-VL-3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 351,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 29279315968,
+  "storage_human": "29.3 GB",
+  "context_length": 128000,
+  "base_model": "hqhQAQ/Hint-GRPO-Qwen2.5-VL-3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

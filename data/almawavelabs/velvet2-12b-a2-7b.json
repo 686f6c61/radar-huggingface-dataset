@@ -79,11 +79,11 @@
     "region:us"
   ],
   "likes": 10,
-  "downloads_30d": 2,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 12631677148,
   "parameters_human": "12.63B",
-  "storage_bytes": 25276326238,
+  "storage_bytes": 25275880218,
   "storage_human": "25.3 GB",
   "context_length": null,
   "base_model": null,

@@ -2,87 +2,91 @@
 
 ## Resumen
 
-ProRubric-Qwen3-8B-Medical es un checkpoint de ajuste fino por refuerzo (RL) sobre el modelo base Qwen/Qwen3-8B, desarrollado por EstarHash en el marco del método ProRubric descrito en el artículo "Scoring Higher, Answering Worse: Mitigating Reward Hacking in Rubric-Based RL via Protocol-Level Rubrics" (arXiv:2609.38847). El modelo aborda un problema concreto del alineamiento con rúbricas: el *reward hacking*, por el cual un modelo aprende a maximizar la puntuación de una rúbrica sin mejorar la calidad real de sus respuestas. ProRubric introduce dimensiones de rúbrica conjuntivas a nivel de protocolo con cláusulas de fallo explícitas para corregir este comportamiento.
+ProRubric-Qwen3-8B-Medical es un checkpoint de ajuste fino mediante aprendizaje por refuerzo sobre el modelo base Qwen/Qwen3-8B, desarrollado por EstarHash como parte del proyecto ProRubric. El modelo aplica una metodología de RL basada en rúbricas a nivel de protocolo (protocol-level conjunctive rubric dimensions con cláusulas explícitas de fallo) para mitigar el reward hacking en el entrenamiento con rúbricas, un problema documentado en el paper asociado "Scoring Higher, Answering Worse: Mitigating Reward Hacking in Rubric-Based RL via Protocol-Level Rubrics" (ICLR 2027, arXiv:2609.38847).
 
-Se trata de un transformer denso de 8.190.735.360 parámetros (8B), derivado directamente de Qwen3-8B, entrenado con PPO/GRPO mediante la librería `verl` v0.8.0 (semilla 42, paso de RL 300) y especializado en el dominio médico. Su relevancia actual radica en que permite reproducir y evaluar empíricamente una técnica de alineamiento orientada a reducir la brecha entre la puntuación de rúbrica y la calidad efectiva de las respuestas, un fenómeno poco documentado en modelos de instrucción convencionales.
+El checkpoint corresponde al dominio médico, con semilla 42 y paso de RL 300, entrenado con PPO/GRPO mediante la librería verl v0.8.0. Con 8.190.735.360 parámetros (aproximadamente 8,19 mil millones), se posiciona como un modelo de tamaño medio orientado a investigación académica y reproducibilidad. Su relevancia radica en que ejemplifica una técnica de alineación alternativa a RLHF/DPO clásicos, centrada en evitar que el modelo optimice la puntuación de la rúbrica a costa de degradar la calidad real de las respuestas.
 
-El checkpoint se publica estrictamente para investigación académica y reproducibilidad, con licencia Apache 2.0, y el propio autor advierte explícitamente que no está destinado a diagnóstico clínico, consejo médico ni atención real a pacientes.
+La licencia es Apache 2.0, aunque el autor restringe explícitamente su uso a investigación académica y reproducibilidad, y advierte que no está destinado a diagnóstico clínico, consejo médico ni atención real de pacientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivada de Qwen3-8B) |
-| Parametros totales | 8.190.735.360 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-8B, valor no confirmado) |
-| Tipos de cuantizacion | no disponible en la informacion proporcionada |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (derivada de Qwen3-8B; detalles específicos de capas y atención no disponibles) |
+| Parametros totales | 8.190.735.360 (~8,19B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen3-8B, pero no confirmada) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantizaciones GGUF/AWQ/GPTQ no publicadas por el autor) |
+| Idiomas soportados | No disponible (no declarados en la model card; el modelo base Qwen3-8B es multilingüe, pero no se confirma para este checkpoint) |
+| Licencia | Apache 2.0 (con restricción declarada a uso académico/investigación) |
+| Formato de pesos | safetensors (tamaño del repo: 16,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-8B, un transformer denso de 8B parámetros, y se ajusta mediante aprendizaje por refuerzo con PPO/GRPO sobre la infraestructura `verl` v0.8.0. El entrenamiento emplea el método ProRubric, que estructura las recompensas como dimensiones de rúbrica conjuntivas a nivel de protocolo, incorporando cláusulas de fallo explícitas. El objetivo es penalizar respuestas que satisfacen superficialmente los criterios de la rúbrica sin cumplir el protocolo subyacente, mitigando así el *reward hacking* documentado en el artículo de referencia.
+El modelo parte de Qwen/Qwen3-8B, un transformer denso de ~8,19B parámetros. Sobre esa base se aplica un proceso de ajuste fino con aprendizaje por refuerzo (RL) utilizando PPO/GRPO implementado en verl v0.8.0, con semilla 42 y 300 pasos de RL. La innovación principal es el método ProRubric: en lugar de rúbricas de evaluación convencionales, emplea dimensiones conjuntivas a nivel de protocolo con cláusulas explícitas de fallo, diseñadas para penalizar el reward hacking, es decir, que el modelo obtenga puntuaciones altas en la rúbrica mientras empeora la calidad real de sus respuestas.
 
-El checkpoint corresponde a la semilla 42 y al paso de RL 300, en el dominio médico. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset de preferencias ni la existencia de fases adicionales de SFT o DPO más allá del pipeline RL descrito. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal; el interés técnico del modelo reside en el protocolo de recompensa, no en cambios arquitectónicos.
+El dominio de entrenamiento es médico. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon fases adicionales de SFT o DPO previas al RL. Tampoco se detallan innovaciones de inferencia como decodificación especulativa o atención lineal; el checkpoint se distribuye como pesos estándar en safetensors.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, heredados del modelo base Qwen3-8B.
-- Respuestas en dominio médico orientadas a protocolos y rúbricas de calidad, fruto del ajuste RL específico.
-- Alineamiento con criterios de evaluación estructurados (dimensiones conjuntivas con cláusulas de fallo).
-- Soporte de tool calling / function calling: no confirmado en la información proporcionada (el modelo base Qwen3 lo soporta, pero no se verifica en este checkpoint).
-- Soporte de agentes y razonamiento multi-paso: no confirmado en la información proporcionada.
-- Capacidades multilingües: no disponibles (los idiomas no se especifican en la model card).
-- Modo *thinking*: no confirmado en la información proporcionada.
+- Generación de texto y razonamiento general heredados de Qwen3-8B.
+- Ajuste específico para el dominio médico mediante RL con rúbricas a nivel de protocolo.
+- Capacidad de razonamiento multi-paso (heredada de la familia Qwen3, que soporta modo de razonamiento con etiquetas think).
+- Soporte de tool calling / function calling: no confirmado explícitamente en la model card; heredado potencialmente de Qwen3-8B pero no verificado para este checkpoint.
+- Capacidades multilingües: no declaradas en la model card; no disponible.
+- Capacidades de visión o audio: no disponibles (el modelo base Qwen3-8B es solo texto).
+- Modo de pensamiento (thinking): no confirmado explícitamente para este checkpoint, aunque Qwen3 lo soporta en su versión base.
 
 ## Casos de uso
 
-- Investigación sobre reward hacking: el modelo sirve como artefacto de reproducibilidad para comparar el comportamiento de ProRubric frente a RL con rúbricas convencionales, usando la semilla 42 y el paso 300 como referencia experimental.
-- Evaluación de protocolos de recompensa: permite analizar si las cláusulas de fallo explícitas reducen la divergencia entre puntuación de rúbrica y calidad real de las respuestas en tareas médicas.
-- Generación de respuestas médicas estructuradas para anotación: útil en entornos de investigación para producir borradores que luego revisa un experto humano, nunca para uso clínico directo.
-- Estudio de alineamiento en dominios de alto riesgo: caso de análisis sobre cómo se comporta un modelo ajustado con RL cuando el dominio exige precisión factual y protocolos estrictos.
-- Benchmarking de métodos RL: comparación de PPO/GRPO con `verl` frente a otras técnicas de alineamiento sobre la misma base Qwen3-8B.
-- Docencia y formación: ejemplo práctico de pipeline de RL con rúbricas para cursos de alineamiento y evaluación de modelos.
+- Investigación sobre reward hacking en RL: el modelo sirve como caso de estudio reproducible (semilla 42, paso 300) para analizar cómo las rúbricas a nivel de protocolo mitigan la optimización espuria de recompensas en dominios especializados.
+- Reproducción de experimentos académicos: investigadores pueden replicar los resultados del paper ICLR 2027 usando este checkpoint y el código público de ProRubric, comparando el comportamiento con y sin cláusulas de fallo explícitas.
+- Evaluación de metodologías de alineación: útil como baseline para comparar PPO/GRPO con rúbricas frente a RLHF o DPO clásicos en tareas de dominio médico.
+- Estudio de degradación de calidad vs. puntuación de rúbrica: permite medir empíricamente la brecha entre "scoring higher" y "answering worse" en respuestas médicas generadas.
+- Desarrollo de pipelines de evaluación con rúbricas: el checkpoint puede integrarse en frameworks de evaluación automática para calibrar rúbricas conjuntivas con cláusulas de fallo.
+- Experimentación con verl: sirve como ejemplo práctico de entrenamiento RL con verl v0.8.0 y PPO/GRPO en un dominio concreto, útil para quienes diseñan sus propios pipelines de RL.
+- Análisis de sesgos y alucinaciones en dominio médico: como modelo de investigación, permite estudiar patrones de error en respuestas médicas sin riesgo de uso clínico real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas del dominio médico. El paper asociado (arXiv:2609.38847) podría contener resultados, pero no se han proporcionado en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16,4 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 24 GB para contexto moderado.
-- VRAM estimada en cuantización de 8 bits: alrededor de 8-9 GB de pesos; en 4 bits, alrededor de 4-5 GB (estimaciones teóricas a partir del número de parámetros; no confirmadas por el autor).
-- GPU recomendadas para BF16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, ajustada para contextos cortos).
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con BF16 y contexto limitado, o en GPUs de 12-16 GB con cuantización de 8 o 4 bits.
-- Opciones de despliegue: al ser pesos safetensors con arquitectura Qwen3, es compatible con vLLM, TGI, llama.cpp (previa conversión a GGUF) y Ollama (previa conversión); no se documenta soporte oficial específico.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 16,4 GB solo para pesos (8,19B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 20-24 GB de VRAM para contexto moderado.
+- VRAM estimada en cuantización de 8 bits: ~8-9 GB de pesos; en 4 bits: ~4-5 GB de pesos (cuantizaciones no publicadas oficialmente, pero aplicables con herramientas estándar).
+- GPU recomendadas: A100 40/80GB, H100, L40S para FP16; RTX 4090 (24 GB) para FP16 con contexto limitado o cuantización 8 bits; RTX 3090/4080 para cuantización 4-8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 (FP16 ajustado o 8 bits), RTX 3090 (8 bits), y GPUs con 12-16 GB mediante cuantización 4 bits.
+- Opciones de despliegue: vLLM, TGI, llama.cpp (tras conversión a GGUF), Ollama (tras conversión), transformers con accelerate. No se han publicado recetas específicas del autor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ProRubric-Qwen3-8B-Medical | 8,19B | no disponible | RL con rubricas de protocolo (dominio medico) | apache-2.0 | Hugging Face (29 descargas) |
-| Qwen/Qwen3-8B | 8B | no disponible en esta ficha | Modelo base de instruccion/razonamiento | apache-2.0 | Hugging Face (ampliamente disponible) |
-| Alternativas RL sobre Qwen3-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ProRubric-Qwen3-8B-Medical | ~8,19B | No disponible | RL con rúbricas de protocolo (dominio médico) | Apache 2.0 (uso académico declarado) | Hugging Face (43 descargas) |
+| Qwen/Qwen3-8B (base) | ~8,19B | No confirmado aquí | Modelo base generalista | Apache 2.0 | Hugging Face (ampliamente disponible) |
+| Qwen3-8B ajustado con RLHF/DPO (genérico) | ~8,19B | No confirmado | Alineación clásica | Apache 2.0 | Múltiples checkpoints comunitarios |
+| Modelos médicos de ~8B (p. ej., Meditron, BioMistral) | 7-8B | Variable | Preentrenamiento/ajuste en corpus médico | Variable (a menudo restrictiva) | Hugging Face |
 
-La comparación directa con otros checkpoints RL de la misma base no está documentada en la información proporcionada; el propio artículo de referencia (arXiv:2609.38847) sería la fuente adecuada para contrastar resultados, pero sus cifras no se incluyen aquí.
+La comparativa directa con alternativas médicas de 8B no está disponible en la información proporcionada; los datos de contexto y benchmarks de los modelos comparables no se han confirmado en esta búsqueda.
 
 ## Limitaciones y advertencias
 
-- El autor declara el modelo estrictamente para investigación académica y reproducibilidad; no debe usarse para diagnóstico clínico, consejo médico ni atención a pacientes.
-- Riesgo de alucinación inherente a un modelo de 8B en dominio médico; el ajuste RL con rúbricas no garantiza corrección factual.
-- El objetivo del método es mitigar el reward hacking, pero no se aportan métricas en la información disponible que cuantifiquen cuánto se reduce en la práctica.
-- Idiomas soportados no especificados; no se puede garantizar un rendimiento multilingüe homogéneo.
-- Longitud de contexto no confirmada para este checkpoint; conviene verificar en la config del repositorio antes de usarlo en producción.
-- Licencia Apache 2.0 permite uso comercial según los términos de la licencia, pero la advertencia del autor restringe el uso a investigación; en producción sanitaria habría que evaluar requisitos regulatorios adicionales.
-- Modelo con muy baja adopción (29 descargas, 0 likes) y sin validación comunitaria; tratar como artefacto experimental.
-- No se documentan sesgos específicos ni evaluaciones de seguridad; se heredan los sesgos del corpus de entrenamiento de Qwen3-8B y del dataset RL médico.
+- El autor declara explícitamente que el modelo es solo para investigación académica y reproducibilidad; no debe usarse para diagnóstico clínico, consejo médico ni atención real de pacientes.
+- Riesgo de alucinación en dominio médico: aunque el entrenamiento con rúbricas busca mitigar el reward hacking, no se han publicado evaluaciones de fidelidad factual ni tasas de alucinación.
+- Sesgos conocidos: no disponibles; no se documentan análisis de sesgos en la model card.
+- Idiomas soportados no declarados: no se confirma el rendimiento multilingüe de este checkpoint, aunque el base Qwen3-8B lo sea.
+- Longitud de contexto no confirmada para este checkpoint: no se especifica si se mantiene la ventana del base.
+- Restricción de licencia: aunque la licencia es Apache 2.0, la model card restringe el uso a investigación académica; para uso comercial habría que evaluar la compatibilidad entre la licencia y la declaración del autor.
+- Checkpoint temprano (paso 300 de RL, semilla 42): no hay garantía de convergencia ni de estabilidad más allá de lo reportado en el paper.
+- Sin cuantizaciones oficiales publicadas: el despliegue en hardware limitado requiere conversión manual.
+- Sin benchmarks publicados en la información disponible: no se puede evaluar objetivamente su rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EstarHash/ProRubric-Qwen3-8B-Medical
-- Paper: https://arxiv.org/abs/2609.38847
+- Paper (arXiv): https://arxiv.org/abs/2609.38847
+- Paper (OpenReview, ICLR 2027): https://openreview.net/forum?id=hNBtS0z51X
 - Código: https://github.com/Estrellajer/ProRubric
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B

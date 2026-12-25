@@ -5,7 +5,7 @@
   "author": "MHkhan50",
   "url": "https://huggingface.co/MHkhan50/voiceguard-wavlm-l6-mlp",
   "created_at": "2026-11-28T16:28:02.000Z",
-  "updated_at": "2026-12-14T10:10:20.000Z",
+  "updated_at": "2026-12-24T12:25:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 40,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -2,54 +2,50 @@
 
 ## Resumen
 
-Nyx-RP-9B-V2-Preview es un ajuste fino (LoRA) de tipo roleplay y razonamiento sobre el modelo base Qwen/Qwen3.5-9B, publicado por el usuario Indexnusrefather bajo el nombre interno DSV-4.1 · RP-CoT. El objetivo declarado es el roleplay de formato largo, la consistencia de personaje y la generacion de prosa creativa con un modo de razonamiento previo a la escritura (chain-of-thought en personaje), entrenado sobre el dataset Indexnusrefather/DSV-4.1-1017-RP-COT con datos generados por un modelo profesor DeepSeek V4.1 1017.
+Nyx-RP-9B-V2-Preview es un ajuste fino (finetune) del modelo Qwen 3.5 9B orientado a roleplay (RP) de formato largo, consistencia de personaje y razonamiento previo a la prosa. Lo desarrolla el usuario Indexnusrefather y se publica como un adaptador LoRA (PEFT) listo para fusionar y convertir a GGUF, entrenado sobre el dataset propio DSV-4.1-1017-RP-COT con datos del profesor Deepseek V4.1 1017 que incluyen tokens de razonamiento. Segun la model card, el entrenamiento proceso mas de 100 millones de tokens en una sola epoca, con datos de unos 170 millones de tokens y el optimizador Muon, realizado en un equipo domestico con una unica RTX 5070 Ti.
 
-El adaptador se entrenó con el optimizador Muon sobre aproximadamente 100 millones de tokens en una sola epoca, con filas de dataset deliberadamente alargadas en lugar de un mayor numero de filas. Se distribuye como adaptador PEFT LoRA listo para fusionar con el base y para conversion a GGUF, con archivos LoRA separados que permiten ajustar la escala de aplicacion (1.0, 0.9-0.85, 0.8-0.7 y 0.6 o inferior).
+El modelo hereda la arquitectura transformer de Qwen 3.5 9B (unos 9.000 millones de parametros, segun el nombre y el modelo base) y anade una cadena de pensamiento concisa y en personaje, con etiquetas think, que el autor describe como cercana al estilo de Deepseek. Es relevante ahora por dos motivos: propone un enfoque de entrenamiento centrado en ampliar la longitud de cada fila del dataset en lugar de multiplicar filas o usar profesores mas caros, y ofrece una version preliminar con escalado de LoRA ajustable para que los usuarios calibren la intensidad del ajuste sobre cuantizaciones del modelo base.
 
-Es relevante porque propone un enfoque poco comun en finetunes de roleplay: integrar tokens de razonamiento concisos y en personaje antes de la prosa, en lugar de entrenar solo sobre respuestas finales. El autor lo marca explicitamente como una version Preview que requiere retroalimentacion y experimentacion.
+La ficha se basa exclusivamente en la informacion publicada en Hugging Face; muchos detalles tecnicos (contexto, cuantizaciones, benchmarks) no estan disponibles y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-9B) con adaptador LoRA PEFT |
-| Parametros totales | 9B nominales segun el nombre del modelo y el base Qwen3.5-9B; el recuento de parametros del adaptador no esta disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (builds de Unsloth para el base Qwen3.5-9B); el autor recomienda UD-Q3-K-XL como mejor relacion calidad/tamano |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (adaptador LoRA PEFT), GGUF (via merge y conversion) |
+| Arquitectura | Transformer (heredada de Qwen 3.5 9B); publicada como adaptador LoRA PEFT |
+| Parametros totales | No disponible (el repo indica un recuento sin verificar; el nombre del modelo sugiere ~9B sobre el base Qwen 3.5 9B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (la model card menciona conversaciones de contexto largo, sin cifra) |
+| Tipos de cuantizacion | No disponible de forma explicita; se menciona la cuantizacion UD-Q3-K-XL como "best value" y builds GGUF de Unsloth del base |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (LoRA PEFT), GGUF (conversion), transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA (PEFT) sobre Qwen/Qwen3.5-9B, un transformer denso de 9B parametros. El adaptador se entrena con el optimizador Muon y se distribuye en formato fusionable, de modo que puede integrarse en el modelo base y convertirse a GGUF usando los builds de Unsloth del base Qwen3.5-9B.
+El modelo es un adaptador LoRA sobre Qwen 3.5 9B, un transformer denso de aproximadamente 9.000 millones de parametros. El ajuste se realizo con el optimizador Muon y se documento con mas de 100 millones de tokens procesados en una epoca, sobre un dataset de unos 170 millones de tokens (Indexnusrefather/DSV-4.1-1017-RP-COT). El autor indica que los datos provienen del modelo profesor Deepseek V4.1 1017 e incluyen tokens de razonamiento. La filosofia del dataset, segun la model card, fue ampliar la longitud de cada fila en lugar de aumentar el numero de filas o recurrir a profesores mas costosos.
 
-El entrenamiento se realizo sobre el dataset Indexnusrefather/DSV-4.1-1017-RP-COT, con datos generados por un modelo profesor DeepSeek V4.1 1017 que incluyen tokens de razonamiento. La filosofia del dataset, segun el autor, fue priorizar la longitud de cada fila (contexto largo por muestra) en lugar de aumentar el numero de filas o usar un profesor mas costoso. Se procesaron mas de 100 millones de tokens en una sola epoca. El entrenamiento se llevo a cabo en un equipo domestico con una unica GPU RTX 5070 Ti.
-
-La innovacion tecnica destacada es la herencia de un chain-of-thought conciso y en personaje, que trata el roleplay como una tarea de razonamiento previo a la prosa. No se documentan tecnicas como decodificacion especulativa, atencion lineal ni arquitecturas hibridas.
+La innovacion tecnica destacada es la cadena de pensamiento "concisa y en personaje": el modelo razona antes de escribir la prosa, tratando el roleplay como un problema de razonamiento estructurado. El entrenamiento se llevo a cabo en una unica GPU RTX 5070 Ti. Se distribuyen ficheros LoRA con distintos factores de escala (1.0, 0.9-0.85, 0.8-0.7 y 0.6 o menos) para modular la intensidad del ajuste sobre cuantizaciones del modelo base. No se informa de RLHF, DPO ni de la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto creativo y prosa de formato largo orientada a roleplay.
-- Razonamiento previo a la respuesta (chain-of-thought en personaje) heredado del modelo profesor.
-- Consistencia de personaje y voz narrativa en conversaciones multi-turno.
-- Escritura creativa en ingles.
-- Conversacion multi-turno (pipeline text-generation, etiqueta conversational).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso fuera del roleplay: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio): no disponible.
+- Generacion de texto creativo y narrativo de formato largo, con foco en roleplay.
+- Razonamiento previo a la respuesta mediante etiquetas think, con cadena de pensamiento concisa y en personaje.
+- Consistencia de persona y voz de personaje en conversaciones multi-turno.
+- Conversacion (pipeline conversational) y generacion de texto estandar.
+- Escalado ajustable del efecto LoRA mediante el factor de escala.
+- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue via transformers.
+- No se documentan capacidades de codigo, matematicas, vision, audio ni tool calling.
 
 ## Casos de uso
 
-- Roleplay conversacional de formato largo: el modelo esta entrenado especificamente para mantener voz de personaje y coherencia narrativa en sesiones extensas, con razonamiento previo a la prosa que reduce las respuestas fuera de personaje.
-- Generacion de ficcion interactiva y novelas por entregas: la filosofia de entrenamiento con filas largas favorece la continuidad narrativa en pasajes extensos y el mantenimiento de tramas a lo largo de varios turnos.
-- Asistentes de escritura creativa: puede usarse como motor de borradores de dialogo y escenas con estilo consistente, ajustando la escala del LoRA (1.0 para maxima intensidad estilistica, 0.6 o menos para respuestas mas neutras).
-- Prototipado de personajes para videojuegos narrativos: el adaptador puede fusionarse en el base y desplegarse con llama.cpp u Ollama en GGUF para integrarlo en motores de dialogo con presupuesto de VRAM reducido (UD-Q3-K-XL).
-- Evaluacion de tecnicas de razonamiento en personaje: el modelo sirve como banco de pruebas para investigar como afecta el chain-of-thought conciso a la calidad de la prosa y a la consistencia de personaje.
-- Generacion de datos sinteticos de roleplay: al heredar el estilo de razonamiento del profesor, puede emplearse para producir trazas de razonamiento y respuestas en personaje que alimenten otros finetunes.
-- Despliegue en equipos de consumo: al ser un adaptador sobre un base de 9B cuantizable a GGUF, es viable en GPU consumer con cuantizaciones de 3 a 4 bits, aunque la calidad en Q3 depende del build UD de Unsloth.
+- Roleplay interactivo de formato largo: el modelo esta entrenado para mantener voz de personaje y coherencia a lo largo de conversaciones extensas, con razonamiento previo que reduce incoherencias narrativas.
+- Escritura creativa asistida: generacion de relatos y dialogos con control de estilo, usando el escalado de LoRA para ajustar el grado de "intensidad" del personaje.
+- Simulacion de personajes para juegos de texto o novelas visuales: integrable via transformers o GGUF en un backend de inferencia local.
+- Prototipado de asistentes conversacionales con personalidad: el adaptador puede fusionarse sobre Qwen 3.5 9B y desplegarse en infraestructura propia con licencia Apache 2.0.
+- Investigacion sobre fine-tuning con LoRA y optimizador Muon: el repo documenta el dataset, la escala y el hardware, lo que permite reproducir o comparar el enfoque de filas largas.
+- Experimentacion con cuantizaciones GGUF en hardware de consumo: el autor recomienda UD-Q3-K-XL como mejor relacion calidad/tamano, adecuado para equipos con VRAM limitada.
+- Evaluacion de tecnicas de chain-of-thought en personaje: util para estudiar como afectan los tokens de razonamiento a la calidad de la prosa.
 
 ## Benchmarks y rendimiento
 
@@ -57,33 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia del base Qwen3.5-9B en GGUF, la cuantizacion UD-Q3-K-XL (recomendada por el autor) reduce el peso a un rango de 3 bits por parametro, lo que permite inferencia en GPU consumer de 8-12 GB; cuantizaciones de 4 bits requieren aproximadamente 6-7 GB de pesos mas overhead de contexto.
-- GPU recomendadas: no disponibles en la informacion proporcionada. El entrenamiento se realizo en una RTX 5070 Ti, lo que indica que el adaptador es entrenable en GPU consumer de gama alta.
-- Cabe en GPU consumer: si, mediante GGUF cuantizado (Q3/Q4) del base fusionado con el LoRA.
-- Opciones de despliegue: transformers (libreria declarada), llama.cpp y Ollama via GGUF, y despliegue con adaptadores LoRA PEFT sobre el base. vLLM y TGI no estan documentados en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de ~9B, una cuantizacion Q3-Q4 requiere del orden de 5-7 GB de VRAM, y FP16 en torno a 18-20 GB; son estimaciones genericas, no datos del autor.
+- GPU recomendadas: no disponible. El autor entreno en una RTX 5070 Ti; para inferencia, GPUs de consumo con 8-16 GB (RTX 3060 12 GB, RTX 4070, RTX 4090) serian suficientes con cuantizacion GGUF.
+- Cabe en GPU de consumo: si, con cuantizaciones GGUF (el autor cita UD-Q3-K-XL como mejor opcion).
+- Opciones de despliegue: transformers (libreria declarada), llama.cpp/Ollama/LM Studio via GGUF, y endpoints compatibles; no se mencionan vLLM ni TGI de forma explicita.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nyx-RP-9B-V2-Preview | 9B (base Qwen3.5-9B) + LoRA | no disponible | Roleplay con chain-of-thought en personaje | apache-2.0 | Hugging Face, adaptador LoRA y GGUF |
-| Qwen/Qwen3.5-9B (base) | 9B | no disponible | Modelo generalista | no disponible en la informacion | Hugging Face |
-| Otros finetunes de roleplay sobre Qwen 9B | 9B | no disponible | Roleplay y escritura creativa | variable | Hugging Face |
+| Nyx-RP-9B-V2-Preview | ~9B (base Qwen 3.5 9B) | No disponible | Roleplay + CoT en personaje | Apache 2.0 | Hugging Face (LoRA + GGUF) |
+| Qwen 3.5 9B (base) | ~9B | No disponible | Modelo generalista | Apache 2.0 | Hugging Face |
+| Otros finetunes RP de ~9B | No disponible | No disponible | Roleplay | Variable | No disponible |
 
-No se dispone de datos de benchmarks ni de modelos comparables concretos en la informacion proporcionada, por lo que la comparativa se limita al modelo base y a la categoria generica de finetunes de roleplay.
+La comparativa con alternativas concretas de roleplay de tamano similar no esta disponible en la informacion proporcionada. El unico comparable directo documentado es el modelo base Qwen 3.5 9B, sobre el que se aplica el adaptador.
 
 ## Limitaciones y advertencias
 
-- Version Preview: el autor la describe como un lanzamiento temprano que requiere retroalimentacion y experimentacion; no es un modelo validado para produccion.
-- Solo ingles: el modelo no declara soporte multilingue, por lo que su uso en castellano no esta garantizado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; en tareas fuera del roleplay el comportamiento no esta caracterizado.
-- Sesgos conocidos: no disponible.
-- Intensidad del LoRA: a escala 1.0 el efecto puede ser demasiado intenso; el autor recomienda bajar a 0.9-0.85 o 0.8-0.7 para "aterrizar" el modelo, lo que implica probar escalas antes de fijar una configuracion.
-- Licencia apache-2.0: permite uso comercial, pero la licencia del modelo base Qwen3.5-9B debe verificarse por separado antes de desplegar en produccion.
-- Longitud de contexto: no disponible; aunque el entrenamiento priorizo filas largas, no se documenta la ventana efectiva soportada.
-- Recuento de parametros sin verificar: el tamano de 9B proviene del nombre y del base, no de un recuento verificado del adaptador.
-- Dataset y profesor: los datos provienen de un modelo profesor (DeepSeek V4.1 1017) cuyas condiciones de uso pueden afectar a la distribucion del dataset derivado.
+- Es una version "Preview": el autor la describe como un avance reciente que requiere feedback y experimentacion; no es un modelo estable para produccion sin evaluacion previa.
+- Sesgos conocidos: no documentados, pero al tratarse de un finetune de roleplay sobre datos generados por un profesor, puede heredar sesgos de estilo y contenido del dataset.
+- Riesgo de alucinacion: no evaluado; los modelos de roleplay con cadena de pensamiento pueden generar contenido plausible pero incorrecto en contextos factuales.
+- Limitacion de idioma: solo ingles; no hay soporte documentado para castellano.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen 3.5 9B y del dataset.
+- El efecto del LoRA puede ser demasiado intenso con escala 1.0; el autor recomienda reducirla (0.85-0.7) para "aterrizar" el modelo.
+- No hay datos publicados de contexto maximo, benchmarks ni cuantizaciones oficiales; el tamano del repo (49.9 GB) incluye multiples artefactos y no debe usarse para inferir el tamano de los pesos.
+- Existe una version posterior anunciada (Indexnusrefather/Nyx-RP-V2.5-9B), por lo que esta preview puede quedar obsoleta.
 
 ## Enlaces
 
@@ -91,3 +86,4 @@ No se dispone de datos de benchmarks ni de modelos comparables concretos en la i
 - Dataset de entrenamiento: https://huggingface.co/datasets/Indexnusrefather/DSV-4.1-1017-RP-COT
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
 - Builds GGUF del base (Unsloth): https://huggingface.co/unsloth/Qwen3.5-9B-GGUF
+- Version posterior: https://huggingface.co/Indexnusrefather/Nyx-RP-V2.5-9B

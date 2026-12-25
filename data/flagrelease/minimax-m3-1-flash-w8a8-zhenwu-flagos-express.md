@@ -2,90 +2,111 @@
 
 ## Resumen
 
-MiniMax-M3.1-Flash es un modelo de lenguaje de nueva generación desarrollado por MiniMax, distribuido aquí en una variante cuantizada y empaquetada por la comunidad FlagRelease (Zhongzhi FlagOS Community). Se trata de un modelo multimodal de tipo `minimax_m3_vl` con 427.051.937.408 parámetros totales (unos 427 mil millones), orientado a tareas de agente, programación, uso de ordenador y ciberseguridad. Esta ficha concreta es la versión W8A8 (pesos y activaciones a 8 bits) optimizada para el stack FlagOS, con soporte para múltiples plataformas de aceleradores.
+MiniMax-M3.1-Flash es un modelo de lenguaje multimodal de gran escala (arquitectura `minimax_m3_vl`, con atencion dispersa agresiva) desarrollado por MiniMax. Esta ficha concreta corresponde a la distribucion **FlagRelease/MiniMax-M3.1-Flash-W8A8-zhenwu-FlagOS-Express**, una build cuantizada a 8 bits (W8A8, `compressed-tensors`) preparada por la comunidad Zhongzhi FlagOS para ejecucion multiplataforma sobre aceleradores de nueve fabricantes (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlunxin, MetaX, Moore Threads, Tsingmicro e Iluvatar CoreX).
 
-El modelo destaca por emplear una arquitectura de atención dispersa (sparse attention) más agresiva que la generación anterior, lo que según MiniMax permite alcanzar más de 200 tokens por segundo en uso cotidiano y reducir el coste total de tareas agénticas en un 70 % frente a la generación previa. La comunidad FlagOS ha realizado una habilitación "Day-0" en nueve plataformas de chips distintas (T-Head, NVIDIA, Huawei Ascend, Hygon, Kunlunxin, MetaX, Moore Threads, Tsingmicro e Iluvatar CoreX), lo que lo convierte en una pieza relevante para despliegues heterogéneos.
+El modelo esta orientado a tareas de agente, programacion, uso de ordenador (computer use) y ciberseguridad, con mejoras de eficiencia en inferencia respecto a la generacion anterior. Segun MiniMax, alcanza mas de 200 tokens/s en uso cotidiano y reduce un 70 % el coste total de tareas agenticas frente a la generacion previa. La build de FlagOS anade, sobre H100, hasta un 59,2 % menos de latencia al primer token y hasta un 10,6 % mas de throughput de salida que el stack nativo de NVIDIA.
 
-Esta variante concreta (W8A8-zhenwu-FlagOS-Express) está pensada para inferencia de alto rendimiento con vLLM sobre el stack FlagOS, con pesos en formato safetensors y cuantización de 8 bits mediante `compressed-tensors`. Su licencia Apache 2.0 y su soporte multilingüe (chino e inglés) lo sitúan como una opción atractiva para producción, aunque su enorme tamaño exige infraestructura de GPU de gama alta.
+Los pesos completos suman 427.051.937.408 parametros (unos 427 mil millones) y el repositorio ocupa 433,2 GB. La licencia es Apache 2.0 y los idiomas declarados son chino e ingles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (`minimax_m3_vl`) con atención dispersa (sparse attention) |
-| Parámetros totales | 427.051.937.408 (~427 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el script de despliegue usa `--max-model-len 100000`) |
-| Tipos de cuantización | W8A8 (8 bits en pesos y activaciones), `compressed-tensors` |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | `minimax_m3_vl` (transformer multimodal con atencion dispersa agresiva) |
+| Parametros totales | 427.051.937.408 (~427 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el script de despliegue usa `--max-model-len 100000` |
+| Tipos de cuantizacion | W8A8 (8 bits pesos y activaciones), formato `compressed-tensors` |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (custom_code) |
+| Formato de pesos | safetensors (con `custom_code`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura transformer multimodal con atención dispersa, diseñada explícitamente para mejorar la eficiencia de inferencia en cargas agénticas. La model card menciona que la generación M3.1-Flash usa una "arquitectura de atención dispersa más agresiva" que la generación anterior, si bien no se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se especifica el mecanismo exacto de atención dispersa ni la configuración de capas y cabezas.
+La model card identifica la arquitectura como `minimax_m3_vl`, un modelo multimodal de tipo vision-lenguaje (soporta entrada de imagen mediante `image_url` en la API compatible con OpenAI). MiniMax destaca el uso de una **arquitectura de atencion dispersa mas agresiva** que la de la generacion anterior, orientada a reducir el coste computacional de la inferencia en contextos largos y en cargas agenticas con muchas llamadas.
 
-La innovación técnica más destacable documentada es la integración con el stack FlagOS, que incluye FlagScale (framework distribuido de entrenamiento e inferencia), FlagGems (librería de operadores en Triton), FlagCX (librería de comunicación) y FlagTree (compilador unificado). Según la model card, en NVIDIA H100 el build de FlagOS reduce la latencia del primer token hasta un 59,2 % y aumenta el throughput de salida hasta un 10,6 % frente al stack nativo de NVIDIA. No se dispone de información sobre el proceso de entrenamiento, la composición del corpus ni técnicas de alineación.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La build distribuida por FlagRelease es una cuantizacion W8A8 (`compressed-tensors`) de los pesos originales, empaquetada junto con una imagen de contenedor FlagOS-Zhenwu que integra FlagTree 0.6.2, FlagGems 5.4.0, `plugin-FL` y vLLM 0.24.0 sobre PyTorch 2.1.0.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general en chino e inglés.
-- Capacidades multimodales (visión) por la arquitectura `minimax_m3_vl`; la model card menciona tareas de "computer use".
-- Razonamiento matemático y resolución de problemas (evaluado en Math_500 y GPQA_Diamond).
-- Programación y tareas de desarrollo de software.
-- Tareas agénticas y de razonamiento multi-paso (la model card cita "agent tasks").
-- Ciberseguridad (mencionada explícitamente entre las áreas de mejora).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de "thinking mode" o razonamiento extendido: no disponible.
+- Generacion de texto y razonamiento general en chino e ingles.
+- Comprension de imagenes (entrada multimodal via `image_url` en la API de chat completions).
+- Razonamiento matematico y de dominio cientifico: la evaluacion reporta Math_500 = 93,8 y GPQA_Diamond = 89,9.
+- Tareas de agente, programacion, computer use y ciberseguridad, segun la descripcion del autor.
+- Servido mediante API compatible con OpenAI (`/v1/chat/completions`), lo que facilita integracion con clientes y orquestadores existentes.
+- Soporte de prefix caching y decodificacion con CUDA graphs en la configuracion de vLLM incluida.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Modo de razonamiento extendido (thinking): no disponible en la informacion proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Automatización de procesos de negocio complejos: el modelo está posicionado para flujos agénticos multi-paso, con una reducción declarada del 70 % en el coste total de tareas agénticas frente a la generación anterior, lo que lo hace adecuado para orquestación de procesos largos.
-- Desarrollo de software asistido: por sus capacidades de código y su integración con vLLM, puede desplegarse como servicio de completado en pipelines de CI/CD o entornos de desarrollo internos.
-- Operaciones y administración de sistemas (computer use): la model card menciona explícitamente el uso de ordenador, lo que permite automatizar interacción con interfaces y tareas de operaciones.
-- Análisis de seguridad y ciberseguridad: el modelo declara mejoras específicas en tareas de ciberseguridad, útil para triaje de alertas o análisis de código malicioso.
-- Atención al cliente multilingüe (chino/inglés): con contexto de hasta 100.000 tokens en el script de despliegue, puede gestionar conversaciones largas y documentación extensa.
-- Evaluación y razonamiento matemático: sus resultados en Math_500 (93,80) y GPQA_Diamond (89,90) lo hacen apto para asistencia en dominios técnicos y científicos.
-- Despliegue en infraestructura no-NVIDIA: gracias a la habilitación en T-Head, Huawei Ascend, Kunlunxin y otras plataformas, puede ejecutarse en entornos con aceleradores alternativos, reduciendo la dependencia de NVIDIA.
+- **Automatizacion de procesos de negocio con agentes**: el modelo esta disenado para flujos agenticos multi-paso; con `--max-model-len 100000` en la configuracion de referencia puede mantener historiales largos de herramientas y observaciones sin truncar el estado de la tarea.
+- **Computer use y automatizacion de escritorio**: la combinacion de entrada visual y razonamiento agentico permite interpretar capturas de pantalla y decidir la siguiente accion en interfaces graficas, un escenario citado explicitamente por el autor.
+- **Asistencia al desarrollo de software**: generacion y revision de codigo dentro de pipelines de CI/CD, usando el endpoint compatible con OpenAI para integrarlo en herramientas de revision automatica o agentes de reparacion de fallos.
+- **Analisis de documentos con imagenes**: extraccion y razonamiento sobre graficos, tablas o capturas enviadas como `image_url`, util en informes financieros o tecnicos donde el dato relevante esta en formato visual.
+- **Ciberseguridad y triaje de alertas**: clasificacion y resumen de incidentes con contexto largo, aprovechando el bajo coste por tarea agentica declarado por el fabricante (70 % menos que la generacion anterior).
+- **Atencion al cliente multilingue zh/en**: conversaciones multi-turno en chino e ingles servidas con vLLM y prefix caching para reutilizar system prompts y contextos de producto repetidos.
+- **Despliegue sobre hardware no NVIDIA**: gracias a la habilitacion Day-0 de FlagOS en nueve fabricantes de chip, el modelo puede ejecutarse en aceleradores Ascend, Kunlunxin, Hygon, MetaX, Moore Threads, Tsingmicro o Iluvatar CoreX cuando no hay GPUs NVIDIA disponibles.
+- **Integracion en asistentes de escritorio**: la model card incluye una guia de integracion con AnythingLLM para exponer el modelo como backend de un asistente local.
 
 ## Benchmarks y rendimiento
 
-| Métrica | MiniMax-M3.1-Flash-Nvidia-Origin | MiniMax-M3.1-Flash-T-Head-FlagOS |
-|---|---|---|
-| Math_500 | 93,40 | 93,80 |
-| GPQA_Diamond | 88,89 | 89,90 |
-| ERQA | 65,75 | 66,25 |
+Resultados publicados en la model card (comparativa entre la build nativa de NVIDIA y la build FlagOS-Zhenwu):
 
-Datos adicionales de rendimiento declarados en la model card: más de 200 tokens/s en uso cotidiano; en H100, el build de FlagOS reduce la latencia del primer token hasta un 59,2 % y aumenta el throughput hasta un 10,6 % frente al stack nativo. Con entradas de 32K tokens, los builds de FlagOS en T-Head, Huawei Ascend y Kunlunxin alcanzan un throughput por unidad de cómputo del 165,0 %, 99,5 % y 85,9 % respectivamente frente al rendimiento nativo de NVIDIA.
+| Metrica | MiniMax-M3.1-Flash-W8A8-Nvidia-Origin | MiniMax-M3.1-Flash-W8A8-Zhenwu-FlagOS |
+|---|---:|---:|
+| MMBench_en | 92,4 | 91,2 |
+| MMStar | 72,5 | 71,67 |
+| Math_500 | no disponible | 93,8 |
+| GPQA_Diamond | no disponible | 89,9 |
+| ERQA | no disponible | 66,25 |
+
+Datos de rendimiento adicionales declarados por el autor:
+
+| Metrica | Valor |
+|---|---|
+| Latencia al primer token (H100, FlagOS vs. stack nativo NVIDIA) | hasta 59,2 % menor |
+| Throughput de salida (H100, FlagOS vs. stack nativo NVIDIA) | hasta 10,6 % mayor |
+| Throughput por unidad de computo con entradas de 32K tokens (T-Head / Ascend / Kunlunxin vs. NVIDIA nativo) | 165,0 % / 99,5 % / 85,9 % |
+| Throughput en uso cotidiano | mas de 200 tokens/s |
+| Reduccion de coste total en tareas agenticas vs. generacion anterior | 70 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 427 mil millones de parámetros en W8A8 (8 bits), se requieren aproximadamente 427 GB solo para pesos, más overhead de activaciones y KV cache. El despliegue de referencia usa `--tensor-parallel-size 8` con `--gpu-memory-utilization 0.90`.
-- GPU recomendadas: el ejemplo de la model card usa 8 GPUs (H100/A100 de 80 GB o similares) en paralelo tensorial. También se soportan aceleradores T-Head, Huawei Ascend, Hygon, Kunlunxin, MetaX, Moore Threads, Tsungmicro e Iluvatar CoreX.
-- No cabe en GPU de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU convencional.
-- Opciones de despliegue: vLLM 0.24.0 con plugin FlagOS (`vllm-plugin-fl`), contenedor Docker oficial `harbor.baai.ac.cn/flagrelease-public/minimaxm3.1-...`. Soporte de llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: más de 200 tokens/s en uso cotidiano según MiniMax; reducción de latencia del primer token de hasta 59,2 % en H100 con FlagOS.
+- **VRAM estimada**: con 427 B parametros en W8A8 (8 bits), los pesos ocupan aproximadamente 427 GB, mas overhead de activaciones, KV cache y buffers de CUDA graphs. La configuracion de referencia usa 8 aceleradores PPU-ZW810E de 96 GB (768 GB totales) con tensor parallelism 8, `--gpu-memory-utilization 0.90` y `--max-num-batched-tokens 8192`.
+- **GPU recomendadas**: despliegue multi-GPU obligatorio. La build FlagOS se ha validado sobre PPU-ZW810E 96 GB x 8; el autor reporta tambien resultados en NVIDIA H100, Huawei Ascend, T-Head, Kunlunxin y otros. No cabe en una unica GPU de 80 GB.
+- **Consumer GPU**: no es viable en GPUs de consumo (RTX 4090 de 24 GB o similares) ni siquiera con cuantizacion adicional, dado el tamano de 427 B parametros.
+- **Opciones de despliegue**: vLLM 0.24.0 dentro de la imagen `harbor.baai.ac.cn/flagrelease-public/minimaxm3.1-pp001-gems5.4.0-tree0.6.2-cxnone-plugin0.0.0-vllm0.24.0-cp312-pt210-hggc130-x64-2.1.1-rbd225:202610230910`; descarga de pesos via ModelScope (`modelscope download --model FlagRelease/MiniMax-M3.1-Flash-W8A8-zhenwu-FlagOS-Express`). No se indica soporte de llama.cpp, Ollama ni TGI.
+- **Latencia y throughput**: mas de 200 tokens/s en uso cotidiano segun MiniMax; hasta 10,6 % mas de throughput de salida que el stack nativo de NVIDIA en H100 y hasta 59,2 % menos de latencia al primer token.
+- **Requisitos de host**: Docker 26.1.3, Alibaba Cloud Linux 3 (kernel 5.10.134-16.3.al8.x86_64), driver 2.1.1-rbd225061717, `--shm-size=32g`, `--ulimit memlock=-1`, dispositivos Infiniband y `alixpu`.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card únicamente compara el propio modelo consigo mismo (stack nativo NVIDIA frente a FlagOS), por lo que no es posible establecer una comparativa fiable con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-M3.1-Flash-W8A8-Zhenwu-FlagOS-Express | ~427 B (W8A8) | no disponible (config de referencia: 100.000) | Apache 2.0 | Hugging Face y ModelScope |
+| MiniMax-M3.1-Flash-W8A8-Nvidia-Origin | ~427 B (W8A8) | no disponible | Apache 2.0 (presumible, misma familia) | referenciado como baseline en FlagEval |
+| Generacion anterior de MiniMax Flash | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone en la informacion proporcionada de datos suficientes para comparar con alternativas de otros fabricantes de tamano o categoria equivalentes; los unicos puntos de comparacion publicados son la build nativa de NVIDIA y la generacion previa de MiniMax, con las cifras de rendimiento recogidas en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se documentan evaluaciones específicas de fidelidad factual.
-- Limitaciones de idioma: solo se declaran chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado ni evaluado.
-- La longitud de contexto oficial no se especifica; el script de despliegue usa 100.000 tokens, pero no se confirma como máximo del modelo.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo incluye `custom_code`, por lo que conviene revisar las dependencias del código personalizado antes de producción.
-- El despliegue de referencia requiere 8 GPUs y el stack FlagOS; la portabilidad a otros entornos no está garantizada sin validación.
-- La cuantización W8A8 puede introducir degradación de calidad frente a la versión en bfloat16; los benchmarks mostrados corresponden a la variante FlagOS y no a la versión completa.
-- El repositorio tiene un tamaño de 433,2 GB, lo que exige planificación de almacenamiento y ancho de banda considerables.
+- **Idiomas**: solo chino e ingles declarados; el rendimiento en castellano u otros idiomas no esta documentado.
+- **Sesgos**: no se han publicado analisis de sesgos en la informacion disponible; al estar entrenado principalmente en zh/en, es esperable un sesgo hacia contenido y contexto cultural chino.
+- **Alucinacion**: no hay datos publicados de tasas de alucinacion; como cualquier LLM de gran escala, requiere verificacion en tareas factuales.
+- **Contexto**: la model card no declara la longitud de contexto oficial; los 100.000 tokens de la configuracion de ejemplo son un parametro de servido, no una garantia de calidad en esa ventana.
+- **Hardware**: requiere un nodo multi-acelerador de gama alta (8 x 96 GB en la configuracion validada); no es desplegable en hardware de consumo.
+- **Licencia**: Apache 2.0 permite uso comercial, pero conviene revisar los terminos del codigo `custom_code` incluido en el repositorio, que puede tener condiciones propias.
+- **Madurez de la build**: es una build comunitaria de FlagOS (49 descargas, 0 likes en el momento de la consulta) orientada a habilitacion Day-0; para produccion conviene validar la paridad de resultados frente a la build nativa, ya que los benchmarks muestran ligeras diferencias (por ejemplo, MMBench_en 91,2 frente a 92,4).
+- **Cuantizacion W8A8**: la cuantizacion a 8 bits puede introducir degradacion adicional en tareas sensibles a precision numerica; no se publican comparativas W8A8 frente a BF16.
+- **Dependencias de despliegue**: la imagen incluye versiones fijadas de FlagTree, FlagGems, plugin-FL, vLLM y PyTorch; mezclar versiones distintas no esta soportado de forma documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FlagRelease/MiniMax-M3.1-Flash-W8A8-zhenwu-FlagOS-Express
-- FlagOS / FlagRelease: https://huggingface.co/FlagRelease
-- Triton (dependencia de FlagGems): https://github.com/openai/triton
-- Repositorio FlagOS: no disponible
-- Paper o blog técnico de MiniMax-M3.1-Flash: no disponible
-- Demo: no disponible
+- FlagEval (baseline NVIDIA): https://flageval.baai.ac.cn/#/eval/detail?id=4093
+- AnythingLLM: https://anythingllm.com/
+- Imagen de contenedor FlagOS-Zhenwu: `harbor.baai.ac.cn/flagrelease-public/minimaxm3.1-pp001-gems5.4.0-tree0.6.2-cxnone-plugin0.0.0-vllm0.24.0-cp312-pt210-hggc130-x64-2.1.1-rbd225:202610230910`
+- ModelScope: `FlagRelease/MiniMax-M3.1-Flash-W8A8-zhenwu-FlagOS-Express` (descarga via `modelscope download`)

@@ -2,90 +2,104 @@
 
 ## Resumen
 
-ARK-ASR-3B es un modelo de reconocimiento automático del habla (ASR) multilingüe desarrollado por Audio8 (también referido como AutoArk-AI). Combina un codificador de audio estilo Whisper con un adaptador MLP y un decodificador basado en Qwen, formando un modelo autoregresivo de transformadores de unos 3 000 millones de parámetros (4,06 B en pesos reales). Está diseñado para transcribir audio de 16 kHz a texto en 19 idiomas, incluyendo chino, inglés, alemán, japonés, francés, coreano, español, polaco, italiano y otras lenguas europeas.
+ARK-ASR-3B es un modelo de reconocimiento automático del habla (ASR) multilingüe desarrollado por Audio8 (AutoArk / Edge0). Combina un encoder de audio de estilo Whisper con RoPE, un adaptador MLP y un decoder autoregresivo basado en Qwen de escala 3B, lo que da un total de 4.063.438.848 parámetros. El modelo resuelve transcripción de voz a texto en 20 idiomas y se distribuye bajo licencia Apache 2.0 con pesos en safetensors.
 
-El modelo alcanza el estado del arte actual en el benchmark de inglés de forma corta del Open ASR Leaderboard de Hugging Face, con una WER media del 5,04 % y un factor RTFx de 490,98. Se distribuye bajo licencia Apache-2.0 y requiere código remoto (`trust_remote_code=True`) para su carga. Su relevancia radica en ofrecer una alternativa de código abierto con rendimiento competitivo frente a modelos propietarios, con soporte para inferencia mediante Transformers y vLLM.
+Su relevancia actual radica en que alcanza el estado del arte en el benchmark English short-form de la Hugging Face Open ASR Leaderboard, con un WER medio de 5,04 % y un RTFx de 490,98 sobre AMI, Earnings22, GigaSpeech, LibriSpeech, SPGISpeech y VoxPopuli. Además, el código de entrenamiento, inferencia y evaluación está publicado en abierto en el repositorio AutoArk/open-audio-opd, y el modelo dispone de soporte para servir con vLLM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Codificador de audio estilo Whisper con RoPE + adaptador MLP + decodificador Qwen (autoregresivo) |
-| Parametros totales | 4 063 438 848 (4,06 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No especificada; admite audio de hasta 30 segundos por defecto (480 000 muestras a 16 kHz) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Chino, ingles, aleman, japones, frances, coreano, español, polaco, italiano, rumano, hungaro, checo, neerlandes, fines, croata, eslovaco, esloveno, estonio, lituano |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer autoregresivo con encoder de audio estilo Whisper (RoPE), adaptador MLP y decoder Qwen; código remoto `arkasr` |
+| Parámetros totales | 4.063.438.848 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (audio de entrada hasta 30 s por ventana en el ejemplo oficial) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | zh, en, de, ja, fr, ko, es, pl, it, ro, hu, cs, nl, fi, hr, sk, sl, et, lt (20 idiomas) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
+| Frecuencia de muestreo | 16 kHz |
+| Pipeline | automatic-speech-recognition |
+| Librería | transformers (requiere `trust_remote_code=True`) |
+| Tamaño del repo | 8,1 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue un diseño híbrido: un codificador de audio inspirado en Whisper (con atención RoPE) procesa la señal de 16 kHz y genera representaciones que un adaptador MLP proyecta al espacio del decodificador. Estas representaciones se inyectan en un decodificador Qwen sustituyendo los embeddings de los tokens de marcador de audio antes de generar la transcripción. El modelo se carga mediante código remoto personalizado (`arkasr`) y el pipeline oficial gestiona el procesador, tokenizador, formato de prompt de audio, limpieza de generación y filtrado de tokens ASR.
+El modelo sigue un esquema encoder-decoder modular: el audio se procesa con un encoder de estilo Whisper que incorpora RoPE, se fusiona mediante un adaptador MLP y se inyecta en un decoder Qwen sustituyendo los embeddings de los tokens placeholder de audio antes de generar la transcripción. El decoder es un LLM autoregresivo de escala 3B, lo que permite aprovechar infraestructura y técnicas de serving propias de modelos de lenguaje (incluido vLLM).
 
-No se han publicado detalles sobre el conjunto de datos de entrenamiento, el número de tokens vistos ni el uso de técnicas como RLHF o DPO. La arquitectura autoregresiva permite integración con vLLM para servir en producción, y el repositorio oficial incluye scripts de inferencia y evaluación. El modelo está disponible en dos tamaños: 0,6 B y 3 B, siendo este último el que reporta mejores resultados.
+La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. Sí se indica que el código de entrenamiento está disponible en el repositorio AutoArk/open-audio-opd y que existe un paper asociado (arXiv:2605.28139). El modelo se carga con código remoto personalizado (`arkasr`), y el script oficial de inferencia se encarga del procesador, el tokenizador, el formato del prompt de audio, la limpieza de la generación y el filtrado de tokens ASR.
 
 ## Capacidades
 
-- Transcripción automática del habla multilingüe en 19 idiomas, con soporte para chino e inglés como lenguas principales.
-- Generación de texto a partir de audio mediante un decodificador autoregresivo, lo que permite formatear la salida (por ejemplo, puntuación o normalización) según el prompt.
-- Inferencia eficiente con atención SDPA y soporte nativo para vLLM, lo que facilita despliegues de alto rendimiento.
-- Procesamiento de audio de hasta 30 segundos por defecto, ampliable mediante configuración del parámetro `audio_max_length`.
-- Integración con el ecosistema Transformers mediante código remoto, con scripts oficiales de inferencia y evaluación en el repositorio GitHub.
-- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso; el modelo está especializado exclusivamente en ASR.
+- Transcripción de voz a texto (ASR) en 20 idiomas: chino, inglés, alemán, japonés, francés, coreano, español, polaco, italiano, rumano, húngaro, checo, neerlandés, finés, croata, eslovaco, esloveno, estonio y lituano.
+- Procesamiento de audio a 16 kHz con ventanas de hasta 30 segundos en el ejemplo oficial de inferencia.
+- Generación autoregresiva con decodificación greedy (`do_sample=False`) en el script de referencia.
+- Integración con el ecosistema transformers mediante `AutoProcessor`, `AutoTokenizer` y `AutoModelForCausalLM`.
+- Soporte de serving con vLLM mediante el script `scripts/vllm/ark_asr_vllm`.
+- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Transcripción de reuniones y videoconferencias: el modelo puede transcribir grabaciones de reuniones en varios idiomas europeos y asiáticos, con una WER inferior al 9 % en conjuntos como AMI y Earnings22, lo que lo hace adecuado para generar actas automáticas.
-- Subtitulado automático de vídeo: su baja WER en LibriSpeech (1,03 % en clean) permite generar subtítulos precisos para contenido audiovisual en inglés y otros idiomas.
-- Asistentes de voz y comandos por voz: al ser un modelo autoregresivo, puede integrarse en pipelines de diálogo donde la transcripción se pasa a un LLM para interpretar intenciones, aunque no incluye tool calling nativo.
-- Servicios de accesibilidad: transcripción en tiempo real para personas con discapacidad auditiva, aprovechando el soporte vLLM para baja latencia y alto throughput.
-- Análisis de llamadas de atención al cliente: transcripción de grabaciones de centros de contacto en múltiples idiomas para su posterior análisis de sentimiento o búsqueda de información, gracias a su licencia permisiva que permite uso comercial.
-- Archivado y búsqueda de contenido de audio: indexación de podcasts, entrevistas o archivos históricos mediante transcripción automática, con soporte para 19 idiomas que cubre un amplio espectro geográfico.
+- Transcripción de reuniones y llamadas: el modelo puede convertir audio de hasta 30 segundos por ventana en texto con WER bajo en inglés (8,79 % en AMI, un corpus de reuniones), lo que lo hace adecuado para actas automáticas y búsqueda sobre grabaciones.
+- Subtitulado y accesibilidad: con 1,03 % de WER en LibriSpeech Clean y 2,35 % en LibriSpeech Other, es apto para generar subtítulos de alta fidelidad en contenido hablado limpio y con ruido moderado.
+- Atención al cliente y centros de contacto: el buen rendimiento en Earnings22 (8,23 % de WER) y SPGISpeech (2,46 %) indica robustez en audio telefónico y de dominio financiero, útil para transcripción de llamadas y análisis de calidad.
+- Dictado multilingüe para productividad: al cubrir 20 idiomas, incluido español, puede integrarse en herramientas de dictado o notas de voz con detección de idioma por prompt.
+- Procesamiento de audio en tiempo casi real: el RTFx de 490,98 en la Open ASR Leaderboard implica que el modelo transcribe audio mucho más rápido que en tiempo real en hardware adecuado, lo que permite pipelines de ingesta masiva.
+- Transcripción de contenido en chino: con CER de 1,80 % en AISHELL-1 y 4,58-4,97 % en WenetSpeech, es adecuado para aplicaciones en mandarín como transcripción de podcasts o archivos de reuniones.
+- Servicio de ASR como API: el soporte de vLLM y el formato safetensors permiten desplegar el modelo como servicio HTTP con batching para múltiples clientes.
 
 ## Benchmarks y rendimiento
 
-Resultados del Open ASR Leaderboard de Hugging Face (menor es mejor):
+Resultados publicados en la model card, procedentes de la Hugging Face Open ASR Leaderboard (WER en inglés, menor es mejor):
 
 | Modelo | AMI | Earnings22 | GigaSpeech | LS Clean | LS Other | SPGISpeech | VoxPopuli | Avg |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
 | ARK-ASR-3B | 8,79 % | 8,23 % | 6,98 % | 1,03 % | 2,35 % | 2,46 % | 5,47 % | 5,04 % |
 | ARK-ASR-0.6B | 10,02 % | 9,77 % | 8,00 % | 1,53 % | 3,51 % | 2,63 % | 6,31 % | 5,97 % |
 
-Resultados en chino (CER, menor es mejor):
+CER en chino:
 
 | Modelo | AISHELL-1 | WenetSpeech test meeting | WenetSpeech test-net |
-| --- | ---: | ---: | ---: |
+|---|---:|---:|---:|
 | ARK-ASR-3B | 1,80 % | 4,97 % | 4,58 % |
 | ARK-ASR-0.6B | 2,02 % | 5,92 % | 4,96 % |
 
-El modelo reporta un factor RTFx de 490,98 en el benchmark inglés, lo que indica un rendimiento de inferencia muy alto, aunque no se especifica el hardware utilizado para esta medición.
+RTFx reportado para ARK-ASR-3B en el benchmark English short-form: 490,98. No se han publicado en la información disponible resultados de benchmarks para el resto de los 18 idiomas soportados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 4,06 B de parámetros en bf16, el modelo requiere aproximadamente 8-10 GB de VRAM solo para los pesos, más el overhead del codificador de audio y las activaciones. En fp32, la demanda supera los 16 GB. No se han publicado cifras oficiales.
-- GPU recomendadas: para inferencia en producción con vLLM, se recomienda al menos una GPU con 16 GB de VRAM (por ejemplo, RTX 4090, A100 40 GB o H100). Para pruebas locales, una RTX 3060 de 12 GB podría ser suficiente con cuantización, aunque no se ofrecen versiones cuantizadas oficiales.
-- ¿Cabe en GPU de consumo? Sí, en GPUs de gama alta con 16 GB o más, siempre que se use bf16 o fp16. En GPUs de 8 GB sería ajustado y probablemente requiera cuantización, no disponible oficialmente.
-- Opciones de despliegue: Transformers con `trust_remote_code=True` y atención SDPA, o vLLM mediante los scripts del repositorio oficial. No se menciona soporte para llama.cpp u Ollama.
-- Latencia y throughput: el RTFx de 490,98 sugiere un throughput alto, pero no se detalla el hardware ni las condiciones de medición. No hay datos de latencia por segmento.
+- VRAM estimada para inferencia: el repo ocupa 8,1 GB en safetensors, lo que corresponde a pesos en precisión de 16 bits (4.063 millones de parámetros). En bfloat16 se necesitan aproximadamente 8-9 GB solo para pesos, más overhead de activaciones y del encoder de audio; en cuantización de 8 bits bajaría a unos 4-5 GB y en 4 bits a unos 2,5-3 GB, aunque la model card no documenta cuantizaciones oficiales.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cabría esperar que funcione en GPUs de 16-24 GB en bfloat16 y en GPUs consumer de gama alta; el ejemplo oficial usa CUDA con bfloat16 y `attn_implementation="sdpa"`.
+- Cabe en GPU consumer: previsiblemente sí en tarjetas de 16 GB o más en bfloat16, y en tarjetas de 8-12 GB con cuantización, aunque no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (script oficial `scripts/infer/ark_asr_transformers.py`) y vLLM (`scripts/vllm/ark_asr_vllm`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el RTFx de 490,98 en la Open ASR Leaderboard indica un throughput muy superior al tiempo real, aunque no se especifica el hardware utilizado para medirlo.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos oficiales frente a otros modelos ASR como Whisper large-v3, Canary o Parakeet en los resultados de búsqueda. A modo cualitativo, ARK-ASR-3B compite directamente con Whisper large-v3 (1,5 B) en tareas multilingües, pero ofrece una arquitectura más moderna (decodificador Qwen) y un rendimiento superior en el benchmark inglés del Open ASR Leaderboard según el autor. Sin embargo, al carecer de mediciones independientes en los mismos conjuntos de datos, no es posible establecer una comparación cuantitativa rigurosa. Se recomienda consultar el leaderboard para ver la posición actual del modelo frente a otras alternativas.
+La información disponible solo incluye la comparación con el modelo hermano ARK-ASR-0.6B del mismo autor. No se proporcionan datos de otros modelos ASR comparables (por ejemplo, Whisper o Parakeet) en la información disponible.
+
+| Modelo | Parámetros | Idiomas | WER medio (EN) | CER AISHELL-1 | Licencia |
+|---|---|---|---|---|---|
+| ARK-ASR-3B | 4.063 M | 20 | 5,04 % | 1,80 % | Apache 2.0 |
+| ARK-ASR-0.6B | no disponible | no disponible | 5,97 % | 2,02 % | no disponible |
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos, pero al tratarse de un modelo entrenado con datos de habla, puede presentar un rendimiento desigual en acentos, dialectos o registros poco representados.
-- Riesgo de alucinación en segmentos de audio ambiguos o con ruido, inherente a los modelos autoregresivos; se recomienda validar transcripciones en contextos críticos.
-- La longitud de audio por defecto está limitada a 30 segundos; audios más largos requieren segmentación previa, lo que puede afectar a la coherencia en transcripciones largas.
-- El modelo requiere `trust_remote_code=True` para cargarse, lo que implica ejecutar código remoto no auditado; se recomienda revisar el código en el repositorio antes de usarlo en entornos sensibles.
-- Aunque la licencia Apache-2.0 permite uso comercial, no se ofrecen garantías sobre la precisión en dominios específicos (médico, legal, etc.).
-- No se proporcionan versiones cuantizadas oficiales, lo que limita su despliegue en hardware de gama baja.
-- Los benchmarks publicados provienen del propio autor y no se han verificado de forma independiente en todos los conjuntos de datos.
+- Requiere `trust_remote_code=True` y código remoto personalizado (`arkasr`), lo que implica ejecutar código del autor del modelo; conviene auditar el repositorio antes de usarlo en producción.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni comportamiento en audio fuera de dominio (música, ruido extremo, múltiples hablantes solapados).
+- Los benchmarks publicados se centran en inglés y chino; no hay resultados para los otros 18 idiomas, por lo que el rendimiento en ellos es incierto.
+- El ejemplo oficial procesa audio en ventanas de hasta 30 segundos (`audio_max_length=30 * 16000`); no se documenta el comportamiento con audios más largos ni la estrategia de segmentación.
+- No se documentan cuantizaciones oficiales ni compatibilidad con motores distintos de transformers y vLLM.
+- La licencia Apache 2.0 permite uso comercial, pero el código remoto personalizado y las dependencias del repositorio deben revisarse por separado.
+- El modelo está etiquetado como `text-generation` y `automatic-speech-recognition`; su uso fuera de la tarea ASR (por ejemplo, como LLM de propósito general) no está validado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Audio8/ARK-ASR-3B
+- Hugging Face: https://huggingface.co/Audio8/ARK-ASR-3B
 - Repositorio GitHub (código de entrenamiento, inferencia y evaluación): https://github.com/AutoArk/open-audio-opd
-- Paper en arXiv: https://arxiv.org/abs/2605.28139
-- Open ASR Leaderboard (referencia de benchmarks): https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
+- Script de inferencia con transformers: https://github.com/AutoArk/open-audio-opd/blob/main/scripts/infer/ark_asr_transformers.py
+- Script de serving con vLLM: https://github.com/AutoArk/open-audio-opd/tree/master/scripts/vllm/ark_asr_vllm
+- Paper: https://arxiv.org/abs/2605.28139
+- Web del desarrollador (Edge0): https://edge0.ai/
+- Open ASR Leaderboard: https://huggingface.co/datasets/hf-audio/open-asr-leaderboard
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

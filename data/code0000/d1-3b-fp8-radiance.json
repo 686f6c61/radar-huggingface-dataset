@@ -9,7 +9,7 @@
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

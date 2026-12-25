@@ -5,7 +5,7 @@
   "author": "Eng-Ali",
   "url": "https://huggingface.co/Eng-Ali/abaya-commands-qwen3-1.7b",
   "created_at": "2026-12-24T00:51:15.000Z",
-  "updated_at": "2026-12-24T00:51:17.000Z",
+  "updated_at": "2026-12-24T19:29:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,6 +30,7 @@
     "base_model:Qwen/Qwen3-1.7B",
     "base_model:finetune:Qwen/Qwen3-1.7B",
     "license:apache-2.0",
+    "model-index",
     "text-generation-inference",
     "endpoints_compatible",
     "region:us"

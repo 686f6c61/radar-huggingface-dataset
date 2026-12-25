@@ -2,83 +2,83 @@
 
 ## Resumen
 
-Furina 4B es un modelo de lenguaje afinado para roleplay y conversación, publicado por el usuario LZYYuBai en Hugging Face y distribuido en formato GGUF para su uso con llama.cpp. El modelo se basa en Qwen3.5-4B, el modelo base de 4.000 millones de parámetros de la familia Qwen de Alibaba, y adapta sus capacidades conversacionales generales hacia interacciones de juego de rol de carácter narrativo, un nicho muy activo en la comunidad open source.
+furina-4b es una cuantización en formato GGUF publicada por el usuario LZYYuBai, derivada del modelo base Qwen/Qwen3.5-4B de Alibaba Qwen. Está pensada para su uso con llama.cpp en aplicaciones de chat y roleplay en chino (zh), con etiquetas que la declaran compatible con endpoints y con el ecosistema llama.cpp. El repositorio tiene 7,2 GB y los metadatos del Hub indican 4.205.751.296 parámetros en los pesos completos.
 
-El nombre del modelo remite a Furina, personaje del videojuego Genshin Impact, lo que sugiere que el ajuste se ha orientado a interpretar este tipo de personajes ficticios con personalidad propia en diálogos mult-turno. Este tipo de modelos "character fine-tune" resuelven el problema de que los modelos base tienden a ser asistentes neutros y poco adecuados para narrativa inmersiva, y son relevantes para desarrolladores que construyen chatbots de personajes, herramientas de ficción interactiva o frontends como SillyTavern.
+La ficha es relevante porque documenta una variante comunitaria y cuantizada de un modelo de la familia Qwen3.5 orientada a conversación, con licencia mitnc-1.0 y acceso restringido (gated) que obliga a aceptar condiciones en Hugging Face antes de descargar. Al tratarse de una publicación de bajo perfil (11 descargas, 4 likes en el momento de la consulta), la información técnica disponible es limitada y muchos datos no están publicados.
 
-Al tratarse de un modelo de 4B parámetros cuantizado en GGUF, su interés principal es la ejecución local en hardware de consumo, con un repositorio de 7,2 GB. Cabe señalar que el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face antes de la descarga.
+El modelo es monolingüe declarado en chino según las etiquetas del Hub, lo que restringe su uso directo en castellano u otros idiomas sin una evaluación previa.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5) |
-| Parámetros totales | 4.205.751.296 |
-| Parámetros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (derivado de Qwen/Qwen3.5-4B; el Hub no detalla capa ni tipo de atención) |
+| Parámetros totales | 4.205.751.296 (metadatos de pesos completos del Hub) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (cuantizaciones concretas no especificadas en la ficha) |
-| Idiomas soportados | Chino (zh); el modelo base Qwen3.5 soporta adicionalmente inglés y otros idiomas, pero la ficha solo declara zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantización | GGUF (cuantizaciones específicas no detalladas en la información disponible) |
+| Idiomas soportados | chino (zh) |
+| Licencia | mitnc-1.0 (etiqueta `license:other` en el Hub) |
+| Formato de pesos | GGUF (librería llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen3.5-4B, la generación más reciente de la familia Qwen de Alibaba. No se ha publicado información sobre el método de ajuste empleado (LoRA, full fine-tuning), el dataset de entrenamiento, el número de tokens del ajuste ni el uso de técnicas como DPO o RLHF. Dado el enfoque de roleplay declarado en las etiquetas, es razonable asumir un ajuste supervisado sobre datos de conversaciones de personaje, pero esto no está documentado en la ficha del repositorio.
+No hay información publicada en el repositorio sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. Lo único que se puede afirmar es que el modelo deriva de Qwen/Qwen3.5-4B, por lo que hereda la arquitectura y el entrenamiento de dicho modelo base, del que no se incluyen detalles en esta información.
 
-La distribución en GGUF mediante llama.cpp permite cargar el modelo con distintos niveles de cuantización (Q4_K_M, Q5_K_M, Q8_0, etc.), aunque el repositorio no detalla qué variantes exactas incluye. El tamaño de 7,2 GB sugiere la presencia de una o varias cuantizaciones de calidad media-alta para un modelo de 4B.
+El ajuste posterior (si lo hubo) está orientado a roleplay y chat según las etiquetas del Hub, pero no se documentan los datos ni el procedimiento de cuantización empleado con llama.cpp. Tampoco se describen innovaciones técnicas como decodificación especulativa, atención lineal o modo de razonamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional orientada a roleplay y personajes ficticios.
-- Chat mult-turno en chino (idioma declarado en la ficha); el modelo base Qwen3.5 mantiene capacidades multilingües, presumiblemente incluido el inglés.
-- Compatibilidad con el ecosistema llama.cpp y derivados (Ollama, LM Studio, KoboldCpp, SillyTavern mediante backends compatibles).
-- No se ha documentado soporte de tool calling, function calling, agentes, visión ni audio en la ficha; estas capacidades dependerían del modelo base, pero no constan verificadas para este ajuste.
+- Generación de texto conversacional en chino, orientada a chat y roleplay.
+- Soporte de conversaciones multi-turno (según la etiqueta `conversational`).
+- Compatibilidad con endpoints y con el formato GGUF, lo que permite ejecución en llama.cpp.
+- Capacidad de roleplay (etiqueta explícita en el Hub).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido.
+- Capacidades multilingües no documentadas: el campo de idiomas solo declara chino.
 
 ## Casos de uso
 
-- Chatbots de personajes para videojuegos: el modelo puede encarnar personajes con personalidad definida en diálogos interactivos, aprovechando su ajuste específico en roleplay.
-- Ficción interactiva y novelas visuales: integración en motores narrativos donde el jugador conversa libremente con personajes, con generación local y sin coste por token.
-- Frontends de roleplay como SillyTavern o KoboldCpp: al ser GGUF, se carga directamente en estos entornos para sesiones de juego de rol mult-turno.
-- Asistentes locales de ocio en PC de consumo: con 4B parámetros, corre en GPUs domésticas o incluso en CPU, adecuado para usuarios sin acceso a servicios en la nube.
-- Prototipado de experiencias conversacionales en chino: base ligera para probar productos de chat con personajes en el mercado chino.
-- Generación de diálogos para escritura creativa: apoyo a autores que necesitan improvisar conversaciones entre personajes con coherencia de tono.
+- Asistentes de chat en chino: el modelo está etiquetado como conversacional y puede mantener diálogos multi-turno; su tamaño de ~4,2 mil millones de parámetros permite ejecutarlo en hardware de consumo con cuantización GGUF.
+- Personajes de roleplay y bots de entretenimiento: la etiqueta `roleplay` indica ajuste específico para interpretación de personajes, adecuado para demos interactivas.
+- Prototipado local con llama.cpp: al ser GGUF y estar pensado para llama.cpp, permite pruebas rápidas en portátiles o estaciones de trabajo sin GPU dedicada.
+- Integración en endpoints compatibles: la etiqueta `endpoints_compatible` sugiere despliegue tras una API estilo OpenAI en entornos de desarrollo.
+- Evaluación de modelos de la familia Qwen3.5 cuantizados: útil para comparar el impacto de la cuantización en calidad conversacional frente al modelo base.
+- Aplicaciones educativas o de investigación en PLN en chino: como objeto de estudio de ajustes comunitarios sobre modelos Qwen.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un ajuste de roleplay, además, los benchmarks académicos estándar (MMLU, HumanEval, GSM8K) del modelo base Qwen3.5-4B no serían directamente extrapolables al comportamiento del ajuste.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con cuantización Q4_K_M y 4-4,5 GB con Q8_0, más la memoria de la caché KV según la longitud de contexto.
-- GPU recomendadas: cualquier GPU de consumo con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090 con holgura amplia); también viable en CPU gracias a llama.cpp, con velocidades de generación menores.
-- Consumer GPUs: sí, cabe cómodamente en GPUs de gama media; incluso en portátiles con GPU integrada moderna usando offload parcial a RAM.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama, LM Studio, KoboldCpp, text-generation-webui con backend llama.cpp, y SillyTavern como frontend de roleplay.
-- Latencia y throughput: no disponible; en GPUs de consumo modernas cabe esperar decenas de tokens por segundo para un modelo de 4B cuantizado, pero no hay cifras publicadas.
+- Tamaño del repositorio: 7,2 GB, lo que sugiere cuantizaciones de 8 bits o inferiores y posibles variantes múltiples; el detalle por fichero no está disponible.
+- VRAM estimada: no disponible de forma oficial; con ~4,2 mil millones de parámetros, las cuantizaciones de 4 bits suelen ocupar alrededor de 2,5-3 GB y las de 8 bits en torno a 4,5-5 GB, pero no se confirma en la información proporcionada.
+- GPU recomendadas: no disponible.
+- GPU de consumo: plausible en tarjetas con 8 GB o más de VRAM según la cuantización; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp (declarado en la librería del Hub), y potencialmente servidores compatibles con GGUF; vLLM, TGI, Ollama u otros no se mencionan.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Formato | Enfoque | Licencia |
-|---|---|---|---|---|
-| Furina 4B (este modelo) | 4,2B | GGUF | Roleplay / personaje | Apache 2.0 |
-| Qwen3.5-4B (base) | 4,2B | Safetensors / GGUF | Chat general multilingüe | Apache 2.0 (según ficha del base) |
-| Ajustes de roleplay sobre Qwen de tamaño similar en la comunidad | ~4B | GGUF | Roleplay | Variable según repositorio |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|---|
+| furina-4b (LZYYuBai) | 4.205.751.296 | no disponible | zh | mitnc-1.0 | GGUF | Gated |
+| Qwen/Qwen3.5-4B (base) | ~4B (referencia) | no disponible | no disponible | no disponible | no disponible | Público en Hub |
+| Otras cuantizaciones GGUF de Qwen3.5-4B | ~4B | no disponible | no disponible | no disponible | GGUF | no disponible |
 
-Frente al modelo base Qwen3.5-4B, Furina 4B ofrece un comportamiento especializado en roleplay a costa de posible degradación en tareas generales como código o razonamiento. Frente a otros fine-tunes de personaje de la comunidad, comparte formato GGUF y tamaño contenido, aunque la calidad del ajuste no puede compararse cuantitativamente al no existir benchmarks publicados.
+No hay modelos comparables adicionales identificados en la información proporcionada; las comparaciones de rendimiento no pueden establecerse sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- Sesgos: no documentados; como derivado de Qwen3.5, puede heredar los sesgos del modelo base y de los datos de roleplay empleados en el ajuste, que no están descritos.
-- Alucinaciones: riesgo habitual en modelos conversacionales, posiblemente acentuado en roleplay, donde el modelo puede inventar hechos o mezclar el personaje con información factual.
-- Idioma: la ficha declara únicamente chino; el rendimiento en español o inglés no está verificado y puede ser inferior al del modelo base.
-- Contexto: la longitud de contexto no está especificada; conviene consultar la configuración del modelo base Qwen3.5-4B y probar límites reales en llama.cpp.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del acceso gated del repositorio y los términos de uso de Qwen.
-- Acceso restringido: el repositorio es gated, lo que añade fricción a la descarga y puede indicar condiciones adicionales impuestas por el autor.
-- Proyecto comunitario sin documentación técnica: sin tarjeta de modelo detallada, benchmarks ni datos de entrenamiento, lo que dificulta evaluar su calidad y estabilidad antes de probarlo.
-- Popularidad mínima (0 descargas, 1 like en el momento de la ficha): sin validación comunitaria; se recomienda probarlo con cautela en producción.
+- Sesgos conocidos: no documentados en el repositorio; al derivar de Qwen3.5-4B hereda los sesgos del modelo base, no evaluados aquí.
+- Riesgo de alucinación: no cuantificado; en modelos de ~4B orientados a roleplay el riesgo suele ser apreciable, pero no hay evaluación publicada.
+- Idioma: solo chino declarado; el rendimiento en castellano u otros idiomas no está garantizado.
+- Licencia: mitnc-1.0 con etiqueta `license:other`; deben revisarse las condiciones exactas antes de uso comercial.
+- Acceso restringido (gated): requiere solicitud y aceptación de condiciones en Hugging Face, lo que puede impedir la descarga automatizada en pipelines.
+- Perfil comunitario: 11 descargas y 4 likes en la fecha de consulta; sin mantenimiento garantizado ni documentación técnica extensa.
+- Contexto y cuantizaciones: longitud de contexto no documentada, lo que limita el diseño de aplicaciones que dependan de ventanas largas.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/LZYYuBai/furina-4b
+- Hugging Face: https://huggingface.co/LZYYuBai/furina-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Organización de la familia Qwen: https://huggingface.co/Qwen
-- Paper, blog o demo: no disponible

@@ -5,7 +5,7 @@
   "author": "Mixtral104",
   "url": "https://huggingface.co/Mixtral104/Mistral-5-Flash-422B-A24B-Unbound-MXFP4-MXFP8-1xB300",
   "created_at": "2026-12-24T08:26:15.000Z",
-  "updated_at": "2026-12-24T08:30:30.000Z",
+  "updated_at": "2026-12-24T19:44:55.000Z",
   "license": "mistral-5-ecosystem-open-weight",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "tomoniyukiwo/so101-vla-multitask-benchmark",
+  "slug": "tomoniyukiwo-so101-vla-multitask-benchmark",
+  "author": "tomoniyukiwo",
+  "url": "https://huggingface.co/tomoniyukiwo/so101-vla-multitask-benchmark",
+  "created_at": "2026-12-25T00:09:08.000Z",
+  "updated_at": "2026-12-25T00:09:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "robotics",
+    "so-101",
+    "vla",
+    "sim2real",
+    "gr00t",
+    "openpi",
+    "openvla",
+    "smolvla",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Benchmarking Vision-Language-Action Models on SO-101: Failure and ...",
+      "url": "http://go/v1/AcVrj_l8U0J3ay21DAHgWLjIzzBNFmSVxZk4ZcPqgF_fTqeOGEA6JV_HKeqPVXPAYstbOVWEFSGaSnKwWS2-Qi_PBBB7Cz242IM7Itdnwm6e0CMUXqaQdA1tRh274lbZ-lmieghyA7nPTaNzPiSYNiIq_XpfKhlB7LXsjchmwgcKpFvmBIZfZIDvDWyEbdPIbXJh8TMA",
+      "snippet": "The benchmark comprises four representative manipulation tasks together with unified evaluation protocols, enabling systematic comparison under embodiment uncertainty."
+    },
+    {
+      "title": "SmolVLA: A vision-language-action model for affordable and efficient ...",
+      "url": "http://go/v1/AcVrj_l8U0J3ay21DAHgWLjIzzBNFmSVxZk4ZcPqgfagLPm1mbLdKuEmiOOBLhHNIL37mDxHDWtQe1JZc8oaP4T5BLN-Gstq0_nOk8YqWPd8GmuD9jd7nUnDpH9fHCnsac8OuIW_bM8wjJF-rExMml4E8SqWBnuhftvnYh4HLIpV2oWXQu--ajrWiyXwegOjOKUQX24D",
+      "snippet": "For the SO101 benchmark, the model is trained on a combination of three datasets, and success rates are reported per task as well as on average."
+    }
+  ]
+}

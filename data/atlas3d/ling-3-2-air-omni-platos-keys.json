@@ -5,7 +5,7 @@
   "author": "Atlas3D",
   "url": "https://huggingface.co/Atlas3D/Ling-3.2-air-Omni-Platos-Keys",
   "created_at": "2026-11-27T21:41:59.000Z",
-  "updated_at": "2026-12-09T23:54:25.000Z",
+  "updated_at": "2026-12-20T17:45:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -43,5 +43,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to quickly remove tree sap from your vehicle - YouTube",
+      "url": "https://www.youtube.com/watch?v=8yxfewuknyU",
+      "snippet": "Jul 14, 2021 · How to quickly remove tree sap from your vehicle | AMAZINGLY EASY! | The Detailing Business. This is the easiest …"
+    },
+    {
+      "title": "3 Ways to Safely Clean Tree Sap from your vehicle - Hollingsworth …",
+      "url": "https://hollingsworthauto.com/clean-tree-sap-from-your-vehicle/",
+      "snippet": "Second Choice to clean tree sap: Hand Sanitizer (with a high concentration of Alcohol) Hand sanitizer can remove tree sap, but you …"
+    }
+  ]
 }

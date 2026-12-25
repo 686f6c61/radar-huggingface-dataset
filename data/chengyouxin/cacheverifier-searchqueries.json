@@ -5,7 +5,7 @@
   "author": "ChengyouXin",
   "url": "https://huggingface.co/ChengyouXin/cacheverifier-searchqueries",
   "created_at": "2026-07-30T10:38:21.000Z",
-  "updated_at": "2026-11-08T06:09:29.000Z",
+  "updated_at": "2026-12-21T09:02:27.000Z",
   "license": "all-rights-reserved",
   "license_family": "unknown",
   "pipeline_tag": "text-ranking",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 22713601,
   "parameters_human": "22.7M",
@@ -51,16 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "ChengyouXin/cacheverifier-searchqueries · Hugging Face",
-      "url": "https://huggingface.co/ChengyouXin/cacheverifier-searchqueries",
-      "snippet": "ChengyouXin ... cacheverifier-searchqueries like 0 Text Ranking sentence-transformers Safetensors bert cross-encoder reranker Generated from Trainer dataset_size:60398 loss:BinaryCrossEntropyLoss text-embeddings-inference arxiv:1908.10084 License:all-rights-reserved Model card FilesFiles and versions xet Community Deploy Copy to bucket new Use ..."
-    },
-    {
-      "title": "ChengyouXin (chengyou xin) - Hugging Face",
-      "url": "https://huggingface.co/ChengyouXin",
-      "snippet": "updated a model about 18 hours ago ChengyouXin/cacheverifier-lmarena published a model about 19 hours ago ChengyouXin/cacheverifier-searchqueries View all activity"
-    }
-  ]
+  "sources": []
 }

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "optimainetwork/handwriting-ocr-prescriptions-rxhandbd",
+  "slug": "optimainetwork-handwriting-ocr-prescriptions-rxhandbd",
+  "author": "optimainetwork",
+  "url": "https://huggingface.co/optimainetwork/handwriting-ocr-prescriptions-rxhandbd",
+  "created_at": "2026-12-25T00:32:28.000Z",
+  "updated_at": "2026-12-25T00:44:51.000Z",
+  "license": "research-use-only",
+  "license_family": "unknown",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "handwriting-recognition",
+    "ocr",
+    "prescriptions",
+    "image-text-to-text",
+    "en",
+    "base_model:PaddlePaddle/PaddleOCR-VL-1.6",
+    "base_model:finetune:PaddlePaddle/PaddleOCR-VL-1.6",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1811285472,
+  "storage_human": "1.8 GB",
+  "context_length": null,
+  "base_model": "PaddlePaddle/PaddleOCR-VL-1.6",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

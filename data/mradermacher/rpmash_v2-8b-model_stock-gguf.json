@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "mradermacher/RPMash_V2-8B-Model_Stock-GGUF",
+  "slug": "mradermacher-rpmash_v2-8b-model_stock-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/RPMash_V2-8B-Model_Stock-GGUF",
+  "created_at": "2025-01-22T12:19:01.000Z",
+  "updated_at": "2026-12-24T22:45:53.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 31,
+  "trending_score": 0,
+  "parameters": 8030261312,
+  "parameters_human": "8.03B",
+  "storage_bytes": 71820294528,
+  "storage_human": "71.8 GB",
+  "context_length": 131072,
+  "base_model": "DreadPoor/RPMash_V2-8B-Model_Stock",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

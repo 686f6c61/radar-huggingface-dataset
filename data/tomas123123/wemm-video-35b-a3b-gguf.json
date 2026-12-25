@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "tomas123123/WeMM-Video-35B-A3B-GGUF",
+  "slug": "tomas123123-wemm-video-35b-a3b-gguf",
+  "author": "tomas123123",
+  "url": "https://huggingface.co/tomas123123/WeMM-Video-35B-A3B-GGUF",
+  "created_at": "2026-12-24T15:13:55.000Z",
+  "updated_at": "2026-12-24T15:41:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "video-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "wemm",
+    "multimodal",
+    "video",
+    "audio",
+    "moe",
+    "quantized",
+    "video-text-to-text",
+    "en",
+    "zh",
+    "base_model:tencent/WeMM-Video-35BA3B",
+    "base_model:quantized:tencent/WeMM-Video-35BA3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1070382088,
+  "parameters_human": "1.07B",
+  "storage_bytes": 50834436608,
+  "storage_human": "50.8 GB",
+  "context_length": null,
+  "base_model": "tencent/WeMM-Video-35BA3B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "New Animal Porn Videos",
+      "url": "https://zootubered.com/newest/",
+      "snippet": "Only new zoo porn clips, fresh animal XXX videos and bestiality movies featuring dogs, cats, horses and other animals available on …Read more"
+    },
+    {
+      "title": "zooxxx Porn Videos | Bestiality",
+      "url": "https://bestiality.sex/tag/zooxxx",
+      "snippet": "Watch zooxxx porn videos on Bestiality. Browse our zooxxx collection. New videos added daily."
+    },
+    {
+      "title": "XVIDEOS Animal Porn Tube. Zoo XXX by XVIDEOS.COM - Page 2",
+      "url": "https://zoo-xvideos.com/topclips/2/",
+      "snippet": "Jun 24, 2017 · Unique XVideos featuring zoo porn and animals fucking in HQ. Best bestiality porn tube with free XXX videos, daily …Read more"
+    },
+    {
+      "title": "XNXX Animal Porn Collection: Best Zoo XXX from XNXX.COM - Page 2",
+      "url": "https://zoo-xnxx.com/halloffame/2/",
+      "snippet": "Mar 13, 2019 · XNXX Zoo Porn – free animal porn tube with bestiality videos. Watch amateur sex with animals in HD porn collection. …Read more"
+    },
+    {
+      "title": "Longest Animal Porn Videos - XHAMSTER",
+      "url": "https://zoozhamster.com/lengthylistings/",
+      "snippet": "Spend countless hours watching our longest zoo porn movies and bestiality films. Top full-length XXX animal movies and long …Read more"
+    }
+  ]
+}

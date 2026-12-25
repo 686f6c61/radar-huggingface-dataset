@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "alinalabaz/microduck-sock-heist-tape-v8",
+  "slug": "alinalabaz-microduck-sock-heist-tape-v8",
+  "author": "alinalabaz",
+  "url": "https://huggingface.co/alinalabaz/microduck-sock-heist-tape-v8",
+  "created_at": "2026-12-25T00:14:34.000Z",
+  "updated_at": "2026-12-25T00:14:37.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "microduck",
+  "languages": [],
+  "tags": [
+    "microduck",
+    "onnx",
+    "microduck-policy",
+    "microduck-arena",
+    "robotics",
+    "base_model:DenRakEiw/microduck-sockrates-v1-4660",
+    "base_model:finetune:DenRakEiw/microduck-sockrates-v1-4660",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 223341,
+  "storage_human": "223341 B",
+  "context_length": null,
+  "base_model": "DenRakEiw/microduck-sockrates-v2-4648, DenRakEiw/microduck-sockrates-v1-4660",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Firefox for android version 88 如何设置 socks5 代理? - 知乎",
+      "url": "https://www.zhihu.com/question/461601848",
+      "snippet": "如今新版 Firefox for Android 已不支持 about:config 但 Firefox Nightly 版本仍然保留. 具体方法如下: 打开 Settings > About Firefox …Read more"
+    }
+  ]
+}

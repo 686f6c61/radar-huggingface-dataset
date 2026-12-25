@@ -2,107 +2,109 @@
 
 ## Resumen
 
-AuralGuard es un sistema de deteccion de voz sintetica (deepfake de audio) desarrollado por investigadores de la American International University-Bangladesh (AIUB). No es un modelo generativo, sino un clasificador de audio que distingue habla autentica de habla generada por IA. Su propuesta central es un enfoque de aprendizaje de una sola clase (one-class) con multiples vistas, disenado para generalizar ante vocoders y codecs nunca vistos durante el entrenamiento.
+AuralGuard es un conjunto de artefactos reproducibles (checkpoints, manifiestos, puntuaciones y registros) publicado por MoshinAli para la deteccion de voz sintetica generada por IA, es decir, deteccion de deepfakes de audio y anti-spoofing. El repositorio acompana al articulo *AuralGuard: A Reproducible Multi-Corpus Evaluation of Multi-View One-Class Detection of AI-Generated Speech* y agrupa seis sistemas: cuatro lineas base (LFCC-LCNN, RawNet2, AASIST y WavLM-Large en configuracion one-class de vista unica) y dos versiones del sistema propuesto (AuralGuard v1 y v2).
 
-El sistema combina dos flujos de representacion: por un lado, las capas superiores de WavLM-Large (315,45 M de parametros) capturan informacion linguistico-fonetica de alto nivel; por otro, caracteristicas fisicas de bajo nivel (LFCC y Modified Group Delay) procesadas por un ResNet 2D capturan artefactos de vocoder y fase. Ambos flujos se fusionan mediante cross-attention bidireccional con gating y una Graph Attention Network, y se optimizan con una perdida de centroide ortogonal (OCS) y alineamiento contrastivo supervisado.
+El modelo principal se construye sobre `microsoft/wavlm-large` (transformer de audio de gran tamano, aproximadamente 317 millones de parametros en su version base) y aplica deteccion one-class multi-vista: todas las variantes se entrenaron exclusivamente con la particion de entrenamiento de ASVspoof 2019 LA y se evaluaron sin adaptacion en tres corpus (ASVspoof 2019 LA eval, In-the-Wild y WaveFake). Su relevancia actual radica en la trazabilidad: incluye sumas SHA-256, manifiestos de evaluacion, puntuaciones por ensayo y registros de semillas y ablaciones, lo que permite reproducir las tablas del articulo.
 
-Su relevancia actual radica en dos problemas practicos de la forense de audio: el colapso de generalizacion cross-domain (los detectores entrenados en un corpus fallan ante vocoders nuevos) y la mala calibracion de las probabilidades de salida, un requisito creciente para la admisibilidad de evidencia pericial (criterios Daubert, articulo 50 del Reglamento europeo de IA). El repositorio incluye checkpoints, manifiestos de evaluacion estandarizados y registros reproducibles de artefactos.
+El repositorio ocupa 138,3 GB, lo que refleja que no se distribuye un unico modelo ligero sino el paquete completo de pesos, estados de optimizador, puntuaciones y registros. La tarea declarada en el pipeline es `audio-classification`, con licencia MIT para el codigo y los parametros anadidos por este trabajo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Dual-stream: WavLM-Large (capas superiores) + ResNet 2D sobre LFCC/MGD, fusion con cross-attention bidireccional, GAT y scoring OCS |
-| Parametros totales | 315,92 M |
-| Parametros activos | no aplica (no es MoE); parametros entrenables: 38,26 M (12,1 %) |
-| Longitud de contexto | no disponible (clasificacion por utterance de audio) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | checkpoints PyTorch (pytorch); no se especifican safetensors ni GGUF |
+| Arquitectura | Basada en WavLM-Large (transformer de audio) con fusion multi-vista; incluye lineas base LFCC-LCNN, RawNet2 y AASIST |
+| Parametros totales | No disponible de forma explicita; el backbone WavLM-Large tiene aproximadamente 317 M |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (checkpoints en PyTorch, sin versiones cuantizadas publicadas) |
+| Idiomas soportados | Ingles (`en` segun la model card) |
+| Licencia | MIT para el codigo y los parametros anadidos; WavLM-Large y los datasets conservan sus propias licencias |
+| Formato de pesos | PyTorch pickle (`best.ckpt`) con pesos, estado del optimizador y configuracion de entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-AuralGuard es una arquitectura de dos flujos (dual-stream multi-view). La vista A fine-tunea solo las tres capas superiores del backbone WavLM-Large (aproximadamente 37,79 M de parametros) y congela el 88 % del backbone; la vista B extrae artefactos fisicos de vocoder y fase mediante coeficientes cepstrales de frecuencia lineal (LFCC) y Modified Group Delay (MGD), procesados por un ResNet 2D. En la etapa II, ambos flujos se fusionan con Bidirectional Cross-Attention Gating y una Graph Attention Network (GAT). Ademas se entrenan 0,47 M de parametros de adaptador y fusion.
+El sistema se apoya en WavLM-Large como extractor de representaciones de voz y anade una rama de artefactos y una fusion con compuerta (gated fusion) entre vistas. La deteccion es one-class: el modelo se entrena solo con audio genuino de la particion de entrenamiento de ASVspoof 2019 LA, sin ejemplos de spoofing durante el entrenamiento. El pipeline incorpora tecnicas de aumento de datos (RawBoost), una funcion de perdida contrastiva (SupCon) y una fusion con compuerta cuya conexion residual cambia entre versiones: v1 aplica la normalizacion como LN(g·a + (1−g)·b + F_A), mientras que v2 la aplica fuera, LN(...) + F_A.
 
-El entrenamiento sigue un protocolo "train-once": el modelo se entrena estrictamente una vez sobre ASVspoof 2019 LA y se evalua zero-shot, sin fine-tuning, sobre corpus held-out (In-the-Wild, WaveFake), con 250.382 ensayos de evaluacion totales. La etapa III optimiza un centroide autentico hiperesferico compacto mediante Orthogonal Centroid Scoring (OCS) y alineamiento Supervised Contrastive (SupCon), produciendo probabilidades posteriores calibradas por temperatura. La innovacion principal es acoplar WavLM con artefactos de fase para superar la "ceguera a vocoders" de los modelos fundacionales, y usar clasificacion de una sola clase para detectar spoofs no modelados.
+Todos los sistemas se evaluaron sin adaptacion en tres corpus: ASVspoof 2019 LA eval, In-the-Wild y WaveFake. El repositorio documenta ablaciones sistematicas (sin RawBoost, sin compuerta, sin rama B, sin SupCon) y repeticiones con distintas semillas (7, 43, 1234 y 2024), lo que permite medir la varianza del entrenamiento. No se especifica el numero de tokens o horas de audio de entrenamiento en la informacion disponible.
 
 ## Capacidades
 
-- Clasificacion binaria de audio: distingue habla autentica de habla generada por IA (audio deepfake detection).
-- Deteccion zero-shot de vocoders no vistos (HiFi-GAN, WaveGlow) y de audio transmitido por codecs.
-- Generalizacion cross-domain: evaluado en ASVspoof 2019 LA, In-the-Wild y WaveFake sin reentrenamiento.
-- Calibracion de probabilidades: salida posterior calibrada por temperatura, con metricas ECE y Brier score.
-- Deteccion de una sola clase (one-class): modela la distribucion de habla autentica y detecta desviaciones.
-- Analisis forense de artefactos fisicos de fase y vocoder (LFCC, MGD).
-- Inferencia en tiempo casi real (RTF 0,0217).
-- No soporta generacion de texto, codigo, vision, tool calling ni razonamiento multi-paso; es exclusivamente un clasificador de audio.
+- Clasificacion binaria de audio como genuino o sintetico (deteccion de deepfakes de voz y anti-spoofing).
+- Deteccion one-class: el modelo se entrena solo con voz genuina y puntua la desviacion respecto a esa distribucion.
+- Evaluacion multi-corpus sin adaptacion de dominio (ASVspoof 2019 LA, In-the-Wild, WaveFake).
+- Produccion de puntuaciones por ensayo en formato `.npz` (puntuacion, etiqueta e identificador) para analisis posterior.
+- Reproducibilidad mediante manifiestos, registros de entrenamiento y sumas SHA-256.
+- No se declaran capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni modo de pensamiento.
 
 ## Casos de uso
 
-- Verificacion forense de grabaciones: el modelo emite probabilidades calibradas (ECE out-of-domain de 0,1028), lo que permite presentar un grado de confianza defendible en un informe pericial y cumplir requisitos de admisibilidad de evidencia.
-- Moderacion de plataformas de audio: filtrado automatico de voces sinteticas en contenido subido por usuarios, con inferencia a RTF 0,0217 sobre GPU T4 para procesar grandes volumenes en tiempo casi real.
-- Deteccion de fraude por suplantacion de voz: analisis de llamadas o mensajes de voz sospechosos antes de autorizar operaciones, apoyandose en la deteccion de artefactos de vocoder.
-- Verificacion de autenticidad en periodismo y verificacion de hechos: comprobacion de entrevistas o clips de audio antes de su publicacion, con evaluacion zero-shot ante generadores desconocidos.
-- Cumplimiento del Reglamento europeo de IA: sistemas de marcado y deteccion de contenido sintetico exigidos por el articulo 50, aprovechando la calibracion de probabilidades.
-- Investigacion en forense de voz: banco de pruebas reproducible con manifiestos estandarizados y registros de artefactos para comparar detectores bajo protocolo train-once.
-- Monitorizacion de pipelines de sintesis de voz: control de calidad en produccion de TTS para detectar si el audio generado es identificable como sintetico.
+- Revision de llamadas entrantes en centros de atencion: el modelo puede puntuar cada grabacion corta y marcar aquellas con elevada desviacion respecto a voz genuina, usando la rama WavLM-Large, que obtuvo un EER del 2,47 % en ASVspoof 2019 LA eval.
+- Analisis forense preliminar de audio: como filtro de tamizaje en un flujo con revision humana, aprovechando las puntuaciones por ensayo y los umbrales calibrados por corpus documentados en el articulo.
+- Investigacion reproducible en anti-spoofing: el repositorio permite replicar tablas y comparar sistemas con los mismos manifiestos y semillas, lo que resulta util para publicar resultados comparables.
+- Evaluacion de modelos de sintesis de voz: usar WaveFake y sus puntuaciones para medir cuanto se detecta un generador concreto antes de su despliegue.
+- Auditoria de calidad de datos de voz: detectar muestras sospechosas en corpus de entrenamiento de sistemas ASR o de reconocimiento de hablante.
+- Integracion en pipelines de moderacion de contenido: clasificacion por lotes de archivos de audio usando los scripts `reproduce_tables.py` y `auralguard-predict` incluidos en el repositorio de codigo.
+- Estudio de robustez de dominio: emplear las repeticiones con semillas y ablaciones para estimar la varianza del detector antes de fijar umbrales en produccion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (entrenamiento unico en ASVspoof 2019 LA, evaluacion zero-shot; intervalos bootstrap del 95 %):
+Equal error rate en porcentaje (menor es mejor), segun el articulo. Todos los sistemas se entrenaron solo con ASVspoof 2019 LA train y se probaron sin adaptacion.
 
-| Modelo | Representacion | EER in-domain 19LA (%) | min t-DCF | EER zero-shot In-the-Wild (%) | EER zero-shot WaveFake (%) |
-|---|---|---|---|---|---|
-| B1 LFCC-LCNN | LFCC 60-dim | 16,29 | 0,6131 | 50,62 | 45,32 |
-| B2 RawNet2 | Sinc-Conv raw | 8,99 | 0,3444 | 38,08 | 50,37 |
-| B3 AASIST | Sinc-Conv raw | 10,63 | 0,3921 | 42,33 | 49,89 |
-| B5 WavLM+OCS | WavLM-Large (ultimas 3 capas) | 2,86 | 0,1041 | 16,55 | 47,43 |
-| AuralGuard v1 | WavLM + artefactos | 3,58 | 0,1326 | 26,02 | 30,66 |
-| AuralGuard v2 | WavLM + artefactos + SupCon | 5,27 | 0,1881 | 19,90 | 28,76 |
+| Carpeta en `checkpoints/` | Sistema | Mejor epoca | ASVspoof 2019 LA eval | In-the-Wild | WaveFake |
+|---|---|---:|---:|---:|---:|
+| `b1_lcnn` | B1 LFCC-LCNN | 7 | 16,30 | 52,70 | 42,09 |
+| `b2_rawnet2` | B2 RawNet2 | 26 | 8,99 | 38,08 | 49,85 |
+| `b3_aasist` | B3 AASIST | 36 | 10,63 | 42,33 | 50,64 |
+| `b5_wavlm_ocs` | B5 WavLM-Large, one-class, vista unica | 12 | 2,47 | 17,31 | 29,59 |
+| `auralguard_v1` | AuralGuard v1 | 17 | 6,58 | 25,73 | 34,55 |
+| `auralguard_v2` | AuralGuard v2 | 6 | 5,27 | 19,90 | 30,23 |
 
-AuralGuard v2 mejora el EER en WaveFake hasta 28,76 % (18,67 puntos mejor que WavLM de una sola vista) y alcanza 19,90 % de EER zero-shot en In-the-Wild, a costa de un peor rendimiento in-domain (5,27 % frente a 2,86 % de B5). La calibracion out-of-domain reportada es ECE de 0,1028. La model card menciona ademas una tabla de calibracion y metricas de decision (balanced accuracy, F1 en umbral EER) que no aparece completa en la informacion disponible.
+Repeticiones de v2 (solo ASVspoof 2019 LA eval):
+
+| Carpeta | Cambio respecto a v2 | Mejor epoca | EER |
+|---|---|---:|---:|
+| `seed_7` | semilla 7 | 14 | 2,72 |
+| `seed_43` | semilla 43 | 19 | 5,49 |
+| `seed_1234` | ninguna (referencia de la ablacion) | 6 | 3,36 |
+| `seed_2024` | semilla 2024 | 29 | 2,92 |
+| `ablation_no_rawboost` | sin RawBoost | 14 | 2,92 |
+| `ablation_no_gate` | concatenacion en lugar de fusion con compuerta | 13 | 3,58 |
+| `ablation_no_viewb` | sin la rama de artefactos | 9 | 2,69 |
+| `ablation_no_supcon` | sin la perdida contrastiva | 14 | 3,22 |
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 14,56 GB de pico segun la model card (medido en NVIDIA Tesla T4).
-- GPU recomendadas: NVIDIA Tesla T4 valida para produccion; por memoria, tambien A100, H100, L4 o RTX 4090 (24 GB) son compatibles con el pico reportado.
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 (24 GB); no cabe en GPUs de 16 GB o menos con el pico de 14,56 GB mas overhead del framework.
-- Despliegue: PyTorch nativo; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplicables a un clasificador de audio).
-- Latencia y throughput: RTF de 0,0217, aproximadamente 46 veces mas rapido que tiempo real en T4.
-- Tamano del repositorio: 121,0 GB (incluye checkpoints, manifiestos y registros; conviene descargar solo los artefactos necesarios).
+- VRAM estimada para inferencia: no disponible de forma explicita. Para el backbone WavLM-Large (aproximadamente 317 M de parametros), en FP32 se situaria en torno a 1,3 GB solo de pesos, y en FP16 alrededor de 0,6–0,7 GB; el estado del optimizador que acompana al checkpoint incrementa notablemente el tamano en disco pero no es necesario en inferencia.
+- GPU recomendadas: no disponibles en la informacion del repositorio. El modelo cabe previsiblemente en GPU de consumo con al menos 8 GB de VRAM para inferencia de audio por fragmentos, aunque no se publican requisitos oficiales.
+- Despliegue: los checkpoints son archivos PyTorch (`.ckpt`) cargados con el paquete Python del repositorio `MIHMahmudEli/auralguard`; no hay conversiones a GGUF, ONNX ni soporte declarado para vLLM, llama.cpp u Ollama.
+- Latencia y throughput: no disponibles.
+- Consumo en disco: el repositorio completo ocupa 138,3 GB; el script `download_artifacts.py --ckpt auralguard_v2` permite descargar un checkpoint concreto en lugar de todo el paquete.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | EER In-the-Wild zero-shot (%) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| AuralGuard v2 | 315,92 M | Multivista WavLM + artefactos, one-class calibrado | 19,90 | MIT | Hugging Face |
-| WavLM+OCS (B5) | 315,45 M | WavLM-Large fine-tune ultimas 3 capas | 16,55 | no disponible | baseline del paper |
-| AASIST | no disponible | Sinc-Conv raw waveform | 42,33 | no disponible | baseline del paper |
-| RawNet2 | no disponible | Sinc-Conv raw waveform | 38,08 | no disponible | baseline del paper |
-| LFCC-LCNN | no disponible | LFCC + LCNN | 50,62 | no disponible | baseline del paper |
-
-Frente a los baselines clasicos (AASIST, RawNet2, LFCC-LCNN), AuralGuard mejora notablemente la generalizacion zero-shot en In-the-Wild y, sobre todo, en WaveFake. Frente a WavLM de una sola vista, sacrifica rendimiento in-domain y en In-the-Wild a cambio de una mejora sustancial en WaveFake y de calibracion de probabilidades, su ventaja diferencial.
+| Modelo | Base | EER ASVspoof 2019 LA eval | EER In-the-Wild | EER WaveFake | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| AuralGuard v2 (este repo) | WavLM-Large multi-vista one-class | 5,27 | 19,90 | 30,23 | MIT (codigo y parametros propios) | Hugging Face |
+| B5 WavLM-Large one-class (incluido en el repo) | WavLM-Large vista unica | 2,47 | 17,31 | 29,59 | MIT (parametros propios) | Hugging Face |
+| AASIST (B3 en el repo) | Red anti-spoofing | 10,63 | 42,33 | 50,64 | MIT (parametros propios) | Hugging Face |
+| RawNet2 (B2 en el repo) | Red end-to-end | 8,99 | 38,08 | 49,85 | MIT (parametros propios) | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El rendimiento in-domain (EER 5,27 %) es peor que el de WavLM+OCS (2,86 %); la mejora en generalizacion tiene coste en precision sobre el dominio de entrenamiento.
-- El EER zero-shot en WaveFake sigue siendo alto (28,76 %): util como senal, pero insuficiente como unico criterio en decisiones de alto riesgo.
-- El EER zero-shot en In-the-Wild (19,90 %) empeora respecto a WavLM de una sola vista (16,55 %); el cambio de canal acustico sigue siendo un reto.
-- Riesgo de falsos positivos sobre habla autentica con codecs agresivos, ruido o condiciones acusticas atipicas; requiere umbral calibrado por dominio.
-- No se especifican idiomas soportados; el entrenamiento se basa en corpus mayoritariamente en ingles (ASVspoof, WaveFake, In-the-Wild), por lo que el comportamiento en otras lenguas es incierto.
-- No hay informacion sobre sesgos por genero, edad, acento o dialecto; conviene auditar antes de uso en produccion.
-- Licencia MIT permite uso comercial, pero el modelo se distribuye como artefacto de investigacion; no hay garantias de soporte ni mantenimiento.
-- El repositorio de 121 GB puede implicar costes de descarga y almacenamiento considerables.
-- No se documentan cuantizaciones ni formatos alternativos de pesos, lo que limita el despliegue en entornos con poca VRAM.
-- La publicacion esta en revision (Elsevier MLWA); los resultados no han pasado revision por pares en el momento de redactar esta ficha.
+- La puntuacion s = −cos θ no es una probabilidad calibrada; el error de calibracion esperado de v2 es 0,46 en dominio.
+- Las tasas de error aumentan drasticamente fuera del dominio de entrenamiento; los umbrales del articulo se eligieron en cada conjunto de prueba, por lo que no deben reutilizarse sin recalibrar.
+- La linea base de vista unica B5 tiene un error menor que ambas versiones de AuralGuard en los tres corpus.
+- Los modelos no deben usarse como evidencia sobre la autenticidad de una grabacion.
+- Los checkpoints son archivos pickle de PyTorch: deben cargarse solo desde este repositorio y verificarse con `SHA256SUMS` antes de usarlos.
+- Las configuraciones almacenadas de los seis checkpoints principales contenian un token de acceso que fue sobrescrito con caracteres de relleno; los tensores son identicos al original y `PROVENANCE.json` lista ambos hashes.
+- Los registros de las ejecuciones originales de entrenamiento de los seis sistemas principales no estan disponibles.
+- Solo hay soporte declarado para ingles; no se especifican otros idiomas.
+- La licencia MIT cubre el codigo y los parametros anadidos por este trabajo, pero WavLM-Large y los datasets conservan sus propias licencias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MoshinAli/auralguard-checkpoints
-- Repositorio de codigo: https://github.com/MIHMahmudEli/auralguard.git
-- Demostracion web: https://huggingface.co/spaces/MohsinElis/auralguard-deepfake-detector
-- Manifiestos de evaluacion: https://huggingface.co/MoshinAli/auralguard-checkpoints/tree/main/manifests
-- Registros de artefactos: https://huggingface.co/MoshinAli/auralguard-checkpoints/tree/main/logs
-- ORCID autor principal: https://orcid.org/0009-0003-8687-2516
-- ORCID coautor: https://orcid.org/0009-0001-6002-1896
+- Repositorio en Hugging Face: https://huggingface.co/MoshinAli/auralguard-checkpoints
+- Modelo base WavLM-Large: https://huggingface.co/microsoft/wavlm-large
+- Codigo del proyecto: https://github.com/MIHMahmudEli/auralguard
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/MohsinElis/auralguard-deepfake-detector
+- Contacto del autor correspondiente: md.rakibul.islam@mdu.se

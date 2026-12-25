@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "NexaNLP/llama3.1-8b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "slug": "nexanlp-llama3-1-8b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "author": "NexaNLP",
+  "url": "https://huggingface.co/NexaNLP/llama3.1-8b-crossre-news-politics-nosentence-without-instructions-classification-head-seed42",
+  "created_at": "2026-12-24T23:15:13.000Z",
+  "updated_at": "2026-12-24T23:16:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "dataset:fahmidiqbal/crossre_without_instructions_news-politics",
+    "base_model:meta-llama/Llama-3.1-8B-Instruct",
+    "base_model:finetune:meta-llama/Llama-3.1-8B-Instruct",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7504945152,
+  "parameters_human": "7.50B",
+  "storage_bytes": 15027134304,
+  "storage_human": "15.0 GB",
+  "context_length": null,
+  "base_model": "meta-llama/Llama-3.1-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spurs – Nets (94-90) : résumé, stats et vidéo du match · SNA",
+      "url": "https://sportnewsafrica.com/actualites/nba-brooklyn-san-antonio-wembanyama-23-decembre-2026/",
+      "snippet": "15 hours ago · Les Spurs s’imposent 94-90 au Barclays Center, avec 25 points et 16 rebonds de Wembanyama et 21 points de Dylan …Read more"
+    }
+  ]
+}

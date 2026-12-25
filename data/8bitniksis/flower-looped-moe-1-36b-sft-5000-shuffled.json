@@ -37,7 +37,7 @@
   "base_model": "8bitniksis/Flower-1.36B-A0.3B-Base",
   "formats": [],
   "is_conversational": false,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

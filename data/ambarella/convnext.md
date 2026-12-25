@@ -2,88 +2,92 @@
 
 ## Resumen
 
-ConvNeXt es una red neuronal convolucional (CNN) para visión por computador que moderniza el diseño de las CNN clásicas incorporando elementos propios de los Vision Transformers, como kernels de gran tamaño, bloques simplificados y normalización mejorada, manteniendo la eficiencia computacional de la convolución. El modelo original fue publicado por Liu et al. en 2022 en el artículo "A ConvNet for the 2020s" (arXiv:2201.03545).
+ConvNeXt es una red neuronal convolucional (CNN) moderna propuesta por Liu et al. (Meta AI, 2022) en el paper "A ConvNet for the 2020s", que revisa el diseno clasico de las CNN incorporando ideas de los Vision Transformers (kernels grandes, bloques simplificados, normalizacion tipo LayerNorm y estrategias de entrenamiento modernas) sin perder la eficiencia computacional de la convolucion.
 
-Este repositorio concreto, publicado por Ambarella, contiene la variante ConvNeXt-Tiny empaquetada para su despliegue en los SoC de visión de Ambarella (N1-655, X7, CV7, CV72 y CV75) a través del SDK Cooper 2.5.4 y Cooper Foundry 2.3. Los pesos de referencia corresponden a la implementación de torchvision (`convnext_tiny`, pesos `IMAGENET1K_V1`) entrenada sobre ImageNet a resolución 3x224x224, y se ofrecen artefactos binarios precompilados (`.bin`) para cada plataforma.
+El repositorio `Ambarella/ConvNeXt` publica una exportacion de la variante **ConvNeXt-Tiny** (entrenada sobre ImageNet a 3x224x224) en formatos binarios optimizados para los aceleradores de Ambarella (familias N1-655, X7, CV7, CV72 y CV75), junto con el SDK Cooper (3.0.0) y Cooper Foundry (3.0). El modelo se orienta a clasificacion de imagenes de alta resolucion y como backbone generalista para deteccion y segmentacion en dispositivos de borde (edge), donde prima la eficiencia de una CNN frente a un transformer.
 
-Es relevante para desarrolladores que trabajan en sistemas embebidos de visión artificial (vigilancia, automoción, cámaras inteligentes), ya que permite ejecutar un backbone CNN moderno y eficiente directamente sobre hardware Ambarella, sin necesidad de convertir ni optimizar el modelo por cuenta propia. No se trata de un modelo generativo ni de lenguaje: es un clasificador de imágenes y backbone genérico para detección y segmentación.
+Es relevante porque muestra el flujo tipico de despliegue de un modelo de vision en hardware especializado: se parte de los pesos oficiales de torchvision (`ConvNeXt_Tiny_Weights.IMAGENET1K_V1`), se cuantiza a activaciones de 16 bits (`act16`) y se empaqueta en ficheros `.bin` especificos por SoC. No es un modelo de lenguaje, sino un modelo de vision por computador.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | CNN ConvNeXt (variante Tiny) |
-| Parámetros totales | no disponible en la información proporcionada (la variante ConvNeXt-Tiny de referencia ronda los 28 M, dato no confirmado en la ficha) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada 3x224x224) |
-| Tipos de cuantización | artefactos con activaciones de 16 bits (`act16`) para las plataformas Ambarella; no se detallan otros formatos |
-| Idiomas soportados | no aplica (modelo de visión) |
+| Arquitectura | ConvNeXt-Tiny (CNN moderna inspirada en ViT) |
+| Parametros totales | no disponible en la informacion proporcionada (la variante Tiny de ConvNeXt suele rondar los 28 M, dato no confirmado en el repo) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada 3x224x224) |
+| Tipos de cuantizacion | activaciones de 16 bits (`act16`) en los binarios para SoC Ambarella; pesos originales en punto flotante (`.pth`) |
+| Idiomas soportados | no aplica (vision) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (referencia torchvision) y binarios `.bin` específicos por dispositivo (N1-655, X7, CV7, CV72, CV75) |
+| Formato de pesos | `.bin` especificos por dispositivo (N1-655, X7, CV7, CV72, CV75); referencia original `.pth` de torchvision |
 
 ## Arquitectura y entrenamiento
 
-ConvNeXt es una CNN pura que adopta decisiones de diseño inspiradas en los Vision Transformers: kernels de convolución de mayor tamaño (típicamente 7x7 en lugar de 3x3), bloques residuales simplificados, uso de LayerNorm en lugar de BatchNorm, funciones de activación GELU y una proporción de canales por etapa similar a la de los transformers. La variante Tiny reduce el número de bloques y canales por etapa para ofrecer un coste computacional bajo manteniendo una precisión competitiva en clasificación de imágenes.
+ConvNeXt-Tiny es una CNN pura (sin mecanismos de atencion) que moderniza el diseno de ResNet mediante: kernels de convolucion grandes (7x7 en la primera capa, 3x3 en profundidad), bloques invertidos con expansion 4x, normalizacion LayerNorm en lugar de BatchNorm, activacion GELU y menos etapas de normalizacion. La variante Tiny tiene una profundidad de [3, 3, 9, 3] bloques y anchuras [96, 192, 384, 768].
 
-El entrenamiento de referencia se realizó sobre ImageNet a resolución 224x224, según indica la model card. No se detalla en la información proporcionada el número de tokens/imágenes de entrenamiento, la composición exacta del dataset, ni si se aplicaron técnicas de ajuste fino adicionales (RLHF, DPO u otras, que en un modelo de visión no aplican). El repositorio de Ambarella no aporta información sobre un reentrenamiento propio: los artefactos parecen derivar de los pesos oficiales de torchvision, compilados para el hardware Cooper.
+El entrenamiento original se realizo sobre ImageNet-1K con estrategias modernas (mixup, cutmix, label smoothing, stochastic depth, AdamW y cosine schedule). El repositorio de Ambarella no documenta un reentrenamiento propio: parte de los pesos oficiales `ConvNeXt_Tiny_Weights.IMAGENET1K_V1` de torchvision y los convierte a los formatos binarios del SDK Cooper para su ejecucion en los SoC de la compania. No se menciona RLHF, DPO ni tecnicas de alineacion (no aplican a un modelo de vision).
 
 ## Capacidades
 
-- Clasificación de imágenes a resolución 224x224 sobre las 1000 clases de ImageNet.
-- Extracción de características (backbone) para tareas posteriores de detección de objetos y segmentación semántica.
-- Ejecución optimizada en hardware Ambarella (N1-655, X7, CV7, CV72, CV75) mediante el SDK Cooper.
-- No soporta tool calling ni function calling.
-- No soporta razonamiento multi-paso ni comportamiento de agente.
-- No tiene capacidades multilingües (no procesa texto).
-- No dispone de modo de razonamiento (thinking mode), visión generativa, audio ni otras capacidades multimodales más allá de la visión por clasificación.
+- Clasificacion de imagenes de alta resolucion (entrada de referencia 3x224x224, escalable a resoluciones mayores).
+- Extraccion de caracteristicas como backbone para tareas de deteccion de objetos y segmentacion semantica/instancia.
+- Inferencia en dispositivos de borde mediante los aceleradores Ambarella (N1-655, X7, CV7, CV72, CV75).
+- Ejecucion cuantizada con activaciones de 16 bits (`act16`) para reducir huella de memoria y consumo.
+- No soporta generacion de texto, tool calling, agentes ni capacidades multilingues (es un modelo puramente visual).
+- No dispone de modo "thinking", vision-lenguaje ni audio.
 
 ## Casos de uso
 
-- Clasificación de imágenes en cámaras IP y sistemas de videovigilancia: el modelo puede etiquetar escenas y objetos sobre los SoC CV7/CV72/CV75 de Ambarella, aprovechando los binarios precompilados para reducir el tiempo de integración.
-- Backbone para detección de objetos en dispositivos embebidos: al ser una CNN eficiente, ConvNeXt-Tiny se puede usar como extractor de características en pipelines de detección en tiempo real sobre hardware de bajo consumo.
-- Segmentación semántica en automoción y robótica: el modelo sirve como base para cabezales de segmentación en sistemas ADAS o robots móviles que requieren latencia baja y consumo contenido.
-- Control de calidad industrial: clasificación de defectos en líneas de fabricación mediante cámaras conectadas a plataformas Ambarella, con inferencia local sin depender de la nube.
-- Análisis de imágenes en drones y dispositivos de borde: la variante Tiny y los artefactos `act16` permiten desplegar clasificación de imágenes en equipos con recursos limitados de memoria y energía.
-- Prototipado rápido en investigación: los pesos de referencia de torchvision permiten validar modelos y pipelines en PyTorch antes de compilar y desplegar en el hardware Ambarella con Cooper Foundry.
+- Clasificacion de imagenes en camaras IP y dispositivos de vigilancia: el binario `act16` se ejecuta directamente sobre el SoC Ambarella (X7, CV7, CV72, CV75), permitiendo clasificar escenas o detectar objetos sin enviar video a la nube.
+- Backbone para deteccion de objetos en sistemas embebidos: se usa la salida de las etapas intermedias de ConvNeXt-Tiny como features para cabezales de deteccion (por ejemplo, variantes tipo YOLO o SSD) en pipelines de vision industrial.
+- Segmentacion en automocion y robotica: la eficiencia de una CNN frente a un ViT reduce la latencia en tareas de segmentacion semantica sobre imagenes de camara.
+- Control de calidad en fabricacion: clasificacion de defectos en lineas de produccion con inferencia local en el dispositivo, evitando latencia de red.
+- Analisis de imagenes medicas o cientificas de alta resolucion: ConvNeXt-Tiny escala bien a resoluciones superiores a 224x224 y sirve como extractor de caracteristicas para clasificacion fine-tuned.
+- Prototipado rapido en PyTorch: los pesos originales de torchvision permiten validar el modelo en GPU antes de desplegar la version cuantizada en el hardware Ambarella.
+- Sistemas de vision en drones o camaras corporales: el bajo coste computacional de la variante Tiny encaja en plataformas con restricciones termicas y de bateria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de precision (top-1/top-5 en ImageNet), latencia ni throughput para los distintos SoC. Cualquier cifra de rendimiento deberia obtenerse de la documentacion oficial del paper original (Liu et al., 2022) o de las fichas de producto de Ambarella.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; al ser ConvNeXt-Tiny, los requisitos son moderados, pero no se detallan cifras.
-- GPU recomendadas: no disponible; el repositorio está orientado a SoC Ambarella (N1-655, X7, CV7, CV72, CV75) más que a GPU de propósito general.
-- Compatibilidad con GPU de consumo: no confirmada en la información disponible; los pesos de referencia de torchvision pueden ejecutarse en GPU convencionales, pero no se aportan requisitos concretos.
-- Opciones de despliegue: SDK Cooper 2.5.4 y Cooper Foundry 2.3 para el hardware Ambarella; PyTorch/torchvision para la inferencia de referencia.
+- VRAM estimada para inferencia en GPU: no disponible en el repositorio; para la variante Tiny en punto flotante suele bastar con menos de 1 GB, pero no se confirma en la informacion proporcionada.
+- GPU recomendadas: no especificadas. Al ser un modelo de vision pequeno, es ejecutable en cualquier GPU consumer (RTX 3060, RTX 4090) y en GPUs de datacenter (A100, H100) sin problemas, aunque no hay datos oficiales.
+- Cabe en GPU consumer: si, previsiblemente en practicamente cualquier GPU moderna; no confirmado por el autor.
+- Opciones de despliegue: los binarios `.bin` estan pensados para el SDK Cooper 3.0.0 y Cooper Foundry 3.0 sobre SoC Ambarella (N1-655, X7, CV7, CV72, CV75). Para ejecucion generica en PyTorch se puede usar la implementacion de referencia de torchvision (`torchvision.models.convnext_tiny`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de vision).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Entrada | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ConvNeXt-Tiny (este repo) | CNN | no disponible (variante Tiny) | 3x224x224 | no disponible | Hugging Face (Ambarella) |
-| ConvNeXt-Tiny (torchvision) | CNN | no disponible en la ficha | 3x224x224 | no disponible | PyTorch Hub / torchvision |
-| ResNet-50 | CNN | no disponible en la ficha | 3x224x224 | no disponible | Amplia (torchvision, etc.) |
-| ViT-B/16 | Transformer | no disponible en la ficha | 3x224x224 | no disponible | Amplia |
+| ConvNeXt-Tiny (Ambarella) | CNN | no disponible en el repo (variante Tiny) | 3x224x224 | no disponible | Hugging Face (binarios Ambarella) + torchvision |
+| ResNet-50 | CNN | ~25 M (referencia externa) | 3x224x224 | BSD (torchvision) | torchvision |
+| Swin-T | Vision Transformer | ~28 M (referencia externa) | 3x224x224 | MIT (torchvision) | torchvision |
+| ConvNeXt-Tiny (torchvision) | CNN | ~28 M (referencia externa) | 3x224x224 | BSD (torchvision) | torchvision |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparativa se limita a categoría y disponibilidad.
+Nota: los datos de parametros de los modelos comparables provienen de conocimiento general de torchvision y no de la informacion proporcionada en este repositorio; se incluyen solo como referencia orientativa.
 
 ## Limitaciones y advertencias
 
-- Modelo de visión: no procesa texto ni mantiene conversaciones; no debe evaluarse con métricas de LLM.
-- Entrenado sobre ImageNet: puede presentar sesgos de clase y un rendimiento limitado en dominios muy distintos (imágenes médicas, satelitales, etc.) sin ajuste fino.
-- Riesgo de clasificación errónea en imágenes fuera de distribución o con condiciones de iluminación y resolución diferentes a las de entrenamiento.
-- Licencia no especificada: es imprescindible verificar los términos de uso comercial antes de desplegarlo en producción, tanto del repositorio de Ambarella como de los pesos originales de torchvision.
-- Los artefactos `.bin` están ligados a plataformas Ambarella concretas (N1-655, X7, CV7, CV72, CV75) y a versiones específicas del SDK Cooper (2.5.4) y Cooper Foundry (2.3); no son portables a otro hardware sin recompilación.
-- Resolución de entrada fija de 224x224: puede requerir redimensionado o adaptación para aplicaciones de alta resolución.
-- Repositorio con muy pocas descargas y sin likes: no hay evidencia de validación comunitaria ni de soporte a largo plazo.
+- El repositorio no declara licencia, lo que impide confirmar si el uso comercial de los binarios `.bin` esta permitido; conviene consultar con Ambarella antes de desplegar en produccion.
+- Los binarios estan acoplados a SoC concretos de Ambarella y al SDK Cooper 3.0.0 / Cooper Foundry 3.0; no son portables a otras plataformas sin reconversion.
+- La cuantizacion a activaciones de 16 bits (`act16`) puede introducir perdida de precision frente a los pesos originales en punto flotante; no se documenta el impacto numerico.
+- Es un modelo de clasificacion de imagenes: no genera texto, no razona, no soporta tool calling ni agentes. No debe evaluarse con criterios de LLM.
+- El rendimiento en dominios distintos de ImageNet (imagenes medicas, industriales, nocturnas) no esta validado en el repositorio y requerira fine-tuning.
+- No se documentan sesgos ni riesgos de alucinacion (no aplican en el sentido habitual de los LLM), pero si los sesgos propios de un clasificador entrenado sobre ImageNet.
+- No hay informacion sobre resolucion maxima soportada ni sobre el comportamiento con imagenes de entrada distintas de 3x224x224.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/Ambarella/ConvNeXt
 - Paper original: https://arxiv.org/abs/2201.03545
-- Implementación de referencia en torchvision: https://pytorch.org/vision/stable/models/generated/torchvision.models.convnext_tiny.html
-- Pesos originales: https://download.pytorch.org/models/convnext_tiny-983f1562.pth
+- Implementacion de referencia en torchvision: https://pytorch.org/vision/stable/models/generated/torchvision.models.convnext_tiny.html
+- Pesos originales (torchvision): https://download.pytorch.org/models/convnext_tiny-983f1562.pth
 - Dataset ImageNet: https://image-net.org
-- Artefactos por dispositivo: https://huggingface.co/Ambarella/ConvNeXt/blob/main/n1-655_convnext_tiny_act16.bin , https://huggingface.co/Ambarella/ConvNeXt/blob/main/x7_convnext_tiny_act16.bin , https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv7_convnext_tiny_act16.bin , https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv72_convnext_tiny_act16.bin , https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv75_convnext_tiny_act16.bin
+- Binario N1-655: https://huggingface.co/Ambarella/ConvNeXt/blob/main/n1-655_convnext_tiny_act16.bin
+- Binario X7: https://huggingface.co/Ambarella/ConvNeXt/blob/main/x7_convnext_tiny_act16.bin
+- Binario CV7: https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv7_convnext_tiny_act16.bin
+- Binario CV72: https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv72_convnext_tiny_act16.bin
+- Binario CV75: https://huggingface.co/Ambarella/ConvNeXt/blob/main/cv75_convnext_tiny_act16.bin

@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`Hooshaai/bert-hymba-transx-sst2` es un checkpoint de clasificación de texto derivado de `bert-base-uncased` en el que el autor ha sustituido los bloques de atención softmax cuadrática de las 12 capas del transformer por el mecanismo `hymba_transx` de la librería NeuralOps. El modelo se ha destilado y afinado sobre la tarea SST-2 del benchmark GLUE (análisis de sentimiento binario en inglés) y se distribuye como un conjunto de pesos de atención en FP16 de aproximadamente 55 MB, más una cabeza de clasificación, que se aplican sobre los pesos base congelados de BERT-Base.
+`Hooshaai/bert-hymba-transx-sst2` es un checkpoint de clasificación de sentimiento en inglés derivado de `bert-base-uncased` (110 M de parámetros), en el que los bloques de atención cuadrática softmax de las 12 capas del transformer se han sustituido por el mecanismo `hymba_transx` de la librería NeuralOps, de complejidad subcuadrática (O(N) u O(N log N) efectiva frente a O(N²)). Lo publica Hooshaai (Mohammad Taha Majlesi) y está orientado a la tarea SST-2 del benchmark GLUE, con etiquetas binarias de sentimiento (0 = negativo, 1 = positivo).
 
-La propuesta técnica es la sustitución de la atención cuadrática O(N²) por una variante subcuadrática (O(N) u O(N log N) según el autor) manteniendo el resto de la arquitectura BERT intacta. El interés práctico está en la reducción del coste computacional en secuencias largas y en el protocolo de destilación "Cached Representation Distillation" que el autor describe como libre de asignación de VRAM para el profesor, ejecutado íntegramente en una RTX 3090.
+El modelo se ha destilado con el protocolo "Cached Representation Distillation" de NeuralOps (alineamiento de representaciones en dos etapas: subspace hidden alignment y después KL de logits + cross-entropy de tarea), ejecutado en una RTX 3090 de 24 GB en 124 pasos y 50,4 s. El resultado declarado es una accuracy del 92,09 % en la partición de validación de SST-2 (872 muestras), frente al 91,63 % del profesor `bert-base-uncased`, es decir, +0,69 puntos porcentuales.
 
-El modelo es de nicho: no es un modelo generativo ni un LLM, sino un clasificador binario de sentimiento en inglés con un pipeline `text-classification`. Su relevancia es fundamentalmente experimental, como demostración de la integración de mecanismos de atención alternativos en BERT mediante la librería NeuralOps y de un flujo de destilación de bajo coste.
+Su interés práctico es doble: por un lado, demuestra que es posible sustituir la atención cuadrática de BERT por una variante subcuadrática manteniendo (y mejorando ligeramente) la precisión en una tarea GLUE; por otro, introduce un formato de serialización modular que solo almacena los pesos de atención y la cabeza de clasificación en FP16 (~55 MB), reconstruyendo los pesos base congelados de `bert-base-uncased` en tiempo de carga mediante código remoto (`trust_remote_code=True`).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer BERT-Base con atención `hymba_transx` (subcuadrática) en las 12 capas |
-| Parametros totales | ~110 M (BERT-Base); pesos publicados de atención + cabeza: ~55 MB en FP16 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de BERT-Base, típicamente 512 tokens; no confirmado en la model card) |
-| Tipos de cuantizacion | FP16 para los pesos de atención (`attention_only_fp16`); no se documentan otras cuantizaciones |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Transformer BERT-Base (12 capas) con atención `hymba_transx` subcuadrática en lugar de MHA softmax |
+| Parametros totales | 110 M (base `bert-base-uncased`); el repo solo serializa los pesos de atención y la cabeza de clasificación (~55 MB en FP16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de `bert-base-uncased`, típicamente 512 tokens; no confirmado en la model card) |
+| Tipos de cuantizacion | No disponible (pesos publicados en FP16) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | `attention_weights.safetensors` (FP16) + shim de código remoto `modeling_neuralops_bert.py`; requiere `trust_remote_code=True` |
+| Formato de pesos | `attention_weights.safetensors` (FP16), carga con código remoto `modeling_neuralops_bert.py`; requiere `trust_remote_code=True` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `bert-base-uncased` (12 capas, ~110 M de parámetros) y reemplaza la atención multi-cabeza softmax estándar por el mecanismo `hymba_transx` de NeuralOps en todas las capas. Según la model card, este mecanismo reduce la complejidad efectiva de O(N²) a O(N) u O(N log N). El resto de componentes (embeddings, feed-forward, normalización) se mantienen congelados y se cargan desde el checkpoint original de BERT-Base en tiempo de ejecución, de modo que el repositorio solo almacena los parámetros de atención entrenados y la cabeza de clasificación.
+El modelo parte de `bert-base-uncased` y reemplaza la atención softmax cuadrática de las 12 capas por el mecanismo `hymba_transx`, que según la model card ofrece una complejidad operativa efectiva O(N) u O(N log N) frente a O(N²). No se detalla en la información disponible la formulación interna exacta del mecanismo (por ejemplo, si combina atención lineal con convoluciones o compuertas tipo Hymba), ni el número de cabezas o dimensiones modificadas.
 
-El entrenamiento se realizó con el protocolo "NeuralOps Cached Representation Distillation" en dos etapas: primero una alineación de representaciones ocultas en subespacio y después una combinación de KL sobre logits del profesor y entropía cruzada sobre la tarea. El autor reporta 124 pasos de optimización, 50,4 segundos de entrenamiento, un throughput de 20.144,7 tokens/s y un pico de VRAM de 11.964 MB en una RTX 3090 (24 GB). El profesor es `bert-base-uncased` y el conjunto de evaluación es la partición de validación de SST-2 (872 muestras). No se documentan detalles sobre el corpus de entrenamiento más allá de GLUE/SST-2 ni sobre el uso de RLHF/DPO (no aplicable a un clasificador).
+El entrenamiento se realizó con destilación de conocimiento en dos etapas sobre SST-2: primero alineamiento de subespacios ocultos y después una combinación de KL sobre logits y cross-entropy de la tarea. Se ejecutó en una NVIDIA GeForce RTX 3090 (24 GB, Ampere) durante 50,4 s, con 124 pasos de optimización, un throughput efectivo de 20 144,7 tokens/s y un pico de VRAM de 11 964 MB. El protocolo de "cached representation distillation" evita reservar VRAM para el profesor almacenando sus representaciones offline. No se indica el número total de tokens de entrenamiento ni la composición del dataset más allá de GLUE/SST-2.
 
 ## Capacidades
 
-- Clasificación binaria de sentimiento (positivo/negativo) en inglés sobre texto de entrada.
-- Inferencia con atención subcuadrática, lo que en teoría reduce el coste en secuencias largas frente a BERT-Base estándar.
-- Carga modular: los pesos de atención se aplican dinámicamente sobre `bert-base-uncased` congelado.
-- Integración con la API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`) además de `transformers` con `trust_remote_code=True`.
-- No soporta generación de texto, tool calling, agentes, visión, audio ni modos de razonamiento extendido.
-- Capacidad multilingüe: no; solo inglés.
+- Clasificación binaria de sentimiento en inglés (SST-2): salida de logits para las clases 0 (negativo) y 1 (positivo).
+- Codificación de secuencias con atención subcuadrática `hymba_transx`, pensada para reducir el coste computacional en secuencias largas.
+- Integración con la API de Hugging Face Transformers mediante `AutoModelForSequenceClassification` con `trust_remote_code=True`.
+- Carga modular a través de la API de NeuralOps (`load_pretrained_bert`, `load_surgeried_model`), que reconstruye los pesos base congelados y aplica solo los pesos destilados de atención.
+- No se documentan capacidades de generación de texto, razonamiento multi-paso, tool calling, agentes, visión, audio ni modo de razonamiento explícito (etiquetas think).
 
 ## Casos de uso
 
-- Análisis de sentimiento en reseñas de producto: el modelo clasifica reseñas cortas en inglés en positivas o negativas; su tamaño reducido y su latencia baja lo hacen apto para procesar lotes grandes en CPU o GPU modesta.
-- Moderación de comentarios en foros en inglés: filtrado previo de toxicidad o polaridad negativa como señal auxiliar en un pipeline de moderación, combinado con otros clasificadores.
-- Enrutamiento de tickets de soporte: clasificación rápida de la polaridad del mensaje del cliente para priorizar casos negativos antes de la atención humana.
-- Investigación sobre atención subcuadrática: banco de pruebas para comparar `hymba_transx` frente a atención softmax estándar en una tarea GLUE concreta, con métricas reproducibles (accuracy y cross-entropy de validación).
-- Destilación de bajo coste: ejemplo reproducible de un flujo de destilación con caché offline de representaciones del profesor, útil para equipos con una sola GPU consumer.
-- Monitorización de opinión en redes sociales en inglés: clasificación por lotes de menciones o tuits para agregar tendencia de sentimiento a escala moderada.
-- Evaluación comparativa de mecanismos de atención: integración en pipelines de benchmarking de NeuralOps para medir el impacto de la sustitución de atención en accuracy y coste.
+- Análisis de sentimiento en reseñas de producto o comentarios de usuarios en inglés: el modelo está ajustado específicamente sobre SST-2, por lo que puede clasificar directamente frases cortas en positivo o negativo con una precisión de validación del 92,09 %.
+- Moderación de contenido basada en tono: como clasificador binario rápido (110 M de parámetros, ~55 MB de pesos descargables), es adecuado para filtrar grandes volúmenes de texto en inglés en pipelines de ingesta.
+- Monitorización de opinión pública en redes sociales: se puede desplegar en servicios de streaming para puntuar menciones en inglés y agregar tendencias de sentimiento por ventanas temporales.
+- Componente de un pipeline de análisis de encuestas abiertas: clasificar respuestas textuales en inglés como positivas o negativas antes de un análisis más profundo o de un resumen agregado.
+- Evaluación comparativa de mecanismos de atención: sirve como referencia reproducible para estudiar el impacto de sustituir atención cuadrática por `hymba_transx` en tareas GLUE, con métricas y telemetría de entrenamiento publicadas.
+- Prototipado de clasificadores con pesos modulares: el formato de solo atención (~55 MB) facilita iterar sobre variantes de atención sin duplicar los 450 MB del BERT base en cada experimento.
+- Enrutamiento de tickets de soporte en inglés: usar la puntuación de sentimiento como señal auxiliar para priorizar colas de atención al cliente.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor en la partición de validación de GLUE SST-2 (872 muestras):
+Evaluación declarada en la partición de validación de GLUE SST-2 (872 muestras binarias):
 
 | Metrica | Profesor (`bert-base-uncased`) | Estudiante pre-KD (`hymba_transx`) | Modelo destilado | Delta |
 |---|---|---|---|---|
-| Accuracy SST-2 | 91,63 % | 91,40 % | 92,09 % | +0,69 % |
-| Cross-entropy de validación | 0,2428 | no calibrado | 0,2843 | no disponible |
+| Accuracy SST-2 | 91,63 % | 91,40 % | 92,09 % | +0,69 pp |
+| Cross-entropy de validación | 0,2428 | No calibrado | 0,2843 | Convergido |
 
-No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible. Las cifras anteriores proceden exclusivamente de la model card del autor y no han sido verificadas de forma independiente.
+Telemetría de entrenamiento: RTX 3090 24 GB, 50,4 s, 124 pasos, 20 144,7 tokens/s, pico de VRAM 11 964 MB. No se han publicado resultados de otros benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: los pesos publicados ocupan ~55 MB, pero el modelo completo requiere cargar `bert-base-uncased` (~440 MB en FP32, ~220 MB en FP16), por lo que el consumo total ronda 0,5–1 GB en FP32 incluyendo activaciones para secuencias cortas.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el autor entrenó y evaluó en una NVIDIA GeForce RTX 3090 (24 GB), aunque el modelo es sobradamente pequeño para GPUs consumer de gama baja (GTX 1650, RTX 3050, etc.).
-- Cabe en CPU: sí, con latencia aceptable para clasificación de secuencias cortas.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True`, API de NeuralOps (`neuralops.hub`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor reporta 20.144,7 tokens/s durante el entrenamiento en una RTX 3090; no se publican mediciones de latencia de inferencia en producción.
+- VRAM estimada para inferencia: el modelo completo en FP16 ocupa aproximadamente 220 MB de pesos (110 M de parámetros), más activaciones; el repositorio descarga solo ~55 MB de pesos de atención y reconstruye el BERT base congelado.
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM es suficiente; el entrenamiento se realizó en una RTX 3090 de 24 GB con un pico de 11 964 MB.
+- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060, RTX 4060, RTX 4090 o incluso en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: Hugging Face Transformers con `trust_remote_code=True` y la librería `neuralops` (API `load_pretrained_bert` / `load_surgeried_model`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras de inferencia; solo la telemetría de entrenamiento (20 144,7 tokens/s en RTX 3090 durante la destilación).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SST-2 (accuracy) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | SST-2 (val) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `Hooshaai/bert-hymba-transx-sst2` | ~110 M (atención + cabeza ~55 MB) | no disponible | 92,09 % (reportado por el autor) | MIT | Hugging Face |
-| `google-bert/bert-base-uncased` (profesor) | 110 M | 512 | 91,63 % (reportado por el autor) | Apache 2.0 | Hugging Face |
-| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 | no disponible en esta ficha | Apache 2.0 | Hugging Face |
-| `roberta-base` fine-tuned en SST-2 | 125 M | 514 | no disponible en esta ficha | MIT | Hugging Face |
+| `Hooshaai/bert-hymba-transx-sst2` | 110 M (base BERT) | No disponible | 92,09 % | MIT | Hugging Face (código remoto) |
+| `bert-base-uncased` (profesor, ajustado a SST-2) | 110 M | 512 tokens | 91,63 % | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased-finetuned-sst-2-english` | 66 M | 512 tokens | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
+| `roberta-base` ajustado a SST-2 | 125 M | 512 tokens | No disponible en la información proporcionada | MIT | Hugging Face |
 
-La comparativa se limita a arquitecturas BERT-like de tamaño similar para clasificación de sentimiento; no se dispone de datos de benchmarks verificados de los modelos alternativos en la información proporcionada.
+La comparación con `distilbert` y `roberta-base` se incluye por categoría (clasificadores de sentimiento en inglés de tamaño similar), pero no se dispone de sus cifras exactas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo clasifica sentimiento binario en inglés; no es un modelo generativo ni un asistente.
-- Resultados no verificados de forma independiente: las métricas provienen únicamente de la model card del autor.
-- Requiere `trust_remote_code=True` y ejecuta código remoto (`modeling_neuralops_bert.py`), lo que implica un riesgo de seguridad que debe auditarse antes de usarlo en producción.
-- Dependencia de la librería NeuralOps y de su API; la compatibilidad futura con versiones de `transformers` no está garantizada.
-- Sesgos heredados de `bert-base-uncased` y del corpus de entrenamiento, no documentados.
-- Riesgo de alucinación no aplicable (clasificador), pero sí de clasificaciones erróneas en dominios distintos de SST-2 (por ejemplo, sarcasmo, dominios técnicos o texto muy largo).
-- Licencia MIT permite uso comercial, pero el modelo base `bert-base-uncased` está bajo Apache 2.0; conviene revisar la compatibilidad de ambas licencias en el producto final.
-- No se documentan límites de longitud de secuencia ni comportamiento con entradas superiores a 512 tokens.
-- Fecha de creación (2026-11-09) y autoría (`Hooshaai` en Hugging Face, `tahamajs` en el código de ejemplo) presentan discrepancias en la model card que conviene verificar.
+- Solo soporta inglés; no hay evidencia de rendimiento multilingüe.
+- Entrenado y evaluado únicamente en SST-2 (frases cortas de reseñas de cine); puede degradarse en dominios distintos (redes sociales, textos técnicos, documentos largos).
+- Riesgo de alucinación no aplica como tal al ser un clasificador, pero sí hay riesgo de clasificaciones erróneas en textos ambiguos, sarcásticos o con negaciones complejas.
+- Requiere `trust_remote_code=True` y la librería `neuralops` para cargar el modelo, lo que implica ejecutar código remoto del autor; conviene revisar `modeling_neuralops_bert.py` antes de usarlo en producción.
+- El checkpoint no incluye los pesos completos de BERT: depende de la descarga de `bert-base-uncased` en tiempo de carga, lo que añade una dependencia externa y ~450 MB adicionales en disco.
+- La métrica de 92,09 % procede de la partición de validación de SST-2 (872 muestras); no se reporta evaluación en test ni intervalos de confianza, por lo que la diferencia de +0,69 pp frente al profesor puede no ser estadísticamente significativa.
+- No se documentan sesgos específicos ni análisis de robustez; al heredar el vocabulario y los pesos base de `bert-base-uncased`, es razonable esperar los sesgos habituales de ese modelo.
+- Licencia MIT: permite uso comercial, pero al depender de `bert-base-uncased` (Apache 2.0) y de código remoto de NeuralOps, conviene verificar las condiciones de ambas partes.
+- El modelo tiene 39 descargas y 0 likes en Hugging Face; es un artefacto de investigación con poca validación comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/bert-hymba-transx-sst2
+- Hugging Face: https://huggingface.co/Hooshaai/bert-hymba-transx-sst2
 - Modelo base: https://huggingface.co/bert-base-uncased
 - Repositorio NeuralOps: https://github.com/tahamajs/NeuralOps
 - Licencia NeuralOps: https://github.com/tahamajs/NeuralOps/blob/main/LICENSE
+- Organización Hoosha AI en Hugging Face: https://huggingface.co/Hooshaai
+- GitHub de Hoosha AI: https://github.com/Hooshaai
+- Blog de investigación: https://hooshaai.substack.com/

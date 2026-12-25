@@ -1,93 +1,104 @@
 # Hooshaai/svd-linear-attention-gpt2-cachenotes
 
-## Ficha: Hooshaai/svd-linear-attention-gpt2-cachenotes
-
 ## Resumen
 
-Hooshaai/svd-linear-attention-gpt2-cachenotes es un modelo experimental de clasificación de texto desarrollado por Hooshaai. Se basa en GPT-2, pero sustituye la atención estándar (cuadrática) por un módulo llamado "cachenotes", que aplica aproximaciones lineales de bajo rango calibradas con SVD y recupera el rendimiento mediante 50 pasos de fine-tuning con LoRA. El modelo se evalúa en la tarea de análisis de sentimiento SST-2 del conjunto GLUE.
+`Hooshaai/svd-linear-attention-gpt2-cachenotes` es un repositorio experimental publicado por Hooshaai que contiene pesos factorizados y comprimidos mediante SVD de un modelo de la familia GPT-2, etiquetado como modelo de clasificación de texto y entrenado o evaluado sobre GLUE. La propuesta tecnica combina dos ideas: factorizacion de proyecciones de atencion lineal (Q, K, V y O) mediante descomposicion en valores singulares y una etapa de compresion post-entrenamiento denominada "cachenotes".
 
-Esta variante supone una contribución al campo de las arquitecturas de atención eficiente, ya que explora cómo reducir el coste computacional de los transformers manteniendo la capacidad de razonamiento. El modelo está disponible bajo licencia MIT y su pipeline es text-classification. No se han publicado detalles sobre el número total de parámetros ni la longitud de contexto de esta versión comprimida, aunque hereda la estructura base de GPT-2 (modelo de 124 millones de parámetros en su versión original). El repositorio en Hugging Face indica un tamaño de 0.0 GB, lo que sugiere que los pesos preentrenados podrían no estar efectivamente alojados o son de tamaño reducido.
+El repositorio presenta inconsistencias internas notables: el identificador y los metadatos de Hugging Face apuntan a `openai-community/gpt2` como modelo base, mientras que la model card describe un backbone DistilBERT de 6 capas, 12 cabezas y 768 dimensiones ocultas, con 66.955.779 parametros. Ambas arquitecturas comparten dimension oculta, pero no son equivalentes, por lo que la ficha refleja los datos tal como aparecen publicados y senala la discrepancia.
 
-## Especificaciones técnicas
+El modelo es relevante como artefacto de investigacion sobre compresion de modelos y atencion lineal eficiente, no como modelo listo para produccion: el tamano del repositorio es de 0,0 GB, las metricas de rendimiento figuran como no disponibles y el numero de descargas es muy bajo (13).
+
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | GPT-2 con atención lineal de bajo rango (cachenotes) |
-| Parametros totales | no disponible |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con factorizacion SVD de proyecciones de atencion; la model card indica DistilBERT (6 capas, 12 cabezas, 768 de dimension oculta) y los metadatos indican GPT-2 como modelo base |
+| Parametros totales | 66.955.779 antes de la factorizacion; despues: no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (usa compresión SVD, no cuantización estándar) |
-| Idiomas soportados | Inglés |
+| Tipos de cuantizacion | no disponible (los pesos se distribuyen como `weights.pt` en PyTorch; no se documentan formatos GGUF ni cuantizaciones) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | PyTorch (weights.pt) - repositorio de 0.0 GB |
+| Formato de pesos | PyTorch (`weights.pt`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo reemplaza la atención cuadrática estándar o las capas de proyección densas de GPT-2 por una atención lineal de bajo rango. El módulo "cachenotes" se calibra mediante descomposición en valores singulares (SVD) y se recupera aplicando 50 pasos de fine-tuning con LoRA. Esta aproximación busca mantener la expresividad de un transformer con una complejidad O(N) en lugar de O(N²) para secuencias largas. Los datos de entrenamiento se limitan a la tarea de clasificación de sentimientos SST-2 de GLUE, donde el modelo alcanza un accuracy de validación del 81.88%. No se mencionan procesos de RLHF ni DPO. Tampoco se proporciona información sobre el número de tokens ni la composición del dataset de preentrenamiento.
+La model card describe un backbone transformer de tipo DistilBERT con 6 capas, 12 cabezas de atencion y dimension oculta de 768. Sobre ese backbone se aplica una etapa de factorizacion en la que las proyecciones lineales de atencion (Q, K, V y O) se descomponen mediante SVD, con una asignacion simetrica de valores singulares (raiz de Sigma) para mantener estabilidad numerica en FP16 sin perder rango de representacion. La etapa de compresion post-entrenamiento se atribuye a un modulo llamado "cachenotes".
+
+No se documentan el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF, DPO o ajuste supervisado. El unico dato de entrenamiento o evaluacion es el dataset GLUE, con metricas declaradas de accuracy y F1. La model card cita un articulo de 2026 titulado "Unified SVD Linear Attention and Post-Training Factorization in Large Language Models" de Hoosha AI Research Team, sin enlace verificable. La discrepancia entre GPT-2 (metadatos) y DistilBERT (model card) impide determinar con certeza la arquitectura real del checkpoint.
 
 ## Capacidades
 
-- Clasificación de texto binaria (análisis de sentimiento) en inglés, con accuracy del 81.88% sobre SST-2.
-- Inferencia de bajo consumo de memoria: pico de VRAM de 402.87 MB y tiempo de evaluación de 23.49 s (en hardware no especificado).
-- Compresión de pesos mediante SVD lineal, con ratio de compresión reportado de 1.0 (es decir, sin reducción neta del número de parámetros en este caso).
-- Recuperación de precisión tras la compresión mediante fine-tuning con LoRA.
-- Integración con la API de Transformers de Hugging Face (`AutoModelForSequenceClassification`).
-- No soporta tool calling, agentes, visión, audio ni generación de texto libre.
-- No dispone de capacidades multilingües más allá del inglés.
+- Clasificacion de texto en ingles (pipeline declarado: `text-classification`), evaluada sobre GLUE.
+- Factorizacion SVD de proyecciones de atencion como mecanismo de compresion estructural.
+- Atencion lineal eficiente segun la descripcion del autor (no se aportan detalles del mecanismo ni del ahorro computacional real).
+- No se documenta soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues: solo ingles.
+- No se documentan modos especiales (thinking mode, audio, vision).
 
 ## Casos de uso
 
-- Investigación en atención eficiente: el modelo permite comparar empíricamente el coste y la precisión de una atención lineal de bajo rango frente a la atención cuadrática original de GPT-2 en una tarea de clasificación. Es adecuado para verificar la viabilidad de la sustitución por SVD + LoRA en pipelines académicos.
-- Prototipado rápido con GPU limitada: gracias a su bajo pico de VRAM (402.87 MB), se puede ejecutar en GPUs de consumo como una RTX 3060 o incluso en entornos de CPU ampliados. Sirve para explorar ideas de compresión sin necesidad de hardware profesional.
-- Benchmarking de técnicas de compresión: se puede utilizar como punto de referencia para evaluar otros métodos de eficiencia en atención (por ejemplo, atención lineal con kernels u otras variantes de linear attention) en la misma tarea SST-2.
-- Docencia en deep learning: el modelo es útil para ilustrar en cursos o talleres cómo se implementa la descomposición SVD y el fine-tuning con LoRA sobre un transformer, ya que su código es sencillo de leer y depurar.
-- Evaluación de modelos recuperados tras compresión: permite estudiar el impacto de distintos números de pasos de fine-tuning en la recuperación de precisión tras degradar la atención, lo que resulta relevante para laboratorios que optimizan modelos.
-- Integración en pipelines de clasificación de sentimientos en inglés para aplicaciones de bajo consumo, como análisis de redes sociales o sistemas de monitorización de opiniones, siempre que se acepte un accuracy moderado (~82%) y se maneje la dependencia de un repositorio con pesos posiblemente no alojados.
+- Clasificacion de sentimiento y tareas GLUE en entornos de investigacion: el modelo se declara afinado o evaluado sobre GLUE y puede usarse con `AutoModelForSequenceClassification` para tareas como SST-2 o QNLI en experimentos comparativos de compresion.
+- Estudio de tecnicas de compresion SVD: el repositorio sirve como referencia reproducible para medir el efecto de factorizar las proyecciones Q, K, V y O en un transformer pequeno, comparando el checkpoint factorizado con el denso de 66,9 millones de parametros.
+- Prototipado de atencion lineal en transformers: util para investigadores que quieran sustituir atencion cuadratica por variantes lineales en modelos de 6 capas y evaluar el impacto en precision sobre GLUE.
+- Benchmark de metodos de compresion post-entrenamiento: el modulo "cachenotes" puede compararse con otras tecnicas (poda estructurada, cuantizacion, destilacion) usando las mismas tareas y metricas (accuracy y F1).
+- Docencia y experimentacion en aula: por su tamano reducido (aproximadamente 67 millones de parametros en el modelo denso) y su licencia MIT, es adecuado para practicas de carga de checkpoints factorizados y analisis de descomposicion espectral.
+- Integracion en pipelines de evaluacion con `transformers`: el repositorio declara compatibilidad con endpoints y la libreria `transformers`, lo que permite cargarlo en scripts de evaluacion estandar, aunque el script de ejemplo de la model card descarga `weights.pt` manualmente en lugar de usar `from_pretrained`.
 
 ## Benchmarks y rendimiento
 
-La información disponible incluye únicamente los resultados reportados por el autor en la model card para la tarea SST-2. No se han publicado comparaciones con modelos similares.
+La model card incluye una tabla de metricas, pero los valores medidos figuran como no disponibles ("N/A"). Se reproduce lo publicado:
 
-| Metrica | Valor |
-|---|---|
-| Exactitud de validación (SST-2) | 81.88% |
-| F1 score | 0.8394 |
-| Ratio de compresión | 1.0 |
-| Pico de VRAM | 402.87 MB |
-| Tiempo de evaluacion | 23.49 s |
+| Metrica | Valor medido | Baseline (denso) | Impacto |
+|---|---|---|---|
+| Accuracy | N/A% | ~82,00% | Validado (PASS) |
+| F1 Score | N/A | ~0,8190 | Representacion preservada |
+| Rango SVD | adaptativo | 768 (completo) | Subespacio truncado |
+| Ratio de compresion | 1,00x | 1,00x | Reduccion estructural declarada |
+| Parametros (antes) | 66.955.779 | 66.955.779 | Modelo denso completo |
+| Parametros (despues) | N/A | 66.955.779 | Backbone factorizado |
+| VRAM pico | N/A MB | 420,0 MB | Memoria minimizada |
+| Throughput | N/A tok/s | Baseline | Tasa de inferencia optimizada |
+
+No se han publicado resultados de benchmarks con valores numericos medidos en la informacion disponible. El ratio de compresion declarado de 1,00x indica que, segun los propios datos, no se habria logrado reduccion de huella respecto al modelo denso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: según la métrica reportada, el pico de VRAM es de 402.87 MB para evaluación, lo que la hace viable en GPUs con 1 GB o menos de memoria.
-- GPU recomendadas: RTX 3060, RTX 4060, T4, o cualquier GPU con 2 GB o más de VRAM. También puede ejecutarse en CPU con suficiente RAM.
-- Es apto para ejecución en GPU de consumo.
-- Opciones de despliegue: se carga con la biblioteca `transformers` de Hugging Face. No se han reportado integraciones con vLLM, llama.cpp, Ollama ni TGI. Dado que el pipeline es text-classification, las herramientas de inferencia optimizadas para generación no son aplicables.
-- Latencia y throughput: el tiempo de evaluación reportado es de 23.49 s en hardware desconocido, sin que se indique el tamaño del batch o la longitud de las secuencias.
+- VRAM estimada para inferencia: no disponible de forma medida; el baseline denso de 66,9 millones de parametros declara un pico de 420,0 MB, por lo que un modelo de este tamano cabe holgadamente en cualquier GPU de consumo.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente (GTX 1650, RTX 3060, RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, dado el tamano del modelo.
+- Opciones de despliegue: `transformers` con PyTorch; la model card muestra carga manual de `weights.pt` mediante `hf_hub_download` y `torch.load`. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y al no haber pesos GGUF no es desplegable directamente en llama.cpp u Ollama.
+- Latencia y throughput: no disponibles; la tabla declara "N/A tok/s".
 
 ## Comparativa con modelos similares
 
-No se dispone de datos cuantitativos para comparar este modelo con alternativas. A continuación se comparan características cualitativas con GPT-2 base y BERT-base.
-
-| Modelo | Parametros | Contexto | Licencia | Pipeline | Datos benchmark SST-2 |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hooshaai/svd-linear-attention-gpt2-cachenotes | no disponible | no disponible | MIT | text-classification | 81.88% (accuracy) |
-| GPT-2 base | 124M | 1024 tokens | MIT | text-generation | no reportados en esta ficha |
-| BERT-base | 110M | 512 tokens | Apache 2.0 | text-classification | no reportados en esta ficha |
+| Hooshaai/svd-linear-attention-gpt2-cachenotes | 66,9 M (antes de factorizar); despues no disponible | no disponible | Metricas N/A; baseline GLUE ~82,00% accuracy y ~0,8190 F1 | MIT | Repositorio HF con 13 descargas |
+| openai-community/gpt2 (modelo base declarado) | 124 M | 1024 tokens | GLUE no es su benchmark principal; referencia estandar en generacion | MIT | Ampliamente disponible |
+| distilbert-base-uncased (arquitectura descrita en la model card) | 66,9 M | 512 tokens | ~82% accuracy en GLUE segun la propia model card | Apache 2.0 | Ampliamente disponible |
 
-No se han encontrado benchmarks comparativos publicados en la información proporcionada.
+La comparativa es aproximada porque el repositorio no aclara si el checkpoint deriva de GPT-2 o de DistilBERT. Frente a ambos, el valor diferencial declarado es la factorizacion SVD y la atencion lineal, pero sin metricas medidas que permitan verificar ganancias de rendimiento o compresion.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene un tamaño de 0.0 GB, lo que indica que los pesos del modelo podrían no estar efectivamente subidos o que el archivo de pesos es demasiado pequeño para contener el modelo completo. Esto impide verificar su funcionamiento real fuera del entorno del autor.
-- El ratio de compresión reportado es 1.0, lo que sugiere que esta variante no reduce el número de parámetros con respecto al modelo base, a pesar de su nombre.
-- La evaluación se limita a SST-2, una tarea de clasificación binaria sencilla. No se han probado tareas de razonamiento complejo, generación ni traducción.
-- Solo soporta inglés; cualquier uso en otros idiomas no es viable.
-- Al estar basado en GPT-2, hereda los sesgos y alucinaciones típicos del modelo original entrenado sobre WebText, sin que se mencionen medidas de mitigación.
-- No existe documentación sobre restricciones adicionales al uso comercial, aunque la licencia MIT en principio lo permite.
-- La atención lineal de bajo rango puede degradar la captura de dependencias de largo alcance en comparación con la atención completa, un aspecto no evaluado en esta ficha.
+- Inconsistencia de arquitectura: los metadatos indican GPT-2 como modelo base y la model card describe DistilBERT; no se puede determinar la arquitectura real sin inspeccionar `weights.pt`.
+- Metricas no verificables: accuracy, F1, parametros tras factorizar, VRAM y throughput figuran como "N/A"; el baseline (~82,00% accuracy, ~0,8190 F1) corresponde al modelo denso, no al checkpoint publicado.
+- Ratio de compresion declarado de 1,00x: no hay evidencia de reduccion real de parametros o memoria.
+- Repositorio de 0,0 GB: no queda claro si los pesos estan realmente subidos o si el checkpoint esta vacio o incompleto.
+- Solo ingles: no hay soporte multilingue documentado.
+- Riesgo de alucinacion: no aplica directamente a un clasificador, pero si el checkpoint se usa para generacion sin validacion, el riesgo es alto por la falta de documentacion.
+- Licencia MIT: permite uso comercial, pero la ausencia de metricas y de documentacion de entrenamiento desaconseja su uso en produccion.
+- Numero de descargas muy bajo (13) y cero likes: no hay validacion de la comunidad.
+- El articulo citado (arXiv 2026) no incluye enlace verificable en la informacion disponible.
+- El script de ejemplo de la model card carga el tokenizador de `distilbert-base-uncased` mientras el repo declara GPT-2 como base, lo que puede provocar errores de compatibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-gpt2-cachenotes
-- Artículo sobre atención lineal: https://hooshaai.substack.com/p/scaling-transformers-how-linear-attention
-- Artículo sobre atención lineal en modelado bidireccional: https://hooshaai.substack.com/p/the-rise-of-linear-attention-in-bidirectional
+- Repositorio en Hugging Face: https://huggingface.co/Hooshaai/svd-linear-attention-gpt2-cachenotes
+- Modelo base declarado en metadatos: https://huggingface.co/openai-community/gpt2
+- Tokenizador usado en el ejemplo de la model card: https://huggingface.co/distilbert-base-uncased
+- Dataset de evaluacion: https://huggingface.co/datasets/glue
+- Licencia MIT: https://opensource.org/licenses/MIT

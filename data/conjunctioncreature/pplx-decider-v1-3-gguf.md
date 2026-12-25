@@ -2,87 +2,94 @@
 
 ## Resumen
 
-pplx-decider-v1.3-GGUF es la conversión no oficial al formato GGUF del modelo `perplexity-ai/pplx-decider-v1.3`, publicada por el usuario ConjunctionCreature. No se trata de un modelo generativo al uso: es un modelo de decisión que responde a preguntas estructuradas sobre un texto (y opcionalmente sobre imágenes) emitiendo respuestas de tipo `noul`, `choice`, `score` y `locate`, a través de una cabeza de decisión en lugar de generar texto libre. El modelo base lo desarrolla Perplexity AI y esta conversión se distribuye con licencia Apache 2.0.
+pplx-decider-v1.3-GGUF es la conversión no oficial a formato GGUF del modelo `perplexity-ai/pplx-decider-v1.3`, un modelo de decisión desarrollado por Perplexity AI. A diferencia de los modelos generativos habituales, este modelo no produce texto libre: responde preguntas estructuradas de tipo `noul`, `choice`, `score` y `locate` sobre un texto de entrada, con o sin imágenes asociadas. Es decir, actúa como un cabezal de decisión que clasifica, elige entre opciones, puntúa fragmentos o localiza spans concretos dentro del contenido.
 
-El modelo cuenta con aproximadamente 26.900 millones de parámetros (26.895.998.464 según los pesos en safetensors del modelo base) y el repositorio GGUF ocupa 30,7 GB. La conversión cuantiza las capas del transformer a 8 bits (Q8_0) y mantiene la capa de salida en 16 bits (BF16). Incluye además un fichero de proyección multimodal (`mmproj`, 0,93 GB) para el procesamiento de imágenes.
+La conversión la firma el usuario ConjunctionCreature y no está respaldada por Perplexity. El modelo base tiene 12.406.449.664 parámetros (aproximadamente 12,4 mil millones) y se distribuye bajo licencia Apache 2.0. La relevancia de esta ficha radica en que el formato GGUF permite ejecutar el modelo en hardware de consumo, pero con una restricción crítica: **no funciona con llama.cpp estándar**, sino únicamente con el runtime `gufo` y su extensión específica para pplx-decider, ya que el modelo lee el texto en ambas direcciones y responde mediante un cabezal de decisión en lugar de generar tokens.
 
-La relevancia de esta ficha radica en su naturaleza atípica: no funciona con llama.cpp estándar, sino que requiere el runtime `gufo` y una extensión específica (`pplx-decider-gufo-extension`). El modelo lee el texto en ambas direcciones y emite decisiones, lo que lo aleja del paradigma de los LLM conversacionales convencionales y lo orienta a tareas de clasificación y verificación.
+El repositorio ocupa 51,2 GB e incluye tres archivos: el modelo principal en Q8_0 (29,8 GB), una variante int4 más ligera (20,5 GB) y un archivo de proyección visual BF16 (0,93 GB) para preguntas con imágenes. La arquitectura exacta del modelo base no se detalla en la información disponible.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con cabeza de decisión (modelo de clasificación/decisiones, lectura bidireccional); detalles internos no disponibles |
-| Parámetros totales | 26.895.998.464 (modelo base, safetensors) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q8_0 (capas) + BF16 (capa de salida); fichero multimodal mmproj en BF16 |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | No disponible (modelo de decisión con lectura bidireccional y cabezal de decisión; detalles del transformer no especificados) |
+| Parametros totales | 12.406.449.664 (~12,4 mil millones) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q8_0 (capas en 8 bits, capa de salida en BF16) e int4 (ffn_gate, ffn_up y ffn_down de capas 1 a 62 en 4 bits) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (29,8 GB el modelo + 0,93 GB el mmproj) |
+| Formato de pesos | GGUF (requiere runtime gufo, no compatible con llama.cpp estándar) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base más allá de que es un transformer con una cabeza de decisión que responde a cuatro tipos de consulta: `noul` (sí/no), `choice` (elección entre opciones), `score` (puntuación) y `locate` (localización de fragmentos). El modelo lee el texto en ambas direcciones (bidireccional), lo que lo diferencia de los transformers causales de generación de texto. Incluye capacidad multimodal mediante un proyector de visión (`mmproj`).
+La información disponible no detalla la arquitectura interna del modelo base `perplexity-ai/pplx-decider-v1.3` más allá de que se trata de un modelo de decisión que lee el texto en ambas direcciones y responde a través de un cabezal de decisión en lugar de generar texto autoregresivamente. El pipeline declarado en el Hub es `text-classification`, lo que confirma que su salida es una decisión estructurada y no una secuencia de tokens.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a GGUF se realizó desde la revisión `1e8da83870a39a7213293b152d895c69ca8182e1` del repositorio de Perplexity, con las capas en 8 bits y la salida en 16 bits. El autor indica que la conversión se hizo con ayuda de agentes de IA. Las preguntas de tipo `locate` requieren además la carpeta `locate-span` del repositorio original de Perplexity, que no se copia en este repo y se descarga mediante `gufo model install`.
+La conversión a GGUF se realizó desde la revisión `1e8da83870a39a7213293b152d895c69ca8182e1` del repositorio de Perplexity. En el archivo Q8_0, los pesos se cuantizan a 8 bits y la capa de salida se mantiene en 16 bits (BF16). En la variante int4, las matrices `ffn_gate`, `ffn_up` y `ffn_down` de las capas 1 a 62 (de un total de 0 a 63) se cuantizan a 4 bits, y la extensión redondea también su entrada a 4 bits; el resto de pesos permanece igual que en el archivo Q8_0. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Respuesta a preguntas de decisión sobre un texto: `noul` (sí/no), `choice` (selección entre alternativas), `score` (puntuación numérica) y `locate` (localización de fragmentos).
-- Procesamiento multimodal: puede responder preguntas sobre imágenes mediante el fichero `mmproj` (flag `--mmproj`).
-- Lectura bidireccional del texto de entrada.
-- Emisión de decisiones y rechazos (refusals) a través de una cabeza de decisión, sin generación de texto libre.
-- Modo de operación aislado (`--decider-mode isolated`) en el servidor `gufo`.
-- Compatibilidad con endpoints (`endpoints_compatible` según los tags).
-- No soporta tool calling ni razonamiento multi-paso en el sentido de los LLM generativos; su función es la clasificación y decisión.
-- Capacidades multilingües limitadas al inglés.
+- Responde preguntas estructuradas de cuatro tipos sobre un texto: `noul` (decisión binaria o de rechazo), `choice` (elección entre opciones), `score` (puntuación de un fragmento) y `locate` (localización de spans).
+- Procesamiento multimodal: admite imágenes mediante el archivo de proyección visual `mmproj-pplx-decider-v1.3-BF16.gguf` (0,93 GB), activado con el flag `--mmproj`.
+- Lectura bidireccional del texto, lo que permite evaluar el contexto completo de una decisión en lugar de depender solo de la dirección de generación.
+- Modo de decisión aislado (`--decider-mode isolated`) para ejecutar el cabezal de decisión de forma independiente.
+- Soporte de preguntas `locate` mediante la carpeta `locate-span` y el archivo `locate_config.json`, que se descargan desde el repositorio de Perplexity.
+- Capacidad de rechazo (refusals) consistente con la implementación de referencia de Perplexity.
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones multi-turno en el sentido habitual.
 
 ## Casos de uso
 
-- Moderación y verificación de contenido: usar las preguntas `noul` para determinar si un texto cumple una política concreta, aprovechando la cabeza de decisión para obtener respuestas binarias consistentes.
-- Enrutamiento de consultas: emplear `choice` para clasificar una consulta entrante en una de varias categorías predefinidas dentro de un pipeline de atención al cliente.
-- Puntuación de relevancia: usar `score` para asignar una puntuación numérica a documentos respecto a una consulta, útil en sistemas de recuperación (RAG) para reordenar resultados.
-- Extracción de fragmentos: emplear `locate` para localizar el span exacto de un texto que responde a una pregunta, útil en tareas de extracción de información estructurada.
-- Verificación multimodal: con el fichero `mmproj`, comprobar si una imagen cumple una condición descrita en texto (por ejemplo, validación de contenido visual en flujos de revisión).
-- Control de calidad en pipelines de datos: aplicar decisiones automáticas sobre lotes de textos para filtrar, etiquetar o clasificar muestras antes de entrenar otros modelos.
-- Asistentes conversacionales con lógica de decisión: integrar el modelo en un backend que necesite decisiones deterministas sobre el estado de una conversación, dado su tag `conversational`.
+- **Clasificación de contenido en pipelines de moderación**: el modelo puede recibir un texto (o texto e imagen) y responder con una decisión `noul` o `choice` para filtrar, etiquetar o enrutar contenido. Su cabezal de decisión evita la ambigüedad de parsear texto generado.
+- **Enrutamiento de consultas en sistemas RAG**: con preguntas `choice`, el modelo puede decidir a qué fuente, índice o herramienta debe dirigirse una consulta antes de recuperar información, actuando como clasificador previo en el pipeline.
+- **Puntuación de relevancia de fragmentos**: mediante preguntas `score`, permite asignar una puntuación a pasajes candidatos en un sistema de recuperación, con la ventaja de que el modelo lee el texto en ambas direcciones para evaluar el contexto completo.
+- **Localización de spans en documentos**: las preguntas `locate` permiten extraer fragmentos concretos (entidades, citas, respuestas) de un texto, útil en extracción de información estructurada y anotación automática.
+- **Evaluación de imágenes con preguntas de decisión**: gracias al archivo `mmproj`, el modelo puede responder preguntas `choice` o `score` sobre contenido visual, por ejemplo para clasificar imágenes o verificar si una imagen cumple un criterio.
+- **Verificación de respuestas en pipelines de QA**: el modelo puede puntuar si una respuesta candidata es correcta o suficiente respecto a un contexto, integrándose como paso de validación antes de devolverla al usuario.
+- **Control de calidad en anotación de datos**: con `score` y `locate`, se pueden preetiquetar datasets de texto o imagen y revisar solo los casos cercanos al umbral de decisión, reduciendo el coste de anotación manual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica únicamente que las respuestas se comprobaron contra el código propio de Perplexity en las peticiones de prueba de la extensión: las respuestas y los rechazos coinciden, y algunos números difieren en centésimas. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni de ninguna otra métrica.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona que la extensión `pplx-decider-gufo-extension` incluye benchmarks y resultados de tests en sus archivos `docs/BENCHMARKS.md` y `tests/README.md`, pero no se proporcionan cifras concretas en la información disponible. Sí se indica que el archivo int4 es entre 1,2 y 1,5 veces más rápido que el Q8_0 en un AMD Strix Halo y consume entre 9 GB menos de memoria GPU (21-28 GB frente a 30-37 GB), a cambio de mayor desviación respecto a las respuestas de Perplexity, incluyendo spans perdidos o añadidos en preguntas `locate`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF del modelo pesa 29,8 GB (Q8_0), por lo que se necesita al menos esa cantidad de memoria, más el mmproj de 0,93 GB si se usa visión. En total, del orden de 31 GB o más.
-- GPU recomendadas: A100 (40/80 GB), H100, o GPUs de 48 GB en adelante. Una RTX 4090 de 24 GB no es suficiente para cargar el modelo completo en Q8_0.
-- No cabe en GPUs de consumo convencionales (24 GB o menos) con esta cuantización; no se ofrecen cuantizaciones menores en este repositorio.
-- Opciones de despliegue: exclusivamente el runtime `gufo` con la extensión `pplx-decider-gufo-extension`. llama.cpp estándar no puede ejecutar estos ficheros.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada**: el archivo Q8_0 ocupa 29,8 GB en disco y, según la model card, usa entre 30 y 37 GB de memoria GPU en un AMD Strix Halo. El archivo int4 ocupa 20,5 GB y usa entre 21 y 28 GB. El archivo de visión añade 0,93 GB.
+- **GPU recomendadas**: no se especifican GPU concretas en la información disponible. Por el consumo de memoria, el Q8_0 requiere GPUs con al menos 32-40 GB de VRAM (por ejemplo, A100 40 GB o H100), mientras que el int4 podría ejecutarse en GPUs de 24 GB en configuraciones ajustadas.
+- **GPU de consumo**: el int4 (21-28 GB de uso) queda por encima de una RTX 4090 de 24 GB en el rango alto; el Q8_0 no cabe en GPUs de consumo estándar. No se dispone de datos sobre ejecución en GPUs de consumo concretas.
+- **Opciones de despliegue**: exclusivamente el runtime `gufo` con la extensión `pplx-decider-gufo-extension`. No es compatible con llama.cpp estándar, vLLM, Ollama ni TGI según la model card.
+- **Latencia y throughput**: no disponibles. Solo se indica que el int4 es 1,2-1,5 veces más rápido que el Q8_0 en un AMD Strix Halo.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (modelos de decisión con cabeza de clasificación y lectura bidireccional). El propio autor menciona un modelo hermano de menor tamaño, `ConjunctionCreature/pplx-decider-flash-v1.3-GGUF`, pero no se aportan sus especificaciones.
+No se dispone de datos de benchmarks ni de comparativas con modelos de la misma categoría en la información proporcionada. La model card menciona una variante pequeña de la familia, `ConjunctionCreature/pplx-decider-flash-v1.3-GGUF`, de la que no se detallan parámetros ni rendimiento.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Runtime |
+|---|---|---|---|---|---|
+| pplx-decider-v1.3-GGUF (Q8_0) | ~12,4 mil millones | No disponible | Apache 2.0 | GGUF | gufo + extension |
+| pplx-decider-v1.3-GGUF (int4) | ~12,4 mil millones | No disponible | Apache 2.0 | GGUF | gufo + extension |
+| pplx-decider-flash-v1.3-GGUF | No disponible | No disponible | No disponible | GGUF | gufo + extension |
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está hecha ni respaldada por Perplexity AI.
-- No funciona con llama.cpp estándar; requiere `gufo` y una extensión específica, lo que limita la portabilidad y el ecosistema de herramientas disponibles.
-- Solo soporta inglés.
-- El modelo no genera texto libre; no es adecuado para tareas de generación, resumen o conversación abierta.
-- Las preguntas de tipo `locate` dependen de la carpeta `locate-span` del repositorio original, descargada en una revisión fija; un cambio en esa revisión podría romper la compatibilidad.
-- Riesgo de alucinación y sesgos: no se documentan en la información disponible, pero la model card de Perplexity (que sigue aplicando) incluye sus propios límites, no reproducidos aquí.
-- Licencia Apache 2.0 permite uso comercial, pero el fichero `NOTICE` recoge el aviso de Perplexity y las modificaciones realizadas; conviene revisarlo antes de redistribuir.
-- Las diferencias numéricas de centésimas respecto al modelo original pueden ser relevantes en aplicaciones que dependan de umbrales de puntuación precisos.
-- Sin datos publicados de benchmarks, no es posible evaluar su rendimiento frente a alternativas.
+- **Incompatibilidad con llama.cpp estándar**: los archivos solo se ejecutan con `gufo` y la extensión `pplx-decider-gufo-extension`. Cualquier intento de cargarlos en herramientas convencionales fallará.
+- **No es un modelo generativo**: no produce texto libre; solo responde a los cuatro tipos de pregunta (`noul`, `choice`, `score`, `locate`). No sirve para chat, redacción ni generación de código.
+- **Solo inglés**: el único idioma declarado es `en`.
+- **Conversión no oficial**: no está hecha ni respaldada por Perplexity; los resultados pueden diferir de la implementación de referencia, especialmente cerca de los bordes de decisión (empates entre opciones o spans con puntuación cercana al umbral de 0,5).
+- **Degradación en int4**: la variante int4 pierde spans en preguntas `locate`, incluidos algunos claros con puntuación de hasta 0,95, y desvía más las respuestas respecto a Perplexity. El Q8_0 es el archivo por defecto recomendado.
+- **Dependencia de archivos externos**: las preguntas `locate` requieren la carpeta `locate-span` del repositorio de Perplexity, fijada a una revisión concreta; no se incluye en este repositorio.
+- **Riesgo de alucinación**: no se documenta en la información disponible, pero al tratarse de un modelo de decisión, los errores se manifiestan como decisiones incorrectas o spans espurios, no como texto inventado.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el archivo `NOTICE` incluye el aviso de Perplexity y debe conservarse. Las limitaciones de la model card original de Perplexity siguen aplicando.
+- **Longitud de contexto no disponible**: no se puede evaluar la idoneidad para documentos largos sin consultar la model card de Perplexity.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ConjunctionCreature/pplx-decider-v1.3-GGUF
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-v1.3
+- Licencia del modelo base: https://huggingface.co/perplexity-ai/pplx-decider-v1.3/blob/1e8da83870a39a7213293b152d895c69ca8182e1/LICENSE
+- Carpeta locate-span del modelo base: https://huggingface.co/perplexity-ai/pplx-decider-v1.3/tree/1e8da83870a39a7213293b152d895c69ca8182e1/locate-span
+- Variante pequeña de la familia: https://huggingface.co/ConjunctionCreature/pplx-decider-flash-v1.3-GGUF
 - Runtime gufo: https://github.com/gufo-org/gufo
 - Extensión pplx-decider para gufo: https://github.com/ConjunctionCreature/pplx-decider-gufo-extension
+- Benchmarks de la extensión: https://github.com/ConjunctionCreature/pplx-decider-gufo-extension/blob/main/docs/BENCHMARKS.md
+- Resultados de tests de la extensión: https://github.com/ConjunctionCreature/pplx-decider-gufo-extension/blob/main/tests/README.md
 - Notas de fidelidad de la extensión: https://github.com/ConjunctionCreature/pplx-decider-gufo-extension/blob/main/docs/fidelity.md
-- Modelo hermano (flash): https://huggingface.co/ConjunctionCreature/pplx-decider-flash-v1.3-GGUF
-- Carpeta locate-span del modelo base: https://huggingface.co/perplexity-ai/pplx-decider-v1.3/tree/1e8da83870a39a7213293b152d895c69ca8182e1/locate-span
-- Licencia del modelo base: https://huggingface.co/perplexity-ai/pplx-decider-v1.3/blob/1e8da83870a39a7213293b152d895c69ca8182e1/LICENSE

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "shanaka95/turn-end-small",
+  "slug": "shanaka95-turn-end-small",
+  "author": "shanaka95",
+  "url": "https://huggingface.co/shanaka95/turn-end-small",
+  "created_at": "2026-12-25T03:54:17.000Z",
+  "updated_at": "2026-12-25T03:55:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "turn-detection",
+    "end-of-turn",
+    "voice-agents",
+    "streaming",
+    "on-device",
+    "browser",
+    "audio-classification",
+    "en",
+    "base_model:p99lab/turn-1-mini",
+    "base_model:quantized:p99lab/turn-1-mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 4151128,
+  "storage_human": "4 MB",
+  "context_length": null,
+  "base_model": "p99lab/turn-1-mini",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

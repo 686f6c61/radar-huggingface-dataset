@@ -2,114 +2,101 @@
 
 ## Resumen
 
-Farm_birdsV1 es un modelo de detección de objetos basado en YOLO26m, desarrollado por JacobsFarmextra y ajustado mediante Ultralytics para identificar aves en imágenes procedentes de una cámara fija de granja. El modelo parte del checkpoint preentrenado en COCO `yolo26m.pt` (unos 20,4 millones de parámetros y 67,9 GFLOPs) y se ha afinado sobre un conjunto de datos propio de 263 imágenes de 1920×1080 anotadas a mano, con cuatro clases: estornino (starling), urraca (magpie), cuervo (crow) y paloma (pigeon).
+Farm_birdsV3 es un modelo de deteccion de objetos basado en YOLO26m, desarrollado por JacobsFarmextra, especializado en la identificacion de aves y ratas en imagenes capturadas por una camara fija de granja. El modelo parte de los pesos preentrenados en COCO de `yolo26m.pt` (aproximadamente 20,4 millones de parametros y 67,9 GFLOPs) y se ha ajustado con la libreria Ultralytics sobre un conjunto de datos anotado a mano de 536 imagenes de 1920x1080 pixeles.
 
-Su relevancia práctica radica en un caso de uso muy concreto y acotado: el seguimiento de la presión de aves en explotaciones agrícolas, por ejemplo para monitorizar la presencia de estorninos en comederos o naves. No obstante, se trata de una primera versión (V1) entrenada con un conjunto muy pequeño y fuertemente desbalanceado, en el que aproximadamente el 97 % de las aves etiquetadas son estorninos. El modelo detecta estorninos con fiabilidad razonable (mAP@0.5 de 0,933 en la clase starling), mientras que las otras tres clases deben considerarse experimentales.
+El modelo cubre seis clases: starling (estornino), magpie (urraca), crow (corneja), pigeon (paloma), sparrow (gorrion) y rat (rata). Alrededor del 92 % de los animales etiquetados son estorninos, por lo que el rendimiento es solido en esa clase (mAP@0.5 de 0,947) y razonable en ratas (0,890), mientras que las demas clases deben considerarse experimentales por la escasez de ejemplos. Su relevancia radica en que ofrece una solucion ligera y desplegable en hardware de consumo para monitorizacion automatica de fauna en entornos agricolas.
 
-El modelo se distribuye bajo licencia AGPL-3.0, con pesos en formato PyTorch (`.pt`) y librería Ultralytics, y está pensado para inferencia sobre imágenes de cámara fija a 640 píxeles.
+La licencia AGPL-3.0 y el formato de pesos PyTorch (`.pt`) de Ultralytics condicionan su uso en produccion, especialmente en escenarios comerciales cerrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLO26m (detector de objetos de una etapa, familia Ultralytics YOLO) |
+| Arquitectura | YOLO26m (detector de objetos de una etapa, familia YOLO) |
 | Parametros totales | Aproximadamente 20,4 M (modelo base `yolo26m.pt`) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión para detección de objetos) |
-| Tipos de cuantizacion | No disponible (los pesos se publican en `.pt`; no se documentan variantes cuantizadas) |
-| Idiomas soportados | No aplica (modelo de visión) |
+| Longitud de contexto | No aplica (modelo de vision, no de lenguaje) |
+| Tipos de cuantizacion | No disponible (pesos PyTorch en punto flotante; no se documentan variantes cuantizadas) |
+| Idiomas soportados | No disponible (modelo de vision; las clases estan etiquetadas en ingles) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (`.pt`) |
-| Resolución de entrada | 640×640 (imgsz=640 en el entrenamiento y en el ejemplo de inferencia) |
-| Clases | 4: starling, magpie, crow, pigeon |
-| Cómputo | 67,9 GFLOPs (modelo base) |
-| Framework | Ultralytics 8.4.7, PyTorch 2.9.1 (CUDA 13.0), Python 3.11 |
+| Formato de pesos | PyTorch (`.pt`), compatible con Ultralytics |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un detector YOLO26m de una etapa, preentrenado en COCO y afinado para detección de aves. El entrenamiento se realizó con Ultralytics 8.4.7 sobre una única NVIDIA GeForce RTX 5060 Ti de 16 GB, con tamaño de imagen 640, batch de 16 y un máximo de 50 épocas con parada temprana (`patience=10`). El entrenamiento se detuvo tras 21 épocas (unos 7 minutos) y los mejores pesos corresponden a la época 11. Se usó el optimizador automático de Ultralytics con `lr0=0.01`, `lrf=0.01`, `momentum=0.937`, `weight_decay=0.0005` y 3 épocas de warmup, con precisión mixta (AMP).
+El modelo emplea la arquitectura YOLO26m de Ultralytics, un detector de objetos de una etapa disenado para inferencia en tiempo real. Se parte de `yolo26m.pt` preentrenado en COCO, con aproximadamente 20,4 M de parametros y 67,9 GFLOPs, y se ajusta mediante transferencia de aprendizaje sobre el conjunto `JacobsFarmextra/farm_birds`. El entrenamiento se realizo con Ultralytics 8.4.48, PyTorch 2.14.1 (CUDA 13.0) y Python 3.11, en una unica GPU NVIDIA GeForce RTX 5060 Ti de 16 GB, con tamano de imagen 640, batch 16 y hasta 50 epocas con parada temprana (`patience=20`). Los mejores pesos corresponden a la epoca 40.
 
-El conjunto de datos procede de fotogramas de una cámara fija de granja (vista con zoom), capturados aproximadamente cada 30 segundos entre el 30 de noviembre y el 1 de diciembre de 2026, en JPEG de 1920×1080 con anotaciones de cajas delimitadoras hechas a mano con etiquetado asistido. Cerca del 60 % de las imágenes no contienen aves (archivo de etiquetas vacío) para reducir falsos positivos. La partición se hizo de forma estratificada por la clase más rara de cada imagen con semilla `1337` y proporción 80/15/5: 209 imágenes de entrenamiento, 41 de validación y 13 de test, con un total de 331 instancias de estornino, 4 de urraca, 4 de cuervo y 2 de paloma. El desbalance es extremo: alrededor del 97 % de las aves etiquetadas son estorninos.
+El conjunto de datos consta de 536 imagenes JPEG de 1920x1080 capturadas por una camara fija de granja en cuatro fechas (30 de noviembre, 1, 20 y 21 de diciembre de 2026), con anotaciones de cajas delimitadoras hechas a mano con etiquetado asistido. Aproximadamente el 42 % de las imagenes no contienen animales (etiqueta vacia) para reducir falsos positivos. La division se realizo de forma estratificada por la clase mas rara de cada imagen, con semilla 1337 y proporcion 85/15 (454 imagenes de entrenamiento y 82 de validacion), sin conjunto de test independiente. El desbalance de clases es severo: 1851 instancias de estornino frente a 4 de urraca, 5 de corneja, 6 de paloma, 59 de gorrion y 88 de rata.
 
-Las aumentaciones aplicadas incluyen rotación de ±10°, traslación de 0,1, escala de 0,5, volteo horizontal de 0,5, sin volteo vertical, perturbaciones HSV (0,015 / 0,7 / 0,4), Mosaic a 1,0 (desactivado en las últimas 10 épocas), RandAugment y random erasing con `erasing=0.4`; Mixup, CutMix y copy-paste quedaron desactivados.
+Las tecnicas de aumento incluyen rotacion de +-10 grados, traslacion de 0,1, escala de 0,5, volteo horizontal de 0,5, perturbaciones HSV (0,015 / 0,7 / 0,4), mosaic con valor 1,0 (desactivado en las ultimas 10 epocas), RandAugment y random erasing con probabilidad 0,4. No se emplearon mixup, CutMix ni copy-paste. El optimizador fue el automatico de Ultralytics con `lr0=0.01`, `lrf=0.01`, `momentum=0.937`, `weight_decay=0.0005` y 3 epocas de warmup, con precision mixta (AMP).
 
 ## Capacidades
 
-- Detección de objetos en imágenes con cajas delimitadoras y puntuación de confianza por instancia.
-- Clasificación en cuatro clases de aves: starling (estornino), magpie (urraca), crow (cuervo) y pigeon (paloma).
-- Detección fiable de estorninos (clase principal, bien representada en el conjunto de datos).
-- Funcionamiento sobre imágenes de cámara fija de granja a resolución 1920×1080, redimensionadas a 640 para inferencia.
-- Umbrales de confianza y NMS configurables en la llamada a `predict` (`conf=0.25`, `iou=0.45` en el ejemplo de la model card).
-- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingües, al no ser un modelo de lenguaje.
-- No incluye modo de visión generativo, audio ni otras modalidades distintas de la detección de objetos.
+- Deteccion de objetos en imagenes con cajas delimitadoras y puntuacion de confianza para seis clases: starling, magpie, crow, pigeon, sparrow y rat.
+- Deteccion fiable de estorninos (clase principal, mAP@0.5 de 0,947 sobre 284 instancias de validacion).
+- Deteccion razonable de ratas (mAP@0.5 de 0,890 sobre 11 instancias de validacion).
+- Clases experimentales (urraca, corneja, paloma, gorrion) con muy pocos ejemplos de entrenamiento; el gorrion se detecta deficientemente (recall de 0,125).
+- Inferencia sobre imagenes individuales mediante la API de Ultralytics (`model.predict`) con parametros ajustables de `imgsz`, `conf` e `iou`.
+- Capacidad de procesar imagenes de camaras fijas de granja con vista ampliada (zoom).
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues al no ser un modelo de lenguaje.
 
 ## Casos de uso
 
-- Monitorización de la presión de estorninos en comederos: el modelo se aplica a fotogramas capturados cada 30 segundos por una cámara fija y permite contar instancias de estornino con mAP@0.5 de 0,933 en esa clase, lo que sirve para estimar la afluencia de aves a lo largo del día.
-- Alertas tempranas en naves o almacenes agrícolas: al procesar imágenes periódicas, se pueden generar avisos cuando el número de detecciones supera un umbral, aprovechando que el modelo se entrenó con un 60 % de imágenes sin aves para reducir falsos positivos.
-- Automatización del conteo de aves en auditorías de bioseguridad: la salida estructurada (clase, confianza y coordenadas `xyxy`) permite registrar eventos y generar informes de presencia de aves por franja horaria.
-- Integración en pipelines de visión existentes con Ultralytics: el modelo se carga con `YOLO(weights)` y se ejecuta con `model.predict`, por lo que encaja en scripts de procesamiento por lotes de carpetas de imágenes o en servicios de inferencia ya basados en Ultralytics.
-- Prototipado de sistemas de disuasión o control: las coordenadas de las cajas permiten activar actuaciones localizadas (por ejemplo, señalización o registro de zonas calientes) cuando se detecta un estornino en una región concreta del encuadre.
-- Investigación preliminar sobre presencia de córvidos y palomas: aunque las clases magpie, crow y pigeon son experimentales y cuentan con muy pocos ejemplos, el modelo puede emplearse como punto de partida para etiquetado asistido y para ampliar el conjunto de datos en futuras versiones.
-- Evaluación comparativa de detectores en escenarios agrícolas: al estar basado en YOLO26m con un conjunto de datos pequeño y documentado, sirve como referencia para medir el efecto del desbalance de clases y del tamaño del conjunto en tareas de detección de fauna.
+- Monitorizacion de estorninos en explotaciones agricolas: el modelo puede procesar fotogramas de una camara fija con `imgsz=640` y umbral de confianza de 0,25 para contar y localizar estorninos en tiempo casi real, aprovechando su mAP@0.5 de 0,947 en esa clase.
+- Control de roedores en instalaciones ganaderas: la deteccion de ratas con mAP@0.5 de 0,890 permite activar alertas cuando se supera un numero de detecciones por fotograma, aunque la baja cantidad de instancias de entrenamiento (88) aconseja validacion adicional en campo.
+- Filtrado de falsos positivos en camaras de granja: el entrenamiento con un 42 % de imagenes sin animales reduce las detecciones espurias en escenas vacias, util para evitar alertas innecesarias.
+- Analisis de presencia de aves en estudios de fauna agricola: el modelo puede servir como primer filtro para etiquetar automaticamente fotogramas y priorizar la revision humana de imagenes con estorninos.
+- Despliegue en dispositivos de borde: con aproximadamente 20,4 M de parametros y 67,9 GFLOPs, el modelo es apto para ejecutarse en GPUs de consumo o sistemas embebidos con Ultralytics, integrándose en pipelines de captura y registro.
+- Prototipado rapido de sistemas de vigilancia agricola: la API de Ultralytics permite integrar el modelo en scripts Python en pocas lineas, descargando los pesos desde Hugging Face con `hf_hub_download`.
+- Generacion de datos anotados para reentrenamiento: las predicciones del modelo pueden usarse como preetiquetado asistido para ampliar el conjunto de datos en las clases con pocos ejemplos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index, evaluados sobre la partición de validación de `JacobsFarmextra/farm_birds` (41 imágenes, 52 instancias). Las métricas no están verificadas (`verified: false`).
+Resultados declarados por el autor en el split de validacion de `JacobsFarmextra/farm_birds` (82 imagenes, 306 instancias), pesos de la epoca 40:
 
-| Metrica | Valor |
-|---|---|
-| mAP@0.5 | 0,561 |
-| mAP@0.5:0.95 | 0,326 |
-| Precision | 0,642 |
-| Recall | 0,286 |
-
-Desglose por clase en la partición de validación (mejores pesos, época 11):
-
-| Clase | Imagenes | Instancias | Precision | Recall | mAP50 | mAP50-95 |
+| Clase | Imagenes | Instancias | Precision | Recall | mAP@0.5 | mAP@0.5:0.95 |
 |---|---:|---:|---:|---:|---:|---:|
-| all | 41 | 52 | 0,642 | 0,286 | 0,561 | 0,326 |
-| starling | 17 | 49 | 0,927 | 0,857 | 0,933 | 0,452 |
-| magpie | 1 | 2 | 1,000 | 0,000 | 0,750 | 0,525 |
-| pigeon | 1 | 1 | 0,000 | 0,000 | 0,000 | 0,000 |
-| crow | 0 | 0 | n/a | n/a | n/a | n/a |
+| all | 82 | 306 | 0,817 | 0,624 | 0,695 | 0,492 |
+| starling | 37 | 284 | 0,966 | 0,899 | 0,947 | 0,645 |
+| magpie | 1 | 1 | 0,714 | 1,000 | 0,995 | 0,697 |
+| crow | 1 | 1 | 1,000 | 0,000 | 0,000 | 0,000 |
+| pigeon | 1 | 1 | 0,889 | 1,000 | 0,995 | 0,895 |
+| sparrow | 4 | 8 | 0,443 | 0,125 | 0,342 | 0,171 |
+| rat | 10 | 11 | 0,887 | 0,718 | 0,890 | 0,545 |
 
-La media global está lastrada por las clases con una o dos instancias. Para estorninos el rendimiento es sólido (mAP50 de 0,933); las cifras de urraca y paloma se apoyan en 1 o 2 instancias y tienen poca significación estadística, y el cuervo no pudo evaluarse por ausencia de ejemplos en validación. El modelo no se ha evaluado todavía en la partición de test.
+Estos resultados no estan verificados de forma independiente (`verified: false` en el model-index) y proceden del mismo split empleado para seleccionar la mejor epoca, sin conjunto de test separado. Las metricas de magpie, crow y pigeon se basan en una unica instancia cada una y tienen escaso valor estadistico.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita en la documentación; por el tamaño del modelo (unos 20,4 M de parámetros y 67,9 GFLOPs a 640×640), es un modelo ligero que cabe holgadamente en GPU de consumo.
-- GPU de entrenamiento utilizada: 1× NVIDIA GeForce RTX 5060 Ti de 16 GB, con un entrenamiento completo de 21 épocas en unos 7 minutos.
-- Cabe en GPU de consumo: sí; el propio autor entrenó con una RTX 5060 Ti de 16 GB y el modelo base es de gama media (sufijo `m`).
-- Opciones de despliegue: librería Ultralytics (`pip install ultralytics`), carga de pesos mediante `huggingface_hub.hf_hub_download` y ejecución con `YOLO(weights)` y `model.predict`. No se documentan exportaciones a otros formatos (ONNX, TensorRT, OpenVINO) ni integraciones con servidores de inferencia.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con un modelo de aproximadamente 20,4 M de parametros y entrada de 640x640, el consumo es bajo y cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: el autor entreno en una NVIDIA GeForce RTX 5060 Ti de 16 GB, pero la inferencia es viable en GPUs de gama media y baja con suficiente memoria (por ejemplo, RTX 3060 o superiores).
+- Cabe en GPU de consumo: si, el entrenamiento completo (50 epocas) se realizo en una RTX 5060 Ti en aproximadamente 30 minutos.
+- Opciones de despliegue: Ultralytics (libreria Python), con exportacion potencial a otros formatos soportados por Ultralytics (no documentados en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI por tratarse de un modelo de vision.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas frente a otros detectores en la información proporcionada. Como referencia estructural, el modelo parte de `Ultralytics/YOLO26` (checkpoint `yolo26m.pt`, unos 20,4 M de parámetros y 67,9 GFLOPs preentrenado en COCO), por lo que la comparación natural sería con otras variantes de la familia YOLO26 y con detectores de una etapa de tamaño similar; sin embargo, no hay datos de rendimiento de esos modelos en la información disponible para establecer una comparación cuantitativa.
+No se dispone de datos comparativos publicados en la informacion proporcionada frente a otros detectores especializados en fauna agricola. Como referencia estructural, el modelo se basa en YOLO26m (aproximadamente 20,4 M de parametros, 67,9 GFLOPs, licencia AGPL-3.0), pero no se aportan metricas de otros modelos en el mismo dominio.
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Farm_birdsV1 (este modelo) | ~20,4 M | No aplica | mAP@0.5 0,561 (global); 0,933 (starling) | AGPL-3.0 | Hugging Face (76 descargas) |
-| Ultralytics/YOLO26m (base) | ~20,4 M | No aplica | no disponible en la información | AGPL-3.0 (según el modelo base) | Hugging Face / Ultralytics |
-| Otros detectores de una etapa | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Farm_birdsV3 | Aproximadamente 20,4 M | No aplica | mAP@0.5 de 0,695 (global) | AGPL-3.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Desbalance extremo de clases: alrededor del 97 % de las aves etiquetadas son estorninos; las clases magpie, crow y pigeon cuentan con 4, 4 y 2 instancias respectivamente en todo el conjunto de datos, por lo que su detección no es fiable.
-- El cuervo (crow) no aparece en la partición de validación (0 instancias), por lo que no ha podido evaluarse; la paloma obtiene 0,000 en todas las métricas de validación con una única instancia.
-- El recall global es bajo (0,286), lastrado por las clases minoritarias; para estorninos el recall es de 0,857.
-- El modelo no se ha evaluado en la partición de test, por lo que las métricas presentadas corresponden únicamente a validación.
-- Conjunto de entrenamiento muy pequeño (263 imágenes en total, 209 de entrenamiento) y capturado en un intervalo de tiempo muy corto (30 de noviembre a 1 de diciembre de 2026), lo que limita la generalización a otras condiciones de iluminación, estaciones, cámaras o emplazamientos.
-- Entrenamiento con una única cámara fija con vista ampliada (zoom); el rendimiento fuera de ese encuadre y resolución no está caracterizado.
-- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el código derivado y puede condicionar el uso comercial cerrado; conviene revisar su compatibilidad antes de integrarlo en productos propietarios.
-- Riesgo de falsos positivos y negativos fuera de la distribución de entrenamiento; el autor incluyó un 60 % de imágenes sin aves para mitigar falsos positivos, pero no se documentan métricas específicas de falsos positivos por imagen.
-- Al ser una versión V1, el autor recomienda tratar las clases distintas de starling como experimentales.
-- No se documentan cuantizaciones ni exportaciones a formatos alternativos, por lo que el despliegue en entornos sin PyTorch/Ultralytics requeriría trabajo adicional.
+- Desbalance severo de clases: aproximadamente el 92 % de las instancias etiquetadas son estorninos; urraca, corneja, paloma y gorrion tienen entre 4 y 59 instancias, por lo que su rendimiento no es fiable.
+- El gorrion se detecta deficientemente (recall de 0,125, mAP@0.5 de 0,342) y la corneja presenta recall de 0,000 sobre una unica instancia.
+- Las metricas de magpie, crow y pigeon se calculan sobre una sola instancia cada una y no permiten extraer conclusiones.
+- El split de validacion se uso tambien para seleccionar la mejor epoca y no existe un conjunto de test independiente, lo que puede sobreestimar el rendimiento real.
+- El modelo esta entrenado para una camara fija con vista ampliada (zoom) y fechas concretas; su generalizacion a otras camaras, angulos, iluminaciones o estaciones no esta validada.
+- Riesgo de falsos positivos y negativos en escenas con animales parcialmente ocultos o en condiciones de baja visibilidad, no evaluado en la informacion disponible.
+- La licencia AGPL-3.0 impone obligaciones de copyleft: el uso en servicios en red puede exigir la publicacion del codigo fuente modificado; para uso comercial cerrado sera necesario evaluar una licencia comercial de Ultralytics.
+- La model card indica que el repositorio de ejemplo de uso (`JacobsFarmextra/Farm_birdsV3`) puede no coincidir con el ID real del repositorio (`JacobsFarmextra/farm_birds`), lo que puede requerir ajustar el `repo_id` en la descarga.
+- No se documentan tecnicas de cuantizacion ni formatos de exportacion alternativos, lo que limita el despliegue en hardware sin soporte PyTorch.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/JacobsFarmextra/farm_birds
 - Conjunto de datos: https://huggingface.co/datasets/JacobsFarmextra/farm_birds
 - Repositorio de Ultralytics: https://github.com/ultralytics/ultralytics
-- Modelo base: https://huggingface.co/Ultralytics/YOLO26
+- Modelo base: Ultralytics/YOLO26 (referenciado en los metadatos del modelo)

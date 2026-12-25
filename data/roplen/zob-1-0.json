@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "roplen/zob-1.0",
+  "slug": "roplen-zob-1-0",
+  "author": "roplen",
+  "url": "https://huggingface.co/roplen/zob-1.0",
+  "created_at": "2026-12-24T22:53:36.000Z",
+  "updated_at": "2026-12-24T22:53:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "tiny",
+    "from-scratch",
+    "text-generation",
+    "en",
+    "dataset:flytech/python-codes-25k",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 98256,
+  "parameters_human": "98256",
+  "storage_bytes": 396896,
+  "storage_human": "396896 B",
+  "context_length": 128,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

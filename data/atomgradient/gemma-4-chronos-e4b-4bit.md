@@ -2,88 +2,80 @@
 
 ## Resumen
 
-Gemma-4-Chronos-E4B-4bit es un paquete de pesos en formato safetensors de 4 bits derivado de google/gemma-4-E4B-it, adaptado por AtomGradient para su integración en el framework Chronos v0.6.16 de aprendizaje continuo. El modelo conserva de forma bit-exacta los pesos cuantizados del modelo de lenguaje (`language_model.model.*`) mientras elimina sin pérdida las torres de visión y audio (`vision_tower.*`, `embed_vision.*`, `audio_tower.*`, `embed_audio.*`) en la capa binaria del safetensors, resultando en un paquete puramente textual orientado a ejecución local en Apple Metal y CPU SIMD.
+Gemma-4-Chronos-E4B-4bit es un paquete de pesos cuantizados en 4 bits publicado por AtomGradient sobre la base de un modelo de la familia Gemma 4 con la variante E4B, empaquetado específicamente para el runtime Chronos v0.7.0. El repositorio se presenta como un "lockless llm model package" acompañado de un puente continuo de roles de 256 dimensiones ("signed 256d continuous role-manifold bridge"), orientado a ejecución on-device con enrutado automático entre backends Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
 
-La propuesta principal no es el modelo base en sí, sino el puente de manifold de roles continuo firmado `0x1c9 (VSP1)` (`chronos_coupling.v9rk`) que permite abrir libretas cognitivas cifradas `H/C` escritas por modelos de la familia `Qwen3.5-Chronos-*` sin migración y sin generación de texto en la arbitración latente de Tier-2 (`tier2_generated_text_tokens == 0`). Está pensado para despliegues on-device con memoria persistente entre sesiones.
+La propuesta no es tanto un modelo nuevo entrenado desde cero como un artefacto de despliegue: pesos en formato safetensors cuantizados a 4 bits, integrados con la herramienta chronos-learn y chronos-infer para inferencia local. La model card menciona capacidades de aprendizaje continuo (continual-learning) y arbitraje sin texto de nivel Tier-2 mediante VSP1, junto con un mecanismo de relé Path B.
 
-El repositorio ocupa 4,2 GB y se publica bajo licencia Apache-2.0, con atribución a los pesos originales de Google y a la cuantización MLX de mlx-community.
+Su relevancia actual es limitada pero específica: se trata de un experimento de despliegue on-device con licencia Apache 2.0, orientado a entornos donde se requiere inferencia local de baja latencia (el autor declara enrutado AUTO por debajo de 2 ms) y actualización continua de pesos sin reentrenamiento completo. El tamaño del repositorio (4,3 GB) es coherente con un modelo cuantizado a 4 bits, aunque el número exacto de parámetros no está verificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (familia E4B), sin torres de visión ni audio tras el stripping |
-| Parametros totales | no disponible (el recuento del Hub no está verificado y el autor no lo declara) |
+| Arquitectura | no disponible (etiquetada como "gemma4" y "llm"; sin detalle de transformer, MoE o híbrida) |
+| Parametros totales | no disponible (el nombre sugiere variante E4B, sin cifra verificada) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits (cuantización MLX heredada de mlx-community/gemma-4-e4b-it-4bit) |
-| Idiomas soportados | no disponible (la model card no declara idiomas) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (4 bits, solo `language_model.model.*`) |
+| Tipos de cuantizacion | 4-bit (único formato publicado en este repo) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El paquete parte de google/gemma-4-E4B-it en su variante cuantizada a 4 bits mediante MLX (`mlx-community/gemma-4-e4b-it-4bit`). Sobre esa base, AtomGradient aplica un stripping a nivel binario de safetensors que elimina los tensores de las torres de visión y audio manteniendo intactos, bit a bit, los pesos cuantizados del modelo de lenguaje. El resultado es un checkpoint de texto puro ejecutable con el runtime `chronos-infer` sobre Apple Metal y CPU SIMD.
+La información disponible no detalla la arquitectura interna del modelo base. La model card lo etiqueta como "gemma4" y "llm", lo que apunta a un transformer de la familia Gemma 4, pero no se especifica si emplea atención estándar, atención lineal, mezcla de expertos u otra variante. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica declarada es el puente `chronos_coupling.v9rk` con firma `0x1c9 (VSP1)`, un manifold de roles continuo que permite interoperar libretas cognitivas `H/C` cifradas entre familias de modelos (`Qwen3.5-Chronos-*` y `Gemma-4-Chronos-E4B-4bit`) sin migración de formato. En la arbitración latente de Tier-2 el sistema no emite tokens de texto (`tier2_generated_text_tokens == 0`), lo que sugiere un mecanismo de recuperación y resolución en espacio latente en lugar de generación autoregresiva. No se han publicado detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni etapas de RLHF/DPO específicas de esta adaptación.
+El elemento diferencial declarado es el empaquetado para Chronos v0.7.0: un runtime con enrutado automático entre Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD, con latencia declarada inferior a 2 ms para el enrutado AUTO. Se menciona además un "signed 256d continuous role-manifold bridge", un mecanismo de arbitraje Tier-2 sin texto basado en VSP1 y un relé Path B. Estos componentes pertenecen al stack Chronos y no al modelo en sí; la model card no aporta detalles técnicos sobre cómo se integran con los pesos cuantizados ni sobre el procedimiento de cuantización aplicado.
 
 ## Capacidades
 
-- Generación de texto en modo puro, sin componentes multimodales (visión y audio eliminados del paquete).
-- Memoria persistente entre sesiones mediante `brain.remember(...)` y recuperación con `brain.ask(...).answer`, gestionada por el runtime Chronos.
-- Aprendizaje continuo (continual learning) con libretas cognitivas `H/C` cifradas y almacenamiento en `state_dir`.
-- Interoperabilidad cross-family: libretas escritas por `Qwen3.5-Chronos-*` se abren directamente sin migración.
-- Arbitración latente de Tier-2 sin generación de tokens de texto.
-- Ejecución on-device en Apple Metal y CPU SIMD.
-- Soporte de tool calling, function calling, agentes multi-paso y modo thinking: no disponible en la información proporcionada.
+- Generación de texto e inferencia LLM genérica, heredada del modelo base Gemma 4 (no se detallan capacidades específicas).
+- Ejecución on-device con enrutado automático entre backends (Metal, CUDA, OpenVINO, Vulkan, CPU SIMD).
+- Aprendizaje continuo (continual-learning), según las etiquetas del repositorio.
+- Arbitraje Tier-2 sin texto mediante VSP1, según la model card.
+- Puente de roles continuo de 256 dimensiones ("signed 256d continuous role-manifold bridge").
+- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible en la información proporcionada.
 - Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente personal con memoria persistente en local: el runtime permite almacenar hechos (`remember`) y recuperarlos en consultas posteriores (`ask`) con estado guardado en disco, adecuado para dispositivos Apple sin conexión a la nube.
-- Gestión de conocimiento de proyecto en estaciones de trabajo: por ejemplo, registrar puertos, credenciales de despliegue o decisiones de arquitectura y consultarlos después, como ilustra el ejemplo del puerto 8443 de Project Helios.
-- Migración entre familias de modelos sin reprocesado: al abrir libretas `H/C` de `Qwen3.5-Chronos-*` directamente, se puede cambiar de modelo base sin perder el estado cognitivo acumulado.
-- Despliegue en portátiles Apple Silicon: el paquete de 4 bits y 4,2 GB está orientado a Metal, lo que permite inferencia local en Mac sin GPU dedicada.
-- Entornos con requisitos de privacidad: el cifrado de las libretas `H/C` y la ejecución local evitan enviar el estado cognitivo a servicios externos.
-- Pipelines de arbitración latente de bajo coste: la ausencia de generación de texto en Tier-2 (`tier2_generated_text_tokens == 0`) reduce el coste por consulta en tareas de resolución de estado.
-- Evaluación de investigación en aprendizaje continuo: útil para experimentar con puentes de manifold de roles y comparar comportamiento entre familias de modelos.
+- Inferencia local en portátiles Apple Silicon: el paquete incluye enrutado nativo a Apple Metal y pesos en 4 bits, lo que permite ejecutar el modelo sin GPU dedicada en equipos con memoria unificada.
+- Despliegue en dispositivos con CUDA: el runtime Chronos selecciona automáticamente el backend CUDA cuando detecta una GPU NVIDIA, simplificando la integración en estaciones de trabajo con RTX.
+- Ejecución en CPU sin GPU: el backend CPU SIMD permite servir el modelo en entornos sin acelerador, útil para prototipado o pruebas en contenedores.
+- Integración en pipelines con OpenVINO: para despliegues en hardware Intel (CPU o iGPU) donde se requiera inferencia optimizada.
+- Escenarios de aprendizaje continuo: la etiqueta continual-learning sugiere uso en aplicaciones donde el modelo debe adaptarse a nuevos datos sin reentrenamiento completo, aunque el procedimiento concreto no está documentado.
+- Arbitraje de roles en sistemas multi-agente: el "role-manifold bridge" de 256 dimensiones apunta a selección dinámica de roles o personas en pipelines de agentes, con arbitraje Tier-2 sin texto.
+- Prototipado de investigación sobre cuantización 4-bit: el repo sirve como referencia reproducible de un paquete cuantizado con licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El tamaño del repositorio es de 4,2 GB, lo que da una cota inferior aproximada del espacio de pesos en disco, pero no se declara el pico de memoria en inferencia.
-- GPU recomendadas: no disponible. El autor indica ejecución en Apple Metal y CPU SIMD, sin especificar modelos de chip concretos.
-- Compatibilidad con GPU de consumo: no confirmada; el soporte declarado es Apple Metal, no se menciona CUDA.
-- Opciones de despliegue: runtime propio `chronos-infer` junto con `chronos-learn`, instalables vía pip (`python -m pip install chronos-learn chronos-infer`). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El tamaño del repositorio (4,3 GB) es coherente con pesos cuantizados a 4 bits, pero la organización advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros.
+- GPU recomendadas: no disponible. El runtime declara soporte para Apple Metal, CUDA, OpenVINO, Vulkan y CPU SIMD.
+- Compatibilidad con GPU de consumo: no confirmada. Dado el tamaño del repo (4,3 GB), es plausible que quepa en GPUs de consumo con 8 GB o más de VRAM, pero no hay dato oficial.
+- Opciones de despliegue: chronos-learn 0.7.0 y chronos-infer 0.7.0 (runtime propietario del autor). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor declara enrutado AUTO por debajo de 2 ms; no se publican cifras de latencia por token ni throughput.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Gemma-4-Chronos-E4B-4bit | no disponible | no disponible | Apache-2.0 | safetensors 4 bits | Texto puro, runtime Chronos, memoria persistente |
-| google/gemma-4-E4B-it | no disponible | no disponible | no disponible en esta ficha | safetensors | Modelo base original de Google |
-| mlx-community/gemma-4-e4b-it-4bit | no disponible | no disponible | no disponible en esta ficha | safetensors 4 bits (MLX) | Cuantización MLX de referencia usada como origen |
-
-No se dispone de datos de parámetros, contexto ni rendimiento de los modelos comparados en la información proporcionada, por lo que la comparación se limita a licencia, formato y propósito declarado.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparación rigurosa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- El paquete es solo de texto: las capacidades de visión y audio del modelo base han sido eliminadas deliberadamente.
-- El recuento de parámetros del Hub no está verificado y el autor no publica el tamaño real del modelo; no deben inferirse cifras de VRAM a partir de él.
-- No se declaran idiomas soportados ni longitud de contexto, lo que dificulta planificar despliegues multilingües o de contexto largo.
-- La licencia Apache-2.0 del paquete convive con la licencia de los pesos originales de Google; es necesario revisar `NOTICE.md` y `LICENSE-weights.txt` antes de uso comercial.
-- El modelo depende de un runtime propietario del ecosistema Chronos (`chronos-infer`, `chronos-learn`) y del formato de libretas `H/C`; no hay evidencia de compatibilidad con stacks estándar como vLLM o llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin benchmarks ni validación externa publicada.
-- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
-- La interoperabilidad cross-family con `Qwen3.5-Chronos-*` se afirma en la model card, pero no se documenta con pruebas reproducibles en la información disponible.
+- El recuento de parámetros no está verificado y la organización advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir de él.
+- No se documentan idiomas soportados, longitud de contexto ni arquitectura interna, lo que dificulta evaluar su idoneidad para producción.
+- El modelo depende de un runtime específico (Chronos v0.7.0) con paquetes pip propios (chronos-learn, chronos-infer); no hay evidencia de compatibilidad con ecosistemas estándar como vLLM, llama.cpp u Ollama.
+- La model card es extremadamente escueta y no describe el proceso de cuantización, los datos de entrenamiento ni evaluaciones de calidad.
+- Riesgo de alucinación y sesgos conocidos: no disponible; al no haber benchmarks ni documentación de evaluación, no es posible cuantificarlos.
+- Aunque la licencia del repositorio es Apache 2.0, la model card remite a NOTICE.md y LICENSE-weights.txt para los términos de licencia y atribución de los pesos originales; conviene revisarlos antes de uso comercial.
+- El número de descargas (41) y likes (0) indica un artefacto con muy poca validación comunitaria.
+- Las etiquetas "chronos", "on-device" y "continual-learning" describen el empaquetado y el runtime, no necesariamente capacidades verificadas del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AtomGradient/Gemma-4-Chronos-E4B-4bit
-- Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Cuantización MLX de origen: https://huggingface.co/mlx-community/gemma-4-e4b-it-4bit
-- Atribución: NOTICE.md y LICENSE-weights.txt en el repositorio del modelo
+- Repositorio en Hugging Face: https://huggingface.co/AtomGradient/Gemma-4-Chronos-E4B-4bit
+- NOTICE.md (referenciado en la model card): https://huggingface.co/AtomGradient/Gemma-4-Chronos-E4B-4bit/blob/main/NOTICE.md
+- LICENSE-weights.txt (referenciado en la model card): https://huggingface.co/AtomGradient/Gemma-4-Chronos-E4B-4bit/blob/main/LICENSE-weights.txt

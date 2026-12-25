@@ -5,7 +5,7 @@
   "author": "MHkhan50",
   "url": "https://huggingface.co/MHkhan50/heart-disease-uci-logreg",
   "created_at": "2026-12-04T17:42:55.000Z",
-  "updated_at": "2026-12-21T13:29:46.000Z",
+  "updated_at": "2026-12-24T12:25:19.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "tabular-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 97,
+  "downloads_30d": 100,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

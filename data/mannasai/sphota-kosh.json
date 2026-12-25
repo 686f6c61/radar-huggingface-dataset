@@ -5,10 +5,10 @@
   "author": "MannasAI",
   "url": "https://huggingface.co/MannasAI/sphota-kosh",
   "created_at": "2026-12-23T10:40:55.000Z",
-  "updated_at": "2026-12-23T10:48:30.000Z",
+  "updated_at": "2026-12-24T10:24:35.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "text-generation",
   "library": "transformers",
   "languages": [
     "as",
@@ -38,6 +38,8 @@
   ],
   "tags": [
     "transformers",
+    "mistral",
+    "text-generation",
     "tokenizer",
     "tokenization",
     "byte-level-bpe",
@@ -76,7 +78,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 0,
   "trending_score": 0,
   "parameters": null,

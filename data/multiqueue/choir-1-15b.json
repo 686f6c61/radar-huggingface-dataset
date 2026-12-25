@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Multiqueue/choir-1.15b",
+  "slug": "multiqueue-choir-1-15b",
+  "author": "Multiqueue",
+  "url": "https://huggingface.co/Multiqueue/choir-1.15b",
+  "created_at": "2026-12-20T04:42:18.000Z",
+  "updated_at": "2026-12-25T04:21:56.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "toroid-transformer",
+    "recurrent-transformer",
+    "plural-model",
+    "strands",
+    "swiglu",
+    "choir",
+    "autobrane",
+    "custom_code",
+    "text-generation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 99147064110,
+  "storage_human": "99.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

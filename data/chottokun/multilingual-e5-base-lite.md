@@ -2,89 +2,85 @@
 
 ## Resumen
 
-multilingual-e5-base-lite es una reempaquetado del modelo de embeddings intfloat/multilingual-e5-base (desarrollado originalmente por Microsoft) que elimina por completo la dependencia de PyTorch y Transformers. El autor, Chottokun, ha convertido los pesos originales en formato ONNX (FP32 y FP16) y ha sustituido el tokenizador oficial por una implementación basada en SentencePiece Lite con serialización FlatBuffers (`.spm.fb`), lo que permite ejecutar el modelo en entornos donde instalar el stack de PyTorch no es viable.
+`multilingual-e5-base-lite` es una reempaquetación del modelo de embeddings `intfloat/multilingual-e5-base` de Microsoft, publicada por el usuario Chottokun, que permite ejecutar el modelo sin PyTorch ni Transformers (enfoque "zero-torch"). El modelo original es un transformer de tipo encoder con 278 millones de parámetros, entrenado para generar representaciones vectoriales de texto multilingües mediante similitud semántica, y esta variante lo convierte a formato ONNX (FP32, FP16 e INT8 sin FP16) y sustituye el tokenizador oficial por una versión FlatBuffers (`.spm.fb`) procesada con la librería `sentencepiece_lite`.
 
-El modelo mantiene la funcionalidad de `feature-extraction` y `sentence-similarity` del original: genera embeddings densos para consultas y pasajes con los prefijos `query: ` y `passage: `, y está pensado para tareas de recuperación de información multilingüe. La arquitectura subyacente es la del e5-base original, un transformer encoder de tipo BERT con 12 capas y 768 dimensiones de representación.
-
-La relevancia de esta variante reside en su enfoque "zero-torch": distribución mediante wheels precompilados para Linux x86_64 (CPython 3.11 ABI3), inferencia con ONNX Runtime y un tokenizador C++ empaquetado, lo que reduce la huella de dependencias y facilita el despliegue en contenedores mínimos o entornos con restricciones de compilación.
+La relevancia de esta ficha radica en que elimina la dependencia de PyTorch y Transformers, reduciendo el peso del entorno de ejecución y facilitando el despliegue en entornos con restricciones de tamaño o de compilación (sin necesidad de compilar C++ en tiempo de instalación, ya que se distribuyen wheels precompiladas). El repositorio ocupa 3,7 GB e incluye los pesos en varios formatos de cuantización, además de la implementación de inferencia `lite_embed.py`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (tipo BERT) del modelo base intfloat/multilingual-e5-base |
-| Parametros totales | no disponible (el modelo base e5-base tiene aproximadamente 278 M, dato no confirmado en la informacion proporcionada) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ONNX FP32 y ONNX FP16 (según la model card); no se mencionan GGUF ni otras cuantizaciones |
-| Idiomas soportados | no disponible (el modelo base e5 es multilingüe, pero la model card no detalla la lista) |
+| Arquitectura | Transformer encoder (modelo base: intfloat/multilingual-e5-base) |
+| Parametros totales | 278 millones (heredados del modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | FP32, FP16, INT8_Wo_FP16 |
+| Idiomas soportados | No disponibles (el modelo base es multilingüe) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (FP32 y FP16, archivo único sin datos externos); tokenizador en FlatBuffers `.spm.fb` |
+| Formato de pesos | ONNX (archivo único, sin datos externos) y tokenizador FlatBuffers (.spm.fb) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde al modelo base intfloat/multilingual-e5-base, un transformer encoder bidireccional de la familia BERT orientado a la generación de embeddings de frases. No se ha reentrenado ni ajustado el modelo: esta variante es una conversión de formato y una reimplementación del pipeline de inferencia. Los pesos originales en Safetensors se han convertido a ONNX en FP32 y FP16, y el modelo SentencePiece oficial se ha serializado a FlatBuffers para su uso con `sentencepiece_lite`.
+La arquitectura subyacente corresponde al modelo `intfloat/multilingual-e5-base`, un transformer encoder de 278 millones de parámetros diseñado para generar embeddings de texto. El entrenamiento original se describe en el informe técnico "Multilingual E5 Text Embeddings: A Technical Report" (arXiv:2402.05672), aunque la model card de esta variante no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-La innovación técnica principal es la eliminación de PyTorch y Transformers en tiempo de ejecución. El autor documenta una modificación relevante: la matriz de embeddings de tokens se ha permutado al espacio de identificadores nativo de SentencePiece (los IDs de Hugging Face difieren de los de SentencePiece en este modelo) y se ha añadido una fila dedicada de padding. Los IDs de tokens especiales (BOS=1, EOS=2, PAD=250000) y el comportamiento de BOS/EOS se midieron del tokenizador original en tiempo de construcción y se registran en `lite_config.json`, sin hardcoding. Los position IDs se calculan explícitamente con el nuevo ID de padding para preservar la semántica posicional del modelo original.
+La innovación principal de esta reempaquetación es la eliminación completa de PyTorch y Transformers: los pesos se convierten a ONNX en tres precisiones (FP32, FP16 e INT8_Wo_FP16), el tokenizador oficial de SentencePiece se serializa en formato FlatBuffers y se procesa con `sentencepiece_lite`, y se añade una implementación de inferencia independiente (`lite_embed.py`). Además, se permutan las filas de la matriz de embeddings de tokens al espacio de IDs nativo de SentencePiece (los IDs de Hugging Face difieren de los de SentencePiece en este modelo) y se añade una fila de padding dedicada, calculando los position IDs de forma explícita para mantener la semántica posicional del modelo original.
 
 ## Capacidades
 
-- Generación de embeddings de texto para similitud semántica y recuperación de información.
-- Codificación diferenciada de consultas (`query: `) y pasajes (`passage: `), siguiendo la convención del modelo e5.
-- Búsqueda semántica y ranking de documentos mediante producto escalar de embeddings.
-- Capacidades multilingües heredadas del modelo base e5 (la model card no detalla la lista de idiomas).
-- Inferencia en CPU y GPU mediante ONNX Runtime, con política de precisión GPU por defecto `fp16` (`allow_fp16=True`).
-- Ejecución sin PyTorch ni Transformers, y sin compilación C++ en el cliente (wheel precompilado).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo exclusivamente de embeddings.
+- Generación de embeddings de texto para similitud semántica y búsqueda vectorial (pipeline `feature-extraction`).
+- Soporte de prefijos específicos: `query: ` para consultas y `passage: ` para documentos, tal como requiere el modelo E5.
+- Inferencia en CPU y GPU mediante ONNX Runtime, con políticas de precisión configurables (`gpu_precision=fp16` por defecto, `cpu_precision=int8_wo_fp16` por defecto).
+- Tokenización sin dependencia de PyTorch mediante `sentencepiece_lite` con formato FlatBuffers.
+- Capacidades multilingües heredadas del modelo base (los idiomas concretos no están listados en la model card).
+- No dispone de tool calling, agentes, visión, audio ni modo de razonamiento; es exclusivamente un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en bases documentales: el modelo codifica consultas y pasajes en el mismo espacio vectorial, permitiendo recuperar documentos relevantes por similitud de coseno o producto escalar sin depender de coincidencia léxica.
-- Sistemas RAG (retrieval-augmented generation) en entornos sin PyTorch: al ejecutarse solo con ONNX Runtime y un wheel de tokenizador, se puede integrar en contenedores mínimos o funciones serverless donde instalar el stack completo de Transformers no es viable.
-- Deduplicación y clustering de textos multilingües: los embeddings permiten agrupar documentos o detectar duplicados semánticos en corpus con varios idiomas.
-- Motor de recomendación de contenidos: codificar ítems y perfiles de usuario como vectores y calcular similitudes para sugerir artículos, productos o publicaciones relacionadas.
-- Clasificación y moderación de contenido por similitud: comparar textos entrantes contra un conjunto de embeddings de referencia etiquetados para asignar categorías o detectar contenido similar a casos conocidos.
-- Enrutamiento de consultas en asistentes conversacionales: usar la similitud entre la consulta del usuario y un conjunto de intenciones predefinidas para dirigir la petición al flujo o herramienta adecuada.
-- Indexación de soporte técnico o base de conocimiento: generar embeddings de artículos y tickets para que un sistema de atención al cliente recupere la respuesta más relevante ante una pregunta nueva.
+- Búsqueda semántica en bases de conocimiento: el modelo genera embeddings de consultas (`encode_query`) y de documentos (`encode_passages`) que se comparan por producto escalar, permitiendo recuperar pasajes relevantes sin depender de coincidencia exacta de palabras.
+- Sistemas de recomendación de contenido: se vectorizan artículos, productos o publicaciones y se calculan similitudes para sugerir elementos relacionados, aprovechando la naturaleza multilingüe del modelo base.
+- Deduplicación y agrupación de textos: al convertir documentos en vectores, se pueden detectar duplicados o clusters temáticos mediante umbrales de similitud coseno.
+- Clasificación de texto zero-shot: comparando el embedding de un texto con embeddings de etiquetas descriptivas se puede asignar categorías sin entrenamiento adicional.
+- Despliegue en entornos sin PyTorch: al requerir solo ONNX Runtime, numpy y huggingface_hub, es adecuado para contenedores ligeros, funciones serverless o sistemas embebidos donde instalar PyTorch es inviable.
+- Búsqueda multilingüe transfronteriza: el modelo base E5 está entrenado para alinear representaciones entre idiomas, por lo que permite consultar en un idioma y recuperar documentos en otro.
+- RAG (retrieval-augmented generation): como componente de recuperación en pipelines de generación aumentada, indexando fragmentos de documentación y recuperando los más similares a la pregunta del usuario.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
+La model card solo reporta métricas de fidelidad de la cuantización: para `cpu_precision=int8_wo_fp16` (327,2 MiB) se indica `mean_cos=0.99542` y `min_cos=0.99414` respecto a la precisión de referencia.
+
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 1,7 GB e incluye pesos ONNX en FP32 y FP16; en FP16 la huella de pesos es aproximadamente la mitad que en FP32. La VRAM real dependerá del tamaño de lote y de la longitud de secuencia.
-- GPU recomendadas: no especificadas en la model card. Al ser un encoder de tamaño base (aproximadamente 278 M de parámetros en el modelo original), es desplegable en GPUs de consumo como RTX 3060, RTX 4090 o superiores, así como en A100/H100 para cargas de alto throughput.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con suficiente VRAM para el modelo en FP16 y el lote de inferencia; no se proporcionan cifras exactas.
-- Opciones de despliegue: ONNX Runtime (CPU o GPU) mediante la clase `LiteEmbedder` del paquete `lite_embed`; requiere el wheel `sentencepiece_lite` precompilado para Linux x86_64 (CPython 3.11 ABI3). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base tiene 278 millones de parámetros, por lo que en FP16 ocuparía aproximadamente 0,55 GB de pesos y en INT8 alrededor de 0,28 GB (327,2 MiB según la model card para `int8_wo_fp16`).
+- GPU recomendadas: no se especifican en la información disponible; al ser un modelo de 278M de parámetros, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores, así como en A100/H100 para despliegues de mayor escala.
+- Cabe en GPU de consumo: sí, por el tamaño reducido del modelo (los requisitos exactos no están documentados).
+- Opciones de despliegue: ONNX Runtime (vía `lite_embed.LiteEmbedder`), con instalación mediante `uv pip install` de la wheel `sentencepiece_lite` y dependencias `onnxruntime`, `numpy` y `huggingface_hub`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Dependencias | Licencia |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Chottokun/multilingual-e5-base-lite | no disponible (base e5-base) | no disponible | ONNX FP32/FP16 | ONNX Runtime + sentencepiece_lite (sin PyTorch) | MIT |
-| intfloat/multilingual-e5-base | aprox. 278 M (no confirmado) | no disponible | Safetensors | PyTorch + Transformers | MIT |
-| intfloat/multilingual-e5-small | no disponible | no disponible | Safetensors | PyTorch + Transformers | MIT |
-| BAAI/bge-m3 | no disponible | no disponible | Safetensors | PyTorch + Transformers | MIT |
+| Chottokun/multilingual-e5-base-lite | 278M (base) | No disponible | MIT | ONNX + FlatBuffers | Zero-torch, sin PyTorch/Transformers |
+| intfloat/multilingual-e5-base | 278M | No disponible | MIT | Safetensors (PyTorch) | Modelo original de Microsoft |
+| intfloat/multilingual-e5-small | No disponible | No disponible | MIT | Safetensors | Variante pequeña de la familia E5 |
+| intfloat/multilingual-e5-large | No disponible | No disponible | MIT | Safetensors | Variante grande de la familia E5 |
 
-La comparativa se limita a datos estructurales; no se dispone de resultados de benchmarks comparativos en la información proporcionada. La diferencia principal frente al modelo base es el formato de pesos y la eliminación de dependencias, no el rendimiento del encoder, que debería ser equivalente al original salvo por la precisión FP16 y los posibles efectos de la permutación de IDs del tokenizador.
+La comparativa se limita a la familia E5 porque la información proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos alternativos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Es un modelo de embeddings, no generativo: no produce texto, no razona y no soporta tool calling ni agentes.
-- La conversión a ONNX y la reimplementación del tokenizador introducen riesgos de divergencia respecto al modelo original; el autor documenta la permutación de IDs y el padding, pero no se han publicado evaluaciones que confirmen la equivalencia numérica exacta.
-- La inferencia en FP16 puede degradar ligeramente la precisión de los embeddings frente a FP32; la model card no cuantifica este efecto.
-- La lista de idiomas soportados no está detallada en la model card; las capacidades multilingües se heredan del modelo base sin verificación explícita.
-- El wheel de `sentencepiece_lite` está compilado para Linux x86_64 con CPython 3.11 ABI3; no se garantiza su funcionamiento en otras plataformas o versiones de Python.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que implica ausencia de validación comunitaria.
-- Riesgo de sesgos y alucinaciones: al ser un encoder de similitud, no "alucina" texto, pero puede producir recuperaciones sesgadas si los datos de referencia o el corpus indexado contienen sesgos.
-- Licencia MIT: permite uso comercial, pero se debe conservar el aviso de copyright de Microsoft Corporation y de Google LLC para SentencePiece, según se detalla en la model card.
+- Sesgos conocidos: no se documentan en la información disponible; al heredar el modelo base de Microsoft, podría presentar los sesgos propios de los corpus multilingües de entrenamiento.
+- Riesgo de alucinación: no aplica de forma directa al ser un modelo de embeddings, pero los vectores generados pueden producir recuperaciones imprecisas si los textos son ambiguos o muy cortos.
+- Limitaciones de contexto o idioma: la longitud de contexto no está especificada y los idiomas concretos soportados no se listan en la model card (aunque el modelo base es multilingüe).
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; se incluye una copia completa de la licencia del modelo base en el repositorio.
+- Caveats para producción: el repositorio tiene 0 descargas y 0 likes, por lo que su madurez y mantenimiento no están contrastados; la precisión por defecto en CPU es INT8 (`int8_wo_fp16`) con una pérdida mínima de similitud coseno (mean_cos=0.99542), pero si se requiere precisión FP32 estricta debe indicarse `precision="fp32"`; el tokenizador requiere la wheel `sentencepiece_lite` específica para Linux x86_64 (`cp311-abi3`), lo que limita la portabilidad a otras plataformas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Chottokun/multilingual-e5-base-lite
+- Hugging Face: https://huggingface.co/Chottokun/multilingual-e5-base-lite
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-base
-- Paper de referencia (Multilingual E5): https://arxiv.org/abs/2402.05672
-- SentencePiece (Google): https://github.com/google/sentencepiece
+- Informe técnico E5: https://arxiv.org/abs/2402.05672
+- SentencePiece (GitHub): https://github.com/google/sentencepiece
 - Licencia MIT: https://opensource.org/licenses/MIT

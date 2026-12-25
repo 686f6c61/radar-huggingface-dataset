@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "FARUKxAUTO/whisper-derja",
+  "slug": "farukxauto-whisper-derja",
+  "author": "FARUKxAUTO",
+  "url": "https://huggingface.co/FARUKxAUTO/whisper-derja",
+  "created_at": "2026-03-18T01:31:26.000Z",
+  "updated_at": "2026-12-25T02:17:20.000Z",
+  "license": "farukstt-access-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "ar",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "asr",
+    "tunisian",
+    "derja",
+    "code-switching",
+    "generated_from_trainer",
+    "ar",
+    "fr",
+    "base_model:openai/whisper-large-v3",
+    "base_model:finetune:openai/whisper-large-v3",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543490560,
+  "parameters_human": "1.54B",
+  "storage_bytes": 132164952692,
+  "storage_human": "132.2 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "Tunisian ASR Cleaned",
+      "metric": "WER",
+      "value": 31.9959
+    }
+  ],
+  "sources": []
+}

@@ -1,109 +1,92 @@
 # MATLOWAI/MiniMax-H3-Variable-Clock
 
 ## Resumen
+MiniMax-H3 Variable Clock es un conjunto de LoRAs de rango 16, workflows de ComfyUI y documentación técnica de ingeniería publicados por MATLOWAI para ejecutar el modelo base MiniMaxAI/MiniMax-H3 sobre un reloj temporal variable (los nodos `H3 True Clock` y `H3Stage2Clock`). El objetivo es conseguir cámara lenta y tramos con parada de movimiento ("holds") en generación de vídeo texto-a-vídeo sin provocar artefactos como flashes blancos al inicio de cada chunk, ghosting de fondo o vibración vertical de cámara.
 
-MiniMax-H3-Variable-Clock es un conjunto de LoRAs de rango 16, flujos de trabajo para ComfyUI y documentación técnica publicados por MATLOWAI para el modelo de generación de vídeo MiniMax-H3 de MiniMaxAI. No es un modelo fundacional nuevo, sino un adaptador experimental que permite ejecutar MiniMax-H3 sobre un reloj temporal variable (denominado H3 True Clock / H3Stage2Clock), modificando la forma en que el modelo maneja el tiempo durante el proceso de difusión para producir movimiento más suave, sin parpadeos ni artefactos de ghosting en los límites de los chunks del VAE.
+El repositorio es una salida de investigación liberada tal cual, con 2.0 GB de pesos y documentación, 2324 descargas y 11 likes en el momento de la consulta. Su relevancia actual no reside en los LoRAs (que el propio autor ha desmentido como mejora) sino en la pila Stage-2 de dos pasadas con `keep_fine_bands = 3` y el bucle RYS amortiguado, que según las mediciones publicadas reduce el jitter de horizonte entre 3 y 4 veces respecto al clip fuente y elimina flash y ghosting, todo sin entrenamiento adicional.
 
-El trabajo se centra en una pila de dos pasadas (Stage-2 K=3) que combina ablaciones DeRoPE controladas, un bucle RYS (Repeat Your Self) con amortiguación y cuatro LoRAs dedicadas entrenadas sobre 108 clips de 27 fuentes de acción real y anime. La propuesta resuelve problemas concretos de generación de vídeo con MiniMax-H3: flashes blancos al inicio de chunk, ghosting de fondo, vibración vertical de cámara de 8 fotogramas y jitter de horizonte en planos con paneo.
-
-El repositorio ocupa 2,0 GB, se distribuye bajo licencia MIT y acumula 866 descargas y 9 likes desde su creación a finales de noviembre de 2026. Es material de investigación publicado tal cual, con resultados de benchmark obtenidos de una sola semilla por clip de prueba, por lo que el propio autor advierte que debe leerse la documentación antes de desplegarlo en producción.
+La corrección del 24 de diciembre de 2026 es explícita: los cuatro LoRAs `K=3` no superan a ejecutar MiniMax-H3 sin LoRA, y tres son peores en pruebas con 24 clips por versión y `σ = 0.973`. La mejora real proviene de la configuración del reloj, no de los adaptadores.
 
 ## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax-H3, un transformer de difusión para text-to-video |
-| Parámetros totales | No disponible (el adaptador es de rango 16 / alpha 16; el modelo base no reporta cifra en la información disponible) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de vídeo; los clips de entrenamiento son de 124 fotogramas a 864×480) |
-| Tipos de cuantización | No disponible |
+| Arquitectura | LoRA (adapter) sobre Difussion Transformer (DiT) de vídeo MiniMax-H3 |
+| Parametros totales | No disponible (adaptadores LoRA de rango 16 / alpha 16; el modelo base no se detalla) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (contexto temporal en frames: 124f a 864×480 en los datos de entrenamiento de los LoRAs) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (archivos LoRA de 235–284 MiB) |
+| Formato de pesos | Safetensors (archivos `.safetensors` de 235 MiB y 284 MiB) |
 
 ## Arquitectura y entrenamiento
+Los adaptadores son LoRAs de rango 16 con alpha 16 entrenados sobre 108 clips procedentes de 27 fuentes de imagen real y anime, a resolución 864×480 y 124 fotogramas, con mesetas de `hold = 4` que promedian 5.46 inicios de chunk dentro de los tramos retenidos, `keep_bands = 3` y `anchor_weight = 30`. Se entrenaron tres ejecuciones dedicadas de 1000 pasos (`run_g`, `run_h`, `run_i`) tras más de 80 ablaciones controladas de DeRoPE en Stage-2 (de `H3TimeSmear` a denoise parcial y `H3ExactRecover`).
 
-El adaptador se apoya en MiniMax-H3, un modelo de difusión text-to-video cuya arquitectura interna concreta no se detalla en la información disponible. La innovación principal reside en la manipulación del reloj temporal: en lugar de aplicar RoPE temporal de forma uniforme, el stack K=3 mantiene los Band 0–2 (periodos 3,8, 6,7 y 11,9 fotogramas) en la rejilla nativa del modelo y aplica reloj variable solo al Band 3 en adelante (periodo ≥ 21,2 fotogramas, más lento que el chunk VAE de 17 fotogramas de H3). Esto elimina flashes blancos en los inicios de chunk (t % 5 == 0), ghosting de fondo y la vibración vertical de cámara de 8 fotogramas que provocaba deformar el Band 2 bajo el esquema K=2 anterior.
-
-El entrenamiento se realizó sobre 108 clips procedentes de 27 fuentes de acción real y anime, a resolución 864×480 y 124 fotogramas, con mesetas sostenidas de hold = 4 que promedian 5,46 inicios de chunk dentro de las mesetas, keep_bands = 3 y anchor_weight = 30. Se ejecutaron tres runs dedicados de 1.000 pasos (run_g, run_h, run_i) y más de 80 ablaciones DeRoPE controladas de Stage-2. La pila incorpora además una división en dos pasadas con handoff_sigma = 0,65: el reloj, el bucle RYS opcional y el LoRA K=3 se aplican solo en la Pass 1 (σ ≥ 0,80), mientras que la Pass 2 (σ ≤ 0,571) usa el modelo nativo puro con euler y DisableNoise. El bucle RYS, adaptado de la técnica de duplicación de capas medias popularizada en LLMs por David Noel Ng (2024), se convierte en un bucle residual amortiguado con α = 0,20 que reduce el jitter de horizonte entre 3 y 4 veces por debajo del clip fuente sin entrenamiento adicional.
+La innovación técnica central no está en el LoRA sino en la pila de dos pasadas: `keep_fine_bands = 3` deja las bandas de RoPE temporal 0–2 en la rejilla nativa (periodos de 3.8, 6.7 y 11.9 frames) y solo relojea la banda 3 y superiores (periodo ≥ 21.2 frames, más lento que el chunk VAE de 17 frames de H3). Un split de dos pasadas con `handoff_sigma = 0.65` aplica el reloj, el bucle RYS y el LoRA opcional solo en la pasada 1 (`σ ≥ 0.80`) y entrega a stock nativo con `euler` y `DisableNoise` en la pasada 2 (`σ ≤ 0.571`). El bucle RYS amortiguado (`α = 0.20`) reejecuta un bloque intermedio (16–32 con `SelfRefiningSamplerPlus`, 20–36 sin él) y mezcla `h = h_save + 0.20 * (h_loop - h_save)`, adaptando a DiTs la técnica Repeat Your Self de LLMs.
 
 ## Capacidades
-
-- Generación de vídeo text-to-video sobre MiniMax-H3 con control temporal fino mediante reloj variable.
-- Movimiento suave y estabilizado: reducción de jitter de horizonte (dy_hf de 0,110–0,113 px frente a 0,75 px del clip fuente en planos con paneo).
-- Eliminación de artefactos de chunk: sin flashes blancos al inicio de chunk, sin ghosting de fondo y sin vibración vertical de cámara de 8 fotogramas.
-- Nitidez mejorada en contenido anime (sharpness de 2,323 en el clip pier, 2,7× más calmado que el antiguo run f en bamboo).
-- Control de la nitidez y del salto entre chunks mediante cuatro LoRAs especializadas con distintos regímenes de entrenamiento.
-- Refinamiento Predict-and-Perturb opcional mediante el nodo ComfyUI-SelfRefiningSamplerPlus con curva Identity-Locked para no re-rolar identidad ni ángulo de cámara en el paso 0.
-- Integración con ComfyUI tanto en modo UI (arrastrar y soltar) como headless mediante flujos _api.json.
-- No se reportan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo; es un adaptador específico de generación de vídeo.
+- Generación de vídeo texto-a-vídeo sobre el modelo base MiniMax-H3 con reloj temporal variable.
+- Cámara lenta y tramos con movimiento retenido ("holds") mediante mesetas configurables.
+- Control de bandas de RoPE temporal (`K=3`) para eliminar flashes blancos de inicio de chunk y ghosting.
+- Bucle RYS amortiguado activable por presets durante la pasada de alto sigma.
+- Refinamiento Predict-and-Perturb opcional con `ComfyUI-SelfRefiningSamplerPlus` y curva Identity-Locked.
+- Compatibilidad con workflows de ComfyUI mediante el nodo `H3Stage2Clock` en la rama `exp-stage2-rys`.
+- No disponible: capacidades de tool calling, agentes, razonamiento multilingüe, visión o audio (el repositorio es exclusivamente de adaptadores y documentación de vídeo).
 
 ## Casos de uso
-
-- Producción de vídeo con paneo estabilizado: el LoRA k3_repeat_step1000_r16 mantiene el horizonte bloqueado (dy_hf 0,111 px, dy_mx 0,23 px) en planos de acción real con movimiento de cámara, útil para tomas de paisaje o travelling que de otro modo mostrarían deriva vertical.
-- Animación anime con detalle fino: el LoRA k3_hisigma_flow_step1000_lateattn_r16 preserva bordes de espadas y chispas (bamboo held_dy_hf 0,354) en Pass 1, adecuado para planos de acción con elementos finos en movimiento rápido.
-- Corrección de artefactos en pipelines existentes de MiniMax-H3: la pila K=3 con keep_fine_bands = 3 elimina flashes blancos en t % 5 == 0 y ghosting de fondo sin necesidad de reentrenar el modelo base, por lo que se puede insertar como etapa de post-proceso en flujos ya operativos.
-- Generación de clips de 124 fotogramas a 864×480 para previsualización de storyboard: la combinación de dos pasadas con handoff_sigma = 0,65 permite obtener movimiento limpio en pocos pasos, con la Pass 2 en modelo nativo puro para evitar ghost boots a sigma bajo.
-- Experimentación en ComfyUI con flujos listos para usar: los workflows stage2_derope_k3_rys_twopass.json (UI y _api.json) permiten a un equipo de I+D reproducir las recetas sin construir el grafo desde cero, solo con ComfyUI-MAINodes en la rama exp-stage2-rys.
-- Investigación sobre control temporal en modelos de difusión de vídeo: las 80+ ablaciones DeRoPE documentadas en STAGE2_CLOCK_JOURNEY.md, incluidas las ocho hipótesis falsadas (sesgo de atención, máscaras de movimiento, DC-stripping, smear por flujo óptico, etc.), sirven como base metodológica para quienes estudian relojes temporales variables.
-- Refinamiento de identidad en planos de personaje: con el nodo SelfRefiningSamplerPlus a sigma 0,973 y la curva Identity-Locked [[0.0, 0.0], [0.5, 1.0], [1.0, 0.5]] se evita re-rolar la identidad o el ángulo de cámara en el paso 0, útil en secuencias con personajes recurrentes.
+- Producción de cámara lenta en vídeo generativo: configurando `keep_bands = 3` y el split de dos pasadas, el modelo mantiene la escena estable en los tramos lentos sin los flashes blancos que aparecen cuando se deforma la banda 2.
+- Generación de tomas con horizonte calmado: el bucle RYS con `α = 0.20` reduce el jitter de horizonte entre 3 y 4 veces por debajo del clip fuente sin entrenamiento adicional, útil para planos de paisaje o interiores con líneas grandes.
+- Efectos de tiempo bala o pausas dramáticas en publicidad: las mesetas `hold = 4` permiten sostener el movimiento de un personaje durante varios chunks con un promedio de 5.46 inicios de chunk dentro del hold.
+- Integración en pipelines de ComfyUI: el nodo `H3Stage2Clock` expone presets de `K=3`, RYS y el divisor de dos pasadas, de modo que un usuario puede montar el flujo sin tocar código.
+- Investigación sobre RoPE temporal en DiTs de vídeo: la rama `exp-stage2-rys` y las ocho hipótesis refutadas documentadas en `STAGE2_CLOCK_JOURNEY.md` sirven de punto de partida para experimentos de bandas temporales.
+- Evaluación comparativa de adaptadores LoRA en vídeo: el repositorio incluye los protocolos de test (24 clips por versión, 8 escenas fuera de entrenamiento, 3 semillas, `σ = 0.973`) que el propio autor emplea para desmentir sus LoRAs, útil como plantilla metodológica.
 
 ## Benchmarks y rendimiento
+Los únicos datos publicados son pruebas comparativas del propio autor con 24 clips por versión, 8 escenas no vistas en entrenamiento, 3 semillas nuevas y `σ = 0.973`. No hay resultados de benchmarks estándar como MMLU o HumanEval, que no aplican a un adaptador de vídeo.
 
-Los datos disponibles son métricas internas del autor sobre clips de prueba, con una sola semilla por clip y 4–6 escenas. No son comparables con benchmarks estándar (MMLU, HumanEval, GSM8K) porque el modelo es de generación de vídeo.
+| Version (24 clips cada una) | PSNR de similitud con la fuente fuera de la parte lenta (mayor es mejor) | Error de nitidez frente a la fuente (menor es mejor) |
+|---|---:|---:|
+| **Sin LoRA** | **12.21 dB** | **0.767** |
+| `k3_flow_step400` | 12.20 dB (sin diferencia real, p = 0.48) | 0.764 (sin diferencia real, p = 0.86) |
+| `k3_hisigma_flow_step1000_lateattn` | 12.04 dB (peor, p < 0.001) | 0.978 (peor, p < 0.001) |
+| `k3_hisigma_flow_step1000` | 12.01 dB (peor, p < 0.001) | 1.095 (peor, p < 0.001) |
+| `k3_repeat_step1000` | 12.01 dB (peor, p < 0.001) | 1.045 (peor, p < 0.001) |
 
-| Métrica / clip | LoRA destacado | Resultado | Referencia |
-|---|---|---|---|
-| dy_hf (pier, paneo) | k3_repeat_step1000_r16 | 0,111 px | 0,75 px del clip fuente |
-| dy_mx (pier, paneo) | k3_repeat_step1000_r16 | 0,23 px | No disponible |
-| dy_hf (pier, RYS) | k3_flow_step400_r16 | 0,110 px | No disponible |
-| dy_hf (horizonte, all-around) | k3_hisigma_flow_step1000_lateattn_r16 | 0,113 px | No disponible |
-| exSt (salida de stutter) | k3_hisigma_flow_step1000_lateattn_r16 | 1,63 | No disponible |
-| midSt (pier) | k3_flow_step400_r16 | 1,48 | 1,51 del clip fuente |
-| sharp (pier) | k3_hisigma_flow_step1000_r16 | 2,323 | No disponible |
-| sharp (rooftop) | k3_repeat_step1000_r16 | 2,265 | No disponible |
-| chunk jump (pier) | k3_hisigma_flow_step1000_r16 | 0,41 | No disponible |
-| chunk jump (panrun) | k3_hisigma_flow_step1000_r16 | 1,12 | No disponible |
-| held_dy_hf (bamboo, anime) | k3_hisigma_flow_step1000_lateattn_r16 | 0,354 | run f (2,7× más alto) |
-| stutter a sigma 0,973 (panrun) | k3_flow_step400_r16 | 3,30 | No disponible |
-| f147pk | k3_flow_step400_r16 | 2,15× | No disponible |
+Empezar por debajo (`σ = 0.923`) sin LoRA llevó a 15.56 dB y 0.430 en la misma prueba. Además, se publican métricas cualitativas de la primera lectura, una semilla por clip y no confirmadas: `dy_hf 0.113 px` de horizonte más calmado, `exSt 1.63` de tartamudeo al salir y `held_dy_hf 0.354` en hojas de bambú (2.7 veces más calmado que `run f`). Ninguna de estas últimas se ha validado con las pruebas posteriores.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Depende del modelo base MiniMax-H3, cuyos requisitos no se detallan; los LoRA en sí pesan entre 235 y 284 MiB cada uno.
-- GPU recomendadas: no disponible. El autor no especifica hardware de referencia para los flujos de ComfyUI.
-- ¿Cabe en GPU de consumo? No disponible. El tamaño del modelo base es el factor determinante y no se documenta aquí.
-- Opciones de despliegue: ComfyUI (flujos UI .json y headless _api.json) con el nodo H3Stage2Clock del repositorio ComfyUI-MAINodes, rama exp-stage2-rys. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de vídeo de este tipo.
-- Latencia y throughput: no disponibles. El autor solo indica que la división en dos pasadas no añade pasos extra, pero no publica tiempos de ejecución.
+- VRAM estimada para inferencia: no disponible. El tamaño del LoRA es de 235 a 284 MiB y el repositorio completo ocupa 2.0 GB, pero no se indican requisitos del modelo base MiniMax-H3.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible. En los datos de entrenamiento se trabajó a 864×480 × 124 fotogramas, lo que sugiere una carga de vídeo moderada, pero no se especifica el hardware utilizado.
+- Opciones de despliegue: los workflows se distribuyen para ComfyUI, con el nodo `H3Stage2Clock` disponible en la rama `exp-stage2-rys` del repositorio `ComfyUI-MAINodes`. vLLM, llama.cpp, Ollama y TGI no se mencionan.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
-
-| Modelo | Tipo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Contexto temporal | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| MiniMax-H3-Variable-Clock (MATLOWAI) | LoRA + stack de inferencia sobre MiniMax-H3 | Rango 16 / alpha 16 (adaptador) | No disponible | MIT | Hugging Face, 866 descargas |
-| MiniMax-H3 (MiniMaxAI) | Modelo base text-to-video | No disponible | No disponible | No disponible | Modelo base referenciado |
-| Run f (legacy K=2, mismo autor) | Configuración previa del reloj variable | No aplica | No aplica | MIT (presumible) | Incluida en la documentación del repo |
-| Otros modelos text-to-video de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
+| MiniMax-H3 (base) | DiT de vídeo texto-a-vídeo | Chunks VAE de 17 frames; bandas RoPE nativas con periodos 3.8, 6.7, 11.9 y 21.2 frames | No disponible en la información proporcionada | Modelo base sobre el que se aplica el LoRA | Funciona sin LoRA con mejores métricas que cualquiera de los cuatro adaptadores |
+| MiniMax-H3 + `k3_flow_step400` | LoRA rango 16 | Mismo base con `keep_bands = 3` | MIT | 284 MiB en este repositorio | Estadísticamente equivalente a no usar LoRA (p = 0.48 y p = 0.86) |
+| MiniMax-H3 + `k3_hisigma_flow_step1000_lateattn` | LoRA rango 16 con bloqueo de atención tardía (170/200 módulos) | Mismo base con `keep_bands = 3` | MIT | 235 MiB en este repositorio | Peor que sin LoRA en PSNR y nitidez (p < 0.001) |
 
-La información proporcionada no incluye comparaciones con modelos de vídeo de terceros (por ejemplo, de otros laboratorios), por lo que la comparativa se limita al ecosistema MiniMax-H3 y a la versión legacy del propio autor.
+No se han encontrado en la información proporcionada otros adaptadores comparables de reloj variable para modelos de vídeo.
 
 ## Limitaciones y advertencias
-
-- Material de investigación publicado tal cual: los benchmarks provienen de una sola semilla por clip de prueba sobre 4–6 escenas, sin validación estadística; el autor recomienda leer la documentación antes de usar en producción.
-- No es un modelo autónomo: requiere MiniMax-H3 como base y el nodo H3Stage2Clock de la rama experimental exp-stage2-rys de ComfyUI-MAINodes; sin esa dependencia los flujos no funcionan.
-- Los LoRA K=3 deben cargarse solo en la Pass 1 (fuerza 1,0) y mantener la Pass 2 con el modelo nativo puro; usarlos en ambas pasadas puede reintroducir ghosting y desenfoque de extremidades.
-- El bucle RYS amortiguado está pensado solo para Pass 1 (σ ≥ 0,80); aplicarlo en sigma bajo produce artefactos.
-- El nodo SelfRefiningSamplerPlus es opcional y externo (repositorio de Alex240z); su disponibilidad y mantenimiento no dependen del autor.
-- Riesgo de alucinación visual: como todo modelo de difusión de vídeo, puede generar contenido incoherente con el prompt, especialmente en escenas complejas o con muchos objetos; no se documentan sesgos específicos.
-- Idiomas soportados no disponibles: no se especifica qué idiomas acepta el prompt de texto.
-- Restricciones de licencia: el adaptador es MIT, pero el uso comercial depende también de la licencia del modelo base MiniMax-H3, que no se detalla en la información disponible.
-- Ocho hipótesis documentadas como falsadas (sesgo de atención, máscaras de movimiento, DC-stripping, smear por flujo óptico, scale > 1,0, singletons alineados a token, ripple Nyquist del VAE de 4 fotogramas y trampas de anclaje de ventana progresiva) indican que el espacio de configuración es delicado y propenso a resultados engañosos si no se mide con cuidado.
+- Los cuatro LoRAs `K=3` no superan a ejecutar MiniMax-H3 sin LoRA, y tres son peores en pruebas con 24 clips por versión; el autor recomienda usar la pila sin LoRA.
+- El repositorio es salida de investigación liberada tal cual, sin garantías de producción.
+- Las métricas de la primera lectura (una semilla por clip, 4–6 escenas) no se confirmaron en las pruebas del 2 y 3 de diciembre.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no evaluado en vídeo; no disponible.
+- Limitaciones de contexto o idioma: no disponible.
+- La licencia MIT permite uso comercial sin restricciones conocidas, pero el modelo base MiniMax-H3 puede tener condiciones propias no especificadas en este repositorio.
+- El requisito de `handoff_sigma = 0.65` implica obligatoriamente un flujo de dos pasadas; saltarse la segunda pasada reintroduce los artefactos de bajo sigma.
+- El nodo `H3Stage2Clock` solo existe en una rama experimental (`exp-stage2-rys`), no en la rama principal de `ComfyUI-MAINodes`.
+- No se especifican requisitos de hardware, latencias ni throughput, lo que impide planificar despliegues sin pruebas propias.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/MATLOWAI/MiniMax-H3-Variable-Clock
-- Guía Stage-2: docs/STAGE2_CLOCK_GUIDE.md (dentro del repositorio)
-- Bitácora de ingeniería: docs/STAGE2_CLOCK_JOURNEY.md (dentro del repositorio)
-- Repositorio de nodos ComfyUI-MAINodes (rama exp-stage2-rys): https://github.com/matlowai/ComfyUI-MAINodes/tree/exp-stage2-rys
-- Nodo SelfRefiningSamplerPlus: https://github.com/Alex240z/ComfyUI-SelfRefiningSamplerPlus
-- Modelo base: MiniMaxAI/MiniMax-H3 (referenciado en la model card; URL no proporcionada en la información disponible)
+- Modelo en Hugging Face: https://huggingface.co/MATLOWAI/MiniMax-H3-Variable-Clock
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Guía de configuración Stage-2: `docs/STAGE2_CLOCK_GUIDE.md` (dentro del repositorio)
+- Bitácora de ingeniería Stage-2: `docs/STAGE2_CLOCK_JOURNEY.md` (dentro del repositorio)
+- Rama experimental del nodo ComfyUI: https://github.com/matlowai/ComfyUI-MAINodes/tree/exp-stage2-rys
+- Nodo de refinamiento opcional: https://github.com/Alex240z/ComfyUI-SelfRefiningSamplerPlus
+- Referencia de la técnica RYS: Repeat Your Self (David Noel Ng, 2024), no se facilita URL en la información disponible.

@@ -5,7 +5,7 @@
   "author": "Edge0",
   "url": "https://huggingface.co/Edge0/Audio8-ASR-Infinite",
   "created_at": "2026-09-21T15:03:21.000Z",
-  "updated_at": "2026-09-24T03:39:57.000Z",
+  "updated_at": "2026-12-24T05:06:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -30,8 +30,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 528,
-  "downloads_30d": 328,
+  "likes": 527,
+  "downloads_30d": 327,
   "trending_score": 24.6,
   "parameters": 4086224640,
   "parameters_human": "4.09B",
@@ -51,31 +51,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Edge0 - On-Device AI - Built for Consumer Hardware",
-      "url": "https://edge0.ai/",
-      "snippet": "Edge0-8B An 8-billion-parameter lightweight on-device model that runs with 1–2 GB of memory, suitable for Q&A and low-to-medium …"
-    },
-    {
-      "title": "GitHub - Edge0-AI/Edge0 · GitHub",
-      "url": "https://github.com/Edge0-AI/Edge0",
-      "snippet": "Sep 8, 2026 · edge0 is an open-source streaming MoE inference framework. It generalizes the production-proven recipe — SSD …"
-    },
-    {
-      "title": "Models - edge0",
-      "url": "https://edge0.ai/models",
-      "snippet": "Edge0-8B An 8-billion-parameter lightweight on-device model that runs with 1–2 GB of memory, suitable for Q&A and low-to-medium …"
-    },
-    {
-      "title": "Télécharger le navigateur Microsoft Edge | Windows, Mac, Linux",
-      "url": "https://explore.microsoft.com/fr-fr/edge/download",
-      "snippet": "Téléchargez Microsoft Edge pour Windows, Mac, Linux, iOS et Android. Profitez d'une navigation rapide et sécurisée avec des …"
-    },
-    {
-      "title": "Edge0",
-      "url": "https://edge0.app/",
-      "snippet": "Edge0 uses a 4-bit, 2B-class retail model for supported catalog search, product comparison, and cart preparation on the phone. Swift …"
-    }
-  ]
+  "sources": []
 }

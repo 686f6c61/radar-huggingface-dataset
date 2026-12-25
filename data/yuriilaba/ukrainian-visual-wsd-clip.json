@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "yuriilaba/ukrainian-visual-wsd-clip",
+  "slug": "yuriilaba-ukrainian-visual-wsd-clip",
+  "author": "yuriilaba",
+  "url": "https://huggingface.co/yuriilaba/ukrainian-visual-wsd-clip",
+  "created_at": "2026-12-24T21:34:57.000Z",
+  "updated_at": "2026-12-24T21:35:36.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "open_clip",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "open_clip",
+    "safetensors",
+    "clip",
+    "visual-word-sense-disambiguation",
+    "image-text-retrieval",
+    "uk",
+    "dataset:yuriilaba/sensewiki-ua",
+    "dataset:yuriilaba/ra-wiki-ua",
+    "base_model:laion/CLIP-ViT-B-32-xlm-roberta-base-laion5B-s13B-b90k",
+    "base_model:finetune:laion/CLIP-ViT-B-32-xlm-roberta-base-laion5B-s13B-b90k",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1481612458,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "laion/CLIP-ViT-B-32-xlm-roberta-base-laion5B-s13B-b90k",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to do a collab post on Instagram | Clipchamp Blog",
+      "url": "https://clipchamp.com/en/blog/instagram-collab/",
+      "snippet": "Sep 6, 2024 · Collaborating on Instagram just got a whole lot faster and easier with Instagram’s new Collab feature. Learn how to …"
+    }
+  ]
+}

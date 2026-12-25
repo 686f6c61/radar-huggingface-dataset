@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "GerdaML/GigaAM-v4-RNNT-ONNX-INT8",
+  "renamed_at": "2026-12-25T04:17:12.084Z",
   "benchmarks": [],
   "sources": []
 }

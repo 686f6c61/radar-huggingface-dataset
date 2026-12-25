@@ -2,53 +2,53 @@
 
 ## Resumen
 
-Mistral-7B-v0.3-DbyD-35W-3to5 es una version cuantizada del modelo Mistral-7B-v0.3 (Mistral AI) mediante el metodo Drop-by-Drop (DbyD) desarrollado por el autor Drop-by-Drop. Se trata de un checkpoint de precision variable que puede ejecutarse a 3, 4 o 5 bits por peso sin re-cuantizar: las precisiones inferiores son prefijos de las superiores, de modo que un unico archivo permite cambiar de bitwidth en tiempo de ejecucion con `set_bits()`.
+Mistral-7B-v0.3-DbyD-35W-3to5 es una cuantizacion "any-precision" del modelo base mistralai/Mistral-7B-v0.3, desarrollada por Drop-by-Drop (autoria del paper: Liza Babaoglu, Shuangyi Chen y Ashish Khisti). Su particularidad es que un unico checkpoint puede ejecutarse a 3, 4 o 5 bits por peso, y las precisiones bajas son prefijos de las altas, de modo que se puede cambiar de bitwidth en tiempo de ejecucion sin recuantizar ni recargar pesos.
 
-El modelo resuelve el problema de tener que mantener checkpoints cuantizados separados para cada nivel de precision. La cuantizacion se basa en 5 codebooks aditivos de 8 bits con grupos de 8 pesos, rotacion Block-Hadamard (bloque 256, signos aleatorios) y calibracion por capas sobre WikiText-2 train (1024 secuencias de 4096 tokens), sin fine-tuning extremo a extremo. El checkpoint ocupa 4,9 GB en el Hub y los pesos completos reportados en metadatos son 4.635.693.056 parametros.
+El metodo, denominado Drop-by-Drop (DbyD), emplea cuantizacion aditiva con 5 codebooks y codigos de 8 bits sobre grupos de 8 pesos, combinada con una rotacion Block-Hadamard (bloque 256, signos aleatorios). El modelo esta pensado para escenarios en los que se necesita ajustar el compromiso entre memoria y calidad de forma dinamica, por ejemplo en despliegues con VRAM limitada o en serving con presupuestos variables de latencia.
 
-Es relevante porque permite desplegar un LLM de 7B en un unico artefacto y ajustar el compromiso memoria/calidad segun la VRAM disponible, con perdidas de perplejidad acotadas (WikiText-2: 4,95 en FP16 frente a 4,98 a 5 bits, 5,13 a 4 bits y 5,61 a 3 bits). Acompana al articulo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks", aceptado en ICLR 2027 (arXiv:2606.12876).
+El checkpoint ocupa 4,9 GB en el Hub y contiene 4.635.693.056 parametros en sus metadatos. Se publica bajo licencia Apache 2.0, la misma del modelo base, y acompana al paper "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks", aceptado en ICLR 2027 (arXiv:2606.12876).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Mistral-7B-v0.3) con cuantizacion aditiva DbyD por codebooks |
-| Parametros totales | 4.635.693.056 (metadatos del Hub) |
+| Arquitectura | Transformer decoder-only (heredada de Mistral-7B-v0.3), cuantizada con codebooks aditivos DbyD |
+| Parametros totales | 4.635.693.056 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 tokens (contexto de evaluacion reportado) |
-| Tipos de cuantizacion | 3, 4 y 5 bits por peso (any-precision, un unico checkpoint); 5 codebooks aditivos, codigos de 8 bits, grupos de 8 pesos |
-| Idiomas soportados | no disponible (heredados de Mistral-7B-v0.3) |
+| Longitud de contexto | 4096 tokens (contexto de evaluacion indicado en la model card) |
+| Tipos de cuantizacion | 3, 4 y 5 bits por peso en un mismo checkpoint (any-precision); 5 codebooks aditivos, codigos de 8 bits, grupos de 8 pesos |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers; carga mediante `hf.dbyd_hf.load_dbyd`) |
+| Formato de pesos | safetensors (libreria transformers; requiere codigo de carga propio `load_dbyd`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Mistral-7B-v0.3, un transformer decoder-only de 7B parametros con atencion de ventana deslizante y contexto de 4096 tokens. Sobre esos pesos se aplica la cuantizacion Drop-by-Drop: 5 codebooks aditivos con codigos de 8 bits y grupos de 8 pesos, mas una rotacion Block-Hadamard (bloque de 256, signos aleatorios) que reduce valores atipicos antes de cuantizar. La calibracion es por capas sobre WikiText-2 train (1024 secuencias de 4096 tokens) y no hay fine-tuning extremo a extremo tras la cuantizacion.
+La arquitectura subyacente es la de Mistral-7B-v0.3, un transformer decoder-only de 7.000 millones de parametros con atencion por ventanas deslizantes y contexto de 4096 tokens. Sobre ese modelo base, Drop-by-Drop aplica una cuantizacion post-entrenamiento de tipo aditivo: cada grupo de 8 pesos se representa como suma de contribuciones procedentes de hasta 5 codebooks, con codigos de 8 bits. La rotacion Block-Hadamard (bloque de 256 con signos aleatorios) se aplica antes de la cuantizacion para reducir valores atipicos y mejorar la distribucion de los pesos.
 
-La innovacion principal es la estructura de prefijos: el nivel de 3 bits es un prefijo del de 4 bits, y este del de 5 bits, de modo que un unico conjunto de pesos codifica las tres precisiones. En tiempo de ejecucion se selecciona el bitwidth con `set_bits()` sin recargar el modelo, lo que permite cambiar de precision segun la memoria disponible o el requisito de calidad. El metodo se describe en el articulo arXiv:2606.12876 (ICLR 2027).
+La calibracion se realiza exclusivamente capa a capa (layer-wise) sobre el conjunto de entrenamiento de WikiText-2, con 1024 secuencias de 4096 tokens. No hay fine-tuning end-to-end ni ajuste posterior con RLHF o DPO; el proceso es puramente de cuantizacion del modelo base. La innovacion principal es la propiedad de prefijo entre bitwidths: al cargar el checkpoint con `max_bits=5` se pueden activar 3 o 4 bits mediante `model.set_bits(n)` sin recargar pesos, lo que permite adaptar la precision en caliente.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles y otros idiomas heredados del modelo base (no se detalla la lista).
-- Razonamiento, codigo y matematicas: capacidades heredadas de Mistral-7B-v0.3; no se publican evaluaciones especificas en la informacion disponible.
-- Cambio dinamico de precision (3/4/5 bits) sin re-cuantizar ni recargar pesos.
-- Carga y ejecucion mediante la libreria `transformers` y el modulo `hf.dbyd_hf` del repositorio DropByDrop.
-- Compatibilidad declarada con text-generation-inference y endpoints compatibles (tags del Hub).
-- No se documenta soporte de tool calling, modo thinking, vision, audio ni agentes multi-paso en la informacion proporcionada.
+- Generacion de texto autoregresiva en ingles y otros idiomas heredados de Mistral-7B-v0.3 (la model card no detalla la lista de idiomas).
+- Razonamiento y comprension de lenguaje general, con calidad degradada de forma controlada segun el bitwidth elegido (3, 4 o 5 bits).
+- Generacion de codigo y matematicas basicas, heredadas del modelo base.
+- Cambio dinamico de precision en tiempo de ejecucion (3, 4 o 5 bits) sin recuantizar ni recargar el checkpoint.
+- Compatibilidad con el pipeline `text-generation` de transformers y con `text-generation-inference` (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue con VRAM ajustada: cargar el checkpoint a 3 bits (3,01 bits/peso medidos) para servidores con poca memoria y subir a 4 o 5 bits en el mismo proceso cuando haya margen, sin descargar ni recargar el modelo.
-- Servicio de generacion de texto en produccion: usar `text-generation-inference` con el checkpoint a 4 bits como compromiso entre calidad (WikiText-2 5,13) y huella de memoria.
-- Experimentacion academica en cuantizacion: reproducir los resultados de perplejidad del articulo (WikiText-2 y C4 a 4096 de contexto) con un unico artefacto y comparar bitwidths.
-- Prototipado en GPU consumer: ejecutar el modelo a 3 bits en tarjetas de gama alta con 8-12 GB de VRAM para pruebas de generacion de texto.
-- Investigacion sobre precision adaptativa: estudiar el impacto de cambiar de bitwidth en tiempo de ejecucion por capa o por carga de trabajo.
-- Evaluacion de calidad frente a cuantizaciones estaticas: comparar DbyD con GPTQ/AWQ a 4 bits usando el mismo modelo base Mistral-7B-v0.3.
-- Integracion en pipelines de `transformers`: sustituir una carga estandar de Mistral por `load_dbyd` para obtener control de precision sin cambiar el resto del codigo.
+- Serving con presupuesto variable de VRAM: el mismo checkpoint puede arrancar a 5 bits en una GPU con holgura y bajar a 3 bits bajo presion de memoria o para atender mas peticiones concurrentes, sin descargar ni recuantizar pesos.
+- Despliegue en GPU de consumo: a 3 bits el modelo cabe en GPUs de 8-12 GB, lo que permite ejecutar un 7B en equipos de gama media para prototipado y demos locales.
+- Evaluacion comparativa de metodos de cuantizacion: al ofrecer 3, 4 y 5 bits en un unico artefacto, facilita medir la curva calidad-memoria (perplejidad frente a bits por peso) con un solo modelo descargado.
+- Investigacion en cuantizacion any-precision: util como referencia reproducible del metodo DbyD descrito en el paper, con calibracion y configuracion documentadas.
+- Generacion de texto en entornos con memoria restringida: tareas de resumen, redaccion o clasificacion donde 3 bits (perplejidad WikiText-2 de 5,61) es un compromiso aceptable frente a FP16 (4,95).
+- Integracion en pipelines de transformers/TGI: el checkpoint es compatible con `text-generation-inference` y con el pipeline estandar, lo que permite sustituir el modelo base por esta version cuantizada manteniendo la interfaz de inferencia.
+- Ajuste fino de latencia en produccion: seleccionar 4 bits como punto de equilibrio (perplejidad 5,13 en WikiText-2) para reducir huella de memoria sin la perdida adicional de 3 bits.
 
 ## Benchmarks y rendimiento
 
-Perplejidad del checkpoint (menor es mejor), contexto 4096, segun la model card:
+Perplejidad medida por el autor (contexto 4096, valores mas bajos son mejores; una sola ejecucion):
 
 | Precision | Bits/peso medidos | WikiText-2 | C4 |
 |---|---|---|---|
@@ -57,40 +57,41 @@ Perplejidad del checkpoint (menor es mejor), contexto 4096, segun la model card:
 | 4 bits | 4,01 | 5,13 | 7,71 |
 | 3 bits | 3,01 | 5,61 | 8,32 |
 
-Los datos proceden de una unica ejecucion; la model card remite al articulo para varianza entre ejecuciones, mas metricas y comparativas con metodos del estado del arte. No se publican resultados de MMLU, HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks tipo MMLU, HumanEval o GSM8K para este checkpoint. El autor remite al paper para varianza entre ejecuciones, metricas adicionales y comparaciones con metodos del estado del arte.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,8 GB a 3 bits, 3,7 GB a 4 bits y 4,6 GB a 5 bits solo para pesos (calculado a partir de los bits/peso medidos), mas overhead de activaciones y cache KV para contexto de 4096.
-- GPU recomendadas: A100, H100 o L40S para servicio en produccion; RTX 4090 (24 GB) para desarrollo y pruebas con margen amplio.
-- GPU consumer: cabe en tarjetas de 8-12 GB a 3 o 4 bits; a 5 bits es recomendable 12 GB o mas para contexto largo.
-- Opciones de despliegue: `transformers` con el modulo `hf.dbyd_hf` del repositorio GitHub DropByDrop (carga obligatoria para este formato); compatibilidad declarada con text-generation-inference y endpoints compatibles. No se documenta soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 4,9 GB solo para pesos en el repo; a 5 bits el peso efectivo ronda los 2,9 GB, a 4 bits unos 2,3 GB y a 3 bits unos 1,7 GB, a los que hay que sumar cache KV y overhead del runtime (no cuantificado en la informacion disponible).
+- GPU recomendadas: A100, H100 o L40S para serving de alta concurrencia; RTX 4090 o A6000 para inferencia de baja latencia en un solo usuario.
+- GPU de consumo: si, el modelo a 3 o 4 bits cabe en GPUs de 8-12 GB (por ejemplo RTX 3060 12 GB, RTX 4070) una vez anadido el overhead de cache KV y runtime.
+- Opciones de despliegue: transformers con el codigo `load_dbyd` del repositorio GitHub del autor; el tag `endpoints_compatible` y `text-generation-inference` sugieren compatibilidad con TGI, aunque la carga requiere el wrapper DbyD. No se documenta soporte de llama.cpp, Ollama ni vLLM en la informacion disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Precision / formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Precision | Licencia | Notas |
 |---|---|---|---|---|---|
-| Mistral-7B-v0.3-DbyD-35W-3to5 | 4,64B | 4096 | 3/4/5 bits en un checkpoint (safetensors) | Apache 2.0 | Hugging Face, requiere codigo DbyD |
-| Mistral-7B-v0.3 (base) | 7,25B | 32768 | FP16/BF16 (safetensors) | Apache 2.0 | Hugging Face, transformers estandar |
-| Cuantizaciones estaticas de Mistral-7B-v0.3 (GPTQ/AWQ a 4 bits) | ~7,25B | 32768 | Un bitwidth fijo por checkpoint | Apache 2.0 | Hugging Face, vLLM/transformers |
+| Mistral-7B-v0.3-DbyD-35W-3to5 | 4,64 B | 4096 | 3/4/5 bits en un checkpoint | Apache 2.0 | Perplejidad WikiText-2: 5,61 / 5,13 / 4,98 |
+| mistralai/Mistral-7B-v0.3 (base) | 7,25 B | 32768 (segun model card oficial) | FP16/BF16 | Apache 2.0 | Referencia sin cuantizar; perplejidad WikiText-2 4,95 en la evaluacion del autor |
+| Mistral-7B-Instruct-v0.3 | 7,25 B | 32768 | FP16/BF16 | Apache 2.0 | Version instruida del base, orientada a chat y tool calling |
+| Otras cuantizaciones de Mistral-7B (GPTQ/AWQ 4 bits) | 7,25 B | 32768 | 4 bits fijos | Apache 2.0 | No disponibles en la informacion proporcionada; no comparables numericamente aqui |
 
-La ventaja diferencial de DbyD es un unico artefacto con tres precisiones conmutables; la desventaja es que requiere el codigo de carga especifico del repositorio DropByDrop y la informacion disponible no permite comparar calidad frente a GPTQ/AWQ en los mismos benchmarks.
+La ventaja diferencial de DbyD frente a cuantizaciones de precision fija es la capacidad de cambiar de bitwidth sin recargar; la contrapartida es que la evaluacion publicada se limita a perplejidad y a contexto 4096.
 
 ## Limitaciones y advertencias
 
-- Los resultados de perplejidad proceden de una unica ejecucion; la propia model card remite al articulo para la varianza entre ejecuciones.
-- La carga no es estandar de `transformers`: es necesario clonar el repositorio DropByDrop e instalar sus dependencias y usar `hf.dbyd_hf.load_dbyd`; no se documenta integracion con llama.cpp, Ollama o vLLM.
-- Riesgo de alucinacion y sesgos heredados de Mistral-7B-v0.3; no se publican evaluaciones de seguridad ni de sesgo en la informacion disponible.
-- La lista de idiomas soportados no esta disponible en la ficha; la evaluacion se limita a WikiText-2 y C4 en ingles.
-- A 3 bits la perplejidad en WikiText-2 sube de 4,95 a 5,61 (un 13,3 %), por lo que ese nivel debe usarse solo cuando la memoria sea critica.
-- El contexto evaluado es 4096 tokens; no se documenta el comportamiento a contextos mayores.
-- El checkpoint tiene 4 descargas y 0 likes en el Hub y fue creado en diciembre de 2026; es un artefacto de investigacion con poca validacion comunitaria.
-- Licencia Apache 2.0 con los pesos modificados por cuantizacion, igual que el modelo base; no se indican restricciones adicionales para uso comercial.
+- La evaluacion publicada se reduce a perplejidad en WikiText-2 y C4 con una sola ejecucion; no hay datos de tareas downstream (razonamiento, codigo, matematicas) ni de varianza entre ejecuciones en la informacion disponible.
+- La cuantizacion a 3 bits incrementa la perplejidad de forma notable (5,61 frente a 4,95 en FP16), lo que puede degradar tareas sensibles a la precision.
+- La carga no es estandar: requiere el codigo `load_dbyd` del repositorio GitHub del autor; no se documenta soporte en llama.cpp, Ollama ni vLLM.
+- El contexto evaluado es 4096 tokens; no se confirma en la informacion disponible si se mantiene el contexto extendido de Mistral-7B-v0.3.
+- No se documentan sesgos conocidos ni riesgos de alucinacion especificos; hereda los del modelo base, no evaluados aqui.
+- La lista de idiomas soportados no esta disponible en la model card.
+- Licencia Apache 2.0: permite uso comercial, pero los pesos han sido modificados por cuantizacion y el autor no ofrece garantias sobre el rendimiento en produccion.
+- El checkpoint tiene 101 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Drop-by-Drop/Mistral-7B-v0.3-DbyD-35W-3to5
+- Hugging Face: https://huggingface.co/Drop-by-Drop/Mistral-7B-v0.3-DbyD-35W-3to5
 - Modelo base: https://huggingface.co/mistralai/Mistral-7B-v0.3
-- Codigo de carga DropByDrop: https://github.com/liza-babaoglu/DropByDrop
-- Articulo (arXiv): https://arxiv.org/abs/2606.12876
+- Repositorio GitHub del metodo: https://github.com/liza-babaoglu/Drop-by-Drop
+- Paper (arXiv): https://arxiv.org/abs/2606.12876

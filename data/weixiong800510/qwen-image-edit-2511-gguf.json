@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "weixiong800510/Qwen-Image-Edit-2511-GGUF",
+  "slug": "weixiong800510-qwen-image-edit-2511-gguf",
+  "author": "weixiong800510",
+  "url": "https://huggingface.co/weixiong800510/Qwen-Image-Edit-2511-GGUF",
+  "created_at": "2026-12-25T02:46:25.000Z",
+  "updated_at": "2026-12-25T02:46:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "unsloth",
+    "qwen",
+    "image-to-image",
+    "en",
+    "zh",
+    "arxiv:2508.02324",
+    "base_model:Qwen/Qwen-Image-Edit-2511",
+    "base_model:quantized:Qwen/Qwen-Image-Edit-2511",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 20430401088,
+  "parameters_human": "20.43B",
+  "storage_bytes": 269136889910,
+  "storage_human": "269.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen-Image-Edit-2511",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

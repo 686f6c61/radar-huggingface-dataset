@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "rmb707/Dio-3.5-Unleashed",
+  "slug": "rmb707-dio-3-5-unleashed",
+  "author": "rmb707",
+  "url": "https://huggingface.co/rmb707/Dio-3.5-Unleashed",
+  "created_at": "2026-12-25T03:11:38.000Z",
+  "updated_at": "2026-12-25T03:18:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "llama.cpp",
+    "game-development",
+    "code",
+    "uncensored",
+    "text-generation",
+    "en",
+    "base_model:ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+    "base_model:adapter:ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 93499200,
+  "parameters_human": "93.5M",
+  "storage_bytes": 1352995296,
+  "storage_human": "1.4 GB",
+  "context_length": null,
+  "base_model": "ISTA-DASLab/Muse-Glimmer-1.5-30B-GSQ-RCO-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

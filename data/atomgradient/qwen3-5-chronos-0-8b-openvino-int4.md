@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Qwen3.5-Chronos-0.8B-OpenVINO-INT4 es un paquete de inferencia redistribuido por el usuario AtomGradient que adapta los pesos del modelo Qwen/Qwen3.5-0.8B al runtime Chronos (version 0.6.16) en su backend OpenVINO, en formato IR con cuantizacion INT4 y orientado a ejecucion on-device sobre procesadores Intel x86_64. No se trata de un modelo entrenado desde cero, sino de una conversion del checkpoint original de Qwen a un formato optimizado para CPU Intel.
+Qwen3.5-Chronos-0.8B-OpenVINO-INT4 es un paquete de modelo `llm` publicado por AtomGradient sobre una base Qwen3.5 de 0,8B de parámetros, cuantizada a INT4 y empaquetada para el runtime OpenVINO. Se distribuye como "lockless `llm` model package" junto con un "signed `256d` continuous role-manifold bridge" para Chronos v0.7.0, un stack de inferencia que declara enrutamiento `AUTO` entre backends APPLE_METAL, CUDA, OPENVINO, VULKAN y CPU_SIMD con latencias inferiores a 2 ms, además de arbitraje Tier-2 `VSP1` sin texto y relay Path B.
 
-El paquete resuelve un problema de despliegue: permite ejecutar un modelo de lenguaje de 0,8 mil millones de parametros en equipos sin GPU dedicada mediante el runtime de Intel, con un peso de repositorio de aproximadamente 1,0 GB. La model card documenta el flujo de instalacion (SDK `chronos-infer==0.6.16`) y un ejemplo minimo de generacion de texto con `LLMSession` y `disable_thinking=True`.
+El modelo está orientado a ejecución on-device y a aprendizaje continuo (continual-learning), lo que lo sitúa en la categoría de LLMs pequeños cuantizados para despliegue local en hardware modesto. El repositorio ocupa 1,0 GB, con licencia Apache 2.0 y pesos en formato OpenVINO INT4. La información pública disponible es escasa: la model card se limita a instrucciones de instalación y a la descripción del stack Chronos, sin detallar arquitectura, datos de entrenamiento ni evaluación.
 
-La relevancia actual es acotada: el repositorio tiene 6 descargas y 0 likes en el momento de la consulta, y la informacion publicada se limita al procedimiento de ejecucion y a la atribucion de los pesos originales, sin datos de entrenamiento, benchmarks ni licencia explicitados en la ficha.
+Es relevante ahora porque muestra una tendencia creciente: empaquetar modelos pequeños de la familia Qwen con runtimes de inferencia especializados (OpenVINO) y capas de orquestación propias (Chronos), pensadas para portátiles, edge computing y entornos sin GPU dedicada, donde el consumo de memoria y la latencia de arranque son críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3.5-0.8B); detalles internos no disponibles |
-| Parametros totales | 0,8B (segun el nombre del modelo) |
-| Parametros activos | No aplica (no es MoE, segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | INT4 (formato OpenVINO IR) |
-| Idiomas soportados | No disponibles |
-| Licencia | No disponible en la ficha de Hugging Face; se remite a NOTICE.md para atribucion de pesos |
-| Formato de pesos | OpenVINO IR (INT4), con ficheros puente `.v9rk` y manifiesto con SHA-256 |
+| Arquitectura | Transformer (base Qwen3.5); detalles de capas y atención no disponibles |
+| Parametros totales | 0,8B (según nombre del modelo) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (formato OpenVINO) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | OpenVINO INT4 (repo de 1,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a Qwen3.5-0.8B, un transformer decoder-only de 0,8 mil millones de parametros. El paquete de AtomGradient no modifica el entrenamiento: adapta los pesos originales al backend OpenVINO de Chronos, generando un artefacto IR cuantizado a INT4 para inferencia en CPU x86_64. El repositorio incluye un manifiesto con tamanos y sumas SHA-256 de los ficheros requeridos por el SDK, y ficheros `.v9rk` que habilitan funciones opcionales de memoria de Chronos.
+La model card no describe la arquitectura interna ni el proceso de entrenamiento. Por el identificador y las etiquetas (`qwen3_5`, `llm`), se infiere que parte de un modelo Qwen3.5 de 0,8B parámetros de tipo transformer, pero no se especifican número de capas, dimensiones ocultas, mecanismo de atención ni si emplea innovaciones como atención lineal o decodificación especulativa.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo original empleo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones tecnicas especificas del paquete mas alla de la propia cuantizacion INT4 y la integracion con el runtime Chronos. El ejemplo de la model card invoca `LLMSession.open_openvino` con `disable_thinking=True`, lo que sugiere que el modelo base soporta un modo de razonamiento con etiquetas think, desactivable en inferencia.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La etiqueta `continual-learning` sugiere que el proyecto Chronos contempla actualización continua del modelo en dispositivo, pero no se detalla el mecanismo. El elemento diferencial declarado es el stack Chronos v0.7.0: enrutamiento `AUTO` entre backends con latencia inferior a 2 ms, arbitraje Tier-2 `VSP1` sin texto y relay Path B, junto con un "role-manifold bridge" de 256 dimensiones firmado.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva mediante el SDK `chronos-infer` (version 0.6.16).
-- Modo de razonamiento con etiquetas think, desactivable mediante el parametro `disable_thinking`.
-- Ejecucion on-device en CPU Intel x86_64 a traves del backend OpenVINO.
-- Funciones opcionales de memoria de Chronos mediante los ficheros `.v9rk`.
-- Soporte de tool calling, agentes, vision, audio o capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de codigo y matematicas: no disponibles de forma especifica; dependen del modelo base Qwen3.5-0.8B, cuyas evaluaciones no se incluyen en esta ficha.
+- Generación de texto propia de un LLM de 0,8B parámetros; el alcance exacto no está documentado.
+- Ejecución on-device mediante OpenVINO, con soporte declarado de múltiples backends (APPLE_METAL, CUDA, OPENVINO, VULKAN, CPU_SIMD) a través de Chronos.
+- Enrutamiento automático de backend con latencia declarada inferior a 2 ms.
+- Arbitraje Tier-2 `VSP1` sin texto y relay Path B, según la model card.
+- Aprendizaje continuo (etiqueta `continual-learning`), sin detalles del mecanismo.
+- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistentes locales sin GPU: el paquete permite ejecutar un LLM de 0,8B en portatiles o equipos de escritorio con CPU Intel x86_64 mediante OpenVINO, sin necesidad de tarjeta grafica dedicada, gracias a la cuantizacion INT4 y al peso de repositorio de aproximadamente 1,0 GB.
-- Generacion de respuestas cortas en aplicaciones de escritorio: el ejemplo de la model card (`answer_with_capsule` con `max_new_tokens=128`) ilustra un uso tipico de preguntas y respuestas breves integradas en utilidades locales.
-- Prototipado de pipelines con el SDK Chronos: desarrolladores que ya utilizan `chronos-infer` pueden incorporar este modelo como backend OpenVINO y reutilizar la misma API `LLMSession` para pruebas de integracion.
-- Escenarios con requisitos de memoria: la cuantizacion INT4 reduce el espacio en disco y en RAM frente a pesos en precision completa, lo que facilita el despliegue en entornos con memoria limitada.
-- Evaluacion de memoria conversacional opcional: los ficheros `.v9rk` permiten activar las funciones de memoria de Chronos para experimentar con recuperacion de contexto entre sesiones.
-- Inferencia en entornos aislados o sin conectividad: al descargar la carpeta completa con `hf download` y conservar su estructura, el modelo puede ejecutarse localmente sin acceso a red durante la inferencia.
-- Comparacion de backends: util para medir el rendimiento de Qwen3.5-0.8B en CPU Intel frente a otras rutas de despliegue, siempre que se disponga de una linea base con la que contrastar.
+- Inferencia local en portátiles sin GPU dedicada: el paquete INT4 de 1,0 GB cabe en memoria RAM convencional y se ejecuta vía OpenVINO en CPU, lo que permite desplegar un asistente de texto offline sin depender de la nube.
+- Edge computing en dispositivos industriales: el enrutamiento `AUTO` de Chronos entre CPU_SIMD, VULKAN y otros backends facilita adaptar la inferencia al hardware disponible en cada nodo.
+- Prototipado de agentes locales: el stack Chronos incluye arbitraje Tier-2 y relay Path B, pensados para coordinar componentes sin texto, útil en pipelines de agentes que combinan señales estructuradas y generación de lenguaje.
+- Aprendizaje continuo en dispositivo: la etiqueta `continual-learning` apunta a escenarios donde el modelo se ajusta o actualiza con datos locales sin reentrenamiento completo en servidor.
+- Evaluación de runtimes alternativos: sirve como banco de pruebas para comparar latencia y consumo entre OpenVINO, Vulkan, Metal y CUDA en un mismo modelo de 0,8B.
+- Integración en aplicaciones de escritorio: al ser un paquete `llm` autocontenido con instrucciones de descarga vía `hf download`, se puede incrustar en herramientas de escritorio que requieran generación de texto ligera.
+- Clasificación o extracción de información en local: modelos de 0,8B suelen emplearse para tareas acotadas de etiquetado y extracción, aunque no hay evaluación publicada que lo confirme para este paquete.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el backend OpenVINO, que ejecuta en CPU x86_64; el consumo de RAM no se detalla en la model card.
-- Tamano en disco: aproximadamente 1,0 GB para el repositorio completo, segun el metadato de Hugging Face.
-- GPU recomendadas: no disponibles; el backend documentado es OpenVINO sobre CPU Intel x86_64.
-- Compatibilidad con GPU de consumo: no documentada para este paquete.
-- Opciones de despliegue: SDK `chronos-infer==0.6.16` con soporte OpenVINO (`LLMSession.open_openvino`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio ocupa 1,0 GB en INT4; en inferencia OpenVINO se requiere aproximadamente esa cifra de memoria más overhead del runtime, aunque no se publica una cifra oficial.
+- GPU recomendadas: no disponible. El stack declara soporte para APPLE_METAL, CUDA, OPENVINO, VULKAN y CPU_SIMD, pero no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño de 0,8B en INT4, aunque no hay confirmación oficial ni lista de GPUs validadas.
+- Opciones de despliegue: OpenVINO (formato nativo del paquete) y el stack Chronos (`chronos-learn==0.7.0`, `chronos-infer==0.7.0`). No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: solo se declara una latencia de enrutamiento `AUTO` inferior a 2 ms; no hay cifras de tokens por segundo ni de latencia de generación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-Chronos-0.8B-OpenVINO-INT4 | 0,8B | No disponible | OpenVINO IR INT4 | No disponible | Hugging Face (6 descargas) |
-| Qwen/Qwen3.5-0.8B | 0,8B | No disponible | Pesos originales de Qwen | No disponible en esta ficha | Hugging Face (modelo base citado) |
-| Alternativas de 0,8B en formato GGUF/ONNX | No disponible | No disponible | GGUF, ONNX | No disponible | No disponible |
+| Qwen3.5-Chronos-0.8B-OpenVINO-INT4 | 0,8B | no disponible | INT4 (OpenVINO) | Apache 2.0 | Hugging Face (36 descargas) |
+| Qwen3.5-0.8B (base, referencia) | 0,8B | no disponible | múltiples | Apache 2.0 | Hugging Face |
+| Llama 3.2 1B | 1B | 128K | INT4/INT8/GGUF | Llama 3.2 Community | Hugging Face |
+| Gemma 3 1B | 1B | 32K | INT4/INT8 | Gemma Terms | Hugging Face |
 
-La comparativa se limita al modelo base citado en la model card, ya que no se proporcionan datos de rendimiento ni de licencia de terceros que permitan una comparacion cuantitativa rigurosa.
+La comparativa se basa en categoría (LLM pequeño on-device) y no en resultados medidos, ya que no hay benchmarks publicados para este paquete. Frente a Llama 3.2 1B y Gemma 3 1B, el paquete de AtomGradient se diferencia por el empaquetado específico para OpenVINO y por el stack Chronos, pero carece de documentación de contexto, idiomas y evaluación.
 
 ## Limitaciones y advertencias
 
-- La licencia no aparece en la ficha de Hugging Face; antes de un uso comercial es imprescindible revisar NOTICE.md y la licencia del modelo base Qwen/Qwen3.5-0.8B.
-- El paquete esta restringido al backend OpenVINO sobre x86_64; no se documenta soporte para ARM, GPU NVIDIA ni otros runtimes.
-- La cuantizacion INT4 puede degradar la calidad de generacion respecto a los pesos originales; no se publican evaluaciones que cuantifiquen esa perdida.
-- El modelo base de 0,8B tiene una capacidad limitada para tareas de razonamiento complejo, codigo extenso o contextos largos; no se dispone de la longitud de contexto soportada.
-- No hay informacion sobre sesgos, idiomas soportados ni tasas de alucinacion.
-- El repositorio tiene un historial minimo (6 descargas, 0 likes) y una unica version publicada en diciembre de 2026; no hay evidencia de mantenimiento continuado.
-- El ejemplo de la model card desactiva el modo de razonamiento (`disable_thinking=True`); el comportamiento con el modo activo no esta documentado.
-- La integracion depende de una version concreta del SDK (`chronos-infer==0.6.16`); cambios de version podrian romper la compatibilidad del manifiesto o de los ficheros `.v9rk`.
+- Ausencia casi total de documentación técnica: no hay arquitectura, contexto, idiomas ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
+- Sin benchmarks publicados: no se puede verificar calidad de generación, razonamiento ni código.
+- Riesgo de alucinación propio de un modelo de 0,8B parámetros, agravado por la cuantización INT4, que puede degradar la precisión respecto al modelo original.
+- La cuantización INT4 puede introducir artefactos en tareas sensibles a precisión numérica (matemáticas, código).
+- Dependencia del stack Chronos v0.7.0: el paquete está diseñado para ese runtime concreto; su uso fuera de él no está documentado.
+- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar `NOTICE.md` y `LICENSE-weights.txt` del repositorio por atribuciones de terceros.
+- Repositorio con muy poca tracción (36 descargas, 0 likes) y creado en diciembre de 2026: no hay evidencia de mantenimiento continuado ni de comunidad.
+- Idiomas soportados no disponibles: no se puede asumir buen rendimiento en castellano.
+- No se indica si el "role-manifold bridge" firmado introduce dependencias criptográficas o de verificación que afecten al despliegue.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-OpenVINO-INT4
-- Modelo base citado: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Aviso de atribucion de pesos: NOTICE.md dentro del repositorio (ruta relativa no enlazada en la informacion proporcionada)
-- SDK Chronos: `chronos-infer==0.6.16` (instalable via pip; no se proporciona URL de repositorio)
+- Hugging Face: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-OpenVINO-INT4
+- NOTICE.md: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-OpenVINO-INT4/blob/main/NOTICE.md
+- LICENSE-weights.txt: https://huggingface.co/AtomGradient/Qwen3.5-Chronos-0.8B-OpenVINO-INT4/blob/main/LICENSE-weights.txt
+- Paquetes Python mencionados: `chronos-learn==0.7.0` y `chronos-infer==0.7.0` (sin URL de repositorio disponible)

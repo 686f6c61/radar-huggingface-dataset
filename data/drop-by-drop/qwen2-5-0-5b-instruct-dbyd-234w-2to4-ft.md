@@ -2,94 +2,93 @@
 
 ## Resumen
 
-Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT es una cuantizacion "any-precision" del modelo Qwen2.5-0.5B-Instruct de Alibaba, publicada por el proyecto Drop-by-Drop (DbyD). La innovacion principal es que un unico checkpoint puede ejecutarse a 2, 3 o 4 bits por peso sin recuantizar: las precisiones bajas son prefijos de las altas, de modo que el cambio de bitwidth se hace en memoria (con `model.set_bits()`). El metodo combina cuatro codebooks aditivos con codigos de 8 bits, rotacion Block-Hadamard (bloque 128 con signos aleatorios), calibracion por capas sobre WikiText-2 y un ajuste fino Matryoshka KL sobre 2, 3 y 4 bits.
+Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT es una versión cuantizada del modelo Qwen2.5-0.5B-Instruct de Alibaba, publicada por el autor Drop-by-Drop. Se trata de un checkpoint único que puede ejecutarse a 2, 3 o 4 bits por peso gracias al método Drop-by-Drop (DbyD) de cuantización aditiva con códebooks, desarrollado por Liza Babaoglu, Shuangyi Chen y Ashish Khisti y aceptado en ICLR 2027.
 
-El modelo esta pensado para escenarios donde el presupuesto de memoria varia en tiempo de ejecucion (servidores con carga variable, dispositivos con VRAM limitada, despliegues edge) y se quiere un solo artefacto en lugar de varios checkpoints por precision. Acompana al paper "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks", aceptado en ICLR 2027 (arXiv:2606.12876). El checkpoint ocupa 0,5 GB en el Hub y tiene 317.045.632 parametros segun los metadatos.
+La relevancia del modelo radica en su propiedad de "any-precision": las precisiones bajas son prefijos de las altas, de modo que se puede cambiar entre 2, 3 y 4 bits sin recuantizar ni recargar los pesos. Esto permite ajustar dinámicamente el compromiso entre calidad y memoria en tiempo de ejecución, algo útil en entornos con restricciones de VRAM.
+
+El modelo conserva la arquitectura transformer de Qwen2.5-0.5B-Instruct (317 millones de parámetros totales según los metadatos del Hub) y la licencia Apache 2.0 del modelo base. El repositorio ocupa aproximadamente 0.5 GB en formato safetensors.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), cuantizacion aditiva multi-bitwidth |
-| Parametros totales | 317.045.632 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4096 (usada en la evaluacion de perplejidad) |
-| Tipos de cuantizacion | 2, 3 y 4 bits por peso (any-precision, un solo checkpoint); 4 codebooks aditivos, codigos de 8 bits, grupos de 8 pesos |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer (Qwen2.5, derivada de Qwen2.5-0.5B-Instruct) |
+| Parametros totales | 317.045.632 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4096 tokens (contexto evaluado en la model card) |
+| Tipos de cuantizacion | 2, 3 y 4 bits por peso (cuantizacion aditiva con 4 codebooks de 8 bits, grupos de 8 pesos) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers; requiere codigo `hf.dbyd_hf.load_dbyd`) |
+| Formato de pesos | Safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parametros con ventana de contexto de 4096 tokens en la evaluacion reportada. Sobre el se aplica la cuantizacion DbyD: cuatro codebooks aditivos con codigos de 8 bits y agrupacion de 8 pesos, mas una rotacion Block-Hadamard de bloque 128 con signos aleatorios para reducir outliers antes de cuantizar. La calibracion se realizo por capas sobre el conjunto de entrenamiento de WikiText-2 (1024 secuencias de 4096 tokens).
+El modelo parte de Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0.5B parámetros. Sobre él se aplica el método Drop-by-Drop: cuantización aditiva con 4 códebooks de 8 bits y grupos de 8 pesos, combinada con una rotación Block-Hadamard (bloque de 128, signos aleatorios). El proceso de calibración se realiza sobre el conjunto de entrenamiento de WikiText-2 (1024 secuencias de 4096 tokens).
 
-Tras la calibracion se aplico un ajuste fino Matryoshka KL de forma simultanea sobre 2, 3 y 4 bits, lo que permite que las precisiones bajas sean prefijos de las altas y que el cambio de bitwidth no requiera recargar pesos. El checkpoint resultante mide 4,08, 3,06 y 2,04 bits por peso medidos en las configuraciones nominales de 4, 3 y 2 bits respectivamente.
+Tras la calibración por capas, se aplica un ajuste fino con Matryoshka KL en 2, 3 y 4 bits simultáneamente. Esta técnica es la que permite que un único checkpoint opere a varias precisiones anidadas: los bits de menor precisión son prefijos de los de mayor precisión, habilitando el cambio de bitwidth en tiempo de ejecución sin recuantizar. El método y sus resultados se describen en el artículo "Multi-Bitwidth Quantization for LLMs Using Additive Codebooks" (ICLR 2027, arXiv:2606.12876).
 
 ## Capacidades
 
-- Generacion de texto conversacional (hereda el ajuste instruct del modelo base Qwen2.5-0.5B-Instruct).
-- Razonamiento basico y respuesta a instrucciones en el rango propio de un modelo de 0,5B parametros.
-- Generacion de codigo y matematicas sencillas, limitada por el tamano del modelo base.
-- Soporte multilingue heredado del modelo base (la model card no detalla idiomas).
-- Cambio dinamico de precision en tiempo de ejecucion entre 2, 3 y 4 bits sin recargar el checkpoint.
-- Compatible con `text-generation-inference` y `endpoints_compatible` segun los tags del Hub.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
+- Generación de texto conversacional, heredada de Qwen2.5-0.5B-Instruct (etiqueta `conversational`).
+- Ejecución a precisión variable (2, 3 o 4 bits por peso) con un único checkpoint y cambio dinámico mediante `set_bits()`.
+- Razonamiento básico y generación de código y matemáticas en la medida en que lo permite el modelo base de 0.5B.
+- Compatibilidad con `text-generation-inference` y endpoints compatibles según las etiquetas del Hub.
+- Soporte multilingüe: no disponible en la información proporcionada (depende del modelo base).
+- Tool calling, agentes y modos de razonamiento extendido: no disponibles en la información proporcionada para esta ficha.
 
 ## Casos de uso
 
-- Despliegue en dispositivos con VRAM muy limitada: con 2 bits por peso el checkpoint ocupa del orden de 80 MB en pesos, lo que permite ejecutar el modelo en GPUs integradas, moviles o CPUs con memoria restringida.
-- Servidores con presupuesto de memoria variable: un mismo artefacto sirve para servir a 4 bits cuando hay holgura y degradar a 2 o 3 bits bajo presion de memoria sin recargar pesos, usando `set_bits()`.
-- Prototipado y pruebas de inferencia en local: el modelo cabe en cualquier GPU consumer y permite validar pipelines de generacion de texto con un coste de descarga de 0,5 GB.
-- Investigacion en cuantizacion: sirve como referencia reproducible del metodo DbyD para comparar perplejidad a 2, 3 y 4 bits frente a otras tecnicas (GPTQ, AWQ, etc.) sobre el mismo modelo base.
-- Generacion de texto en entornos edge o embebidos: tareas de autocompletado, clasificacion ligera o respuestas cortas donde el throughput importa mas que la calidad maxima.
-- Evaluacion de trade-offs precision-calidad en produccion: permite medir en un mismo sistema el impacto de bajar de 4 a 3 o 2 bits sobre las metricas de negocio antes de fijar una configuracion.
-- Educacion y demos: ejemplo practico de cuantizacion any-precision con codigo abierto y paper asociado, util en cursos y talleres sobre eficiencia de LLMs.
+- Despliegue en dispositivos con VRAM muy limitada: el checkpoint a 2 bits (2.04 bits/peso medidos) permite ejecutar el modelo en GPUs de gama baja o incluso en CPU, sacrificando calidad de perplejidad a cambio de memoria.
+- Servicios con presupuesto de memoria variable: al poder cambiar entre 2, 3 y 4 bits sin recargar pesos, un servidor puede adaptar la precisión según la carga o el SLA de calidad de cada petición.
+- Prototipado rápido de asistentes conversacionales: el modelo base Instruct está orientado a diálogo y su tamaño reducido permite iterar en local con requisitos mínimos.
+- Evaluación de técnicas de cuantización: investigadores que comparan métodos (GPTQ, AWQ, etc.) pueden usar este checkpoint como referencia reproducible del método DbyD con métricas de perplejidad publicadas.
+- Fine-tuning ligero sobre modelos cuantizados: al cargarse con `load_dbyd` y mantener los pesos a 4 bits, sirve como punto de partida para experimentos de ajuste con presupuesto reducido.
+- Inferencia en entornos de CI/CD o pruebas automatizadas: el tamaño de 0.5 GB del repositorio y la baja huella de memoria facilitan ejecutar pruebas de generación de texto en runners con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida por el autor (contexto 4096, valores menores son mejores):
+Perplejidad publicada en la model card (contexto 4096, valores más bajos son mejores):
 
 | Bits | Bits/peso medidos | WikiText-2 | C4 |
 |---|---|---|---|
-| FP16 (base) | 16 | 13,06 | 17,41 |
-| 4 | 4,08 | 13,77 | 18,86 |
-| 3 | 3,06 | 16,26 | 22,85 |
-| 2 | 2,04 | 33,30 | 48,33 |
+| FP16 (base) | 16 | 13.06 | 17.41 |
+| 4 | 4.08 | 13.77 | 18.86 |
+| 3 | 3.06 | 16.26 | 22.85 |
+| 2 | 2.04 | 33.30 | 48.33 |
 
-El autor indica que estos numeros provienen de una unica ejecucion y remite al paper para metricas adicionales y comparaciones con metodos del estado del arte. No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+Los datos provienen de una única ejecución según el autor. No se han publicado en la información disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.); el artículo de arXiv:2606.12876 incluye métricas adicionales y comparaciones con métodos del estado del arte.
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos: aproximadamente 0,08 GB a 2 bits, 0,12 GB a 3 bits y 0,16 GB a 4 bits (calculado a partir de los bits/peso medidos y 317M parametros); anadir overhead de activaciones, KV cache y runtime.
-- Cabe en cualquier GPU consumer (RTX 3060, RTX 4090, GPUs integradas) y en CPU.
-- GPU recomendadas: no se especifican; por tamano, cualquier GPU con al menos 1-2 GB de VRAM libre es suficiente.
-- Opciones de despliegue: la carga requiere el codigo `hf.dbyd_hf.load_dbyd` del repositorio GitHub `liza-babaoglu/DropByDrop`; los tags indican compatibilidad con `text-generation-inference` y endpoints, pero no se documenta soporte en llama.cpp, Ollama o vLLM.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 0.1 GB de pesos a 2 bits (317M × 2.04 bits), 0.12 GB a 3 bits y 0.16 GB a 4 bits, más el overhead de activaciones y KV cache para contexto de 4096 tokens.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100, H100 y similares.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU o CPU.
+- Opciones de despliegue: el código de carga está en el repositorio GitHub liza-babaoglu/Drop-by-Drop (`load_dbyd` con `bits` y `max_bits`), usando transformers; las etiquetas del Hub indican compatibilidad con text-generation-inference y endpoints. No se indica soporte de llama.cpp, Ollama o vLLM en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Precision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT | 317M | 4096 | 2/3/4 bits en un checkpoint | Apache 2.0 | Hugging Face (7 descargas) |
-| Qwen2.5-0.5B-Instruct (base) | 494M (0,5B) | 32.768 en el modelo original | FP16/BF16 | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones de Qwen2.5-0.5B-Instruct (GPTQ/AWQ/GGUF) | ~317-494M | depende del runtime | 4 u 8 bits fijos | Apache 2.0 | Hugging Face |
+| Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT | 317M | 4096 | 2/3/4 bits (any-precision) | Apache 2.0 | Hugging Face + GitHub |
+| Qwen2.5-0.5B-Instruct (base) | 0.5B | 32K (según modelo base) | FP16/BF16 | Apache 2.0 | Hugging Face |
+| Otras cuantizaciones de Qwen2.5-0.5B (GPTQ, AWQ) | 0.5B | según base | 4 u 8 bits fijos | Apache 2.0 | Hugging Face |
 
-La ventaja diferencial de DbyD frente a cuantizaciones fijas es la capacidad de cambiar de bitwidth sin recargar; la desventaja es que requiere codigo de carga especifico y no esta integrado en los runtimes habituales.
+La diferencia clave frente a cuantizaciones estándar es la precisión variable en un único checkpoint; frente al modelo base, el coste es la degradación de perplejidad (13.06 a 4 bits frente a 13.77 en WikiText-2). No se dispone de comparativas de rendimiento en tareas con otros métodos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La perplejidad a 2 bits se degrada de forma notable (33,30 en WikiText-2 frente a 13,06 en FP16), por lo que 2 bits solo es recomendable en escenarios donde la calidad es secundaria.
-- Los resultados provienen de una unica ejecucion y no se han publicado benchmarks de tareas; la evaluacion es limitada.
-- El modelo base de 0,5B tiene capacidad reducida de razonamiento, codigo y matematicas; la cuantizacion no mejora esas capacidades.
-- Riesgo de alucinacion propio de un modelo pequeno; no apto para tareas que requieran precision factual alta sin verificacion.
-- No se documentan sesgos, idiomas soportados ni evaluaciones de seguridad en la informacion disponible.
-- Requiere codigo externo (`liza-babaoglu/DropByDrop`) para cargar los pesos; no funciona con `AutoModelForCausalLM` estandar sin ese modulo.
-- Licencia Apache 2.0: uso comercial permitido, con las obligaciones habituales de atribucion y aviso de cambios (los pesos fueron modificados por cuantizacion).
-- El checkpoint esta pensado para investigacion; solo tiene 7 descargas y 0 likes en el Hub, sin validacion comunitaria.
+- La perplejidad a 2 bits se degrada notablemente (33.30 en WikiText-2 frente a 13.06 en FP16); 2 bits debe considerarse una opción de emergencia por memoria, no de calidad.
+- Los resultados publicados provienen de una única ejecución; la reproducibilidad no está garantizada.
+- El modelo hereda los sesgos y riesgos de alucinación de Qwen2.5-0.5B-Instruct, un modelo pequeño con capacidad de razonamiento limitada.
+- Los idiomas soportados no están documentados en la ficha; conviene verificar el comportamiento multilingüe antes de usarlo en producción.
+- La carga requiere código externo del repositorio GitHub (no es un `AutoModelForCausalLM` estándar), lo que añade una dependencia de mantenimiento.
+- Licencia Apache 2.0: permite uso comercial, pero los pesos han sido modificados por cuantización y conviene conservar la atribución al modelo base y al método.
+- No se documenta soporte para tool calling, agentes ni modos de razonamiento extendido en esta versión cuantizada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Drop-by-Drop/Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT
+- Hugging Face: https://huggingface.co/Drop-by-Drop/Qwen2.5-0.5B-Instruct-DbyD-234W-2to4-FT
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Codigo de carga (GitHub): https://github.com/liza-babaoglu/DropByDrop
-- Paper (arXiv): https://arxiv.org/abs/2606.12876
+- Repositorio GitHub del método: https://github.com/liza-babaoglu/Drop-by-Drop
+- Artículo (ICLR 2027): https://arxiv.org/abs/2606.12876

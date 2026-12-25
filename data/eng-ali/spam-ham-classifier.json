@@ -5,7 +5,7 @@
   "author": "Eng-Ali",
   "url": "https://huggingface.co/Eng-Ali/spam-ham-classifier",
   "created_at": "2026-12-20T21:31:32.000Z",
-  "updated_at": "2026-12-23T20:21:24.000Z",
+  "updated_at": "2026-12-24T19:21:39.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -23,6 +23,7 @@
     "en",
     "dataset:Eng-Ali/spam-ham-emails",
     "license:mit",
+    "model-index",
     "region:us"
   ],
   "likes": 2,

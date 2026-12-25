@@ -2,95 +2,97 @@
 
 ## Resumen
 
-`cacheverifier-searchqueries` es un cross-encoder de reordenamiento (reranker) especializado en verificar si una respuesta cacheada de un LLM sigue siendo correcta para una nueva consulta. Lo desarrolla ChengyouXin como parte de la investigación "Synchronous Online Verification Gating in Semantic Caches", que sostiene el servicio CacheVerifier: una capa de verificación que se interpone entre una caché semántica y el usuario para evitar servir respuestas obsoletas o incorrectas.
+CacheVerifier SearchQueries es un cross-encoder de tipo BERT (BertForSequenceClassification) afinado por ChengyouXin a partir de `cross-encoder/ms-marco-MiniLM-L6-v2`. Su tarea es puntuar pares `(consulta nueva, respuesta cacheada)` para decidir si una respuesta almacenada en una caché semántica puede reutilizarse sin riesgo. Devuelve una única puntuación continua por par; la decisión de reutilizar se toma fijando un umbral sobre datos propios de validación.
 
-Técnicamente es un fine-tuning de `cross-encoder/ms-marco-MiniLM-L6-v2`, un transformer BERT de tipo `BertForSequenceClassification` con 22.713.601 parámetros (aproximadamente 22,7 M) y una ventana máxima de 512 tokens. Recibe pares de textos (consulta y respuesta candidata) y emite una puntuación escalar que indica la idoneidad de la respuesta para esa consulta. El entrenamiento se realizó con la librería `sentence-transformers` sobre 60.398 ejemplos y función de pérdida `BinaryCrossEntropyLoss`.
+El checkpoint forma parte de la investigación "Synchronous Online Verification Gating in Semantic Caches", que sostiene el servicio CacheVerifier. Se entrenó sobre la zona gris del conjunto SearchQueries de `vCache/SemBenchmarkSearchQueries`, es decir, pares cuya similitud de embeddings cae entre τ_low = 0,80 y τ_high = 0,97, donde un umbral de similitud por sí solo no basta para decidir. El reparto se hizo por posición de flujo (70 % inicial para entrenamiento, 30 % final reservado), con 60.398 pares de entrenamiento y 25.886 de test.
 
-Su relevancia es acotada pero específica: las cachés semánticas de LLM ahorran coste y latencia, pero pueden devolver una respuesta que se parecía a la consulta sin serlo. Este modelo actúa como verificador barato (22,7 M de parámetros) para filtrar esos aciertos falsos antes de servirlos. La licencia es `all-rights-reserved` y el checkpoint se publica únicamente para reproducir los resultados del paper.
+Es relevante porque cuantifica una mejora concreta sobre el modelo base sin afinar: AUC de 0,7120 frente a 0,5984 en el conjunto reservado. No obstante, es un checkpoint de investigación con licencia restrictiva y no es el modelo que emplea el servicio comercial CacheVerifier.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Cross-encoder basado en BERT (`BertForSequenceClassification`), tarea de clasificación de secuencias con una etiqueta de salida |
-| Parámetros totales | 22.713.601 |
-| Parámetros activos | no disponible (no es MoE) |
+| Arquitectura | Cross-encoder BERT (BertForSequenceClassification), 1 etiqueta de salida |
+| Parametros totales | 22.713.601 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens (longitud máxima de secuencia) |
-| Tipos de cuantización | no disponible (no se documentan cuantizaciones publicadas) |
-| Idiomas soportados | no disponible |
-| Licencia | all-rights-reserved (`license: other`); el modelo base se entrenó con MS MARCO, de uso solo para investigación no comercial |
-| Formato de pesos | safetensors (repo de 0,2 GB) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con text-embeddings-inference) |
+| Idiomas soportados | inglés |
+| Licencia | all-rights-reserved (otros términos); el modelo base se entrenó con MS MARCO, solo para investigación no comercial |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un cross-encoder puro: un encoder BERT que procesa conjuntamente el par (consulta, respuesta) y produce un único logit de relevancia mediante una cabeza de clasificación. La arquitectura declarada en la model card es `CrossEncoder(Transformer({'transformer_task': 'sequence-classification', ... 'architecture': 'BertForSequenceClassification'}))`, con una sola etiqueta de salida. Al ser un cross-encoder, no genera embeddings reutilizables por separado: la puntuación depende del par completo, lo que encarece el cómputo por candidato pero mejora la precisión frente a un bi-encoder en tareas de ranking fino.
+Se trata de un cross-encoder basado en MiniLM-L6 de 6 capas con cabecera de clasificación de secuencia. El modelo recibe el par de textos concatenado y produce un logit único que se interpreta como probabilidad de que la respuesta cacheada sea reutilizable para la consulta nueva. La longitud máxima de entrada es de 512 tokens.
 
-El fine-tuning parte de `cross-encoder/ms-marco-MiniLM-L6-v2` y se ejecutó con la librería `sentence-transformers`, usando `BinaryCrossEntropyLoss` sobre 60.398 ejemplos (según los metadatos del repo). No se documentan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detalla ninguna innovación arquitectónica propia: la novedad del trabajo está en el sistema de verificación (el *gating* síncrono sobre cachés semánticas), no en el modelo en sí.
+El ajuste fino se realizó con la librería `sentence-transformers` y función de pérdida BinaryCrossEntropyLoss sobre 60.398 pares de entrenamiento del conjunto SemCacheSearchQueries (consultas cortas de búsqueda por palabras clave), con 25.886 pares reservados para evaluación. El split es por posición de flujo, no aleatorio, lo que evita fuga de información entre entrenamiento y test. El checkpoint publicado corresponde al conjunto de datos corregido tras una errata de agosto de 2026 y sustituye a una subida anterior entrenada antes de corregir el defecto. No se documenta uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Puntuación de pares (consulta, respuesta): devuelve un score escalar de idoneidad, útil para reordenar o filtrar candidatos.
-- Reordenamiento (reranking) de respuestas candidatas para una misma consulta mediante `model.rank()`.
-- Verificación de respuestas cacheadas: función principal para la que fue entrenado, decidir si una respuesta almacenada sigue siendo válida para una consulta nueva.
-- Clasificación binaria implícita: el score puede umbralizarse para aceptar o rechazar una respuesta.
-- Integración con `sentence-transformers` y con `text-embeddings-inference` (tag `endpoints_compatible`).
-- No soporta tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito: es un modelo de ranking de texto, no generativo.
-- Capacidades multilingües: no documentadas; el modelo base está entrenado sobre MS MARCO en inglés, por lo que el rendimiento fuera del inglés es incierto.
+- Puntuación de relevancia de pares `(consulta, respuesta)` mediante cross-encoder, con salida de una puntuación escalar.
+- Verificación de reutilización en cachés semánticas: decide si una respuesta almacenada sigue siendo válida para una consulta nueva.
+- Reranking de textos y búsqueda semántica de pares, uso estándar de los cross-encoder de sentence-transformers.
+- Entrada en inglés, con consultas cortas de búsqueda por palabras clave.
+- Integración con `sentence-transformers` (clase `CrossEncoder`) y con text-embeddings-inference; etiqueta `endpoints_compatible` en el Hub.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Verificación de caché semántica en producción: antes de servir una respuesta cacheada a una consulta entrante, se puntúa el par con este cross-encoder; si el score cae por debajo de un umbral, se invalida la caché y se llama al LLM. Es el caso de uso central del modelo y para el que fue entrenado.
-- Reducción de coste en APIs de LLM: al filtrar aciertos falsos de caché, se evitan respuestas erróneas sin renunciar al ahorro de llamadas al modelo grande.
-- Reordenamiento de resultados de búsqueda o de FAQ: dado un conjunto de respuestas candidatas, `model.rank()` las ordena por relevancia respecto a la consulta del usuario.
-- Deduplicación semántica de respuestas: puntuar pares de respuestas para detectar duplicados o respuestas que cubren la misma intención.
-- Enrutamiento de consultas: usar el score para decidir si una consulta puede resolverse con una respuesta preexistente o requiere generación nueva.
-- Evaluación offline de sistemas de caché: medir la tasa de aciertos verdaderos y falsos de una caché semántica sobre un conjunto de pares etiquetados, usando el modelo como juez barato.
-- Filtro previo en pipelines RAG: descartar pasajes recuperados que no responden realmente a la pregunta antes de pasarlos al generador.
+- Verificación de caché semántica en producción: antes de servir una respuesta cacheada, se puntúa el par `(consulta nueva, respuesta cacheada)` y se reutiliza solo si la puntuación supera un umbral calibrado con datos propios. Es el caso para el que se entrenó el modelo.
+- Reproducción de resultados de investigación: permite replicar la sección 5.6 del paper sobre la zona gris de SearchQueries con el mismo checkpoint y el mismo reparto por posición de flujo.
+- Filtrado de falsos positivos de similitud en sistemas RAG: cuando la similitud de embeddings entre consultas está entre 0,80 y 0,97, el cross-encoder aporta una segunda señal para descartar reutilizaciones incorrectas.
+- Reranking de candidatos en búsqueda documental: al devolver una puntuación por par, puede reordenar un conjunto reducido de documentos o respuestas candidatas antes de la respuesta final.
+- Evaluación comparativa de verificadores: sirve como línea base afinada frente al modelo base sin ajustar (AUC 0,7120 frente a 0,5984) en experimentos de gating de caché.
+- Análisis de deriva de tráfico: midiendo la AUC en datos etiquetados propios se puede detectar cuándo el tráfico real se aleja del dominio de entrenamiento y el verificador deja de ser fiable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Modelo | AUC en conjunto reservado (SearchQueries) |
+|---|---|
+| Base sin afinar (`cross-encoder/ms-marco-MiniLM-L6-v2`) | 0,5984 |
+| Este checkpoint | 0,7120 |
+
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks generales; el modelo es un verificador de pares y no un modelo generativo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: muy baja, en torno a 100-200 MB en fp32 para los 22,7 M de parámetros, más el overhead del runtime; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no requiere GPU dedicada; funciona en CPU con latencia aceptable para volúmenes moderados. Para alto throughput, cualquier GPU moderna (RTX 3060 en adelante) es suficiente.
-- Cabe en GPU consumer: sí, en cualquier modelo con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: `sentence-transformers` (CrossEncoder), `text-embeddings-inference` (tag `endpoints_compatible`), y despliegue en Hugging Face Endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al ser un BERT MiniLM de 6 capas, la latencia por par debería ser de pocos milisegundos en GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: alrededor de 100 MB en fp32 para los 22,7 M de parámetros, más el espacio de activaciones para secuencias de hasta 512 tokens; cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM; funciona en CPU para cargas pequeñas.
+- Cabe en GPU consumer: sí, en tarjetas como RTX 3060, RTX 4090 o inferiores.
+- Opciones de despliegue: `sentence-transformers` (CrossEncoder), text-embeddings-inference, y exportación a ONNX si se necesita.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ChengyouXin/cacheverifier-searchqueries` | 22,7 M | 512 tokens | Verificación/reranking de pares consulta-respuesta | all-rights-reserved | Hugging Face |
-| `cross-encoder/ms-marco-MiniLM-L6-v2` (base) | ~22,7 M | 512 tokens | Reranking de pasajes MS MARCO | Apache-2.0 (según el modelo base original) | Hugging Face |
-| `cross-encoder/ms-marco-MiniLM-L12-v2` | ~33 M | 512 tokens | Reranking de pasajes MS MARCO | Apache-2.0 | Hugging Face |
-| `BAAI/bge-reranker-base` | ~278 M | 512 tokens | Reranking multilingüe | MIT | Hugging Face |
+| CacheVerifier SearchQueries (este) | 22,7 M | 512 tokens | Verificación de reutilización de respuestas cacheadas | all-rights-reserved; base con datos MS MARCO solo para investigación no comercial | Hugging Face, 31 descargas |
+| `cross-encoder/ms-marco-MiniLM-L6-v2` | ~22,7 M | 512 tokens | Reranking de pasajes | Apache-2.0 (según el Hub) | Hugging Face, ampliamente usado |
+| `cross-encoder/nli-MiniLM2-L6-H768` | ~22,7 M | 512 tokens | Inferencia de lenguaje natural (SNLI/MultiNLI) | Apache-2.0 | Hugging Face; base del verificador comercial de CacheVerifier |
 
-La comparativa se limita a alternativas de la misma categoría (cross-encoders de reranking); no se dispone de datos de rendimiento comparativo entre ellas en la información proporcionada.
+El modelo base sin afinar obtiene AUC 0,5984 en el mismo conjunto reservado, frente a 0,7120 de este checkpoint. El verificador comercial de CacheVerifier se afina por cliente desde `cross-encoder/nli-MiniLM2-L6-H768` y no usa estos checkpoints.
 
 ## Limitaciones y advertencias
 
-- Licencia `all-rights-reserved`: no se permite uso comercial. El checkpoint se publica solo para reproducir los resultados del paper, y el modelo base (MS MARCO) restringe el uso a investigación no comercial.
-- Ventana de 512 tokens: consultas o respuestas más largas se truncan, lo que puede degradar la verificación en contextos extensos.
-- Idioma no documentado: el modelo base está entrenado en inglés; su comportamiento en castellano u otros idiomas no está validado.
-- Riesgo de falsos negativos y positivos en la verificación: un umbral mal calibrado puede invalidar respuestas correctas (coste extra) o aceptar respuestas incorrectas (peor caso).
-- Sesgos heredados de MS MARCO: el dataset de origen tiene sesgos de dominio y de estilo de consulta que pueden trasladarse al verificador.
-- No es un modelo generativo: no produce texto, solo puntuaciones; no debe usarse como sustituto de un LLM.
-- Sin datos de benchmarks publicados: no hay evidencia cuantitativa de su rendimiento frente a alternativas, lo que dificulta justificar su elección en producción.
-- Naturaleza específica del dominio: entrenado para verificación de caché de respuestas de LLM; su rendimiento en tareas genéricas de ranking no está garantizado.
+- Licencia all-rights-reserved: no se permite uso comercial del checkpoint; además, el modelo base se entrenó con MS MARCO, cuyos términos restringen el uso a investigación no comercial.
+- Solo inglés; no se ha evaluado en otros idiomas.
+- Entrenado en la zona gris de un único conjunto (SearchQueries); en otro dominio hay que medir la AUC con datos etiquetados propios antes de confiar en él. En el paper, un verificador no ajustado al tráfico resultó perjudicial en SearchQueries (§5.4) y uno afinado dejó de ser útil con deriva de tráfico real (§5.8).
+- Las etiquetas de los conjuntos de benchmark son ruidosas, especialmente en casi duplicados (similitud ≥ 0,97); las tasas de error absolutas del paper son cifras de etiqueta de benchmark (errata del 27-09-2026).
+- Fácil de engañar de forma deliberada: en pares manipulados (negación, números, entidades o acciones intercambiadas), el checkpoint de LmArena afinado de la misma forma aceptó erróneamente el 87,6 % (Paper C, DOI 10.5281/zenodo.22661311); este checkpoint no se probó en ese escenario. No debe usarse como filtro de seguridad frente a entradas adversariales.
+- Riesgo de alucinación no aplica como modelo generativo, pero sí el riesgo de aceptar reutilizaciones incorrectas si el umbral no está calibrado.
+- Es un checkpoint de investigación para reproducir el paper, no el modelo del servicio comercial CacheVerifier.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ChengyouXin/cacheverifier-searchqueries
-- Repositorio de la investigación (CacheVerifier): https://github.com/imxinchengyou/CacheVerifier
-- Documento de licencias de modelos preentrenados: https://github.com/imxinchengyou/CacheVerifier/blob/main/results/PRETRAINED_MODELS.md
+- Hugging Face: https://huggingface.co/ChengyouXin/cacheverifier-searchqueries
+- Repositorio de investigación CacheVerifier: https://github.com/imxinchengyou/CacheVerifier
+- Términos de modelos preentrenados: https://github.com/imxinchengyou/CacheVerifier/blob/main/results/PRETRAINED_MODELS.md
 - Servicio CacheVerifier: https://www.cacheverifier.com
+- Página de transparencia: https://www.cacheverifier.com/transparency
+- FAQ: https://www.cacheverifier.com/faq
+- Paper (DOI): https://doi.org/10.5281/zenodo.22660440
+- Paper C (DOI): https://doi.org/10.5281/zenodo.22661311
+- Conjunto de datos: https://huggingface.co/vCache/SemBenchmarkSearchQueries
 - Modelo base: https://huggingface.co/cross-encoder/ms-marco-MiniLM-L6-v2
-- Documentación de Sentence Transformers: https://sbert.net
 - Documentación de Cross Encoder: https://www.sbert.net/docs/cross_encoder/usage/usage.html
-- Repositorio de Sentence Transformers: https://github.com/huggingface/sentence-transformers
-- Cross Encoders en Hugging Face: https://huggingface.co/models?library=sentence-transformers&other=cross-encoder
-- Paper de referencia (arXiv 1908.10084): https://arxiv.org/abs/1908.10084
-- Perfil del autor: https://huggingface.co/ChengyouXin
+- Repositorio sentence-transformers: https://github.com/huggingface/sentence-transformers

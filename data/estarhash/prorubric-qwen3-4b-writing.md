@@ -2,87 +2,90 @@
 
 ## Resumen
 
-ProRubric-Qwen3-4B-Writing es un checkpoint de ajuste fino por refuerzo (RL) sobre el modelo base Qwen/Qwen3-4B, desarrollado por EstarHash en el marco del método ProRubric descrito en el artículo "Scoring Higher, Answering Worse: Mitigating Reward Hacking in Rubric-Based RL via Protocol-Level Rubrics" (arXiv:2609.38847). El modelo está especializado en el dominio de escritura (Writing) y se entrena con PPO/GRPO mediante la librería verl v0.8.0, con semilla 42 y en el paso 300 de RL.
+ProRubric-Qwen3-4B-Writing es un checkpoint de ajuste fino por refuerzo (RL) publicado por EstarHash sobre el modelo base Qwen/Qwen3-4B. Se trata de la version oficial del metodo ProRubric para el dominio de escritura (Writing), entrenada con semilla 42 durante 300 pasos de RL, y asociada al articulo "Scoring Higher, Answering Worse: Mitigating Reward Hacking in Rubric-Based RL via Protocol-Level Rubrics" (ICLR 2027, arXiv:2609.38847).
 
-El problema que aborda es el reward hacking en el RL basado en rúbricas: cuando un modelo aprende a maximizar la puntuación de una rúbrica sin mejorar la calidad real de sus respuestas. ProRubric propone rúbricas a nivel de protocolo con dimensiones conjuntivas y cláusulas de fallo explícitas, de modo que el modelo no pueda satisfacer la rúbrica parcialmente y aun así obtener recompensa. Este checkpoint concreto aplica dicho método al dominio de la escritura.
+El modelo aborda un problema concreto del entrenamiento con rubricas: el reward hacking, por el cual el modelo aprende a maximizar la puntuacion de la rubrica sin mejorar la calidad real de la respuesta. ProRubric propone dimensiones de rubrica a nivel de protocolo, conjuntivas y con clausulas de fallo explicitas, para penalizar atajos. El checkpoint resultante es un modelo de 4.022.468.096 parametros (aproximadamente 4B) en formato safetensors, con licencia Apache 2.0 y un tamano de repositorio de 8,1 GB.
 
-Con 4.022.468.096 parámetros (aproximadamente 4B), pesos en safetensors y licencia Apache 2.0, el modelo hereda la arquitectura transformer densa de Qwen3-4B. Es relevante para investigadores interesados en alineación mediante RL, mitigación de reward hacking y evaluación por rúbricas, así como para desarrolladores que necesiten un modelo de 4B especializado en generación de texto escrito en un entorno de recursos moderados.
+Su relevancia es doble: por un lado, sirve como referencia reproducible del metodo ProRubric en un dominio acotado como la escritura; por otro, permite a desarrolladores e investigadores evaluar si el enfoque de rubricas a nivel de protocolo reduce efectivamente el reward hacking frente a rubricas convencionales sobre un modelo denso de 4B manejable en hardware de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen/Qwen3-4B) |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-4B); detalles internos no disponibles en la informacion proporcionada |
+| Parametros totales | 4.022.468.096 (~4B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; cuantizaciones GGUF/AWQ/INT8 no publicadas por el autor) |
+| Idiomas soportados | No disponible en la informacion proporcionada (el campo de idiomas del Hub figura como no disponible; hereda el comportamiento multilingue del Qwen3-4B base, sin confirmacion del autor) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B, un transformer denso de aproximadamente 4B parámetros, y se ajusta mediante aprendizaje por refuerzo con PPO/GRPO usando verl v0.8.0 (semilla 42, paso 300). El método ProRubric introduce rúbricas a nivel de protocolo: dimensiones conjuntivas con cláusulas de fallo explícitas, diseñadas para impedir que el modelo obtenga recompensa satisfaciendo solo parcialmente los criterios de evaluación. El entrenamiento se orienta al dominio de escritura, aunque la model card no detalla la composición del dataset, el número de tokens de entrenamiento ni si hubo etapas adicionales de SFT o DPO.
+El modelo parte de Qwen/Qwen3-4B, un transformer denso de aproximadamente 4B parametros. Sobre ese base se aplica un ajuste fino por refuerzo con PPO/GRPO implementado en `verl` v0.8.0, con semilla 42 y 300 pasos de RL. El metodo ProRubric emplea dimensiones de rubrica conjuntivas a nivel de protocolo, es decir, requisitos que deben cumplirse simultaneamente, acompanadas de clausulas de fallo explicitas. El objetivo es desincentivar que la politica optimice la puntuacion del evaluador sin mejorar la respuesta, un fenomeno documentado en el articulo como "scoring higher, answering worse".
 
-La innovación técnica destacable es precisamente el diseño de la recompensa: en lugar de rúbricas aditivas fáciles de explotar, se emplean protocolos conjuntivos que penalizan explícitamente los modos de fallo, atacando el fenómeno del reward hacking documentado en el artículo asociado. No se dispone de información sobre detalles de atención, decodificación especulativa u otras optimizaciones de inferencia en la documentación proporcionada.
+La innovacion tecnica principal es, por tanto, de diseno del reward y no de arquitectura: se modifica la construccion de la rubrica para que los atajos de puntuacion queden penalizados de forma explicita. No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset de prompts, el uso de DPO/RLHF adicional ni detalles de la funcion de recompensa mas alla de la referencia al articulo.
 
 ## Capacidades
 
-- Generación de texto en el dominio de escritura, con alineación orientada a rúbricas de calidad.
-- Razonamiento y respuesta a instrucciones heredados del modelo base Qwen3-4B.
-- Entrenamiento con RL (PPO/GRPO) orientado a reducir el reward hacking en evaluaciones por rúbricas.
-- Capacidades multilingües: no disponibles en la información proporcionada (el modelo base Qwen3-4B es multilingüe, pero no se confirma el alcance tras el ajuste).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, visión o audio: no disponible en la información proporcionada.
+- Generacion de texto en el dominio de escritura, que es el dominio especifico de este checkpoint.
+- Razonamiento y generacion de codigo y matematicas heredados del Qwen3-4B base, aunque el ajuste RL se ha realizado solo en el dominio Writing y no se han publicado evaluaciones que confirmen el mantenimiento de esas capacidades.
+- Soporte de tool calling / function calling: no confirmado en la informacion proporcionada para este checkpoint.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion proporcionada para este checkpoint.
+- Capacidades multilingues: no confirmadas por el autor; el campo de idiomas del Hub esta vacio.
+- Modo de razonamiento con etiquetas think: no confirmado en la informacion proporcionada para este checkpoint.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Investigación en alineación por RL: el checkpoint sirve como referencia reproducible (semilla 42, paso 300) para estudiar reward hacking y comparar rúbricas aditivas frente a protocolos conjuntivos en tareas de escritura.
-- Evaluación de calidad de redacción: puede emplearse para generar textos sujetos a rúbricas de escritura y analizar si el modelo satisface criterios de forma genuina o superficial.
-- Generación de contenido escrito asistido: redacción de borradores, resúmenes y textos expositivos en un modelo de 4B desplegable en hardware de gama media.
-- Reproducción de experimentos del artículo: al estar publicados el código (github.com/Estrellajer/ProRubric) y el checkpoint, permite replicar el paso 300 del entrenamiento en el dominio Writing.
-- Base para ajustes posteriores: punto de partida para experimentos de RL o SFT en dominios específicos de escritura con licencia Apache 2.0.
-- Despliegue en entornos con recursos limitados: con 4B parámetros y pesos safetensors, es viable en GPU de consumo para prototipos de generación de texto.
-- Estudio de robustez ante rúbricas: análisis de cómo responde el modelo a criterios de evaluación con cláusulas de fallo explícitas.
+- Evaluacion de metodos de RL con rubricas: el checkpoint permite reproducir el paso 300 del entrenamiento ProRubric en el dominio Writing y comparar tasas de reward hacking frente a rubricas convencionales, usando el codigo de github.com/Estrellajer/ProRubric.
+- Generacion de textos con requisitos verificables: en tareas donde la calidad se define por una lista de criterios conjuntivos (por ejemplo, un informe que debe incluir tesis, evidencia y contraargumento), el modelo ha sido entrenado para cumplir todos los requisitos en lugar de satisfacer solo el mas facil de puntuar.
+- Redaccion tecnica con listas de comprobacion: integrado en un pipeline que valide cada clausula de la rubrica sobre la salida, el modelo puede generar borradores de documentacion que cumplan requisitos formales explicitos.
+- Investigacion sobre alineamiento y evaluacion automatica: util como linea base de 4B para estudiar como cambia la distribucion de respuestas cuando se pasa de rubricas por dimension a rubricas por protocolo con clausulas de fallo.
+- Prototipado en hardware de consumo: al ser un modelo de 4B en safetensors, puede ejecutarse en una GPU consumer para experimentos de investigacion sin acceso a clusters.
+- Generacion de respuestas para conjuntos de evaluacion: sirve para producir candidatos en tareas de escritura que luego se puntuan con un juez LLM, comparando el efecto del ajuste RL sobre la puntuacion y sobre la calidad percibida.
+- Fine-tuning posterior en dominios de escritura especificos: al estar bajo Apache 2.0 y en safetensors, puede usarse como punto de partida para ajustes supervisados adicionales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni metricas del dominio Writing; solo referencia el articulo asociado, cuyos resultados no se reproducen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16/BF16, aproximadamente 8 GB solo para pesos (4.022 millones de parámetros), más overhead de activaciones y caché KV; en cuantización de 8 bits, en torno a 4-5 GB; en 4 bits, alrededor de 2,5-3 GB (estimaciones teóricas, no confirmadas por el autor).
-- GPU recomendadas: A100, H100 o L40S para inferencia en precisión completa con lotes grandes; RTX 4090, RTX 3090 o RTX 4080 para FP16 con contexto moderado.
-- Cabe en GPU de consumo: sí, en tarjetas con 8-12 GB o más si se usa cuantización; en FP16 conviene disponer de al menos 12-16 GB para margen.
-- Opciones de despliegue: vLLM, TGI, llama.cpp u Ollama (previa conversión a GGUF), y transformers con PyTorch. El formato publicado es safetensors.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 8-9 GB solo para pesos, mas KV cache y activaciones; en la practica, alrededor de 10-12 GB para contextos moderados.
+- VRAM estimada en cuantizacion de 8 bits: aproximadamente 4-5 GB de pesos.
+- VRAM estimada en cuantizacion de 4 bits: aproximadamente 2,5-3 GB de pesos.
+- GPU recomendadas para BF16: A100 40GB, H100, L40S o RTX 4090 (24 GB) con margen amplio.
+- Cabe en GPU consumer: si, en RTX 4090, RTX 3090, RTX 4080 y, con cuantizacion de 4 bits, en GPUs de 8 GB como RTX 3070 o RTX 4060.
+- Opciones de despliegue: vLLM y TGI para servido en produccion; llama.cpp y Ollama si se generan cuantizaciones GGUF a partir de los safetensors; transformers para inferencia de referencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| ProRubric-Qwen3-4B-Writing | 4,02B | No disponible | Apache 2.0 | Ajuste RL con ProRubric en dominio Writing |
-| Qwen/Qwen3-4B | ~4B | No disponible en esta ficha | Apache 2.0 | Modelo base sin ajuste RL específico |
-| Alternativas de 4B para escritura | No disponible | No disponible | No disponible | No se dispone de datos comparativos de rendimiento |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ProRubric-Qwen3-4B-Writing | ~4B | No disponible | RL con rubricas a nivel de protocolo (dominio Writing) | Apache 2.0 | Hugging Face (27 descargas) |
+| Qwen/Qwen3-4B | ~4B | No disponible en la informacion proporcionada | Modelo base generalista | Apache 2.0 | Hugging Face |
+| Otros checkpoints RL sobre Qwen3-4B | ~4B | No disponible | RL con rubricas convencionales | Variable | No disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
+La comparativa se limita al modelo base porque la informacion proporcionada no incluye resultados numericos de alternativas. La diferencia principal frente a Qwen3-4B es el ajuste RL en el dominio Writing con el metodo ProRubric; no hay datos publicados que cuantifiquen la mejora.
 
 ## Limitaciones y advertencias
 
-- Especialización estrecha: el checkpoint está entrenado para el dominio Writing y puede degradar el rendimiento en otras tareas respecto al modelo base.
-- Riesgo de alucinación: inherente a los modelos de 4B; no se han publicado evaluaciones de factualidad.
-- Sesgos conocidos: no documentados en la model card; probablemente hereda los sesgos del corpus de entrenamiento de Qwen3-4B.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto efectiva ni los idiomas soportados tras el ajuste.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-4B y citar el artículo asociado.
-- Checkpoint intermedio: corresponde al paso 300 de RL con semilla 42; no se garantiza que sea el punto óptimo de convergencia.
-- Madurez limitada: 33 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en producción.
-- No se documentan capacidades de tool calling, agentes ni modo thinking, por lo que no deben asumirse en producción.
+- El ajuste RL se ha realizado exclusivamente en el dominio Writing; el rendimiento en codigo, matematicas o razonamiento general puede haberse degradado respecto al base y no hay evaluaciones publicadas que lo confirmen.
+- No se han publicado datos sobre sesgos; al heredar el base Qwen3-4B, es previsible que arrastre sus sesgos, pero no hay analisis especifico.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el entrenamiento con rubricas de escritura no garantiza fidelidad factual.
+- Longitud de contexto no documentada en la model card; no debe asumirse la del base sin verificacion.
+- Idiomas soportados no documentados; el campo de idiomas del Hub esta vacio.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo se publica como checkpoint de investigacion (paso 300 de RL, semilla 42) sin garantias de robustez en produccion.
+- El numero de descargas (27) y de likes (0) indica una adopcion muy baja; no hay evidencia comunitaria de estabilidad.
+- La model card no incluye instrucciones de prompt, plantilla de chat ni hiperparametros de inferencia recomendados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/EstarHash/ProRubric-Qwen3-4B-Writing
-- Artículo: https://arxiv.org/abs/2609.38847
-- Código: https://github.com/Estrellajer/ProRubric
+- Articulo (OpenReview, ICLR 2027): https://openreview.net/forum?id=hNBtS0z51X
+- Articulo (arXiv): https://arxiv.org/abs/2609.38847
+- Codigo: https://github.com/Estrellajer/ProRubric
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B

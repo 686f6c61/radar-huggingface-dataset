@@ -2,103 +2,104 @@
 
 ## Resumen
 
-Geode-ACE-Step-1.5-turbo es un paquete de pesos derivado de ACE-Step 1.5 turbo (desarrollado por ACE Studio y StepFun) y adaptado por Maximilian228 para Geode, una aplicación Android que ejecuta modelos de generación musical directamente en el dispositivo. No es un modelo nuevo: los pesos son los del checkpoint original de ACE-Step 1.5 turbo, reorganizados y cuantizados para el motor de inferencia de Geode.
+Geode-ACE-Step-1.5-turbo es una conversión optimizada del modelo de generación musical ACE-Step 1.5 Turbo (desarrollado por ACE Studio y StepFun) para su ejecución en dispositivos Android mediante la aplicación Geode. El paquete redistribuye el DiT (Diffusion Transformer) turbo cuantizado a int8, junto con el resto de componentes en int8 y 16 bits, para que la generación de música por texto funcione íntegramente en el teléfono sin depender de la nube.
 
-El paquete contiene la variante turbo del DiT (Diffusion Transformer) de ACE-Step 1.5, configurada para 8 pasos de muestreo sin guidance, lo que reduce el tiempo de generación frente a la variante sft. El repositorio ocupa 6,1 GB e incluye pesos en bf16 y en int8 con escalas por bloque, además de un manifiesto JSON con tamaños, hashes SHA-256 y la configuración del sampler.
+La relevancia de esta ficha radica en que demuestra que un modelo de difusión para audio de cierta complejidad puede ejecutarse en hardware móvil con aceleración NPU (Hexagon), GPU o CPU, logrando una canción de 30 segundos en aproximadamente 18 segundos en un Snapdragon 8 Elite (una medición con el paquete NPU completo). Además, la licencia MIT permite el uso comercial de las canciones generadas.
 
-Su relevancia radica en que permite generar canciones completas en un teléfono Android moderno (por ejemplo, 30 segundos de audio en unos 50 s en un Snapdragon 8 Elite) con licencia MIT, lo que habilita el uso comercial de las canciones generadas. Requiere el paquete compartido `acestep-1.5/` (planner, encoders y decoder de audio) publicado en otro repositorio del mismo autor.
+El tamaño del repositorio es de 14,1 GB, aunque los paquetes descargables individuales varían entre 1,71 GiB y 6,02 GiB según la variante (CPU/GPU, NPU o NPU completa). La arquitectura subyacente es un DiT con 8 pasos de muestreo sin guía (guidance-free) y desplazamiento temporal (shift) de 3.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer) de ACE-Step 1.5, variante turbo; requiere planner, encoders y decoder de audio del paquete `acestep-1.5/` |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 (normas, modulaciones, embeddings temporales, convoluciones de patch), int8 con escalas por bloque (matrices por paso, `dit_turbo_r8.bin`), bf16 opcional para el modo "most exact diffusion (fp16)" (`dit_turbo_f16.bin`) |
-| Idiomas soportados | no disponible (la model card no lista idiomas; el modelo es text-to-audio) |
+| Arquitectura | DiT (Diffusion Transformer) turbo, con planner, encoders y decoder de sonido como componentes separados |
+| Parámetros totales | No disponible (el paquete principal DiT turbo ocupa 1,71 GiB en disco, pero no se declara el número de parámetros) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | int8 (r8 con escalas por bloque, re-cuantizado con GPTQ en la versión 2026-12-02), bf16 (componentes no muestreados), fp16 opcional (matrices en `dit_turbo_f16.bin`) |
+| Idiomas soportados | No disponible en la model card; el modelo es de texto a audio y no se especifican idiomas de entrada |
 | Licencia | MIT |
-| Formato de pesos | `.bin` propietario del motor de Geode (`dit_turbo.bin`, `dit_turbo_r8.bin`, `dit_turbo_f16.bin`) y manifiesto `geode.json` / `geode.v2.json` |
+| Formato de pesos | `.bin` propietario de Geode (`dit_turbo.bin`, `dit_turbo_r8.bin`, `dit_turbo_f16.bin`), más `geode.json` / `geode.v2.json` como manifiesto |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura de ACE-Step 1.5: un Diffusion Transformer (DiT) que opera como etapa de difusión dentro de un pipeline text-to-audio que incluye un planner, encoders de condicionamiento y un decoder de audio. La variante turbo está ajustada para 8 pasos de muestreo con shift 3 y sin guidance, lo que la hace varias veces más rápida que la variante sft según la model card.
+La arquitectura se basa en un Diffusion Transformer (DiT) que actúa como generador principal de audio. El paquete incluye además un planner, encoders de texto y un decoder de sonido, que en la aplicación Geode se empaquetan por separado (el paquete compartido `acestep-1.5/`). El muestreo turbo emplea 8 pasos sin guidance y un shift de 3, lo que reduce el coste computacional frente a la variante sft del modelo base. Las matrices por paso se han cuantizado a int8 con escalas por bloque (r8), y el resto de tensores (normas, tablas de modulación, embeddings temporales, convoluciones de parche) se mantienen en bf16.
 
-Los pesos corresponden al checkpoint original de ACE-Step 1.5 turbo; el autor no ha reentrenado el modelo, sino que ha reorganizado los tensores para el motor de Geode y ha cuantizado las matrices por paso a int8 con escalas por bloque. El 2 de diciembre de 2026 se aplicó una recuantización con GPTQ usando Hessianas calculadas a partir de las entradas del DiT en los 8 pasos de muestreo sobre 26 canciones de ejemplo de ACE-Step. Según la model card, esta recuantización redujo el error por paso frente al DiT en fp32 (por ejemplo, de 7,0e-2 a 2,4e-2 en el paso 0 para `en_30`) y elevó la SNR de las canciones terminadas de 19,6 a 27,1 dB (`en_30`), de 23,2 a 32,9 dB (`uk_30`) y de 32,0 a 34,9 dB (`inst_30`).
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en ACE-Step 1.5.
+No se especifican detalles del entrenamiento original (número de tokens, composición del dataset, si hubo RLHF/DPO) en la model card. La innovación técnica destacable es la re-cuantización GPTQ realizada el 2026-12-02 sobre `dit_turbo_r8.bin`, usando Hessianos obtenidos de las entradas del DiT a lo largo de los 8 pasos de muestreo en 26 canciones de ejemplo de ACE-Step. Con ello se redujo el error por paso (en `en_30`, pasos 0/4/7: de 7,0e-2 / 4,6e-2 / 9,4e-3 a 2,4e-2 / 3,3e-2 / 6,6e-3) y se mejoró la SNR de las canciones finales frente al DiT fp32 (de 19,6 a 27,1 dB en `en_30`, de 23,2 a 32,9 dB en `uk_30`, y de 32,0 a 34,9 dB en `inst_30`).
 
 ## Capacidades
 
-- Generación de música y audio a partir de texto (pipeline `text-to-audio`).
-- Generación de canciones con letra y estilo: desde Geode 0.10.9, el modelo de chat de la aplicación puede escribir la letra y el estilo a partir de una idea del usuario.
-- Generación de pistas instrumentales (`inst_30` aparece en las métricas de la model card).
-- Ejecución en dispositivo (on-device) en Android, con reparto de etapas entre CPU, GPU y NPU (SDOT en CPU, HMX en Hexagon NPU, GPU por defecto).
-- Modo de difusión de mayor precisión con `dit_turbo_f16.bin` (opcional, 2,62 GiB).
-- Generación en modo agente dentro de Geode: el agente puede crear una canción cuando se le pide en un chat.
-- No se documentan capacidades de tool calling, razonamiento multilingüe ni visión.
+- Generación de música a partir de descripciones de texto (text-to-audio), con el pipeline `text-to-audio`.
+- Generación de canciones con letra y estilo: desde Geode 0.10.9, el modelo del chat puede escribir la letra y el estilo a partir de una idea, y el agente puede crear una canción cuando se le pide en una conversación.
+- Ejecución en dispositivo (on-device) en Android: cada etapa (planner, encoders, DiT y decoder de sonido) puede ejecutarse en CPU, GPU o NPU, con selección automática ("Auto").
+- Aceleración por NPU Hexagon en teléfonos Snapdragon compatibles con el motor nuevo de Geode (desde Geode 0.10.39), medido únicamente en un Snapdragon 8 Elite.
+- Muestreo rápido con 8 pasos sin guidance (variante turbo), varias veces más rápido que la variante sft.
+- Actualización incremental de los paquetes dentro de la app (desde Geode 0.10.13), incluyendo actualización in-place desde Geode 0.10.15 para no requerir espacio doble.
+- Soporte de cuantización int8 re-cuantizada con GPTQ para reducir el error de muestreo.
+- No se declaran capacidades de visión, audio de entrada ni tool calling en la información disponible.
 
 ## Casos de uso
 
-- Generación de canciones en el móvil sin conexión: la aplicación Geode ejecuta el pipeline completo en el teléfono; con el DiT turbo, una canción de 30 s tarda unos 50 s en un RedMagic 10 Pro (Snapdragon 8 Elite, presupuesto de memoria de 7 GB), lo que permite crear música en movilidad sin depender de la nube.
-- Creación de pistas instrumentales para vídeo o podcast: el modelo genera audio instrumental (la model card reporta métricas para `inst_30`) que puede usarse como música de fondo en contenido propio, con la ventaja de la licencia MIT para uso comercial.
-- Prototipado rápido de ideas musicales: el modo turbo con 8 pasos sin guidance permite iterar sobre letra y estilo en menos de un minuto por pista de 30 s, adecuado para explorar variaciones antes de una producción más cuidada.
-- Aplicaciones Android de creación musical integradas: desarrolladores que quieran incorporar generación de música a una app pueden empaquetar estos pesos con el motor de Geode y los paquetes compartidos `acestep-1.5/`, con actualizaciones incrementales de archivos desde Geode 0.10.13.
-- Generación de jingles o sintonías cortas para proyectos personales o comerciales: la licencia MIT permite usar las canciones generadas comercialmente, según la model card.
-- Flujos asistidos por agente en chat: en Geode 0.10.9 o superior, un agente puede redactar letra y estilo y lanzar la generación de la canción a petición del usuario dentro de una conversación.
-- Evaluación de modelos de audio en dispositivo para investigación: el paquete permite medir latencia, calidad (SNR frente a fp32) y consumo de memoria en hardware móvil concreto, como documenta el autor con sus mediciones.
+- Generación de música en el propio teléfono sin conexión: el paquete completo se descarga en el móvil y la app Geode ejecuta todas las etapas localmente, lo que permite crear canciones en un Android sin enviar datos a la nube.
+- Composición rápida de bandas sonoras o sintonías: con el DiT turbo de 8 pasos, una canción de 30 segundos tarda unos 18 segundos en un Snapdragon 8 Elite (paquete NPU completo, una medición), lo que hace viable generar varias propuestas en una sesión de trabajo.
+- Aplicaciones de creación musical asistida por chat: desde Geode 0.10.9, el usuario describe una idea y el modelo del chat redacta la letra y el estilo, y el agente puede lanzar la generación de la canción cuando se le solicita.
+- Prototipado de música comercial: la licencia MIT permite usar comercialmente las canciones generadas, por lo que es adecuado para pequeños estudios o creadores que necesiten pistas originales sin restricciones de licencia.
+- Integración en flujos de creación de contenido para redes sociales o vídeo corto: canciones de 30 a 150 segundos generadas en el dispositivo (150 s en 150 s con turbo en el Snapdragon 8 Elite) encajan con piezas breves para vídeo.
+- Investigación en modelos de difusión para audio en dispositivos móviles: el paquete y la documentación de la re-cuantización GPTQ sirven como referencia reproducible para estudiar cuantización int8 con escalas por bloque en DiT de audio.
+- Demostración educativa de inferencia NPU móvil: el paquete `acestep-1.5-turbo-npu-whole/` reúne todo lo necesario para el NPU en una sola descarga, lo que simplifica talleres y pruebas de concepto sobre aceleración Hexagon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La model card sí incluye métricas internas de calidad y latencia:
+No se han publicado resultados de benchmarks en la información disponible (no se aportan cifras de MMLU, HumanEval, GSM8K ni métricas estándar de generación musical). Los únicos datos de rendimiento son mediciones internas de la model card:
 
-| Metrica | Valor |
+| Medición | Valor |
 |---|---|
-| Error por paso frente a DiT fp32 (pasos 0/4/7, `en_30`) | 7,0e-2 / 4,6e-2 / 9,4e-3 antes de recuantizar; 2,4e-2 / 3,3e-2 / 6,6e-3 tras GPTQ |
-| SNR de canciones terminadas frente a DiT fp32 (`en_30`) | 19,6 dB antes; 27,1 dB tras GPTQ |
-| SNR de canciones terminadas frente a DiT fp32 (`uk_30`) | 23,2 dB antes; 32,9 dB tras GPTQ |
-| SNR de canciones terminadas frente a DiT fp32 (`inst_30`) | 32,0 dB antes; 34,9 dB tras GPTQ |
-| Latencia, canción de 30 s (RedMagic 10 Pro, Auto) | ~50 s con turbo; 78 s con ACE-Step 1.5 sft |
-| Latencia, canción de 150 s (RedMagic 10 Pro, Auto) | 150 s con turbo; 283 s con sft |
+| Canción de 30 s, Snapdragon 8 Elite, Auto (turbo) | ~50 s |
+| Canción de 30 s, Snapdragon 8 Elite, Auto (sft) | ~78 s |
+| Canción de 150 s, Snapdragon 8 Elite, Auto (turbo) | 150 s |
+| Canción de 150 s, Snapdragon 8 Elite, Auto (sft) | 283 s |
+| Canción de 30 s, paquete `acestep-1.5-turbo-npu-whole/` (Snapdragon 8 Elite) | 18 s (una ejecución) |
+| SNR frente a DiT fp32 tras re-cuantización GPTQ | 27,1 dB (`en_30`), 32,9 dB (`uk_30`), 34,9 dB (`inst_30`) |
+| Error por paso (re-cuantización GPTQ, `en_30`, pasos 0/4/7) | 2,4e-2 / 3,3e-2 / 6,6e-3 |
 
 ## Requisitos de hardware
 
-- Tamaño del paquete turbo: 1,71 GiB (`dit_turbo.bin` + `dit_turbo_r8.bin`), más 2,62 GiB opcionales si se usa `dit_turbo_f16.bin`.
-- Requiere además el paquete compartido `acestep-1.5/` (planner, encoders y decoder de audio) de Maximilian228/Geode-ACE-Step-1.5, que Geode descarga automáticamente si falta.
-- Hardware de referencia: RedMagic 10 Pro con Snapdragon 8 Elite y un presupuesto de memoria de 7 GB, con selección automática de CPU, GPU o NPU por etapa.
-- No se documenta compatibilidad con GPU de escritorio (A100, H100, RTX 4090) ni con motores de despliegue como vLLM, llama.cpp, Ollama o TGI; el formato `.bin` es específico del motor de Geode.
-- Latencia medida: ~50 s para 30 s de audio y 150 s para 150 s de audio con el DiT turbo en el dispositivo de referencia.
-- Actualizaciones incrementales disponibles desde Geode 0.10.13 (solo archivos cambiados) y actualización in-place desde Geode 0.10.15.
+- Ejecución on-device en Android: la app Geode está disponible en Google Play y en geode.tifu.xyz. El modelo ACE-Step 1.5 está en Geode 0.10.8 y versiones posteriores, dentro de la sección Music del hub de modelos.
+- Espacio de almacenamiento: el paquete `acestep-1.5-turbo/` ocupa 1,71 GiB y requiere además el paquete compartido `acestep-1.5/` (planner, encoders y decoder de sonido). El extra opcional `dit_turbo_f16.bin` suma 2,62 GiB. El paquete `acestep-1.5-turbo-npu/` ocupa 1,96 GiB y el `acestep-1.5-turbo-npu-whole/` 6,02 GiB. El repositorio completo en Hugging Face ocupa 14,1 GB.
+- Memoria: las mediciones se realizaron en un RedMagic 10 Pro con presupuesto de memoria de 7 GB.
+- Aceleración: CPU (SDOT), GPU y NPU Hexagon (HMX). La ruta NPU requiere un teléfono Snapdragon compatible con el motor de Geode 0.10.39 o superior; las mediciones se hicieron únicamente en un Snapdragon 8 Elite.
+- No se proporcionan requisitos de VRAM para GPU de escritorio, ni opciones de despliegue como vLLM, llama.cpp, Ollama o TGI. El formato de pesos es específico de Geode (`.bin` con manifiesto `geode.json` / `geode.v2.json`), por lo que no es directamente compatible con esos servidores.
+- Latencia y throughput estimados: ver tabla de benchmarks (30 s de canción en ~18 s con el paquete NPU completo; ~50 s con turbo en Auto; 150 s de canción en 150 s con turbo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Geode-ACE-Step-1.5-turbo | no disponible | no disponible | 30 s de audio en ~50 s en Snapdragon 8 Elite (turbo) | MIT | Paquete para Geode (Android) |
-| ACE-Step 1.5 sft (base) | no disponible | no disponible | 30 s de audio en 78 s en el mismo dispositivo | MIT | Referenciado como base del pipeline |
-| ACE-Step 1.5 turbo original | no disponible | no disponible | Varias veces más rápido que sft según la model card | MIT | Repositorio ACE-Step/Ace-Step1.5 |
+| Geode-ACE-Step-1.5-turbo (esta ficha) | No disponible (DiT turbo 1,71 GiB) | No disponible | 30 s de canción en ~18 s (NPU, Snapdragon 8 Elite) / ~50 s (Auto) | MIT | Hugging Face y app Geode (Android) |
+| ACE-Step 1.5 (sft, original) | No disponible | No disponible | 30 s de canción en ~78 s (Snapdragon 8 Elite, Auto) | MIT | Hugging Face (`ACE-Step/Ace-Step1.5`) y GitHub |
+| Geode-ACE-Step-1.5 (paquete compartido) | No disponible | No disponible | No disponible | MIT | Hugging Face (`Maximilian228/Geode-ACE-Step-1.5`) y app Geode |
 
-No se dispone de datos de otros modelos comparables de generación musical en dispositivo en la información proporcionada.
+No se dispone de datos de otros modelos comparables de generación musical en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: necesita el paquete compartido `acestep-1.5/` (planner, encoders, decoder) para funcionar; sin él, el paquete turbo no genera audio por sí solo.
-- Los pesos están en formato propietario de Geode (`.bin`), por lo que no son directamente utilizables en otros motores de inferencia sin conversión.
-- La cuantización int8 introduce error frente al DiT en fp32; la model card reporta SNR de 27,1 a 34,9 dB según el caso tras la recuantización GPTQ, pero no se documenta el impacto perceptual de forma independiente.
-- No se han publicado evaluaciones de sesgos, alucinación (en el sentido de letras o estilos incoherentes) ni calidad subjetiva por parte de terceros.
-- La model card no lista idiomas soportados; las métricas mencionan casos `en_30`, `uk_30` e `inst_30`, pero no se detalla la cobertura lingüística.
-- La licencia MIT permite uso comercial de las canciones según la model card, pero conviene revisar el archivo NOTICE y la licencia del modelo base ACE-Step 1.5 para confirmar obligaciones de atribución.
-- El rendimiento medido corresponde a un único dispositivo (RedMagic 10 Pro); en teléfonos con menos memoria o NPU menos capaz la latencia y la viabilidad pueden variar.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor no es el desarrollador original de ACE-Step.
+- Sesgos conocidos: no se documentan sesgos específicos en la model card. Al ser un modelo de generación musical entrenado con datos no descritos, pueden aparecer sesgos de estilo o idioma no documentados.
+- Riesgo de alucinación: no se documenta; en un modelo de texto a audio el riesgo se manifiesta como letras o estructuras musicales incoherentes con la petición, pero no hay mediciones al respecto.
+- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto en la model card. Las mediciones de calidad cubren ejemplos `en_30`, `uk_30` e `inst_30`, pero no se garantiza el comportamiento en otros idiomas o condiciones.
+- Restricciones de licencia: la licencia es MIT, por lo que las canciones generadas pueden usarse comercialmente. No se indican restricciones adicionales más allá del aviso NOTICE del repositorio.
+- Dependencia del ecosistema Geode: los pesos están en formato propietario `.bin` con manifiesto `geode.json` / `geode.v2.json`; no son directamente utilizables con vLLM, llama.cpp, Ollama ni TGI.
+- La ruta NPU solo está medida en un Snapdragon 8 Elite y requiere Geode 0.10.39 o superior; el rendimiento en otros teléfonos Snapdragon no está verificado.
+- La cifra de 18 s para una canción de 30 s con el paquete NPU completo corresponde a una única ejecución, no a una media.
+- La re-cuantización GPTQ del 2026-12-02 se recomienda aplicar desde Geode 0.10.13 y versiones posteriores; versiones anteriores usan la cuantización previa con peor SNR.
+- El repositorio tiene un tamaño de 14,1 GB, lo que exige espacio considerable y gestión cuidadosa de las actualizaciones in-place en dispositivos con almacenamiento limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Maximilian228/Geode-ACE-Step-1.5-turbo
-- Paquete compartido: https://huggingface.co/Maximilian228/Geode-ACE-Step-1.5
-- Modelo base: https://huggingface.co/ACE-Step/Ace-Step1.5
-- Repositorio ACE-Step 1.5: https://github.com/ace-step/ACE-Step-1.5
+- Hugging Face del modelo: https://huggingface.co/Maximilian228/Geode-ACE-Step-1.5-turbo
+- Paquete compartido Geode-ACE-Step-1.5: https://huggingface.co/Maximilian228/Geode-ACE-Step-1.5
+- Modelo base ACE-Step 1.5: https://huggingface.co/ACE-Step/Ace-Step1.5
+- Repositorio GitHub de ACE-Step 1.5: https://github.com/ace-step/ACE-Step-1.5
 - Organización ACE-Step en Hugging Face: https://huggingface.co/ACE-Step
-- Aplicación Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
-- Sitio de Geode: https://geode.tifu.xyz
-- Paper citado (arXiv 2602.00744): referencia en la model card, sin enlace directo proporcionado
+- App Geode en Google Play: https://play.google.com/store/apps/details?id=xyz.tifu.geode
+- Sitio web de Geode: https://geode.tifu.xyz
+- Referencia arXiv del modelo original: arXiv 2602.00744

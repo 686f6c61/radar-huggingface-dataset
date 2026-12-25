@@ -1,112 +1,96 @@
 # EagerBeager/laya-edw-s1
 
 ## Resumen
+Laya-EDW-S1 (v0.5.0) es un modelo de decisión no autorregresivo de 322 millones de parámetros, afinado y calibrado por InfoLabs para el ecosistema de publicación y MDM semántico django-edw / edw-publisher. Se construye sobre convaiinnovations/laya-multilingual (encoder jhu-clsp/mmBERT-base más una cabeza de decisión tipada de dos capas) y evalúa estados estructurados JSON o texto contra cuestionarios dinámicos de tipo choice, noul y score en un único forward pass, sin generación de texto.
 
-Laya-EDW-S1 (v0.4.1) es un modelo de decision no autorregresivo de tipo "System-One" con 321.908.998 parametros, desarrollado por InfoLabs y publicado bajo el identificador `EagerBeager/laya-edw-s1`. Se construye sobre `convaiinnovations/laya-multilingual` (encoder `jhu-clsp/mmBERT-base` con una cabeza de decision tipada de 2 capas) y esta especializado en clasificacion zero-shot, enrutado de taxonomias editoriales y triaje de formularios web sin datos personales (zero-PII).
-
-Su propuesta tecnica consiste en evaluar un estado estructurado (JSON/texto) contra cuestionarios dinamicos con preguntas de tipo `choice`, `noul` y `score` en un unico forward pass, sin generacion de texto, sin fallos de parseo de JSON y sin alucinaciones. El modelo esta calibrado explicitamente (ECE de 0.0171 en el benchmark multitarea) y se distribuye en dos formatos: `safetensors` para PyTorch via la libreria `laya`, y ONNX en CPU (fp32 e int8) para despliegue en el worker `edw-publisher-ai-worker` con 0 MB de VRAM.
-
-Es relevante ahora porque cubre un nicho concreto de produccion: decisiones deterministas y auditables sobre textos largos (hasta 8.192 tokens) en mas de 100 idiomas, ejecutables enteramente en CPU, con licencia Apache 2.0 y sin puertos de red entrantes en el modo worker.
+Su relevancia radica en que sustituye el enrutado basado en LLM generativo por una clasificación zero-shot calibrada y determinista, con cero fallos de parseo JSON, cero alucinaciones y 0 MB de VRAM en modo ONNX sobre CPU. Está orientado a enrutado de taxonomías ontológicas, flujos editoriales y triaje de formularios web sin PII, con cobertura multilingüe de más de 100 idiomas y hasta 8.192 tokens de contexto en el encoder base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder no autorregresivo (mmBERT-base) con cabeza de decision tipada de 2 capas; paradigma "System-One" (single forward pass) |
+| Arquitectura | Encoder jhu-clsp/mmBERT-base + cabeza de decisión tipada de 2 capas (no autorregresiva, System-One) |
 | Parametros totales | 321.908.998 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 8.192 tokens |
-| Tipos de cuantizacion | ONNX fp32 (bundle con `.data`) y ONNX int8 cuantizado (`onnx/laya_s1_quant.onnx`, ~872 MB) |
-| Idiomas soportados | Ruso, ingles y multilingue (el modelo base declara mas de 100 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `safetensors` (raiz `model.safetensors`) y ONNX (`onnx/laya_s1_fp32.onnx` + `.data`, `onnx/laya_s1_quant.onnx`) |
-
-Datos adicionales del repositorio: tamano total de 3.5 GB, libreria `transformers`, pipeline `zero-shot-classification`, creado y actualizado el 2026-12-20, 0 descargas y 0 likes en el momento de la consulta.
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 8.192 tokens (según model card del encoder base) |
+| Tipos de cuantizacion | FP32 ONNX y QInt8 ONNX dinámico (~872 MB) |
+| Idiomas soportados | ru, en, multilingüe (más de 100 idiomas según model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors, ONNX (FP32 y QInt8) |
 
 ## Arquitectura y entrenamiento
+El modelo es un encoder transformer (mmBERT-base de JHU-CLSP) combinado con una cabeza de decisión tipada de dos capas que emite etiquetas para preguntas de tipo choice (clasificación multiclase), noul (sí/no/no sé) y score. No genera texto: evalúa el estado estructurado contra un cuestionario dinámico y devuelve decisiones calibradas en un solo forward pass, lo que elimina el parseo de salidas y la deriva generativa.
 
-El modelo parte de `convaiinnovations/laya-multilingual`, que combina el encoder `jhu-clsp/mmBERT-base` con una cabeza de decision tipada de dos capas. A diferencia de un modelo generativo, Laya-EDW-S1 no produce texto: recibe un estado (titulo, subtitulo, lead, texto) y un diccionario de `criteria` con nombres de rubrica y descripciones de ontologia, y devuelve directamente etiquetas y puntuaciones. Esto permite generalizar zero-shot a taxonomias arbitrarias sin reentrenar cabezas fijas de clasificacion, y admite logicas compuestas `OR`, `XOR` y `AND` sobre los criterios.
-
-El ajuste fino y la calibracion fueron realizados por InfoLabs para el ecosistema `edw-publisher` y `django-edw`. La model card reporta una mejora sustancial frente al modelo base en rubricacion editorial rusa multi-clase tipo XOR: la precision held-out pasa de 26.48% en `laya-multilingual` vanilla a 95.23% tras el ajuste fino, manteniendo probabilidades bien calibradas (ECE = 0.0171). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; al ser un modelo no generativo de clasificacion, no cabe esperar RLHF en el sentido habitual.
-
-La innovacion destacable es el paradigma "System-One": una unica pasada hacia adelante, sin decodificacion autoregresiva, con salidas calibradas y deterministas. El bundle ONNX fp32 presenta una diferencia maxima de logits de 9e-6 respecto a PyTorch, lo que indica una exportacion essentially exacta.
+El entrenamiento se realizó sobre un corpus Zero-PII de 11.671 documentos multitarea y 92.403 pares pregunta-respuesta compilados a partir de fuentes de medios online de código abierto, documentación de producto software y cuestionarios contrastivos de triaje de formularios web. Incluye supervisión de rutas jerárquicas MPTT de django-edw, atributos de término (ATTR_CHARACTERISTIC, ATTR_MARK), geo-enrutado municipal de 23 distritos y plantillas de presentación (LayoutTemplate). La calibración se reporta con ECE en el rango 0,0131-0,0355 en los conjuntos principales. No se detalla en la información disponible si hubo RLHF o DPO.
 
 ## Capacidades
-
-- Clasificacion zero-shot y de taxonomia destilada con logica `OR`, `XOR` y `AND`, leyendo nombres y descripciones de criterios desde el prompt en tiempo de inferencia.
-- Evaluacion de cuestionarios dinamicos con preguntas de tipo `choice`, `noul` y `score` en un solo forward pass.
-- Antispam de formularios web con prediccion conjunta de categoria de spam en 4 clases (`legitimate`, `commercial_promo`, `flood_gibberish`, `toxic_abuse`), intencion del remitente (`project_lead`, `news_tip`, `appeal_support`, `partnership_general`), puntuacion de prioridad y departamento o producto destino.
-- Operacion sobre payloads con PII eliminada mediante marcadores (`[EMAIL]`, `[PHONE]`, `[URL:domain]`).
-- Cumplimiento editorial: deteccion de copy comercial o promocional que requiere marcado publicitario (`erid` / ORD), puntuacion de densidad factual en escala 0..2 y etiquetado multietiqueta de competencias tecnicas y editoriales en perfiles CV de tipo `Person`.
-- Multilingue: ruso, ingles y mas de 100 idiomas heredados del encoder base.
-- No dispone de generacion de texto, tool calling, capacidades de agente, vision, audio ni modo de razonamiento explicito; su ambito es la decision clasificatoria.
+- Clasificación zero-shot contra cuestionarios dinámicos con tipos choice, noul y score.
+- Enrutado jerárquico de taxonomías (rutas MPTT con breadcrumbs de ancestros) y distinción entre rúbricas temáticas, características semánticas y marcas editoriales.
+- Decisión calibrada con métricas de ECE explícitas y abstención limpia en casos ambiguos o fuera de dominio.
+- Triaje de formularios web sin PII: detección de spam binaria y clasificación de intención en 4 vías.
+- Enrutado geográfico municipal (23 distritos) y de líneas de producto software B2B/B2G.
+- Enrutado de plantillas de presentación y features de layout.
+- Multilingüe (ru, en y más de 100 idiomas según el encoder base).
+- Inferencia en CPU con ONNX QInt8 (p50 = 69,9 ms, p95 = 79,3 ms en 12 hilos) y en GPU con FP32 ONNX o PyTorch.
+- No incluye generación de texto, tool calling ni razonamiento multi-paso; es un clasificador de decisión de un solo paso.
 
 ## Casos de uso
-
-- Triaje de formularios web en portales B2B/B2G: el modelo clasifica cada envio como legitimo, promocional, flood o abusivo y enruta al departamento o producto correcto en una sola pasada, sobre textos ya anonimizados con marcadores `[EMAIL]`, `[PHONE]` y `[URL:domain]`, lo que reduce la exposicion de datos personales en el pipeline.
-- Antispam en produccion con falso positivo nulo: la model card reporta F1 = 1.000 en la compuerta binaria con 0.0% de falsos positivos sobre consultas legitimas, un requisito habitual cuando un falso positivo supone perder una oportunidad comercial real.
-- Rubricacion editorial y cumplimiento publicitario: deteccion de textos que requieren marcado `erid`/ORD y puntuacion de densidad factual (0..2) para priorizar revision humana en redacciones con volumen alto de contenidos.
-- Enrutado de taxonomias personalizadas por portal: al leer los criterios desde el prompt, permite anadir nuevas categorias de portal sin reentrenar, con una precision zero-shot del 74.23% en taxonomias corporativas o de CV no vistas durante el ajuste.
-- Etiquetado de competencias en perfiles CV: asignacion multietiqueta de competencias de ingenieria y editoriales a fichas `Person` en el sistema de MDM semantico `django-edw`.
-- Clasificacion de pitches y solicitudes de entrada breve: enrutado de propuestas y mensajes cortos con una precision de 92.50% en el conjunto de evaluacion de 1.699 elementos.
-- Despliegue en entornos con restricciones de red o GPU: el worker ONNX en CPU funciona con 0 MB de VRAM y 0 puertos de red entrantes, adecuado para instalaciones on-premise de administraciones publicas o redacciones con infraestructura limitada.
-- Bucle de Active Learning: el checkpoint `safetensors` sirve como base limpia para seguir ajustando con trazas de decision (`AIDecisionTrace`) sobre dominios concretos.
+- Triaje de formularios web de contacto: el modelo clasifica cada envío en legítimo, promoción comercial, flood o abuso tóxico en un solo forward pass, con F1 = 1,000 en la puerta anti-spam binaria y 0,0 % de falsos positivos sobre consultas B2B/B2G legítimas.
+- Enrutado editorial en redacciones: asigna piezas a rúbricas L1-L3 de la jerarquía MPTT y distingue formatos (reportaje fotográfico, vídeo, entrevista, podcast, especial) usando las marcas ATTR_MARK, con 94,13 % de exactitud en el benchmark de rúbrica editorial.
+- Enrutado geográfico municipal: dirige incidencias o contenidos a uno de los 23 distritos con 94,86 % de exactitud y ECE de 0,0131, adecuado para portales de medios regionales.
+- Cumplimiento editorial y erid: verifica cumplimiento de requisitos regulatorios en textos completos dentro del flujo de publicación, con 94,13 % de exactitud en el conjunto de rúbrica y marcas.
+- Enrutado de líneas de producto B2B/B2G: clasifica consultas entrantes hacia la línea de producto o departamento correspondiente, con 100 % de exactitud en el conjunto de triaje departamental (419 ítems).
+- Decisión de layout y presentación: selecciona plantilla de vista y features de layout (view-layout, shape-length, shape-features) para el renderizado en edw-publisher.
+- Despliegue como worker CPU sin GPU: integración vía edw-ai-worker con ONNX QInt8, 0 MB de VRAM y sin puertos entrantes, apto para entornos con restricciones de hardware o de red.
+- Moderación de apelaciones y pitches cortos: clasifica solicitudes breves y Q&A de apelaciones con 92,79 % de exactitud y F1 noul de 0,8757.
 
 ## Benchmarks y rendimiento
 
-Resultados held-out reportados en la model card (v0.4.1):
-
-| Suite de evaluacion | Elementos held-out | Precision `choice` | Agreement | F1 `noul` | ECE (menor es mejor) |
+| Conjunto de evaluación (held-out disjunto por entidad) | Ítems | Exactitud choice | Agreement | F1 noul | ECE |
 |---|---:|---:|---:|---:|---:|
-| Benchmark multitarea global | 9.652 | 94.85% | 90.80% | 0.8284 | 0.0171 |
-| Rubricacion editorial de texto completo y cumplimiento `erid` | 6.891 | 95.23% | 90.89% | 0.8391 | 0.0229 |
-| Triaje de formularios web y enrutado departamental | 1.062 | 98.56% | 93.50% | No disponible | 0.0282 |
-| Enrutado de intake breve y pitches | 1.699 | 92.50% | 88.76% | 0.8284 | 0.0258 |
-| Transferencia zero-shot a taxonomias corporativas/CV no vistas | 502 | 74.23% | 76.29% | 0.5352 | 0.0700 |
+| Unified Multi-Portal Benchmark (v0.5.0) | 9.204 | 94,14 % | 90,35 % | 0,8542 | 0,0317 |
+| Regional Media & 23-District Geo Benchmark | 3.842 | 94,86 % | 93,75 % | 0,8879 | 0,0131 |
+| Full-Text Editorial Rubrication, Marks & erid Compliance | 7.197 | 94,13 % | 89,73 % | 0,8463 | 0,0355 |
+| Short Intake, Q&A Appeals & Pitch Routing | 1.574 | 92,79 % | 90,53 % | 0,8757 | 0,0322 |
+| Web-Form Triage & Departmental Routing | 419 | 100,0 % | 100,0 % | 1,0000 | 0,0320 |
+| Disjoint Live Portal Gold (publication + layout + person) | 45 | 77,78 % | 88,89 % (+33,3 pp) | 0,9231 | 0,1681 |
 
-Datos adicionales citados:
-
-- Compuerta binaria antispam en formularios web: F1 = 1.000, 100% de recall de spam, 0.0% de falsos positivos sobre consultas legitimas B2B/B2G y 96.67% de precision en intencion de 4 clases.
-- Comparacion con el modelo base en rubricacion editorial rusa multi-clase XOR: 26.48% (laya-multilingual vanilla) frente a 95.23% tras el ajuste fino.
-- En transferencia zero-shot a taxonomias no vistas, el modelo base registra 48.45% de precision y ECE 0.265, frente a 74.23% y ECE 0.0700 del modelo ajustado.
-- Latencia citada: aproximadamente 250-350 ms en CPU para el etiquetado de competencias en perfiles CV.
+- Puerta anti-spam binaria (GateProfile publisher_full): F1 = 1,000, 100 % de recall de spam, 0,0 % de falsos positivos y 100,0 % de exactitud en intención de 4 vías.
+- Inferencia CPU ONNX QInt8: p50 = 69,9 ms, p95 = 79,3 ms por pregunta en 12 hilos.
+- Fidelidad de exportación FP32 ONNX: max_logit_diff = 2e-6 frente a PyTorch.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: 0 MB en modo ONNX CPU; en GPU, el checkpoint `safetensors` de 321.9M parametros ocupa aproximadamente 1,3 GB en fp32 (cifra estimada a partir del numero de parametros, no publicada en la model card).
-- GPU recomendadas: no se especifican en la informacion disponible; el diseno prioriza ejecucion en CPU.
-- Compatibilidad con GPU de consumo: el modelo cabe en cualquier GPU de consumo moderna en fp32 o fp16 por su tamano (321.9M parametros), aunque el caso de uso declarado es CPU.
-- Opciones de despliegue: `laya` (PyTorch/safetensors), `transformers`, ONNX Runtime via `edw-publisher-ai-worker` (`pip install "edw-publisher[onnx]"`), con variantes fp32 y int8 (`--hf-onnx-variant int8`).
-- Latencia y throughput: 250-350 ms por evaluacion en CPU para el caso de etiquetado de CV; no se publican cifras de throughput agregado ni latencias para el resto de suites.
-- Requisitos de red: el worker ONNX opera con 0 puertos de red entrantes.
+- VRAM en modo CPU ONNX QInt8: 0 MB de GPU; el archivo QInt8 ocupa aproximadamente 872 MB en disco y en RAM.
+- VRAM en modo FP32 ONNX o PyTorch: no disponible explícitamente; con 322 M de parámetros en FP32 se estima en torno a 1,3 GB de pesos más overhead de activaciones (estimación, no dato del autor).
+- GPU recomendadas: no se especifican en la información disponible; el modelo está diseñado para ejecutarse en CPU y no requiere GPU.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos ~2 GB de VRAM en FP32 (estimación); en CPU no requiere GPU.
+- Opciones de despliegue: worker edw-ai-worker con ONNX (variantes int8 y fp32), librería laya con PyTorch/Safetensors, y exportación ONNX verificada por SHA-256.
+- Latencia y throughput: p50 = 69,9 ms y p95 = 79,3 ms por pregunta en CPU con 12 hilos (ONNX QInt8); throughput no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---:|---:|---|---|---|
-| Laya-EDW-S1 | 321.9M | 8.192 tokens | Clasificacion no autorregresiva calibrada (System-One) | Apache 2.0 | Hugging Face (`EagerBeager/laya-edw-s1`) |
-| convaiinnovations/laya-multilingual | No disponible | 8.192 tokens | Modelo base (encoder mmBERT + cabeza tipada) | No disponible | Hugging Face |
-| jhu-clsp/mmBERT-base | No disponible | No disponible | Encoder multilingue base | No disponible | Hugging Face |
+| Modelo | Parámetros | Contexto | Tarea principal | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Laya-EDW-S1 | 322 M | 8.192 tokens | Clasificación zero-shot calibrada, enrutado editorial y triaje | Apache-2.0 | Hugging Face (EagerBeager/laya-edw-s1) |
+| convaiinnovations/laya-multilingual (base) | no disponible | 8.192 tokens | Modelo base multilingüe de decisión | no disponible | Hugging Face |
+| jhu-clsp/mmBERT-base (encoder base) | no disponible | 8.192 tokens | Encoder multilingüe de propósito general | no disponible | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados comparativos con otros modelos de clasificacion zero-shot de proposito general (por ejemplo, clasificadores NLI o modelos encoder de terceros), por lo que la comparativa se limita a la jerarquia de modelos base declarada por el autor.
+No se dispone de datos de benchmarks de los modelos base en la información proporcionada para establecer una comparación cuantitativa directa.
 
 ## Limitaciones y advertencias
-
-- El modelo es exclusivamente clasificatorio: no genera texto, no ejecuta tool calling ni mantiene conversaciones multi-turno; usarlo fuera de ese ambito no es adecuado.
-- La transferencia zero-shot a taxonomias no vistas cae al 74.23% de precision con ECE 0.0700, frente al 94.85% en tareas vistas; en dominios muy alejados del entrenamiento la fiabilidad de las probabilidades disminuye.
-- El ECE de 0.0171 es global; por suite concreta puede llegar a 0.0282 (triaje de formularios) o 0.0700 (zero-shot), por lo que la calibracion no es uniforme entre tareas.
-- Los benchmarks reportados proceden de la propia model card del autor y no se han verificado externamente; no hay resultados de terceros en la informacion disponible.
-- La cobertura linguistica declarada es ruso, ingles y multilingue, pero las evaluaciones publicadas se centran en ruso y en formularios B2B/B2G; el rendimiento en otros idiomas no esta cuantificado.
-- El modelo asume entradas ya anonimizadas (marcadores `[EMAIL]`, `[PHONE]`, `[URL:domain]`); la responsabilidad de la eliminacion previa de PII recae en el pipeline que lo invoca.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (`laya-multilingual` y `mmBERT-base`), cuya licencia no figura en la informacion disponible.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- La exportacion ONNX int8 reduce el tamano a unos 872 MB, pero la model card no cuantifica la perdida de precision respecto a fp32; solo se reporta la fidelidad del bundle fp32 (diferencia maxima de logits de 9e-6).
+- Es un clasificador de decisión de un solo paso: no genera texto, no hace razonamiento multi-paso ni soporta tool calling; no debe usarse para tareas generativas.
+- El conjunto Disjoint Live Portal Gold (45 ítems) muestra exactitud choice de 77,78 % y ECE de 0,1681, muy por debajo de los conjuntos principales; indica degradación en datos de portal en vivo y riesgo de decisiones menos calibradas fuera de distribución.
+- La calibración depende del dominio de entrenamiento (medios, documentación de producto, formularios); en dominios nuevos puede aumentar el error de calibración.
+- El corpus de entrenamiento procede de fuentes online de código abierto y documentación de producto; pueden persistir sesgos de esas fuentes, aunque el autor declara Zero-PII.
+- La cobertura lingüística se hereda del encoder base; el ajuste específico se centra en ru y en, por lo que el rendimiento en otros idiomas no está verificado en los benchmarks publicados.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución y las licencias de los modelos base (no disponibles en la información).
+- El modelo está acoplado al ecosistema django-edw / edw-publisher (esquemas de cuestionarios, atributos ATTR_CHARACTERISTIC y ATTR_MARK, LayoutTemplate); su uso fuera de ese ecosistema requiere adaptar el formato de entrada.
+- No se han publicado datos de sesgos específicos ni de robustez frente a ataques adversariales.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/EagerBeager/laya-edw-s1
-- Modelo base laya-multilingual: https://huggingface.co/convaiinnovations/laya-multilingual
-- Encoder base mmBERT: https://huggingface.co/jhu-clsp/mmBERT-base
-- Repositorio edw-publisher: https://github.com/infolabs/edw-publisher
-- Repositorio django-edw: https://github.com/infolabs/django-edw
-- Sitio de InfoLabs: https://infolabs.ru
+- Hugging Face: https://huggingface.co/EagerBeager/laya-edw-s1
+- Modelo base: https://huggingface.co/convaiinnovations/laya-multilingual
+- Encoder base: https://huggingface.co/jhu-clsp/mmBERT-base
+- InfoLabs: https://infolabs.ru
+- django-edw: https://github.com/infolabs/django-edw
+- edw-publisher: https://github.com/infolabs/edw-publisher

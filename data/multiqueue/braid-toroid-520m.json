@@ -5,7 +5,7 @@
   "author": "Multiqueue",
   "url": "https://huggingface.co/Multiqueue/braid-toroid-520m",
   "created_at": "2026-12-18T21:50:47.000Z",
-  "updated_at": "2026-12-18T22:55:10.000Z",
+  "updated_at": "2026-12-25T00:14:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -17,7 +17,7 @@
     "safetensors",
     "toroid-transformer",
     "recurrent-depth",
-    "braid",
+    "choir",
     "xenobrane",
     "pretraining",
     "interpretability",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Multiqueue/choir-toroid-520m",
+  "renamed_at": "2026-12-25T04:45:34.383Z",
   "benchmarks": [],
   "sources": []
 }

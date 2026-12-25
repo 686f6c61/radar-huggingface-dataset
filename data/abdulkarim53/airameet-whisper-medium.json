@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Abdulkarim53/AiraMeet-Whisper-Medium",
+  "slug": "abdulkarim53-airameet-whisper-medium",
+  "author": "Abdulkarim53",
+  "url": "https://huggingface.co/Abdulkarim53/AiraMeet-Whisper-Medium",
+  "created_at": "2026-12-24T22:10:57.000Z",
+  "updated_at": "2026-12-24T22:16:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 763857920,
+  "parameters_human": "763.9M",
+  "storage_bytes": 3055549697,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

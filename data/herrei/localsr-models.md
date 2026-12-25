@@ -2,56 +2,55 @@
 
 ## Resumen
 
-LocalSR models es una familia de cuatro modelos de superresolución de imagen (upscaling 4x) desarrollada por Hermes Reisner (HerRei), pensada para ejecutarse íntegramente en la Neural Engine de Apple y en CPU/GPU de equipos modestos. Incluye dos variantes para fotografía (Photo S y Photo M) y dos especializadas en dominios sintéticos (Anime S e Illustration S), todas basadas en la arquitectura PULSE y entrenadas exclusivamente con datos de licencia limpia (CC0, dominio público y CC BY) a partir del dataset Phips/lucid-cc0-v2-hc.
+LocalSR models es una colección de cuatro modelos de superresolución de imagen (upscaling 4x) desarrollados por Hermes Reisner (HerRei) para su aplicación LocalSR, una herramienta gratuita de reescalado de fotos y vídeo en local. La colección incluye dos variantes para fotografía (Photo S y Photo M) y dos variantes especializadas para anime (Anime S) e ilustración (Illustration S), todas basadas en la arquitectura PULSE y optimizadas para ejecutarse íntegramente en la Neural Engine de Apple, además de CPU e iGPU.
 
-El modelo más pequeño de la familia ronda los 0,62 millones de parámetros y 2,5 MB por archivo, mientras que la variante de mayor capacidad (Photo M) alcanza 2,03 millones de parámetros y 8,1 MB. El repositorio de Hugging Face, en cambio, ocupa 37,8 GB e incluye los pesos en safetensors, exportaciones ONNX (fp32 y fp16) y Core ML. La cifra de 20.430.401.088 parámetros reportada en los metadatos del repo no se corresponde con los tamaños declarados en la model card y probablemente refleja el agregado de todos los artefactos empaquetados, no un único modelo.
+El objetivo del proyecto es ofrecer upscalers pequeños (0,62M a 2,03M de parámetros) entrenados sobre datos con licencia limpia (CC0, dominio público y CC BY del dataset Phips/lucid-cc0-v2-hc) que mantengan velocidades de inferencia competitivas incluso en equipos sin NPU. Photo S iguala o supera la velocidad de SPAN NomosUni, mientras que Photo M es entre 5 y 11 veces más rápido que modelos mucho mayores como NomosWebPhoto o Real-ESRGAN.
 
-Su relevancia actual reside en la eficiencia: Photo S iguala o supera en velocidad a SPAN NomosUni y Photo M es entre 5 y 11 veces más rápida que modelos mucho mayores como NomosWebPhoto o Real-ESRGAN, con una calidad competitiva en LPIPS y DISTS. Todo el pipeline de inferencia Core ML se ejecuta en la Neural Engine, lo que permite hacer upscaling en segundo plano sin penalizar el uso general del equipo.
+Los modelos se distribuyen en safetensors, ONNX (fp32 y fp16) y Core ML, con pesos bajo licencia CC BY 4.0 y código MIT. El repositorio tiene un tamaño de 37,8 GB y acumula 889 descargas y 2 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | PULSE (red de superresolución 4x; variantes 64x8 y 96x12 en canales x bloques) |
-| Parametros totales | 0,62M (Photo S, Anime S, Illustration S); 2,03M (Photo M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (modelo de visión image-to-image) |
-| Tipos de cuantizacion | Exportaciones fp32 y fp16 (ONNX); Core ML para Neural Engine; safetensors en precisión original |
-| Idiomas soportados | No disponible (modelo de imagen, sin procesamiento de lenguaje) |
-| Licencia | CC BY 4.0 (pesos); código MIT |
+| Arquitectura | PULSE (red de superresolución, variantes 64x8 y 96x12) |
+| Parámetros totales | 0,62M (Photo S, Anime S, Illustration S); 2,03M (Photo M) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de imagen, no de texto) |
+| Tipos de cuantización | fp32 y fp16 (exportaciones ONNX); Core ML para Neural Engine |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | cc-by-4.0 (pesos); código MIT |
 | Formato de pesos | safetensors, ONNX (fp32 y fp16), Core ML |
 
 ## Arquitectura y entrenamiento
 
-Los modelos emplean la arquitectura PULSE, una red convolucional de superresolución con escala 4x. Las variantes se denominan por su configuración de canales y bloques: 64x8 para Photo S, Anime S e Illustration S (0,62M parámetros) y 96x12 para Photo M (2,03M parámetros). Las cabezas de las variantes Anime e Illustration usan "phase-flattened heads" y un objetivo combinado de 0,70 GAN / 0,30 L1. El entrenamiento se realizó sobre el dataset Phips/lucid-cc0-v2-hc, compuesto por datos CC0, de dominio público y CC BY, con regímenes de degradación específicos por dominio: blur de lente para Photo M, y cadenas de recompresión, reposts y escaneos para las variantes de anime e ilustración.
+Los modelos emplean la arquitectura PULSE, una red de superresolución diseñada para ser lo bastante pequeña como para ejecutarse en la Neural Engine de Apple. Las variantes 64x8 (Photo S, Anime S, Illustration S) tienen 0,62M de parámetros y las 96x12 (Photo M) alcanzan 2,03M. El nombre de cada fichero indica la escala (4x), el propósito, la red (PULSE) y su tamaño en canales x bloques.
 
-La innovación principal es la eficiencia: todas las operaciones de la exportación Core ML se ejecutan en la Neural Engine, y las versiones ONNX fp32 coinciden con PyTorch con un error máximo de 3e-6, mientras que las fp16 alcanzan al menos 73 dB de PSNR frente a la referencia. No se documenta uso de RLHF ni DPO, al tratarse de un modelo de visión supervisado.
+El entrenamiento se realizó sobre el dataset Phips/lucid-cc0-v2-hc, compuesto por datos CC0, de dominio público y CC BY. Las variantes Anime S e Illustration S se entrenaron con degradaciones específicas del dominio (fotogramas recodificados, cadenas de reposteo y escaneos) y una mezcla de pérdidas 0,70 GAN / 0,30 L1 con cabezas phase-flattened. Photo M incorpora un régimen de desenfoque de lente en las degradaciones de entrenamiento, lo que explica su mejor rendimiento en fotos de cámara reales. No se especifica el número total de tokens ni pasos de entrenamiento, ni si se aplicó RLHF o DPO (no aplicable en un modelo de imagen).
 
 ## Capacidades
 
-- Superresolución de imagen 4x para fotografías de cámara, anime, animación cel y arte vectorial.
-- Upscaling de vídeo (variantes experimentales de Photo S en la release v1).
-- Ejecución en Neural Engine de Apple con latencia de 188 ms por megapíxel de entrada (Photo S) y 485 ms (Photo M) en un M1 Pro.
-- Ejecución en CPU e iGPU de equipos antiguos sin NPU, con tiempos competitivos frente a modelos mayores.
-- Exportaciones multiplataforma: ONNX para chaiNNer, ONNX Runtime y DirectML; Core ML para macOS/iOS.
-- Procesamiento por lotes de imágenes (batches) con Photo S.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües.
+- Superresolución de imagen 4x para fotografías, anime e ilustración.
+- Ejecución íntegra en Neural Engine de Apple (Core ML), CPU e iGPU mediante ONNX Runtime DirectML.
+- Exportaciones ONNX en fp32 (precisión numérica de 3e-6 frente a PyTorch) y fp16 (al menos 73 dB PSNR frente a fp32).
+- Variantes experimentales de vídeo de Photo S en la release v1.
+- Integración con chaiNNer, ONNX Runtime y DirectML.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (es un modelo de imagen).
 
 ## Casos de uso
 
-- Restauración de fotos personales en local: Photo M aprende el blur de lente de cámaras reales, lo que la hace adecuada para recuperar detalle en fotos de cámara borrosas sin subirlas a la nube.
-- Upscaling por lotes en segundo plano: Photo S, con 188 ms por megapíxel en Neural Engine, permite procesar colecciones enteras mientras el usuario sigue trabajando en el Mac.
-- Mejora de fotogramas de anime y animación cel: Anime S está entrenada con degradaciones de recompresión y reposts, típicas de material animado redistribuido en la web.
-- Preparación de arte vectorial e ilustración para impresión: Illustration S está optimizada para line art y rellenos planos, útil en flujos de preimpresión.
-- Integración en aplicaciones de escritorio: la app LocalSR (código MIT) sirve como referencia para embeber los modelos Core ML en herramientas macOS.
-- Despliegue en equipos sin NPU: las versiones ONNX con DirectML permiten upscaling en portátiles antiguos (9,1 s/Mpx en un i7-8550U) sin GPU dedicada.
-- Pipelines de vídeo: las variantes experimentales de vídeo de Photo S permiten procesar secuencias manteniendo la coherencia temporal.
+- Mejora de fotos personales en local: Photo S permite reescalar lotes de fotos cotidianas a 4x en 188 ms por megapíxel de entrada en una M1 Pro, ideal para bibliotecas fotográficas grandes sin subir datos a la nube.
+- Restauración de fotos de cámara con desenfoque: Photo M está diseñado para fotos de cámara suaves y con ruido, con un régimen de desenfoque de lente en el entrenamiento que mejora los resultados en RealSR y DRealSR.
+- Upscaling de anime y animación cel: Anime S está entrenado con degradaciones de fotogramas recodificados y cadenas de reposteo, adecuado para limpiar capturas de anime y animación vintage.
+- Vectorización y arte lineal: Illustration S está pensado para arte vectorial, impresiones, line art y rellenos planos, manteniendo bordes nítidos.
+- Procesado por lotes en equipos antiguos: Photo S mantiene tiempos de 9,1 s/Mpx en un portátil de 2017 con i7-8550U (CPU) y 22,3 s/Mpx en un Mac mini de 2012, lo que permite upscaling en segundo plano sin NPU.
+- Integración en pipelines de imagen con chaiNNer o ONNX Runtime: las exportaciones ONNX fp32/fp16 permiten incorporar los modelos en flujos de trabajo existentes en Windows con DirectML.
+- Upscaling de vídeo experimental: las variantes de vídeo de Photo S en la release v1 permiten probar superresolución de vídeo en local.
 
 ## Benchmarks y rendimiento
 
-Conjunto de validación sellado de 99 fotos DIV2K (LPIPS y DISTS más bajo es mejor):
+Hold-out sellado con 99 fotos DIV2K (copias web), evaluado una sola vez. Menor LPIPS y DISTS es mejor.
 
-| Modelo | Parametros | PSNR-Y | LPIPS | DISTS |
+| Modelo | Parámetros | PSNR-Y | LPIPS | DISTS |
 |---|---|---|---|---|
 | Photo S | 0,62M | 28,40 | 0,259 | 0,148 |
 | Photo M | 2,03M | 28,40 | 0,245 | 0,139 |
@@ -59,16 +58,16 @@ Conjunto de validación sellado de 99 fotos DIV2K (LPIPS y DISTS más bajo es me
 | NomosWebPhoto RealPLKSR | 7,4M | 25,78 | 0,249 | 0,137 |
 | Real-ESRGAN x4plus | 16,7M | 26,22 | 0,242 | 0,128 |
 
-Fotos de cámara real (RealSR y DRealSR, A-FINE, más bajo es mejor):
+Fotos de cámara real (RealSR y DRealSR, métrica A-FINE, menor es mejor):
 
-| Modelo | Parametros | RealSR | DRealSR |
+| Modelo | Parámetros | RealSR | DRealSR |
 |---|---|---|---|
 | Photo S | 0,62M | 70,8 | 69,1 |
 | Photo M | 2,03M | 65,1 | 67,2 |
 | NomosWebPhoto RealPLKSR | 7,4M | 58,6 | 70,2 |
 | Real-ESRGAN x4plus | 16,7M | 39,5 | 40,0 |
 
-Rendimiento en CPU/iGPU (segundos por megapíxel de entrada, más bajo es mejor):
+Velocidad (segundos por megapíxel de entrada, menor es mejor):
 
 | Modelo | i7-8550U (CPU) | UHD 620 (iGPU) | Mac mini 2012 (CPU) |
 |---|---|---|---|
@@ -78,35 +77,37 @@ Rendimiento en CPU/iGPU (segundos por megapíxel de entrada, más bajo es mejor)
 | NomosWebPhoto RealPLKSR | 200,8 | 340,9 | 317,1 |
 | Real-ESRGAN x4plus | 272,1 | 462,5 | 554,0 |
 
+En Neural Engine (M1 Pro): Photo S 188 ms/Mpx, Photo M 485 ms/Mpx, Anime S e Illustration S ~188 ms/Mpx.
+
 ## Requisitos de hardware
 
-- VRAM estimada: inferior a 1 GB para los modelos de 0,62M parámetros; en torno a 1-2 GB para Photo M en fp32. No se publican cifras exactas.
-- GPU recomendadas: Neural Engine de Apple (M1 Pro o superior) como vía óptima; GPU integradas Intel UHD 620 mediante DirectML; GPUs dedicadas no son necesarias.
-- Cabe en cualquier GPU consumer e incluso en CPU sin aceleración.
-- Despliegue: Core ML (Neural Engine), ONNX Runtime con DirectML, chaiNNer, PyTorch.
-- Latencia: 188 ms/Mpx en Neural Engine (Photo S), 485 ms/Mpx (Photo M); 9,1 s/Mpx en CPU de portátil de 2017 (Photo S).
+- VRAM estimada: no disponible explícitamente; por tamaño (2,5 MB y 8,1 MB de pesos) cabe en cualquier GPU consumer.
+- GPU recomendadas: Neural Engine de Apple (M1 Pro y superiores), CPU x86, iGPU Intel UHD 620; no se mencionan GPU dedicadas concretas.
+- Cabe en GPU consumer: sí, con margen amplio dado el tamaño reducido de los pesos.
+- Opciones de despliegue: Core ML (Neural Engine), ONNX Runtime, DirectML, chaiNNer; la app LocalSR como integración de referencia.
+- Latencia y throughput: 188 ms/Mpx (Photo S en M1 Pro), 485 ms/Mpx (Photo M en M1 Pro); en CPU, 9,1 s/Mpx (Photo S en i7-8550U).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Calidad (LPIPS) | Velocidad relativa | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Photo S | 0,62M | 0,259 | Referencia rápida | CC BY 4.0 | HF, Core ML, ONNX |
-| Photo M | 2,03M | 0,245 | 5-11x más rápida que NomosWebPhoto/Real-ESRGAN | CC BY 4.0 | HF, Core ML, ONNX |
-| NomosWebPhoto RealPLKSR | 7,4M | 0,249 | Hasta 8x más lenta que Photo M | No disponible | No disponible |
-| Real-ESRGAN x4plus | 16,7M | 0,242 | Hasta 11x más lenta que Photo M | No disponible | Disponible públicamente |
+| Modelo | Parámetros | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Photo S | 0,62M | Fotos cotidianas, lotes | CC BY 4.0 | HF + LocalSR |
+| Photo M | 2,03M | Fotos de cámara suaves | CC BY 4.0 | HF + LocalSR |
+| SPAN NomosUni | 2,24M | Uso general (Quick previo de LocalSR) | no disponible | LocalSR |
+| NomosWebPhoto RealPLKSR | 7,4M | Fotos web (Best Quality previo) | no disponible | LocalSR |
+| Real-ESRGAN x4plus | 16,7M | Fotos generales | no disponible | Público |
 
-Real-ESRGAN mantiene la mejor métrica DISTS y A-FINE en fotos borrosas y ruidosas, pero a costa de un orden de magnitud más de cómputo. Photo M ofrece un equilibrio calidad/velocidad con una cuarta parte de los parámetros de NomosWebPhoto.
+Photo S supera a SPAN en LPIPS y DISTS con 1,4 dB más de fidelidad. Photo M iguala a NomosWebPhoto en LPIPS y DISTS con 2,6 dB más de fidelidad y una cuarta parte de los parámetros. Real-ESRGAN obtiene el mejor DISTS pero con 2,2 dB menos de fidelidad y un coste computacional muy superior.
 
 ## Limitaciones y advertencias
 
-- Photo M es claramente mejor que Photo S en fotos de cámara, pero Real-ESRGAN sigue por delante en A-FINE, sobre todo en fotos blandas y con ruido.
-- La fidelidad (PSNR) no está igualada entre modelos en el conjunto de validación, por lo que las comparaciones de LPIPS/DISTS deben interpretarse con cautela.
-- El modelo está especializado por dominio: usar Photo S en anime o Illustration S en fotos reales degradará la calidad.
-- No procesa lenguaje ni texto; no es un modelo multimodal.
-- La licencia CC BY 4.0 exige atribución en usos comerciales; el código de la app LocalSR es MIT, pero los pesos no.
-- El dato de 20.430.401.088 parámetros del repo no coincide con los tamaños declarados y debe tratarse con escepticismo.
-- No se documentan sesgos demográficos ni evaluaciones de robustez fuera de los conjuntos DIV2K, RealSR y DRealSR.
-- Las variantes de vídeo son experimentales y no están cubiertas por los benchmarks principales.
+- Los modelos están especializados por dominio: usar Anime S o Illustration S en fotos reales (o viceversa) degrada la calidad.
+- Real-ESRGAN sigue siendo claramente superior en A-FINE en fotos suaves y con ruido, pese a su mayor coste.
+- El hold-out de calidad es limitado (99 fotos DIV2K) y cada fichero se evalúa en su propio punto de operación, por lo que la fidelidad no está igualada entre modelos.
+- La licencia CC BY 4.0 exige atribución; el código es MIT.
+- No se especifican sesgos ni limitaciones idiomáticas (no aplica a modelo de imagen).
+- Las variantes de vídeo son experimentales.
+- No hay información sobre el número de pasos de entrenamiento ni la composición exacta del dataset más allá de la referencia a Phips/lucid-cc0-v2-hc.
 
 ## Enlaces
 
@@ -115,4 +116,4 @@ Real-ESRGAN mantiene la mejor métrica DISTS y A-FINE en fotos borrosas y ruidos
 - Release v2 (Anime & Illustration): https://github.com/HerRei/localsr-models/releases/tag/v2
 - Release v1 (Photo): https://github.com/HerRei/localsr-models/releases/tag/v1
 - App LocalSR: https://github.com/HerRei/local-upscale
-- Dataset: https://huggingface.co/datasets/Phips/lucid-cc0-v2-hc
+- Dataset: Phips/lucid-cc0-v2-hc

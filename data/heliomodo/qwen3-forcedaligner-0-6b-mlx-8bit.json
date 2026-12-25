@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Heliomodo/Qwen3-ForcedAligner-0.6B-8bit",
+  "renamed_at": "2026-12-25T03:43:21.949Z",
   "benchmarks": [],
   "sources": []
 }
